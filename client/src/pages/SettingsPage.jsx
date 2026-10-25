@@ -692,7 +692,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
                   dalam satu tempat.
                 </p>
               </div>
-              <OkrPeriodSettings />
+              <OkrPeriodSettings currentUser={currentUser} />
             </div>
           )}
 

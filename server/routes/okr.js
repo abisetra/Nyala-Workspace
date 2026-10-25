@@ -23,6 +23,36 @@ function monthRange(year, monthIndex) {
 
 const router = Router();
 
+// ---- Kunci periode yang sudah lewat ----
+// Periode dianggap terkunci bila tanggal selesainya sudah lewat dan belum
+// dibuka paksa. Hanya superadmin (admin) yang boleh membuka.
+function todayISO() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function isLocked(row) {
+  if (!row) return false;
+  if (Number(row.is_unlocked) === 1) return false;
+  return String(row.due_date || "") < todayISO();
+}
+
+function isSuperAdmin(user) {
+  // CATATAN: `is_admin` di app ini juga bernilai 1 untuk helpdesk, jadi TIDAK
+  // bisa dipakai sebagai penanda superadmin. Superadmin = role "admin".
+  return !!(user && user.role === "admin");
+}
+
+/** Revenue tahunan = jumlah revenue seluruh bulan di tahun itu. */
+function syncYearlyRevenue(yearlyPeriodId) {
+  if (!yearlyPeriodId) return;
+  db.prepare(
+    `UPDATE okr_yearly_periods
+     SET revenue_target = (SELECT COALESCE(SUM(revenue_target), 0)
+                           FROM okr_periods WHERE yearly_period_id = ?)
+     WHERE id = ?`
+  ).run(yearlyPeriodId, yearlyPeriodId);
+}
+
 // ============================================================
 // OKR PERIODS
 // ============================================================
@@ -36,7 +66,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       LEFT JOIN okr_yearly_periods y ON y.id = p.yearly_period_id
       ORDER BY p.year DESC, p.start_date DESC
     `).all();
-    res.json(periods);
+    res.json(periods.map((p) => ({ ...p, is_locked: isLocked(p) })));
   });
 
   // Hierarki: tiap periode tahunan berisi periode bulanan miliknya.
@@ -55,10 +85,19 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       }
     }
 
-    const groups = yearly.map((y) => ({
-      ...y,
-      months: perInduk.get(y.id) || [],
-    }));
+    const groups = yearly.map((y) => {
+      const bulan = (perInduk.get(y.id) || []).map((m) => ({ ...m, is_locked: isLocked(m) }));
+      // Revenue tahunan selalu hasil penjumlahan revenue bulanan.
+      const totalRevenue = bulan.reduce((t, m) => t + (Number(m.revenue_target) || 0), 0);
+      return {
+        ...y,
+        revenue_target: totalRevenue,
+        revenue_bulanan_total: totalRevenue,
+        jumlah_bulan: bulan.length,
+        is_locked: isLocked(y),
+        months: bulan,
+      };
+    });
 
     // Jaga-jaga: periode bulanan yang belum tersambung tetap tampil.
     const yatimPerYear = new Map();
@@ -72,8 +111,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         name: `OKR Tahunan ${year}`,
         year,
         status: "active",
-        revenue_target: 0,
-        months: list,
+        revenue_target: list.reduce((t, m) => t + (Number(m.revenue_target) || 0), 0),
+        months: list.map((m) => ({ ...m, is_locked: isLocked(m) })),
+        is_locked: false,
         orphan: true,
       });
     }
@@ -151,8 +191,18 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/periods/:id", requireAdmin, (req, res) => {
+    const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
+    if (!periode) return res.status(404).json({ error: "Periode tidak ditemukan" });
 
-    const { status, is_hidden, revenue_target, restructure_start_date, restructure_end_date } = req.body;
+    // Periode yang sudah lewat terkunci: hanya superadmin yang boleh mengubah.
+    const mintaBuka = req.body?.is_unlocked !== undefined;
+    if ((isLocked(periode) || mintaBuka) && !isSuperAdmin(req.user)) {
+      return res.status(403).json({
+        error: "Periode ini sudah terlewati dan terkunci. Hanya superadmin yang bisa membukanya.",
+      });
+    }
+
+    const { status, is_hidden, revenue_target, restructure_start_date, restructure_end_date, is_unlocked } = req.body;
     const updates = [];
     const values = [];
 
@@ -185,10 +235,22 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       values.push(restructure_end_date);
     }
 
+    if (is_unlocked !== undefined) {
+      updates.push("is_unlocked = ?");
+      values.push(is_unlocked ? 1 : 0);
+      updates.push("unlocked_by = ?");
+      values.push(is_unlocked ? req.user.id : null);
+      updates.push("unlocked_at = ?");
+      values.push(is_unlocked ? Date.now() : null);
+    }
+
     if (updates.length > 0) {
       values.push(req.params.id);
       db.prepare(`UPDATE okr_periods SET ${updates.join(", ")} WHERE id = ?`).run(...values);
     }
+
+    // Revenue tahunan induk selalu = jumlah revenue bulanan.
+    if (revenue_target !== undefined) syncYearlyRevenue(periode.yearly_period_id);
 
     res.json({ success: true });
   });

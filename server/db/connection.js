@@ -101,6 +101,26 @@ function migrateColumns() {
       .run(induk.id, year);
   }
 
+  // Kunci periode yang sudah lewat (hanya superadmin yang bisa membuka).
+  for (const tabel of ["okr_periods", "okr_yearly_periods"]) {
+    if (!cols(tabel).has("is_unlocked")) {
+      console.log(`[db] Menambah kolom kunci periode di ${tabel}...`);
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN is_unlocked INTEGER NOT NULL DEFAULT 0`);
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN unlocked_by TEXT`);
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN unlocked_at INTEGER`);
+    }
+  }
+
+  // Revenue tahunan = jumlah revenue bulanan. Disamakan tiap boot (tabel kecil).
+  db.exec(`
+    UPDATE okr_yearly_periods
+    SET revenue_target = (
+      SELECT COALESCE(SUM(p.revenue_target), 0) FROM okr_periods p
+      WHERE p.yearly_period_id = okr_yearly_periods.id
+    )
+    WHERE EXISTS (SELECT 1 FROM okr_periods p WHERE p.yearly_period_id = okr_yearly_periods.id)
+  `);
+
   // Remove can_edit_revenue column from roles (revenue is now per-period, not per-role)
   if (cols("roles").has("can_edit_revenue")) {
     console.log("[db] Migrating roles table: removing can_edit_revenue column...");

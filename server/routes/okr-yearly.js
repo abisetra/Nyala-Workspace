@@ -45,7 +45,25 @@ router.post("/api/okr-yearly/periods", requireAdmin, (req, res) => {
 });
 
 router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
-  const { status, is_hidden, revenue_target } = req.body;
+  const periode = db.prepare("SELECT * FROM okr_yearly_periods WHERE id = ?").get(req.params.id);
+  if (!periode) return res.status(404).json({ error: "Periode tahunan tidak ditemukan" });
+
+  const sudahLewat = String(periode.due_date || "") < new Date().toISOString().slice(0, 10);
+  const terkunci = sudahLewat && Number(periode.is_unlocked) !== 1;
+  const mintaBuka = req.body?.is_unlocked !== undefined;
+  // Revenue tahunan dihitung dari bulan, jadi tidak boleh diset manual.
+  if (req.body?.revenue_target !== undefined) {
+    return res.status(400).json({
+      error: "Revenue tahunan dihitung otomatis dari jumlah revenue bulanan.",
+    });
+  }
+  if ((terkunci || mintaBuka) && !req.user.role === "admin") {
+    return res.status(403).json({
+      error: "Periode ini sudah terlewati dan terkunci. Hanya superadmin yang bisa membukanya.",
+    });
+  }
+
+  const { status, is_hidden, is_unlocked } = req.body;
   const updates = [];
   const values = [];
 
@@ -63,10 +81,13 @@ router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
     values.push(is_hidden ? 1 : 0);
   }
 
-  // Target revenue tahunan
-  if (revenue_target !== undefined) {
-    updates.push("revenue_target = ?");
-    values.push(parseFloat(revenue_target) || 0);
+  if (is_unlocked !== undefined) {
+    updates.push("is_unlocked = ?");
+    values.push(is_unlocked ? 1 : 0);
+    updates.push("unlocked_by = ?");
+    values.push(is_unlocked ? req.user.id : null);
+    updates.push("unlocked_at = ?");
+    values.push(is_unlocked ? Date.now() : null);
   }
 
   if (updates.length > 0) {

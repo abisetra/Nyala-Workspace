@@ -197,6 +197,9 @@ CREATE TABLE IF NOT EXISTS okr_periods (
   closed_at INTEGER,
   yearly_period_id TEXT,           -- induk: okr_yearly_periods.id
   revenue_target REAL NOT NULL DEFAULT 0,
+  is_unlocked INTEGER NOT NULL DEFAULT 0, -- buka paksa oleh superadmin
+  unlocked_by TEXT,
+  unlocked_at INTEGER,
   UNIQUE(month, year)
 );
 
@@ -279,7 +282,10 @@ CREATE TABLE IF NOT EXISTS okr_yearly_periods (
   status TEXT NOT NULL DEFAULT 'active', -- 'active' | 'closed'
   created_at INTEGER NOT NULL,
   closed_at INTEGER,
-  revenue_target REAL NOT NULL DEFAULT 0
+  revenue_target REAL NOT NULL DEFAULT 0, -- = jumlah revenue bulanan (dihitung)
+  is_unlocked INTEGER NOT NULL DEFAULT 0,
+  unlocked_by TEXT,
+  unlocked_at INTEGER
 );
 
 -- Yearly Objectives (strategic annual goals)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import {
   Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info,
-  CheckCircle2, ChevronDown, ChevronRight, Wallet, ListTree, Pencil,
+  CheckCircle2, ChevronDown, ChevronRight, Wallet, ListTree, Pencil, History,
 } from "lucide-react";
 import { C } from "../constants.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
@@ -63,6 +63,18 @@ function StatusPill({ status }) {
   );
 }
 
+function LockPill() {
+  return (
+    <span
+      className="inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide"
+      style={{ background: C.red + "16", color: C.red }}
+      title="Periode sudah lewat — terkunci">
+      <Lock size={8} />
+      terkunci
+    </span>
+  );
+}
+
 function SectionCard({ title, description, icon, children, aside }) {
   return (
     <div className="ui-card" style={{ padding: 16 }}>
@@ -87,7 +99,10 @@ function SectionCard({ title, description, icon, children, aside }) {
   );
 }
 
-export function OkrPeriodSettings() {
+export function OkrPeriodSettings({ currentUser }) {
+  // Superadmin = role "admin". `is_admin` juga bernilai 1 untuk helpdesk,
+  // jadi tidak bisa dipakai di sini.
+  const isSuperAdmin = currentUser?.role === "admin";
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
@@ -220,6 +235,17 @@ export function OkrPeriodSettings() {
     }
   }
 
+  async function toggleLock(kind, row) {
+    try {
+      const fn = kind === "yearly" ? api.updateYearlyPeriod : api.updatePeriod;
+      await fn(row.id, { is_unlocked: row.is_locked ? 1 : 0 });
+      await load();
+      showSuccess(row.is_locked ? "Kunci periode dibuka" : "Periode dikunci kembali");
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
   async function toggleHidden(kind, row) {
     try {
       const fn = kind === "yearly" ? api.updateYearlyPeriod : api.updatePeriod;
@@ -292,221 +318,6 @@ export function OkrPeriodSettings() {
         </div>
       </SectionCard>
 
-      {/* --------------------------- HIERARKI PERIODE ------------------------- */}
-      <SectionCard
-        icon={<ListTree size={14} />}
-        title="Hierarki Periode & Target Revenue"
-        description="Periode tahunan menampung periode bulanannya. Klik nominal untuk mengubah target."
-        aside={
-          <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
-            {indukList.length} tahun · {semuaBulan.length} bulan
-          </span>
-        }>
-        {groups.length === 0 ? (
-          <div className="px-4 py-8 text-center text-[12px]" style={{ color: C.mute }}>
-            Belum ada periode. Buat periode tahunan dulu di kartu bawah.
-          </div>
-        ) : (
-          <div className="space-y-2">
-            {groups.map((g) => {
-              const key = g.id || `orphan-${g.year}`;
-              const tutup = collapsed[key];
-              const yKey = `y:${key}`;
-              return (
-                <div key={key} className="overflow-hidden rounded-ui border" style={{ borderColor: C.line }}>
-                  {/* Header periode tahunan */}
-                  <div className="flex flex-wrap items-center gap-2 px-3 py-2.5" style={{ background: C.paper }}>
-                    <button
-                      onClick={() => setCollapsed({ ...collapsed, [key]: !tutup })}
-                      className="grid h-6 w-6 place-items-center rounded-md"
-                      style={{ color: C.mute }}
-                      title={tutup ? "Buka" : "Tutup"}>
-                      {tutup ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                    </button>
-                    <span
-                      className="rounded-md px-1.5 py-[1px] text-[10px] font-extrabold"
-                      style={{ background: C.flame + "1A", color: C.flame }}>
-                      {g.year}
-                    </span>
-                    <span className="text-[12.5px] font-bold tracking-tight" style={{ color: C.text }}>
-                      {g.name}
-                    </span>
-                    <StatusPill status={g.status} />
-                    <span className="text-[10.5px]" style={{ color: C.mute }}>
-                      {g.months?.length || 0} bulan
-                    </span>
-
-                    <div className="ml-auto flex items-center gap-1.5">
-                      <span className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
-                        Revenue tahunan
-                      </span>
-                      {g.id ? (
-                        revEdit.key === yKey ? (
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              autoFocus
-                              value={revEdit.value}
-                              onChange={(e) => setRevEdit({ key: yKey, value: e.target.value })}
-                              className="ui-input num"
-                              style={{ width: 130, padding: "3px 6px", fontSize: 11 }}
-                            />
-                            <button
-                              onClick={() => simpanRevenue("yearly", g.id, yKey)}
-                              disabled={revBusy === yKey}
-                              className="grid h-6 w-6 place-items-center rounded"
-                              style={{ background: C.green + "18", color: C.green }}
-                              title="Simpan">
-                              <Save size={12} />
-                            </button>
-                            <button
-                              onClick={() => setRevEdit({ key: null, value: "" })}
-                              className="grid h-6 w-6 place-items-center rounded text-[11px]"
-                              style={{ background: C.paper, color: C.mute }}
-                              title="Batal">
-                              ✕
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => setRevEdit({ key: yKey, value: String(g.revenue_target || 0) })}
-                            className="flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[11px] font-semibold transition-colors"
-                            style={{
-                              background: C.card,
-                              color: g.revenue_target ? C.text : C.mute,
-                              borderColor: C.line,
-                            }}
-                            title="Klik untuk mengubah target revenue tahunan">
-                            <Wallet size={10} />
-                            {rupiahJuta(g.revenue_target)}
-                            <Pencil size={9} style={{ opacity: 0.55 }} />
-                          </button>
-                        )
-                      ) : (
-                        <span className="text-[11px]" style={{ color: C.mute }}>—</span>
-                      )}
-
-                      {g.id && (
-                        <>
-                          <button
-                            onClick={() => ubahStatus("yearly", g)}
-                            className="ui-btn ui-btn-ghost ui-btn-sm"
-                            title={g.status === "active" ? "Tutup periode tahunan" : "Aktifkan"}>
-                            {g.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
-                          </button>
-                          <button
-                            onClick={() => toggleHidden("yearly", g)}
-                            className="ui-btn ui-btn-ghost ui-btn-sm"
-                            title={g.is_hidden ? "Tampilkan" : "Sembunyikan"}>
-                            {g.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Bulan di dalamnya */}
-                  {!tutup && (
-                    (g.months || []).length === 0 ? (
-                      <div className="px-3 py-3 text-[11.5px]" style={{ color: C.mute }}>
-                        Belum ada bulan. Tambahkan lewat kartu “Tambah Periode” di bawah.
-                      </div>
-                    ) : (
-                      <table className="w-full">
-                        <tbody>
-                          {g.months.map((m) => {
-                            const mKey = `m:${m.id}`;
-                            const aktif = activePeriod?.id === m.id;
-                            return (
-                              <tr key={m.id} className="border-t" style={{ borderColor: C.line }}>
-                                <td className="px-3 py-2">
-                                  <div className="flex items-center gap-1.5">
-                                    <span className="text-[12px] font-semibold" style={{ color: C.text }}>
-                                      {m.name}
-                                    </span>
-                                    {aktif ? (
-                                      <span
-                                        className="rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide"
-                                        style={{ background: C.flame + "18", color: C.flame }}>
-                                        periode aktif
-                                      </span>
-                                    ) : (
-                                      <StatusPill status={m.status} />
-                                    )}
-                                    {m.is_hidden ? (
-                                      <span className="text-[9px] font-bold uppercase" style={{ color: C.mute }}>
-                                        disembunyikan
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                  <div className="mt-0.5 text-[10.5px]" style={{ color: C.mute }}>
-                                    {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
-                                  </div>
-                                </td>
-                                <td className="w-[170px] px-3 py-2 text-right">
-                                  {revEdit.key === mKey ? (
-                                    <div className="flex items-center justify-end gap-1">
-                                      <input
-                                        type="number"
-                                        autoFocus
-                                        value={revEdit.value}
-                                        onChange={(e) => setRevEdit({ key: mKey, value: e.target.value })}
-                                        className="ui-input num"
-                                        style={{ width: 110, padding: "3px 6px", fontSize: 11 }}
-                                      />
-                                      <button
-                                        onClick={() => simpanRevenue("monthly", m.id, mKey)}
-                                        disabled={revBusy === mKey}
-                                        className="grid h-6 w-6 place-items-center rounded"
-                                        style={{ background: C.green + "18", color: C.green }}
-                                        title="Simpan">
-                                        <CheckCircle2 size={12} />
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <button
-                                      onClick={() => setRevEdit({ key: mKey, value: String(m.revenue_target || 0) })}
-                                      className="num inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[11.5px] font-semibold transition-colors"
-                                      style={{
-                                        color: m.revenue_target ? C.text : C.mute,
-                                        borderColor: C.line,
-                                      }}
-                                      title="Klik untuk mengubah target revenue bulan ini">
-                                      {m.revenue_target ? rupiahJuta(m.revenue_target) : "atur revenue"}
-                                      <Pencil size={9} style={{ opacity: 0.55 }} />
-                                    </button>
-                                  )}
-                                </td>
-                                <td className="w-[80px] px-3 py-2 text-right">
-                                  <div className="flex items-center justify-end gap-1">
-                                    <button
-                                      onClick={() => ubahStatus("monthly", m)}
-                                      className="ui-btn ui-btn-ghost ui-btn-sm"
-                                      title={m.status === "active" ? "Tutup bulan ini" : "Aktifkan"}>
-                                      {m.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
-                                    </button>
-                                    <button
-                                      onClick={() => toggleHidden("monthly", m)}
-                                      className="ui-btn ui-btn-ghost ui-btn-sm"
-                                      title={m.is_hidden ? "Tampilkan" : "Sembunyikan"}>
-                                      {m.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    )
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </SectionCard>
-
       {/* ------------------------- PERIODE RESTRUKTURISASI -------------------- */}
       <SectionCard
         icon={<Lock size={14} />}
@@ -561,7 +372,7 @@ export function OkrPeriodSettings() {
           <button
             onClick={saveRestructure}
             disabled={busy === "restructure" || (!restructure.start && !restructure.end)}
-            className="ui-btn ui-btn-primary">
+            className="ui-btn ui-btn-primary disabled:cursor-not-allowed disabled:opacity-40">
             <Save size={13} />
             {busy === "restructure" ? "Menyimpan…" : "Simpan"}
           </button>
@@ -665,6 +476,222 @@ export function OkrPeriodSettings() {
             <div className="w-full text-[10.5px]" style={{ color: C.mute }}>
               Rentang otomatis: {newYear}-01-01 — {newYear}-12-31
             </div>
+          </div>
+        )}
+      </SectionCard>
+      {/* ----------------------------- RIWAYAT PERIODE ----------------------- */}
+      <SectionCard
+        icon={<History size={14} />}
+        title="Riwayat Periode"
+        description="Revenue tahunan dihitung otomatis dari jumlah revenue bulanan. Periode yang sudah lewat terkunci."
+        aside={
+          <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
+            {indukList.length} tahun · {semuaBulan.length} bulan
+          </span>
+        }>
+        {groups.length === 0 ? (
+          <div className="px-4 py-8 text-center text-[12px]" style={{ color: C.mute }}>
+            Belum ada periode. Buat periode tahunan dulu di kartu atas.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {groups.map((g) => {
+              const key = g.id || `orphan-${g.year}`;
+              const tutup = collapsed[key];
+              const jumlahBulan = g.jumlah_bulan ?? (g.months || []).length;
+              return (
+                <div
+                  key={key}
+                  className="overflow-hidden rounded-ui border"
+                  style={{ borderColor: C.line, opacity: g.is_locked ? 0.92 : 1 }}>
+                  {/* Header periode tahunan */}
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2.5" style={{ background: C.paper }}>
+                    <button
+                      onClick={() => setCollapsed({ ...collapsed, [key]: !tutup })}
+                      className="grid h-6 w-6 place-items-center rounded-md"
+                      style={{ color: C.mute }}
+                      title={tutup ? "Buka" : "Tutup"}>
+                      {tutup ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                    <span
+                      className="rounded-md px-1.5 py-[1px] text-[10px] font-extrabold"
+                      style={{ background: C.flame + "1A", color: C.flame }}>
+                      {g.year}
+                    </span>
+                    <span className="text-[12.5px] font-bold tracking-tight" style={{ color: C.text }}>
+                      {g.name}
+                    </span>
+                    <StatusPill status={g.status} />
+                    {g.is_locked && <LockPill />}
+                    <span className="text-[10.5px]" style={{ color: C.mute }}>
+                      {jumlahBulan} bulan
+                    </span>
+
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
+                        Revenue tahunan
+                      </span>
+                      <span
+                        className="flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[11px] font-semibold"
+                        style={{ background: C.card, color: g.revenue_target ? C.text : C.mute }}
+                        title={`Jumlah otomatis dari ${jumlahBulan} revenue bulanan`}>
+                        <Wallet size={10} />
+                        {rupiahJuta(g.revenue_target)}
+                        <span className="text-[9px] font-normal" style={{ color: C.mute }}>
+                          ({jumlahBulan} bln)
+                        </span>
+                      </span>
+
+                      {g.id && (
+                        <>
+                          <button
+                            onClick={() => ubahStatus("yearly", g)}
+                            disabled={g.is_locked}
+                            className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
+                            title={
+                              g.is_locked
+                                ? "Terkunci — hanya superadmin yang bisa membuka"
+                                : g.status === "active"
+                                ? "Tutup periode tahunan"
+                                : "Aktifkan"
+                            }>
+                            {g.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
+                          </button>
+                          <button
+                            onClick={() => toggleHidden("yearly", g)}
+                            disabled={g.is_locked}
+                            className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
+                            title={g.is_locked ? "Terkunci" : g.is_hidden ? "Tampilkan" : "Sembunyikan"}>
+                            {g.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                          </button>
+                          {isSuperAdmin && g.is_locked && (
+                            <button
+                              onClick={() => toggleLock("yearly", g)}
+                              className="ui-btn ui-btn-secondary ui-btn-sm"
+                              title="Buka kunci periode (superadmin)">
+                              <Unlock size={12} />
+                              Buka
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bulan di dalamnya */}
+                  {!tutup && (
+                    (g.months || []).length === 0 ? (
+                      <div className="px-3 py-3 text-[11.5px]" style={{ color: C.mute }}>
+                        Belum ada bulan. Tambahkan lewat kartu “Tambah Periode” di atas.
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <tbody>
+                          {g.months.map((m) => {
+                            const mKey = `m:${m.id}`;
+                            const aktif = activePeriod?.id === m.id;
+                            return (
+                              <tr key={m.id} className="border-t" style={{ borderColor: C.line }}>
+                                <td className="px-3 py-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[12px] font-semibold" style={{ color: C.text }}>
+                                      {m.name}
+                                    </span>
+                                    {aktif ? (
+                                      <span
+                                        className="rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide"
+                                        style={{ background: C.flame + "18", color: C.flame }}>
+                                        periode aktif
+                                      </span>
+                                    ) : (
+                                      <StatusPill status={m.status} />
+                                    )}
+                                    {m.is_locked && <LockPill />}
+                                    {m.is_hidden ? (
+                                      <span className="text-[9px] font-bold uppercase" style={{ color: C.mute }}>
+                                        disembunyikan
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="mt-0.5 text-[10.5px]" style={{ color: C.mute }}>
+                                    {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
+                                  </div>
+                                </td>
+                                <td className="w-[170px] px-3 py-2 text-right">
+                                  {revEdit.key === mKey ? (
+                                    <div className="flex items-center justify-end gap-1">
+                                      <input
+                                        type="number"
+                                        autoFocus
+                                        value={revEdit.value}
+                                        onChange={(e) => setRevEdit({ key: mKey, value: e.target.value })}
+                                        className="ui-input num"
+                                        style={{ width: 110, padding: "3px 6px", fontSize: 11 }}
+                                      />
+                                      <button
+                                        onClick={() => simpanRevenue("monthly", m.id, mKey)}
+                                        disabled={revBusy === mKey}
+                                        className="grid h-6 w-6 place-items-center rounded"
+                                        style={{ background: C.green + "18", color: C.green }}
+                                        title="Simpan">
+                                        <CheckCircle2 size={12} />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={() => setRevEdit({ key: mKey, value: String(m.revenue_target || 0) })}
+                                      disabled={m.is_locked}
+                                      className="num inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[11.5px] font-semibold transition-colors disabled:opacity-50"
+                                      style={{
+                                        color: m.revenue_target ? C.text : C.mute,
+                                        borderColor: C.line,
+                                      }}
+                                      title={
+                                        m.is_locked
+                                          ? "Terkunci — hanya superadmin yang bisa membuka"
+                                          : "Klik untuk mengubah target revenue bulan ini"
+                                      }>
+                                      {m.revenue_target ? rupiahJuta(m.revenue_target) : "atur revenue"}
+                                      <Pencil size={9} style={{ opacity: 0.55 }} />
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="w-[110px] px-3 py-2 text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    {isSuperAdmin && m.is_locked && (
+                                      <button
+                                        onClick={() => toggleLock("monthly", m)}
+                                        className="ui-btn ui-btn-ghost ui-btn-sm"
+                                        title="Buka kunci periode (superadmin)">
+                                        <Unlock size={12} />
+                                      </button>
+                                    )}
+                                    <button
+                                      onClick={() => ubahStatus("monthly", m)}
+                                      disabled={m.is_locked}
+                                      className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
+                                      title={m.is_locked ? "Terkunci" : m.status === "active" ? "Tutup bulan ini" : "Aktifkan"}>
+                                      {m.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
+                                    </button>
+                                    <button
+                                      onClick={() => toggleHidden("monthly", m)}
+                                      disabled={m.is_locked}
+                                      className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
+                                      title={m.is_locked ? "Terkunci" : m.is_hidden ? "Tampilkan" : "Sembunyikan"}>
+                                      {m.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </SectionCard>
