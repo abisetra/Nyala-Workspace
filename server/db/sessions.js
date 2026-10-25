@@ -55,3 +55,12 @@ export function deleteSession(sid) {
   if (!sid) return;
   db.prepare("DELETE FROM sessions WHERE id = ?").run(sid);
 }
+
+/**
+ * Hapus sesi kedaluwarsa. Tanpa ini tabel sessions menumpuk (ditemukan 73
+ * baris mati saat audit) dan setiap GET /api/session tetap harus memindainya.
+ */
+export function pruneSessions() {
+  const info = db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
+  return info.changes ?? 0;
+}
