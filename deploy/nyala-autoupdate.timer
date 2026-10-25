@@ -1,0 +1,11 @@
+[Unit]
+Description=Nyala Workspace — timer auto-update tiap 2 menit
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+AccuracySec=30s
+Unit=nyala-autoupdate.service
+
+[Install]
+WantedBy=timers.target

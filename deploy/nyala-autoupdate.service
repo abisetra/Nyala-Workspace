@@ -1,0 +1,11 @@
+[Unit]
+Description=Nyala Workspace — cek update dari Git tiap 2 menit
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/nyala-workspace
+ExecStart=/opt/nyala-workspace/deploy/auto-update.sh
+# Batasi: kalau build lama, jangan menumpuk proses
+TimeoutStartSec=900

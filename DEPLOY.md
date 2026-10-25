@@ -105,3 +105,59 @@ tar -xzf /tmp/nyala-src.tar.gz -C /opt/nyala-workspace
   diakses lewat HTTPS.
 - `TRUST_PROXY=4` dipakai agar rate limit login membaca IP asli di balik
   Cloudflare + nginx.
+
+## 8. CI/CD — VPS ter-update otomatis
+
+Ada dua cara; pilih salah satu.
+
+### A. Push-based (GitHub Actions) — rekomendasi
+
+File: `.github/workflows/deploy.yml`. Setiap push ke `main`, GitHub SSH ke VPS,
+`git reset --hard origin/main`, lalu menjalankan `deploy/deploy-vps.sh`, dan
+terakhir memverifikasi `https://workspace.nyalanesia.id` dari luar.
+
+Tambahkan 3 secret di repo → **Settings → Secrets and variables → Actions**:
+
+| Secret | Isi |
+|---|---|
+| `VPS_HOST` | `43.159.59.72` |
+| `VPS_USER` | `root` |
+| `VPS_SSH_KEY` | isi lengkap file `~/.ssh/nyala_cicd` (private key) |
+
+Public key pasangannya sudah ditambahkan ke `/root/.ssh/authorized_keys` di VPS.
+
+Prasyarat: `/opt/nyala-workspace` harus berupa **git clone** (lihat bagian B
+langkah 1), bukan hasil ekstrak tar.
+
+### B. Pull-based (systemd timer) — tanpa secret
+
+Cocok kalau tidak mau menyimpan private key di GitHub. VPS mengecek
+`origin/main` tiap 2 menit; kalau ada commit baru, otomatis build & restart.
+
+```bash
+# 1) Ubah folder deploy jadi git clone tanpa kehilangan DB & uploads
+cd /opt/nyala-workspace
+git init -q
+git remote add origin git@github.com:USER/nyala-workspace.git
+git fetch --depth=1 origin main
+git reset --hard origin/main        # server/db & uploads tidak tersentuh
+
+# 2) Pasang timer
+chmod +x deploy/auto-update.sh
+cp deploy/nyala-autoupdate.service deploy/nyala-autoupdate.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now nyala-autoupdate.timer
+
+# 3) Cek
+systemctl list-timers nyala-autoupdate.timer
+tail -f /var/log/nyala-autoupdate.log
+```
+
+VPS butuh akses baca ke repo: tambahkan public key VPS sebagai **Deploy Key**
+(read-only) di repo, atau pakai URL HTTPS untuk repo publik.
+
+### Yang TIDAK pernah tertimpa saat update
+
+- `server/db/nyalaos.sqlite` (+ folder `backups/`) — di-`.gitignore`
+- `uploads/pm-attachments/` — di-`.gitignore`
+- Keduanya juga di-bind-mount, jadi tetap ada walau container dihapus.

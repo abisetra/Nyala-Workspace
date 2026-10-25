@@ -1,0 +1,53 @@
+name: Deploy ke VPS
+
+# Setiap push ke main, VPS langsung diperbarui.
+# Butuh 3 secret di repo (Settings -> Secrets and variables -> Actions):
+#   VPS_HOST      = 43.159.59.72
+#   VPS_USER      = root
+#   VPS_SSH_KEY   = isi file ~/.ssh/nyala_cicd (private key, tempel apa adanya)
+#
+# Alternatif tanpa secret sama sekali: aktifkan auto-update berbasis sistem
+# (systemd timer) di VPS — lihat DEPLOY.md bagian "CI/CD tanpa secrets".
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-vps
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Siapkan SSH
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: Tarik kode terbaru & deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
+            set -e
+            cd /opt/nyala-workspace
+            echo "==> Sebelum: $(git rev-parse --short HEAD 2>/dev/null || echo "bukan repo git")"
+            git fetch --all --prune
+            git reset --hard origin/main
+            echo "==> Sesudah: $(git rev-parse --short HEAD)"
+            chmod +x deploy/deploy-vps.sh
+            ./deploy/deploy-vps.sh
+          '
+
+      - name: Verifikasi dari luar
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/ || echo 000)
+          api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/api/session || echo 000)
+          echo "UI=$code API=$api"
+          test "$code" = "200" || (echo "UI tidak 200" && exit 1)
+          test "$api" = "401" || (echo "API tidak 401" && exit 1)
