@@ -37,9 +37,13 @@ function isLocked(row) {
 }
 
 function isSuperAdmin(user) {
-  // CATATAN: `is_admin` di app ini juga bernilai 1 untuk helpdesk, jadi TIDAK
-  // bisa dipakai sebagai penanda superadmin. Superadmin = role "admin".
-  return !!(user && user.role === "admin");
+  // Superadmin = admin DAN helpdesk (kebijakan aplikasi: helpdesk setara
+  // admin). `is_admin` di sesi sudah dinormalisasi untuk kedua role ini.
+  if (!user) return false;
+  return !!(
+    user.is_admin ||
+    ["superadmin", "admin", "helpdesk"].includes(user.role)
+  );
 }
 
 /** Revenue tahunan = jumlah revenue seluruh bulan di tahun itu. */

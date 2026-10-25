@@ -100,9 +100,11 @@ function SectionCard({ title, description, icon, children, aside }) {
 }
 
 export function OkrPeriodSettings({ currentUser }) {
-  // Superadmin = role "admin". `is_admin` juga bernilai 1 untuk helpdesk,
-  // jadi tidak bisa dipakai di sini.
-  const isSuperAdmin = currentUser?.role === "admin";
+  // Superadmin = admin & helpdesk (helpdesk setara admin di aplikasi ini).
+  const isSuperAdmin =
+    !!currentUser?.is_admin ||
+    currentUser?.role === "admin" ||
+    currentUser?.role === "helpdesk";
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 

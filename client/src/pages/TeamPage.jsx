@@ -19,7 +19,6 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     short: "",
     color: "#94A3B8",
     division_id: "",
-    level: "Staff",
     email: "",
     password: "",
     role: "staff",
@@ -37,7 +36,10 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     const badges = {
       admin: { bg: C.flame + "20", color: C.flame, label: "ADMIN" },
       helpdesk: { bg: "#0EA5E9" + "20", color: "#0EA5E9", label: "HELPDESK" },
+      superadmin: { bg: "#E11D48" + "20", color: "#E11D48", label: "SUPERADMIN" },
+      bod: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
       direksi: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
+      vp: { bg: "#06B6D4" + "20", color: "#06B6D4", label: "VP" },
       manager: { bg: "#16A34A" + "20", color: "#16A34A", label: "MANAGER" },
       staff: { bg: "#94A3B8" + "20", color: "#94A3B8", label: "STAFF" },
       intern: { bg: "#F59F00" + "20", color: "#F59F00", label: "INTERN" },
@@ -101,7 +103,6 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       short: m.short,
       color: m.color,
       division_id: m.division_id || "",
-      level: m.level || "Staff",
       email: m.email || "",
       password: "",
       role: m.role || "staff",
@@ -549,26 +550,10 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                   ))}
                 </select>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                  Level
-                </label>
-                <select
-                  value={memberForm.level}
-                  onChange={(e) => setMemberForm({ ...memberForm, level: e.target.value })}
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                  style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                  {LEVELS.map((l) => (
-                    <option key={l} value={l}>
-                      {l}
-                    </option>
-                  ))}
-                </select>
-              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Role / Akses
+                Level
               </label>
               <select
                 value={memberForm.role}
@@ -584,7 +569,8 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 )}
               </select>
               <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
-                Daftar role dikelola melalui menu Role Management
+                Level menentukan akses sekaligus jabatan. Daftar level diatur di menu
+                Role Management.
               </div>
             </div>
             <div>

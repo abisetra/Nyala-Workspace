@@ -36,12 +36,12 @@ router.post("/api/members", requireAdmin, async (req, res) => {
   const { name, short, init, color, division_id, level, email, password, role } = req.body || {};
   if (!name || !short) return res.status(400).json({ error: "name & short required" });
   const id = uid();
-  const validLevels = ["Direksi", "Vice President", "Manager", "Staff"];
-  const safeLevel = validLevels.includes(level) ? level : "Staff";
-  const validRoleKeys = new Set(
-    db.prepare("SELECT key FROM roles WHERE key IS NOT NULL").all().map((r) => r.key)
-  );
-  const safeRole = validRoleKeys.has(role) ? role : "staff";
+  // Level tunggal: `role` (key) & `level` (nama) selalu ditulis bersamaan.
+  const levelRow =
+    db.prepare("SELECT key, name FROM roles WHERE key = ? OR name = ?").get(role || "", level || "") ||
+    db.prepare("SELECT key, name FROM roles WHERE key = 'staff'").get();
+  const safeRole = levelRow.key;
+  const safeLevel = levelRow.name;
 
   let passwordHash = null;
   if (password) {
@@ -66,10 +66,6 @@ router.post("/api/members", requireAdmin, async (req, res) => {
 
 router.patch("/api/members/:id", requireAdmin, async (req, res) => {
   const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role"];
-  const validLevels = ["Direksi", "Vice President", "Manager", "Staff"];
-  const validRoleKeys = new Set(
-    db.prepare("SELECT key FROM roles WHERE key IS NOT NULL").all().map((r) => r.key)
-  );
   const sets = [];
   const vals = [];
 
@@ -83,14 +79,13 @@ router.patch("/api/members/:id", requireAdmin, async (req, res) => {
         sets.push("password_hash=?");
         vals.push(passwordHash);
       }
-    } else if (k === "level") {
-      const v = validLevels.includes(req.body[k]) ? req.body[k] : "Staff";
-      sets.push(`${k}=?`);
-      vals.push(v);
-    } else if (k === "role") {
-      const v = validRoleKeys.has(req.body[k]) ? req.body[k] : "staff";
-      sets.push(`${k}=?`);
-      vals.push(v);
+    } else if (k === "level" || k === "role") {
+      // Terima key ("bod") maupun nama ("Direksi"); simpan keduanya sekaligus.
+      const baris =
+        db.prepare("SELECT key, name FROM roles WHERE key = ? OR name = ?").get(req.body[k], req.body[k]) ||
+        db.prepare("SELECT key, name FROM roles WHERE key = 'staff'").get();
+      sets.push("role=?", "level=?");
+      vals.push(baris.key, baris.name);
     } else if (k === "division_id") {
       // Handle division_id - convert empty string to null
       const v = req.body[k] || null;

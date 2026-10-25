@@ -479,12 +479,14 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
 
   // Role hierarchy: staff < manager < vp < bod < admin
   const roleHierarchy = {
+    intern: 0,
     staff: 0,
     manager: 1,
     vp: 2,
     bod: 3,
     helpdesk: 3,
-    admin: 4
+    admin: 4,
+    superadmin: 5
   };
 
   const visibleTabs = tabs.filter(tab => {

@@ -101,6 +101,93 @@ function migrateColumns() {
       .run(induk.id, year);
   }
 
+  // --- Level tunggal: role & level disatukan, plus level superadmin ---
+  // Daftar level resmi (urut dari tertinggi). Satu konsep untuk akses + jabatan.
+  const LEVEL_SEED = [
+    ["superadmin", "Superadmin", "Akses penuh di atas admin"],
+    ["admin", "Admin", "Administrator"],
+    ["helpdesk", "Helpdesk", "Setara admin untuk operasional"],
+    ["bod", "Direksi", "Board of Directors"],
+    ["vp", "Vice President", "Wakil direksi"],
+    ["manager", "Manager", "Manajer divisi"],
+    ["staff", "Staff", "Anggota tim"],
+    ["intern", "Intern", "Magang"],
+  ];
+
+  // Roles lama memakai key "direksi"; kode memakai "bod". Samakan agar
+  // permission yang sudah ada tidak hilang.
+  const adaDireksi = db.prepare("SELECT id FROM roles WHERE key = 'direksi'").get();
+  const adaBod = db.prepare("SELECT id FROM roles WHERE key = 'bod'").get();
+  if (adaDireksi && !adaBod) {
+    db.prepare("UPDATE roles SET key = 'bod', name = 'Direksi' WHERE key = 'direksi'").run();
+    console.log("[db] roles: key 'direksi' -> 'bod'");
+  }
+
+  for (const [key, name, desc] of LEVEL_SEED) {
+    const ada = db.prepare("SELECT id FROM roles WHERE key = ?").get(key);
+    if (!ada) {
+      db.prepare(
+        "INSERT INTO roles (id, key, name, description, is_system, created_at) VALUES (?, ?, ?, ?, 1, ?)"
+      ).run("role_" + key, key, name, desc, Date.now());
+      console.log(`[db] level baru: ${name}`);
+    } else if (key !== "bod" && key !== "direksi") {
+      // Samakan nama tampilan
+      db.prepare("UPDATE roles SET name = ?, description = COALESCE(description, ?) WHERE key = ?").run(
+        name, desc, key
+      );
+    }
+  }
+
+  // Level baru belum punya permission -> tanpa ini mereka terkunci dari API
+  // yang dijaga requirePermission. Salin dari level pembanding terdekat.
+  const WARISAN_PERMISSION = { superadmin: "admin", vp: "manager" };
+  for (const [levelBaru, sumber] of Object.entries(WARISAN_PERMISSION)) {
+    const baru = db.prepare("SELECT id FROM roles WHERE key = ?").get(levelBaru);
+    const asal = db.prepare("SELECT id FROM roles WHERE key = ?").get(sumber);
+    if (!baru || !asal) continue;
+    const punya = db
+      .prepare("SELECT COUNT(*) c FROM role_permissions WHERE role_id = ?")
+      .get(baru.id).c;
+    if (punya === 0) {
+      const info = db
+        .prepare(
+          `INSERT INTO role_permissions (role_id, permission_id, granted_at)
+           SELECT ?, permission_id, ? FROM role_permissions WHERE role_id = ?`
+        )
+        .run(baru.id, Date.now(), asal.id);
+      console.log(`[db] permission level ${levelBaru} disalin dari ${sumber}: ${info.changes}`);
+    }
+  }
+
+  // Turunkan role dari kolom level (teks) untuk member non-admin-tier,
+  // supaya angka 5 Manager vs 2 role manager tidak lagi bertentangan.
+  const LEVEL_TO_KEY = {
+    superadmin: "superadmin",
+    direksi: "bod",
+    bod: "bod",
+    "vice president": "vp",
+    vp: "vp",
+    manager: "manager",
+    staff: "staff",
+    intern: "intern",
+  };
+  for (const m of db.prepare("SELECT id, role, level FROM members").all()) {
+    const keyAwal = String(m.role || "").toLowerCase();
+    if (["superadmin", "admin", "helpdesk"].includes(keyAwal)) continue;
+    const key = LEVEL_TO_KEY[String(m.level || "").toLowerCase()] || keyAwal || "staff";
+    if (key !== m.role) {
+      db.prepare("UPDATE members SET role = ? WHERE id = ?").run(key, m.id);
+      console.log(`[db] member ${m.id}: role '${m.role}' -> '${key}' (level ${m.level})`);
+    }
+  }
+
+  // Sinkronkan teks level dengan nama level resmi.
+  db.exec(`
+    UPDATE members
+    SET level = COALESCE((SELECT name FROM roles WHERE roles.key = members.role), level)
+    WHERE role IS NOT NULL
+  `);
+
   // Kunci periode yang sudah lewat (hanya superadmin yang bisa membuka).
   for (const tabel of ["okr_periods", "okr_yearly_periods"]) {
     if (!cols(tabel).has("is_unlocked")) {

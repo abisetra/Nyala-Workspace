@@ -171,10 +171,10 @@ export function RoleManagementPage({ currentUser }) {
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-[25px] font-extrabold leading-tight tracking-tight" style={{ color: C.text }}>
-              Role &amp; Permission
+              Level &amp; Hak Akses
             </h1>
             <p className="mt-1.5 text-[12.5px]" style={{ color: C.mute }}>
-              Atur apa yang boleh dilakukan tiap role di Nyala Workspace.
+              Level menentukan akses sekaligus jabatan. Atur apa yang boleh dilakukan tiap level.
             </p>
           </div>
           <button
@@ -186,7 +186,7 @@ export function RoleManagementPage({ currentUser }) {
             className="ui-btn ui-btn-primary"
             style={{ padding: "9px 14px" }}>
             <Plus size={15} />
-            Buat Role Baru
+            Buat Level Baru
           </button>
         </div>
       </div>
@@ -276,7 +276,7 @@ export function RoleManagementPage({ currentUser }) {
               <Shield size={48} className="mx-auto mb-4" style={{ color: C.mute, opacity: 0.5 }} />
               <p className="text-lg font-semibold" style={{ color: C.text }}>Belum ada role</p>
               <p className="mt-1 text-sm" style={{ color: C.mute }}>
-                Klik tombol "Buat Role Baru" untuk menambahkan role
+                Klik tombol "Buat Level Baru" untuk menambahkan level
               </p>
             </div>
           )}
@@ -289,7 +289,7 @@ export function RoleManagementPage({ currentUser }) {
         style={{ background: "rgba(9,12,18,.52)", backdropFilter: "blur(3px)" }}>
           <div className="w-full max-w-lg animate-slide-up rounded-card border p-5 shadow-pop"
           style={{ background: C.card, borderColor: C.line }}>
-            <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Buat Role Baru</h2>
+            <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Buat Level Baru</h2>
             <div className="mt-4 space-y-4">
               <div>
                 <label className="block text-sm font-semibold" style={{ color: C.text }}>
@@ -331,7 +331,7 @@ export function RoleManagementPage({ currentUser }) {
                 onClick={handleCreateRole}
                 className="rounded-lg px-4 py-2 font-semibold text-white transition-all"
                 style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
-                Buat Role
+                Buat Level
               </button>
             </div>
           </div>

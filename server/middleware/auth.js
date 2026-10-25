@@ -54,7 +54,7 @@ export const requireRoleAbove = (min) => (req, res, next) => {
 //    semua periode. Kolom okr_periods hanya dipakai sebagai fallback data lama.
 // ============================================================================
 
-const MANAGER_ROLES = ["admin", "bod", "vp", "manager", "helpdesk"];
+const MANAGER_ROLES = ["superadmin", "admin", "bod", "vp", "manager", "helpdesk"];
 
 function todayStr() {
   return new Date().toISOString().split("T")[0]; // YYYY-MM-DD

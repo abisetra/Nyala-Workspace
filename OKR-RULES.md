@@ -46,3 +46,25 @@ Pengaturan UI: **Pengaturan → Periode OKR → card "Periode Restrukturisasi"**
    Dulu tersebar di halaman Master OKR. Sekarang di
    **Pengaturan → Periode OKR** (bulanan & tahunan), dan tombol di halaman Master OKR
    mengarah ke sana lewat `#settings:okr_period`.
+
+## Level (role & level digabung)
+
+Sejak penyatuan, aplikasi hanya punya **satu konsep akses: Level**. Kolom
+`members.role` (key: `superadmin`, `admin`, `helpdesk`, `bod`, `vp`, `manager`,
+`staff`, `intern`) dan `members.level` (nama tampilan) selalu ditulis
+bersamaan oleh server — UI hanya menampilkan satu dropdown "Level".
+
+| Level | Peringkat | Catatan |
+|---|---|---|
+| superadmin | 5 | Akses penuh, di atas admin |
+| admin | 4 | Administrator |
+| helpdesk | 3 | Setara admin untuk operasional |
+| bod | 3 | Direksi |
+| vp | 2 | Vice President |
+| manager | 1 | Manajer |
+| staff | 0 | Anggota tim |
+| intern | 0 | Magang |
+
+- Buka kunci periode yang sudah lewat: `superadmin`, `admin`, `helpdesk`.
+- Level `superadmin` mewarisi seluruh permission level `admin`; level `vp`
+  mewarisi permission level `manager` (disalin otomatis saat migrasi).

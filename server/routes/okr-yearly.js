@@ -57,7 +57,13 @@ router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
       error: "Revenue tahunan dihitung otomatis dari jumlah revenue bulanan.",
     });
   }
-  if ((terkunci || mintaBuka) && !req.user.role === "admin") {
+  if (
+    (terkunci || mintaBuka) &&
+    !(
+      req.user.is_admin ||
+      ["superadmin", "admin", "helpdesk"].includes(req.user.role)
+    )
+  ) {
     return res.status(403).json({
       error: "Periode ini sudah terlewati dan terkunci. Hanya superadmin yang bisa membukanya.",
     });
