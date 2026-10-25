@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Mockup 1 — Clean SaaS</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  :root{
+    --brand:#E8590C; --brand2:#F59E0B;
+    --ink:#111827; --mute:#6B7280; --line:#EDEFF3;
+    --canvas:#F7F8FA; --card:#FFFFFF;
+  }
+  body{font-family:'Inter',system-ui,sans-serif;background:var(--canvas);color:var(--ink);
+       -webkit-font-smoothing:antialiased;display:flex;height:100vh;overflow:hidden}
+
+  /* ---------- SIDEBAR ---------- */
+  .side{width:248px;flex-shrink:0;background:#141821;display:flex;flex-direction:column;
+        border-right:1px solid #1E2430}
+  .brand{display:flex;align-items:center;gap:11px;padding:20px 18px 18px}
+  .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+        background:linear-gradient(135deg,var(--brand),var(--brand2));
+        box-shadow:0 6px 16px rgba(232,89,12,.35);font-size:17px}
+  .brand h1{font-size:14.5px;font-weight:700;color:#fff;letter-spacing:-.2px;line-height:1.2}
+  .brand p{font-size:11px;color:#77808F;margin-top:2px}
+  .nav{padding:6px 10px;display:flex;flex-direction:column;gap:2px}
+  .nav .lbl{font-size:10px;font-weight:700;color:#5A6373;letter-spacing:.09em;
+            text-transform:uppercase;padding:14px 10px 7px}
+  .item{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:10px;
+        font-size:13px;font-weight:500;color:#A8B0BE;position:relative;cursor:pointer}
+  .item .ic{width:17px;text-align:center;font-size:14px;opacity:.9}
+  .item.on{background:linear-gradient(90deg,rgba(232,89,12,.18),rgba(232,89,12,.04));
+           color:#fff;font-weight:600}
+  .item.on::before{content:"";position:absolute;left:-10px;top:7px;bottom:7px;width:3px;
+                   border-radius:0 3px 3px 0;background:linear-gradient(var(--brand),var(--brand2))}
+  .item .pill{margin-left:auto;background:#DC2626;color:#fff;font-size:9.5px;font-weight:700;
+              padding:2px 6px;border-radius:20px}
+  .side .foot{margin-top:auto;padding:14px 16px;border-top:1px solid #1E2430;
+              display:flex;align-items:center;gap:10px}
+  .av{width:32px;height:32px;border-radius:50%;background:linear-gradient(135deg,#2563EB,#7C3AED);
+      display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+  .side .foot b{font-size:12px;color:#E6E9EF;display:block}
+  .side .foot span{font-size:10.5px;color:#77808F}
+
+  /* ---------- MAIN ---------- */
+  .main{flex:1;display:flex;flex-direction:column;overflow:hidden}
+  .top{height:64px;flex-shrink:0;background:rgba(255,255,255,.85);
+       backdrop-filter:blur(12px);border-bottom:1px solid var(--line);
+       display:flex;align-items:center;gap:16px;padding:0 26px}
+  .top h2{font-size:15px;font-weight:700;letter-spacing:-.2px}
+  .top .sub{font-size:11.5px;color:var(--mute);margin-top:1px}
+  .search{margin-left:auto;display:flex;align-items:center;gap:8px;background:#F3F4F7;
+          border:1px solid var(--line);border-radius:11px;padding:8px 13px;width:250px;
+          font-size:12.5px;color:#9AA1AE}
+  .iconbtn{width:37px;height:37px;border-radius:11px;border:1px solid var(--line);
+           background:#fff;display:grid;place-items:center;font-size:14px;color:#4B5563;position:relative}
+  .dot{position:absolute;top:8px;right:9px;width:6px;height:6px;border-radius:50%;
+       background:#DC2626;border:1.5px solid #fff}
+
+  .scroll{padding:24px 26px 40px;overflow:auto}
+  .pagetitle{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px}
+  .pagetitle h3{font-size:22px;font-weight:800;letter-spacing:-.5px}
+  .pagetitle p{font-size:12.5px;color:var(--mute);margin-top:4px}
+  .btn{background:linear-gradient(135deg,var(--brand),var(--brand2));color:#fff;
+       font-size:12.5px;font-weight:600;padding:10px 16px;border-radius:11px;border:none;
+       box-shadow:0 6px 16px rgba(232,89,12,.28);display:flex;align-items:center;gap:7px}
+  .btn.ghost{background:#fff;color:#374151;border:1px solid var(--line);box-shadow:none}
+
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px}
+  .kpi{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 17px;
+       box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -12px rgba(16,24,40,.10)}
+  .kpi .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .kpi .head span{font-size:11px;font-weight:600;color:var(--mute);letter-spacing:.02em}
+  .kpi .chipl{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px}
+  .kpi .val{font-size:26px;font-weight:800;letter-spacing:-1px;line-height:1}
+  .kpi .val small{font-size:13px;font-weight:600;color:var(--mute);margin-left:1px}
+  .kpi .delta{font-size:11px;font-weight:600;margin-top:8px;display:flex;align-items:center;gap:4px}
+  .up{color:#059669}.down{color:#DC2626}.flat{color:#6B7280}
+  .bar{height:5px;border-radius:6px;background:#F1F3F7;margin-top:12px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:6px}
+
+  .grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+        box-shadow:0 1px 2px rgba(16,24,40,.04),0 8px 24px -12px rgba(16,24,40,.10)}
+  .card .ch{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 0}
+  .card .ch h4{font-size:13.5px;font-weight:700;letter-spacing:-.15px}
+  .card .ch .tag{font-size:10.5px;font-weight:600;color:var(--mute);background:#F3F4F7;
+                 padding:4px 9px;border-radius:20px}
+  .chart{display:flex;align-items:flex-end;gap:9px;height:150px;padding:20px 18px 14px}
+  .chart .col{flex:1;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#FB923C,#E8590C);
+              opacity:.92}
+  .chart .col.dim{background:linear-gradient(180deg,#E7E9EF,#D8DCE5)}
+  .axis{display:flex;gap:9px;padding:0 18px 16px}
+  .axis span{flex:1;text-align:center;font-size:10px;color:#9AA1AE;font-weight:500}
+
+  .donut{display:flex;align-items:center;gap:18px;padding:18px}
+  .ring{width:104px;height:104px;border-radius:50%;flex-shrink:0;
+        background:conic-gradient(#16A34A 0 46%,#2563EB 46% 72%,#F59E0B 72% 88%,#DC2626 88% 100%);
+        display:grid;place-items:center;position:relative}
+  .ring::after{content:"";position:absolute;inset:13px;border-radius:50%;background:#fff}
+  .ring b{position:relative;z-index:1;font-size:19px;font-weight:800;letter-spacing:-.7px}
+  .ring b small{display:block;font-size:9px;font-weight:600;color:var(--mute);
+                letter-spacing:.06em;text-align:center;margin-top:1px}
+  .legend{display:flex;flex-direction:column;gap:9px;font-size:11.5px}
+  .legend div{display:flex;align-items:center;gap:7px;color:#4B5563}
+  .legend i{width:8px;height:8px;border-radius:3px}
+  .legend b{margin-left:auto;font-weight:700;color:var(--ink)}
+
+  table{width:100%;border-collapse:collapse}
+  thead th{font-size:10.5px;font-weight:700;color:var(--mute);text-transform:uppercase;
+           letter-spacing:.06em;text-align:left;padding:12px 18px;background:#FAFBFC;
+           border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  tbody td{padding:12px 18px;font-size:12.5px;border-bottom:1px solid #F4F5F8;color:#374151}
+  tbody tr:last-child td{border-bottom:none}
+  .who{display:flex;align-items:center;gap:10px}
+  .who .n{font-weight:600;color:var(--ink);font-size:12.5px}
+  .who .d{font-size:10.5px;color:var(--mute);margin-top:1px}
+  .track{width:110px;height:6px;border-radius:6px;background:#F1F3F7;overflow:hidden}
+  .track i{display:block;height:100%;border-radius:6px}
+  .rank{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;
+        font-size:10.5px;font-weight:800;background:#F3F4F7;color:#6B7280}
+  .rank.g{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#7C2D12}
+  .badge{font-size:10.5px;font-weight:700;padding:4px 9px;border-radius:20px}
+</style>
+</head>
+<body>
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">🔥</div>
+      <div><h1>Nyala Workspace</h1><p>Workspace bersama</p></div>
+    </div>
+    <nav class="nav">
+      <div class="lbl">Menu Utama</div>
+      <div class="item on"><span class="ic">◧</span>Dashboard OKR</div>
+      <div class="item"><span class="ic">◈</span>Master OKR</div>
+      <div class="item"><span class="ic">◉</span>OKR Monitoring</div>
+      <div class="item"><span class="ic">▤</span>PM Workspace</div>
+      <div class="item"><span class="ic">✉</span>Pesan<span class="pill">3</span></div>
+      <div class="lbl">Manajemen</div>
+      <div class="item"><span class="ic">☺</span>Tim</div>
+      <div class="item"><span class="ic">⧗</span>Activity Log</div>
+      <div class="item"><span class="ic">⚙</span>Pengaturan</div>
+    </nav>
+    <div class="foot">
+      <div class="av">BS</div>
+      <div><b>Khabib Bima</b><span>Direksi · Admin</span></div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div><h2>Leaderboard Performa</h2><div class="sub">Periode September 2026 · 42 anggota</div></div>
+      <div class="search">🔍 Cari anggota atau OKR…</div>
+      <div class="iconbtn">☆</div>
+      <div class="iconbtn">🔔<span class="dot"></span></div>
+      <div class="btn ghost">Ekspor</div>
+    </header>
+
+    <div class="scroll">
+      <div class="pagetitle">
+        <div><h3>Dashboard OKR</h3><p>Ringkasan performa organisasi bulan ini</p></div>
+        <div style="display:flex;gap:9px">
+          <div class="btn ghost">⚙ Filter Divisi</div>
+          <div class="btn">+ Buat Objective</div>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi">
+          <div class="head"><span>RERATA PERFORMA</span><div class="chipl" style="background:#FFF1E7;color:#E8590C">◔</div></div>
+          <div class="val">87.4<small>%</small></div>
+          <div class="delta up">▲ 4.2% vs Agustus</div>
+          <div class="bar"><i style="width:87%;background:linear-gradient(90deg,#FB923C,#E8590C)"></i></div>
+        </div>
+        <div class="kpi">
+          <div class="head"><span>TOTAL OBJECTIVE</span><div class="chipl" style="background:#EEF2FF;color:#4F46E5">◈</div></div>
+          <div class="val">24<small>/28</small></div>
+          <div class="delta flat">86% tercapai</div>
+          <div class="bar"><i style="width:86%;background:linear-gradient(90deg,#818CF8,#4F46E5)"></i></div>
+        </div>
+        <div class="kpi">
+          <div class="head"><span>TASK SELESAI</span><div class="chipl" style="background:#ECFDF5;color:#059669">✓</div></div>
+          <div class="val">312<small>/444</small></div>
+          <div class="delta up">▲ 38 task minggu ini</div>
+          <div class="bar"><i style="width:70%;background:linear-gradient(90deg,#34D399,#059669)"></i></div>
+        </div>
+        <div class="kpi">
+          <div class="head"><span>DEADLINE TERLEWAT</span><div class="chipl" style="background:#FEF2F2;color:#DC2626">!</div></div>
+          <div class="val">7<small>task</small></div>
+          <div class="delta down">▼ perlu tindakan</div>
+          <div class="bar"><i style="width:22%;background:linear-gradient(90deg,#F87171,#DC2626)"></i></div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="ch"><h4>Tren Performa 6 Bulan</h4><div class="tag">Bulanan</div></div>
+          <div class="chart">
+            <div class="col dim" style="height:52%"></div>
+            <div class="col dim" style="height:61%"></div>
+            <div class="col" style="height:74%"></div>
+            <div class="col" style="height:69%"></div>
+            <div class="col" style="height:83%"></div>
+            <div class="col" style="height:91%"></div>
+          </div>
+          <div class="axis"><span>Apr</span><span>Mei</span><span>Jun</span><span>Jul</span><span>Ags</span><span>Sep</span></div>
+        </div>
+        <div class="card">
+          <div class="ch"><h4>Sebaran Status</h4><div class="tag">Live</div></div>
+          <div class="donut">
+            <div class="ring"><b>87<small>RERATA</small></b></div>
+            <div class="legend">
+              <div><i style="background:#16A34A"></i>High Performer <b>18</b></div>
+              <div><i style="background:#2563EB"></i>Middle <b>11</b></div>
+              <div><i style="background:#F59E0B"></i>Low <b>7</b></div>
+              <div><i style="background:#DC2626"></i>Bad <b>6</b></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="ch" style="padding-bottom:14px"><h4>Rangking Performa</h4><div class="tag">42 anggota</div></div>
+        <table>
+          <thead><tr><th>#</th><th>Nama</th><th>Progress</th><th>Skor</th><th>Status</th></tr></thead>
+          <tbody>
+            <tr>
+              <td><div class="rank g">1</div></td>
+              <td><div class="who"><div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+                <div><div class="n">Abiyyu Setrayana</div><div class="d">Product · Staff</div></div></div></td>
+              <td><div class="track"><i style="width:124%;background:linear-gradient(90deg,#34D399,#059669)"></i></div></td>
+              <td style="font-weight:800;color:#059669">124.5%</td>
+              <td><span class="badge" style="background:#F5F3FF;color:#7C3AED">Super</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank">2</div></td>
+              <td><div class="who"><div class="av" style="background:linear-gradient(135deg,#2563EB,#7C3AED)">EI</div>
+                <div><div class="n">Eka Indrayani</div><div class="d">Marketing · Manager</div></div></div></td>
+              <td><div class="track"><i style="width:108%;background:linear-gradient(90deg,#60A5FA,#2563EB)"></i></div></td>
+              <td style="font-weight:800;color:#2563EB">108.2%</td>
+              <td><span class="badge" style="background:#ECFDF5;color:#059669">High</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank">3</div></td>
+              <td><div class="who"><div class="av" style="background:linear-gradient(135deg,#14B8A6,#0D9488)">ML</div>
+                <div><div class="n">Mei Lia Tika</div><div class="d">Editorial · Intern</div></div></div></td>
+              <td><div class="track"><i style="width:96%;background:linear-gradient(90deg,#5EEAD4,#0D9488)"></i></div></td>
+              <td style="font-weight:800;color:#0D9488">96.1%</td>
+              <td><span class="badge" style="background:#EFF6FF;color:#2563EB">Middle</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank">4</div></td>
+              <td><div class="who"><div class="av" style="background:linear-gradient(135deg,#F59E0B,#DC2626)">AC</div>
+                <div><div class="n">Achmadef Chakim</div><div class="d">Product · Staff</div></div></div></td>
+              <td><div class="track"><i style="width:72%;background:linear-gradient(90deg,#FBBF24,#F59E0B)"></i></div></td>
+              <td style="font-weight:800;color:#D97706">72.4%</td>
+              <td><span class="badge" style="background:#FFFBEB;color:#B45309">Low</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</body>
+</html>

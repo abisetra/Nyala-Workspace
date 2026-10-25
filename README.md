@@ -1,6 +1,6 @@
-# NyalaOS v2 — OKR & Project Management System
+# Nyala Workspace — OKR & Project Management
 
-![Version](https://img.shields.io/badge/version-2.0-blue)
+![Version](https://img.shields.io/badge/version-2.1-blue)
 ![Node](https://img.shields.io/badge/node-18+-green)
 ![Security](https://img.shields.io/badge/security-8.5%2F10-brightgreen)
 

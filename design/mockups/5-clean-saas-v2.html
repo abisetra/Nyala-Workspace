@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>NyalaOS v2 — Clean SaaS (light/dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+/* ============ DESIGN TOKENS ============ */
+html[data-theme="light"]{
+  --canvas:#F6F7F9; --canvas-grad1:#FFF4EC; --canvas-grad2:#EEF2FF;
+  --surface:#FFFFFF; --surface-2:#FAFBFC; --surface-3:#F2F4F7;
+  --line:#EBEDF1; --line-2:#DFE3EA;
+  --txt:#111827; --txt-2:#475467; --mute:#667085; --faint:#8B95A5;
+  --brand:#E8590C; --brand-2:#F59E0B; --brand-soft:#FFF3EA;
+  --ok:#059669; --ok-soft:#E9FBF3;
+  --info:#4F46E5; --info-soft:#EEF0FF;
+  --warn:#D97706; --warn-soft:#FFF7E6;
+  --bad:#DC2626; --bad-soft:#FEF1F1;
+  --violet:#7C3AED; --violet-soft:#F5F0FF;
+  --sd-1:0 1px 2px rgba(16,24,40,.04);
+  --sd-2:0 1px 2px rgba(16,24,40,.04), 0 12px 28px -16px rgba(16,24,40,.16);
+  --sd-pop:0 24px 60px -20px rgba(16,24,40,.28);
+  --side-bg:#0F1219; --side-bg2:#151A24;
+  --ring:rgba(232,89,12,.32);
+}
+html[data-theme="dark"]{
+  --canvas:#0A0D13; --canvas-grad1:#1A1208; --canvas-grad2:#0E1220;
+  --surface:#11151D; --surface-2:#151A24; --surface-3:#1B2230;
+  --line:#232A38; --line-2:#333D50;
+  --txt:#E9EDF4; --txt-2:#B4BECE; --mute:#93A0B2; --faint:#6F7A8C;
+  --brand:#FF7A33; --brand-2:#FFAB4D; --brand-soft:rgba(255,122,51,.13);
+  --ok:#34D399; --ok-soft:rgba(52,211,153,.13);
+  --info:#8B8BFF; --info-soft:rgba(139,139,255,.14);
+  --warn:#FBBF24; --warn-soft:rgba(251,191,36,.13);
+  --bad:#FF6B6B; --bad-soft:rgba(255,107,107,.13);
+  --violet:#A78BFA; --violet-soft:rgba(167,139,250,.14);
+  --sd-1:0 1px 2px rgba(0,0,0,.4);
+  --sd-2:0 1px 2px rgba(0,0,0,.4), 0 14px 32px -18px rgba(0,0,0,.85);
+  --sd-pop:0 30px 70px -24px rgba(0,0,0,.9);
+  --side-bg:#0C1017; --side-bg2:#111722;
+  --ring:rgba(255,122,51,.38);
+}
+
+body{
+  font-family:'Inter',system-ui,-apple-system,sans-serif;background:var(--canvas);color:var(--txt);
+  height:100vh;overflow:hidden;display:flex;-webkit-font-smoothing:antialiased;
+  font-feature-settings:"cv05" 1,"ss03" 1;
+  transition:background .25s ease,color .25s ease;
+}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* ============ SIDEBAR ============ */
+.side{width:252px;flex-shrink:0;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--side-bg),var(--side-bg2));
+  border-right:1px solid rgba(255,255,255,.06)}
+.brand{display:flex;align-items:center;gap:11px;padding:20px 18px 16px}
+.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;flex-shrink:0;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  box-shadow:0 6px 18px -4px rgba(232,89,12,.55), inset 0 1px 0 rgba(255,255,255,.28)}
+.brand b{display:block;font-size:14px;font-weight:700;color:#FFF;letter-spacing:-.25px;line-height:1.25}
+.brand span{display:block;font-size:10.5px;color:#75808F;margin-top:2px;font-weight:500}
+
+.nav{padding:4px 10px 10px;display:flex;flex-direction:column;gap:1px;overflow-y:auto}
+.nav::-webkit-scrollbar{width:0}
+.grp{font-size:9.5px;font-weight:700;color:#4E586A;letter-spacing:.1em;text-transform:uppercase;
+  padding:15px 10px 6px}
+.item{display:flex;align-items:center;gap:10px;padding:8.5px 10px;border-radius:9px;
+  font-size:12.5px;font-weight:500;color:#9AA5B5;position:relative;cursor:pointer;
+  transition:background .14s,color .14s}
+.item:hover{background:rgba(255,255,255,.055);color:#E4E9F1}
+.item svg{width:16px;height:16px;flex-shrink:0;opacity:.85}
+.item.on{background:linear-gradient(90deg,rgba(232,89,12,.20),rgba(232,89,12,.03));
+  color:#fff;font-weight:600}
+.item.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:2.5px;
+  border-radius:0 3px 3px 0;background:linear-gradient(var(--brand),var(--brand-2));
+  box-shadow:0 0 12px rgba(232,89,12,.7)}
+.item.on svg{opacity:1;color:var(--brand-2)}
+.pill{margin-left:auto;background:#E5484D;color:#fff;font-size:9px;font-weight:700;
+  padding:1.5px 6px;border-radius:20px;letter-spacing:.02em}
+.side-foot{margin-top:auto;padding:12px;border-top:1px solid rgba(255,255,255,.06)}
+.urow{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:10px;cursor:pointer}
+.urow:hover{background:rgba(255,255,255,.05)}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;
+  color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.02em;
+  background:linear-gradient(135deg,#4F46E5,#8B5CF6);box-shadow:0 3px 10px -2px rgba(79,70,229,.6)}
+.urow b{display:block;font-size:11.5px;color:#E9EDF4;font-weight:600;line-height:1.3}
+.urow span{display:block;font-size:10px;color:#75808F}
+
+/* ============ MAIN ============ */
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.main::before{content:"";position:absolute;inset:0 0 auto 0;height:280px;pointer-events:none;
+  background:radial-gradient(700px 240px at 8% 0%,var(--canvas-grad1),transparent 62%),
+             radial-gradient(700px 260px at 88% 0%,var(--canvas-grad2),transparent 62%);
+  opacity:.85}
+html[data-theme="dark"] .main::before{opacity:.5}
+
+/* top bar */
+.top{height:60px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 24px;
+  border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--surface) 72%,transparent);
+  backdrop-filter:blur(14px) saturate(140%);position:relative;z-index:3}
+.crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mute);font-weight:500}
+.crumb b{color:var(--txt);font-weight:600}
+.crumb .sep{color:var(--faint)}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:236px;
+  background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:7px 10px;
+  font-size:12px;color:var(--faint);cursor:text;transition:.16s}
+.search:hover{border-color:var(--line-2)}
+.search svg{width:14px;height:14px;flex-shrink:0}
+.kbd{margin-left:auto;font-size:9.5px;font-weight:600;color:var(--mute);
+  background:var(--surface);border:1px solid var(--line-2);border-radius:5px;padding:1.5px 5px;
+  box-shadow:0 1px 0 var(--line-2)}
+.iconbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);
+  display:grid;place-items:center;color:var(--txt-2);position:relative;cursor:pointer;transition:.16s}
+.iconbtn:hover{border-color:var(--line-2);background:var(--surface-2)}
+.iconbtn svg{width:15px;height:15px}
+.dot{position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--bad);
+  box-shadow:0 0 0 2px var(--surface)}
+.avstack{display:flex;align-items:center}
+.avstack .av{width:26px;height:26px;font-size:9px;margin-left:-7px;border:2px solid var(--surface)}
+.avstack .av:first-child{margin-left:0}
+.avstack .more{width:26px;height:26px;border-radius:50%;margin-left:-7px;border:2px solid var(--surface);
+  background:var(--surface-3);color:var(--txt-2);font-size:9px;font-weight:700;display:grid;place-items:center}
+
+/* scroll area */
+.scroll{flex:1;overflow:auto;padding:20px 24px 36px;position:relative;z-index:1}
+.scroll::-webkit-scrollbar{width:9px}
+.scroll::-webkit-scrollbar-thumb{background:var(--line-2);border-radius:9px;border:2px solid var(--canvas)}
+
+/* page head */
+.phead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:18px}
+.phead h1{font-size:25px;font-weight:800;letter-spacing:-.7px;line-height:1.15}
+.phead p{font-size:12.5px;color:var(--mute);margin-top:5px;font-weight:450;max-width:520px}
+.actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;
+  padding:8.5px 13px;border-radius:9px;border:1px solid transparent;cursor:pointer;
+  transition:.16s;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  box-shadow:0 6px 16px -6px rgba(232,89,12,.7),inset 0 1px 0 rgba(255,255,255,.24)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.ghost{background:var(--surface);color:var(--txt-2);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--line-2);background:var(--surface-2);color:var(--txt)}
+html[data-theme="dark"] .btn.primary{color:#140803}
+.seg{display:flex;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg span{font-size:11.5px;font-weight:600;color:var(--mute);padding:5.5px 11px;border-radius:7px;cursor:pointer}
+.seg span.on{background:var(--surface);color:var(--txt);box-shadow:var(--sd-1)}
+
+/* ============ KPI ============ */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:15px;padding:15px 16px 14px;
+  box-shadow:var(--sd-2);position:relative;overflow:hidden;transition:.18s}
+.kpi:hover{transform:translateY(-1px);border-color:var(--line-2)}
+.kpi-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:11px}
+.kpi-top span{font-size:10.5px;font-weight:600;color:var(--mute);letter-spacing:.04em;text-transform:uppercase}
+.chipl{width:27px;height:27px;border-radius:8px;display:grid;place-items:center}
+.chipl svg{width:14px;height:14px}
+.kpi-val{display:flex;align-items:baseline;gap:2px}
+.kpi-val b{font-size:27px;font-weight:800;letter-spacing:-1.2px;line-height:1}
+.kpi-val i{font-size:12.5px;font-weight:700;color:var(--mute);font-style:normal}
+.kpi-bot{display:flex;align-items:flex-end;justify-content:space-between;margin-top:10px;gap:8px}
+.delta{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;font-weight:700;
+  padding:2.5px 6px;border-radius:6px;white-space:nowrap}
+.delta.up{color:var(--ok);background:var(--ok-soft)}
+.delta.down{color:var(--bad);background:var(--bad-soft)}
+.delta.flat{color:var(--mute);background:var(--surface-3)}
+.delta svg{width:9px;height:9px}
+.spark{width:74px;height:26px;flex-shrink:0;overflow:visible}
+.kpi-foot{font-size:10px;color:var(--faint);font-weight:500;margin-top:9px;
+  padding-top:9px;border-top:1px solid var(--line);display:flex;align-items:center;gap:5px}
+
+/* ============ CARDS ============ */
+.grid2{display:grid;grid-template-columns:1.5fr 1fr;gap:12px;margin-bottom:12px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:15px;
+  box-shadow:var(--sd-2);overflow:hidden}
+.card-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0;gap:10px}
+.card-h h2{font-size:13px;font-weight:700;letter-spacing:-.2px}
+.card-h .sub{font-size:10.5px;color:var(--mute);margin-top:2px;font-weight:500}
+.legend-inline{display:flex;align-items:center;gap:11px;font-size:10px;color:var(--mute);font-weight:600}
+.legend-inline i{display:inline-block;width:7px;height:7px;border-radius:2px;margin-right:4px;vertical-align:1px}
+
+/* area chart */
+.chartwrap{padding:14px 8px 6px;position:relative}
+.chartwrap svg{width:100%;height:172px;display:block;overflow:visible}
+.xaxis{display:flex;padding:0 16px 12px}
+.xaxis span{flex:1;text-align:center;font-size:10px;color:var(--faint);font-weight:600}
+
+/* donut */
+.donutbox{display:flex;align-items:center;gap:16px;padding:16px 16px 18px}
+.donut{width:104px;height:104px;border-radius:50%;flex-shrink:0;position:relative;display:grid;place-items:center;
+  background:conic-gradient(var(--ok) 0 43%,var(--info) 43% 69%,var(--warn) 69% 86%,var(--bad) 86% 100%)}
+.donut::after{content:"";position:absolute;inset:14px;border-radius:50%;background:var(--surface)}
+.donut b{position:relative;z-index:1;font-size:20px;font-weight:800;letter-spacing:-.9px;line-height:1}
+.donut b small{display:block;font-size:8px;font-weight:700;color:var(--mute);letter-spacing:.1em;
+  text-align:center;margin-top:3px;text-transform:uppercase}
+.slegend{display:flex;flex-direction:column;gap:9px;flex:1;min-width:0}
+.slegend .row{display:flex;align-items:center;gap:7px;font-size:11px;font-weight:550;color:var(--txt-2)}
+.slegend .sw{width:7px;height:7px;border-radius:2px;flex-shrink:0}
+.slegend .bar{flex:1;height:4px;border-radius:4px;background:var(--surface-3);overflow:hidden;min-width:24px}
+.slegend .bar i{display:block;height:100%;border-radius:4px}
+.slegend b{margin-left:auto;font-size:11px;font-weight:700;color:var(--txt);
+  min-width:22px;text-align:right;font-variant-numeric:tabular-nums}
+
+/* ============ TABLE ============ */
+.tblwrap{overflow:auto;max-height:none}
+table{width:100%;border-collapse:separate;border-spacing:0}
+thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);
+  font-size:9.5px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.07em;
+  text-align:left;padding:10px 16px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  white-space:nowrap}
+tbody td{padding:9px 16px;font-size:12px;color:var(--txt-2);border-bottom:1px solid var(--line);
+  vertical-align:middle}
+tbody tr:last-child td{border-bottom:none}
+tbody tr{transition:background .12s}
+tbody tr:hover td{background:var(--surface-2)}
+td.r,th.r{text-align:right}
+.who{display:flex;align-items:center;gap:9px}
+.who .n{font-weight:600;color:var(--txt);font-size:12px;line-height:1.3}
+.who .d{font-size:10px;color:var(--faint);margin-top:1px;font-weight:500}
+.rank{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:800;
+  background:var(--surface-3);color:var(--mute);font-variant-numeric:tabular-nums}
+.rank.r1{background:linear-gradient(135deg,#FDE68A,#F59E0B);color:#7C2D12;
+  box-shadow:0 3px 10px -3px rgba(245,158,11,.8)}
+.rank.r2{background:linear-gradient(135deg,#E5E7EB,#9CA3AF);color:#1F2937}
+.rank.r3{background:linear-gradient(135deg,#FED7AA,#EA580C);color:#431407}
+
+/* progress with target marker */
+.prog{position:relative;width:186px;height:7px;border-radius:6px;background:var(--surface-3);overflow:visible}
+.prog i{display:block;height:100%;border-radius:6px;position:relative;z-index:1}
+.prog .target{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--txt-2);left:100%;
+  z-index:2;border-radius:2px;opacity:.85}
+.prog .target::after{content:"";position:absolute;top:-4.5px;left:-2px;width:6px;height:6px;
+  border-radius:1.5px;background:var(--txt-2);transform:rotate(45deg)}
+.progwrap{display:flex;align-items:center;gap:9px}
+.progwrap em{font-size:10.5px;font-weight:700;color:var(--txt);font-style:normal;
+  font-variant-numeric:tabular-nums;min-width:36px;text-align:right}
+
+/* status with dot */
+.st{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;
+  padding:3px 8px 3px 7px;border-radius:20px;white-space:nowrap}
+.st::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor;flex-shrink:0}
+.st.super{color:var(--violet);background:var(--violet-soft)}
+.st.high{color:var(--ok);background:var(--ok-soft)}
+.st.mid{color:var(--info);background:var(--info-soft)}
+.st.low{color:var(--warn);background:var(--warn-soft)}
+.st.bad{color:var(--bad);background:var(--bad-soft)}
+
+/* filter bar */
+.fbar{display:flex;align-items:center;gap:7px;padding:11px 16px;border-bottom:1px solid var(--line);
+  flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--txt-2);
+  background:var(--surface-3);border:1px solid transparent;border-radius:7px;padding:5px 9px;cursor:pointer}
+.chip:hover{border-color:var(--line-2)}
+.chip.on{background:var(--brand-soft);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 28%,transparent)}
+.chip svg{width:11px;height:11px}
+.fbar .count{margin-left:auto;font-size:10.5px;color:var(--faint);font-weight:600}
+</style>
+</head>
+<body>
+<!-- ================= SIDEBAR ================= -->
+<aside class="side">
+  <div class="brand">
+    <div class="logo">🔥</div>
+    <div><b>Nyala Workspace</b><span>Workspace bersama</span></div>
+  </div>
+  <nav class="nav">
+    <div class="grp">Menu Utama</div>
+    <div class="item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard OKR</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Master OKR</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 4-6 5 5"/></svg>OKR Monitoring</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg>PM Workspace</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4V5z"/></svg>Pesan<span class="pill">3</span></div>
+    <div class="grp">Manajemen</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17.5" cy="9" r="2.4"/></svg>Tim</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Activity Log</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>Pengaturan</div>
+  </nav>
+  <div class="side-foot">
+    <div class="urow">
+      <div class="av">BS</div>
+      <div><b>Khabib Bima</b><span>Direksi · Admin</span></div>
+    </div>
+  </div>
+</aside>
+
+<!-- ================= MAIN ================= -->
+<main class="main">
+  <header class="top">
+    <div class="crumb">Workspace <span class="sep">/</span> <b>Dashboard OKR</b></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      Cari anggota, OKR, atau task…
+      <span class="kbd">⌘K</span>
+    </div>
+    <div class="seg"><span class="on">Bulanan</span><span>Tahunan</span></div>
+    <div class="avstack">
+      <div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+      <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+      <div class="av" style="background:linear-gradient(135deg,#0D9488,#14B8A6)">ML</div>
+      <div class="more">+39</div>
+    </div>
+    <div class="iconbtn" title="Mode gelap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13.5A8.5 8.5 0 019.5 3a8.5 8.5 0 1010.5 10.5z"/></svg>
+    </div>
+    <div class="iconbtn" title="Notifikasi">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15.5V10a6 6 0 10-12 0v5.5L4.5 18h15L18 15.5z"/><path d="M10 21h4"/></svg>
+      <span class="dot"></span>
+    </div>
+  </header>
+
+  <div class="scroll">
+    <div class="phead">
+      <div>
+        <h1>Dashboard OKR</h1>
+        <p>Ringkasan performa organisasi periode September 2026 · diperbarui 2 menit lalu</p>
+      </div>
+      <div class="actions">
+        <div class="btn ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          Filter divisi
+        </div>
+        <div class="btn ghost">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4M4 19h16"/></svg>
+          Ekspor
+        </div>
+        <div class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+          Buat Objective
+        </div>
+      </div>
+    </div>
+
+    <!-- KPI -->
+    <div class="kpis">
+      <div class="kpi">
+        <div class="kpi-top">
+          <span>Rerata Performa</span>
+          <div class="chipl" style="background:var(--brand-soft);color:var(--brand)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 3a9 9 0 109 9"/><path d="M12 12l4-4"/></svg>
+          </div>
+        </div>
+        <div class="kpi-val"><b class="num">87.4</b><i class="num">%</i></div>
+        <div class="kpi-bot">
+          <span class="delta up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            4.2%
+          </span>
+          <svg class="spark" viewBox="0 0 74 26" preserveAspectRatio="none">
+            <path d="M1 22 L13 19 L25 20 L37 14 L49 15 L61 9 L73 5" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="73" cy="5" r="2.6" fill="var(--brand)"/>
+          </svg>
+        </div>
+        <div class="kpi-foot">vs Agustus <b style="color:var(--txt-2)">83.2%</b> · target 85%</div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-top">
+          <span>Objective Tercapai</span>
+          <div class="chipl" style="background:var(--info-soft);color:var(--info)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/></svg>
+          </div>
+        </div>
+        <div class="kpi-val"><b class="num">24</b><i class="num">/28</i></div>
+        <div class="kpi-bot">
+          <span class="delta flat">86% tercapai</span>
+          <svg class="spark" viewBox="0 0 74 26" preserveAspectRatio="none">
+            <path d="M1 18 L13 16 L25 17 L37 12 L49 13 L61 8 L73 7" fill="none" stroke="var(--info)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="73" cy="7" r="2.6" fill="var(--info)"/>
+          </svg>
+        </div>
+        <div class="kpi-foot">4 objective belum ada progress</div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-top">
+          <span>Task Selesai</span>
+          <div class="chipl" style="background:var(--ok-soft);color:var(--ok)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 13l4 4L19 7"/></svg>
+          </div>
+        </div>
+        <div class="kpi-val"><b class="num">312</b><i class="num">/444</i></div>
+        <div class="kpi-bot">
+          <span class="delta up">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+            38
+          </span>
+          <svg class="spark" viewBox="0 0 74 26" preserveAspectRatio="none">
+            <path d="M1 21 L13 18 L25 15 L37 16 L49 11 L61 10 L73 6" fill="none" stroke="var(--ok)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="73" cy="6" r="2.6" fill="var(--ok)"/>
+          </svg>
+        </div>
+        <div class="kpi-foot">132 task berjalan · 38 selesai minggu ini</div>
+      </div>
+
+      <div class="kpi">
+        <div class="kpi-top">
+          <span>Deadline Terlewat</span>
+          <div class="chipl" style="background:var(--bad-soft);color:var(--bad)">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 8v5M12 16.5v.5"/><circle cx="12" cy="12" r="8.5"/></svg>
+          </div>
+        </div>
+        <div class="kpi-val"><b class="num">7</b><i>task</i></div>
+        <div class="kpi-bot">
+          <span class="delta down">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+            2 baru
+          </span>
+          <svg class="spark" viewBox="0 0 74 26" preserveAspectRatio="none">
+            <path d="M1 8 L13 11 L25 9 L37 15 L49 13 L61 18 L73 20" fill="none" stroke="var(--bad)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="73" cy="20" r="2.6" fill="var(--bad)"/>
+          </svg>
+        </div>
+        <div class="kpi-foot">Rata-rata terlambat 4 hari</div>
+      </div>
+    </div>
+
+    <!-- CHARTS -->
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h">
+          <div><h2>Tren Performa</h2><div class="sub">6 bulan terakhir · skor rata-rata</div></div>
+          <div class="legend-inline">
+            <span><i style="background:var(--brand)"></i>Realisasi</span>
+            <span><i style="background:var(--faint)"></i>Target 85%</span>
+          </div>
+        </div>
+        <div class="chartwrap">
+          <svg viewBox="0 0 600 180" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="fillGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--brand)" stop-opacity=".26"/>
+                <stop offset="100%" stop-color="var(--brand)" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            <line x1="0" y1="61" x2="600" y2="61" stroke="var(--txt-2)" stroke-width="1.4"
+                  stroke-dasharray="6 5" opacity=".5"/>
+            <text x="598" y="55" text-anchor="end" font-size="11" font-weight="700"
+                  fill="var(--mute)" font-family="Inter,sans-serif">Target 85%</text>
+            <path d="M20,107 C60,107 90,95 130,95 C170,95 200,76 240,76 C280,76 310,83 350,83 C390,83 420,64 460,64 C500,64 530,53 570,53 L570,170 L20,170 Z"
+                  fill="url(#fillGrad)"/>
+            <path d="M20,107 C60,107 90,95 130,95 C170,95 200,76 240,76 C280,76 310,83 350,83 C390,83 420,64 460,64 C500,64 530,53 570,53"
+                  fill="none" stroke="var(--brand)" stroke-width="2.6" stroke-linecap="round"/>
+            <circle cx="20" cy="107" r="3.4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.2"/>
+            <circle cx="130" cy="95" r="3.4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.2"/>
+            <circle cx="240" cy="76" r="3.4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.2"/>
+            <circle cx="350" cy="83" r="3.4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.2"/>
+            <circle cx="460" cy="64" r="3.4" fill="var(--surface)" stroke="var(--brand)" stroke-width="2.2"/>
+            <circle cx="570" cy="53" r="4.6" fill="var(--brand)" stroke="var(--surface)" stroke-width="2.4"/>
+          </svg>
+        </div>
+        <div class="xaxis"><span>Apr</span><span>Mei</span><span>Jun</span><span>Jul</span><span>Ags</span><span>Sep</span></div>
+      </div>
+
+      <div class="card">
+        <div class="card-h">
+          <div><h2>Sebaran Status</h2><div class="sub">42 anggota aktif</div></div>
+        </div>
+        <div class="donutbox">
+          <div class="donut"><b class="num">87<small>Rerata</small></b></div>
+          <div class="slegend">
+            <div class="row"><span class="sw" style="background:var(--ok)"></span>High
+              <span class="bar"><i style="width:100%;background:var(--ok)"></i></span><b class="num">18</b></div>
+            <div class="row"><span class="sw" style="background:var(--info)"></span>Middle
+              <span class="bar"><i style="width:61%;background:var(--info)"></i></span><b class="num">11</b></div>
+            <div class="row"><span class="sw" style="background:var(--warn)"></span>Low
+              <span class="bar"><i style="width:39%;background:var(--warn)"></i></span><b class="num">7</b></div>
+            <div class="row"><span class="sw" style="background:var(--bad)"></span>Bad
+              <span class="bar"><i style="width:33%;background:var(--bad)"></i></span><b class="num">6</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TABLE -->
+    <div class="card">
+      <div class="card-h" style="padding-bottom:12px">
+        <div><h2>Rangking Performa</h2><div class="sub">Diurutkan dari skor tertinggi</div></div>
+        <div class="legend-inline"><span><i style="background:var(--txt-2);transform:rotate(45deg);border-radius:1px"></i>Target 100%</span></div>
+      </div>
+      <div class="fbar">
+        <span class="chip on">Semua divisi</span>
+        <span class="chip">Product</span>
+        <span class="chip">Marketing</span>
+        <span class="chip">Editorial</span>
+        <span class="chip">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+          Filter lain
+        </span>
+        <span class="count">Menampilkan 4 dari 42 anggota</span>
+      </div>
+      <div class="tblwrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:44px">#</th>
+              <th>Nama & Divisi</th>
+              <th>Progress</th>
+              <th class="r">Skor</th>
+              <th class="r">Δ Bulan lalu</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><div class="rank r1">1</div></td>
+              <td><div class="who">
+                <div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+                <div><div class="n">Abiyyu Setrayana</div><div class="d">Product · Staff</div></div>
+              </div></td>
+              <td><div class="progwrap">
+                <div class="prog"><i style="width:100%;background:linear-gradient(90deg,#A78BFA,#7C3AED)"></i><span class="target"></span></div>
+                <em>124%</em>
+              </div></td>
+              <td class="r"><b class="num" style="color:var(--ok);font-size:12.5px">124.5</b></td>
+              <td class="r"><span class="num" style="color:var(--ok);font-weight:600">+8.3</span></td>
+              <td><span class="st super">Super</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank r2">2</div></td>
+              <td><div class="who">
+                <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+                <div><div class="n">Eka Indrayani</div><div class="d">Marketing · Manager</div></div>
+              </div></td>
+              <td><div class="progwrap">
+                <div class="prog"><i style="width:100%;background:linear-gradient(90deg,#34D399,#059669)"></i><span class="target"></span></div>
+                <em>108%</em>
+              </div></td>
+              <td class="r"><b class="num" style="color:var(--info);font-size:12.5px">108.2</b></td>
+              <td class="r"><span class="num" style="color:var(--ok);font-weight:600">+3.1</span></td>
+              <td><span class="st high">High</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank r3">3</div></td>
+              <td><div class="who">
+                <div class="av" style="background:linear-gradient(135deg,#0D9488,#14B8A6)">ML</div>
+                <div><div class="n">Mei Lia Tika</div><div class="d">Editorial · Intern</div></div>
+              </div></td>
+              <td><div class="progwrap">
+                <div class="prog"><i style="width:96%;background:linear-gradient(90deg,#818CF8,#4F46E5)"></i><span class="target"></span></div>
+                <em>96%</em>
+              </div></td>
+              <td class="r"><b class="num" style="color:var(--txt);font-size:12.5px">96.1</b></td>
+              <td class="r"><span class="num" style="color:var(--bad);font-weight:600">−1.4</span></td>
+              <td><span class="st mid">Middle</span></td>
+            </tr>
+            <tr>
+              <td><div class="rank">4</div></td>
+              <td><div class="who">
+                <div class="av" style="background:linear-gradient(135deg,#F59E0B,#DC2626)">AC</div>
+                <div><div class="n">Achmadef Chakim</div><div class="d">Product · Staff</div></div>
+              </div></td>
+              <td><div class="progwrap">
+                <div class="prog"><i style="width:72%;background:linear-gradient(90deg,#FBBF24,#D97706)"></i><span class="target"></span></div>
+                <em>72%</em>
+              </div></td>
+              <td class="r"><b class="num" style="color:var(--warn);font-size:12.5px">72.4</b></td>
+              <td class="r"><span class="num" style="color:var(--ok);font-weight:600">+0.6</span></td>
+              <td><span class="st low">Low</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+</body>
+</html>

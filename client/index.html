@@ -3,8 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>NyalaOS v2 - OKR Performance System</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="color-scheme" content="light dark" />
+    <title>Nyala Workspace</title>
+    <script>
+      // Set tema sebelum paint pertama supaya pengguna dark mode tidak melihat
+      // kedipan putih. Token lengkap di-set oleh src/theme.js.
+      (function () {
+        try {
+          var saved = localStorage.getItem("nyala-theme");
+          var dark = saved
+            ? saved === "dark"
+            : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          var t = dark ? "dark" : "light";
+          document.documentElement.setAttribute("data-theme", t);
+          if (dark) {
+            document.documentElement.classList.add("dark");
+            var s = document.createElement("style");
+            s.textContent =
+              "html[data-theme=dark]{--c-paper:#0A0D13;--c-card:#11151D;--c-text:#E9EDF4;--c-line:#232A38}body{background:#0A0D13;color:#E9EDF4}";
+            document.head.appendChild(s);
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

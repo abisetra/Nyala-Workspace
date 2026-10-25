@@ -1,8 +1,12 @@
-import React, { useState, useEffect } from "react";
-import { LayoutDashboard, Target, Users, LogIn, Flame, Activity, Box, Zap, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, Folder, CheckSquare, Edit2, Bell, X, Shield } from "lucide-react";
-import { C, FONT_D, FONT_B } from "./constants.js";
-import { Avatar } from "./components/UI.jsx";
-import { ConfigProvider } from "./contexts/ConfigContext.jsx";
+import React, { useState, useEffect, useRef } from "react";
+import {
+  LayoutDashboard, Target, Users, LogIn, Flame, Box, Settings,
+  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield,
+  Moon, Sun, LogOut, Hash,
+} from "lucide-react";
+import { C, FONT_D } from "./constants.js";
+import { Avatar, IconButton, Button } from "./components/UI.jsx";
+import { useTheme } from "./contexts/ThemeContext.jsx";
 import { DashboardPage } from "./pages/DashboardPage.jsx";
 import { MasterOKRPage } from "./pages/MasterOKRPage.jsx";
 import { TeamPage } from "./pages/TeamPage.jsx";
@@ -44,6 +48,9 @@ export default function App() {
   const [selectedPMWorkspace, setSelectedPMWorkspace] = useState(null);
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
 
+  const { theme, toggle: toggleTheme } = useTheme();
+  const notifRef = useRef(null);
+
   // Update URL hash when nav or selected workspace changes
   useEffect(() => {
     if (nav === "pm-workspace-detail" && selectedPMWorkspace) {
@@ -62,6 +69,18 @@ export default function App() {
       loadWorkspaces();
     }
   }, [currentUser]);
+
+  // Klik di luar dropdown notifikasi menutupnya
+  useEffect(() => {
+    if (!showNotifications) return;
+    const onDown = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [showNotifications]);
 
   // Restore selected PM workspace from URL hash after workspaces are loaded (e.g. on browser refresh)
   useEffect(() => {
@@ -258,98 +277,128 @@ export default function App() {
 
   if (!authChecked) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ background: C.paper, color: C.mute, fontFamily: FONT_B }}>
-        <div className="flex items-center gap-3">
-          <Flame className="animate-pulse" size={24} style={{ color: C.flame }} />
-          <span>Memuat Nyala Workspace...</span>
+      <div className="flex h-screen items-center justify-center bg-canvas">
+        <div className="flex items-center gap-3 text-mute">
+          <Flame className="animate-pulse" size={22} style={{ color: C.flame }} />
+          <span className="text-[13px] font-medium">Memuat Nyala Workspace…</span>
         </div>
       </div>
     );
   }
 
+  /* ------------------------------- NAV ITEMS ------------------------------- */
+  const navItems = [
+    { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
+    { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
+    { id: "pm-workspaces", icon: Box, label: "Workspaces", permission: "pm_workspace.view" },
+    {
+      id: "direct-messages",
+      icon: Users,
+      label: "Direct Messages",
+      badge: dmUnreadCount,
+      permission: "direct_messages.view",
+    },
+    { id: "settings", icon: Settings, label: "Pengaturan", permission: "settings.view" },
+    ...(currentUser?.role === "helpdesk" || currentUser?.role === "admin"
+      ? [{ id: "role-management", icon: Shield, label: "Role Management" }]
+      : []),
+  ].filter((it) => {
+    if (currentUser?.permissions?.includes("*")) return true;
+    if (it.id === "role-management") return true;
+    if (it.permission) return currentUser?.permissions?.includes(it.permission);
+    return true;
+  });
+
+  const activeItem = navItems.find((i) => i.id === nav);
+  const pageTitle = activeItem?.label || "Dashboard";
+
+  /* --------------------------------- SHELL --------------------------------- */
   return (
-    <div className="flex h-screen w-full overflow-hidden" style={{ background: C.paper, color: C.text, fontFamily: FONT_B }}>
-      {/* BLUR OVERLAY WHEN NOT LOGGED IN */}
+    <div className="flex h-screen w-full overflow-hidden bg-canvas text-txt">
+      {/* Overlay blur saat belum login */}
       {!currentUser && (
-        <div className="absolute inset-0 z-40" style={{ backdropFilter: "blur(8px)", background: "rgba(22,27,38,.6)" }} />
+        <div
+          className="fixed inset-0 z-40"
+          style={{ backdropFilter: "blur(10px) saturate(120%)", background: "rgba(11,14,20,.55)" }}
+        />
       )}
-      {/* SIDEBAR */}
+
+      {/* ------------------------------ SIDEBAR ------------------------------ */}
       <aside
-        className="flex shrink-0 flex-col overflow-hidden transition-all duration-300"
+        className="flex shrink-0 flex-col overflow-hidden border-r transition-[width] duration-300"
         style={{
-          background: C.ink,
-          color: "#C9CFDC",
-          width: sidebarCollapsed ? "72px" : "256px"
+          width: sidebarCollapsed ? 72 : 252,
+          background: "linear-gradient(180deg,#0F1219,#151A24)",
+          borderColor: "rgba(255,255,255,.06)",
         }}>
-        <div className="flex items-center gap-2.5 px-4 py-4" style={{ borderBottom: `1px solid ${C.inkLine}` }}>
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
-            style={{ background: `linear-gradient(135deg,${C.ember},${C.amber})` }}>
+        {/* Brand */}
+        <div className="flex shrink-0 items-center gap-2.5 px-[18px] pb-4 pt-5">
+          <span
+            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px]"
+            style={{
+              background: `linear-gradient(135deg,${C.flame},${C.amber})`,
+              boxShadow: "0 6px 18px -4px rgba(232,89,12,.55), inset 0 1px 0 rgba(255,255,255,.28)",
+            }}>
             <Flame size={17} color="#fff" fill="#fff" />
           </span>
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
-              <div style={{ fontFamily: FONT_D, fontWeight: 700, fontSize: 16, color: "#fff", lineHeight: 1 }}>Nyala Workspace</div>
-              <div className="text-xs" style={{ color: "#7C8598" }}>Workspace bersama</div>
+              <div
+                className="truncate text-[14px] font-bold leading-tight text-white"
+                style={{ fontFamily: FONT_D, letterSpacing: "-.25px" }}>
+                Nyala Workspace
+              </div>
+              <div className="mt-0.5 text-[10.5px] font-medium" style={{ color: "#75808F" }}>
+                Workspace bersama
+              </div>
             </div>
           )}
         </div>
 
+        {/* Nav */}
         {currentUser && (
-          <nav className="shrink-0 px-2 py-3 space-y-0.5">
-            {[
-              { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
-              { id: "okr-monitoring", icon: Target, label: "OKR", permission: "okr_monthly.view" },
-              { id: "pm-workspaces", icon: Box, label: "Workspaces", permission: "pm_workspace.view" },
-              { id: "direct-messages", icon: Users, label: "Direct Messages", badge: dmUnreadCount, permission: "direct_messages.view" },
-            //   { id: "activity", icon: Activity, label: "Activity Log", permission: "activity_log.view" },
-              { id: "settings", icon: Settings, label: "Pengaturan", permission: "settings.view" },
-              ...(currentUser?.role === "helpdesk" || currentUser?.role === "admin" ? [
-                { id: "role-management", icon: Shield, label: "Role Management" }
-              ] : []),
-            ].filter((it) => {
-              // Admin and helpdesk have all permissions
-              if (currentUser?.permissions?.includes('*')) return true;
-              // Role management is special - only for helpdesk/admin
-              if (it.id === 'role-management') return true;
-              // Check if user has required permission
-              if (it.permission) {
-                return currentUser?.permissions?.includes(it.permission);
-              }
-              return true;
-            }).map((it) => {
+          <nav className="flex shrink-0 flex-col gap-px px-2.5 pb-2">
+            {!sidebarCollapsed && (
+              <div
+                className="px-2.5 pb-1.5 pt-3 text-[9.5px] font-bold uppercase"
+                style={{ color: "#4E586A", letterSpacing: ".1em" }}>
+                Menu Utama
+              </div>
+            )}
+            {navItems.map((it) => {
+              const on = nav === it.id;
               return (
                 <button
                   key={it.id}
                   onClick={() => {
                     setNav(it.id);
-                    if (it.id === "pm-workspaces") {
-                      setSelectedPMWorkspace(null);
-                    }
+                    if (it.id === "pm-workspaces") setSelectedPMWorkspace(null);
                   }}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${sidebarCollapsed ? "justify-center" : ""}`}
-                  style={nav === it.id ? { background: C.flame + "26", color: "#FFB07A" } : { color: "#C9CFDC" }}
-                  title={sidebarCollapsed ? it.label : ""}>
-                  <div className="relative">
-                    <it.icon size={16} />
+                  className={`ui-nav-item ${on ? "ui-nav-item-active" : ""} ${
+                    sidebarCollapsed ? "justify-center" : ""
+                  }`}
+                  title={sidebarCollapsed ? it.label : undefined}>
+                  <span className="relative shrink-0">
+                    <it.icon size={16} style={{ opacity: on ? 1 : 0.85 }} />
                     {it.badge > 0 && sidebarCollapsed && (
                       <span
-                        className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold text-white"
+                        className="absolute -right-1.5 -top-1.5 grid h-[15px] min-w-[15px] place-items-center rounded-full px-1 text-[9px] font-bold text-white"
                         style={{ background: C.red }}>
-                        {it.badge > 9 ? '9+' : it.badge}
+                        {it.badge > 9 ? "9+" : it.badge}
                       </span>
                     )}
-                  </div>
+                  </span>
                   {!sidebarCollapsed && (
-                    <div className="flex flex-1 items-center justify-between">
-                      <span>{it.label}</span>
+                    <>
+                      <span className="flex-1 truncate text-left">{it.label}</span>
                       {it.badge > 0 && (
                         <span
-                          className="flex h-5 min-w-[20px] items-center justify-center rounded-full px-1.5 text-xs font-bold text-white"
+                          className="grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[9.5px] font-bold text-white"
                           style={{ background: C.red }}>
-                          {it.badge > 99 ? '99+' : it.badge}
+                          {it.badge > 99 ? "99+" : it.badge}
                         </span>
                       )}
-                    </div>
+                    </>
                   )}
                 </button>
               );
@@ -357,48 +406,57 @@ export default function App() {
           </nav>
         )}
 
-        {/* Active Workspaces Section */}
+        {/* Active workspaces */}
         {currentUser && !sidebarCollapsed && (
-          <div className="shrink-0 px-2 py-2">
-            <div className="mb-2 px-2 py-1" style={{ borderTop: `1px solid ${C.inkLine}`, paddingTop: 12 }}>
+          <div className="shrink-0 px-2.5 pb-2">
+            <div className="mt-1 border-t pt-3" style={{ borderColor: "rgba(255,255,255,.06)" }}>
               <button
                 onClick={() => setWorkspacesExpanded(!workspacesExpanded)}
-                className="flex w-full items-center justify-between text-xs font-semibold uppercase tracking-wider transition-colors hover:opacity-80"
-                style={{ color: "#7C8598" }}>
+                className="flex w-full items-center justify-between px-2.5 pb-1.5 text-[9.5px] font-bold uppercase transition-opacity hover:opacity-80"
+                style={{ color: "#4E586A", letterSpacing: ".08em" }}>
                 <span>Active Workspaces</span>
-                {workspacesExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                {workspacesExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
             </div>
 
             {workspacesExpanded && (
-              <div className="space-y-0.5 max-h-64 overflow-y-auto">
+              <div className="max-h-56 space-y-px overflow-y-auto">
                 {workspaces.length === 0 ? (
-                  <div className="px-3 py-2 text-xs" style={{ color: "#5A6376" }}>
+                  <div className="px-2.5 py-2 text-[11px]" style={{ color: "#5A6376" }}>
                     Belum ada workspace aktif
                   </div>
                 ) : (
-                  workspaces.map((ws) => (
-                    <button
-                      key={ws.id}
-                      onClick={() => {
-                        setSelectedPMWorkspace(ws);
-                        setNav("pm-workspace-detail");
-                      }}
-                      className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-xs font-medium transition-colors hover:bg-white/5"
-                      style={selectedPMWorkspace?.id === ws.id && nav === "pm-workspace-detail" ? { background: C.flame + "15", color: "#FFB07A" } : { color: "#C9CFDC" }}>
-                      <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px]"
-                        style={{ background: ws.color || C.ember }}>
-                        {ws.icon || "📁"}
-                      </div>
-                      <span className="flex-1 truncate text-left">{ws.name}</span>
-                      {ws.unread_count > 0 && (
-                        <span className="flex h-4 min-w-[16px] shrink-0 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-                          style={{ background: C.red }}>
-                          {ws.unread_count > 9 ? '9+' : ws.unread_count}
+                  workspaces.map((ws) => {
+                    const on = selectedPMWorkspace?.id === ws.id && nav === "pm-workspace-detail";
+                    return (
+                      <button
+                        key={ws.id}
+                        onClick={() => {
+                          setSelectedPMWorkspace(ws);
+                          setNav("pm-workspace-detail");
+                        }}
+                        className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[11.5px] font-medium transition-colors"
+                        style={
+                          on
+                            ? { background: C.flame + "26", color: "#FFB07A" }
+                            : { color: "#9AA5B5" }
+                        }>
+                        <span
+                          className="grid h-5 w-5 shrink-0 place-items-center rounded text-[10px]"
+                          style={{ background: ws.color || C.ember }}>
+                          {ws.icon || "📁"}
                         </span>
-                      )}
-                    </button>
-                  ))
+                        <span className="flex-1 truncate text-left">{ws.name}</span>
+                        {ws.unread_count > 0 && (
+                          <span
+                            className="grid h-4 min-w-[16px] shrink-0 place-items-center rounded-full px-1 text-[9px] font-bold text-white"
+                            style={{ background: C.red }}>
+                            {ws.unread_count > 9 ? "9+" : ws.unread_count}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })
                 )}
               </div>
             )}
@@ -407,225 +465,273 @@ export default function App() {
 
         <div className="flex-1" />
 
-        {/* Notification Bell */}
-        {currentUser && !sidebarCollapsed && (
-          <div className="mx-2 mb-2 relative">
-            <button
-              onClick={() => setShowNotifications(!showNotifications)}
-              className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-white/5"
-              style={{ color: "#C9CFDC" }}>
-              <div className="relative">
-                <Bell size={16} />
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-bold text-white"
-                    style={{ background: C.red }}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </span>
-                )}
-              </div>
-              <span>Notifikasi</span>
-              {unreadCount > 0 && (
-                <span className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
-                  style={{ background: C.red }}>
-                  {unreadCount}
-                </span>
-              )}
-            </button>
-
-            {/* Notification Dropdown */}
-            {showNotifications && (
-              <>
-                {/* Backdrop */}
-                <div
-                  className="fixed inset-0 z-40"
-                  onClick={() => setShowNotifications(false)}
-                />
-
-                {/* Dropdown Panel */}
-                <div className="fixed left-64 bottom-20 w-96 rounded-xl shadow-2xl overflow-hidden z-50"
-                  style={{ background: C.card, border: `1px solid ${C.line}` }}>
-                  <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: `1px solid ${C.line}`, background: C.paper }}>
-                    <h3 className="font-bold" style={{ color: C.text }}>Notifikasi</h3>
-                    <div className="flex items-center gap-2">
-                      {unreadCount > 0 && (
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleMarkAllRead();
-                          }}
-                          className="text-xs font-medium transition-colors hover:opacity-80 px-2 py-1 rounded"
-                          style={{ color: C.flame, background: C.flame + '15' }}>
-                          Tandai dibaca
-                        </button>
-                      )}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setShowNotifications(false);
-                        }}
-                        className="rounded p-1 transition-colors hover:bg-white/5"
-                        style={{ color: C.mute }}>
-                        <X size={16} />
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="max-h-[32rem] overflow-y-auto">
-                    {notifications.length === 0 ? (
-                      <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
-                        <Bell size={48} style={{ color: C.mute, opacity: 0.3 }} className="mb-3" />
-                        <p className="text-sm font-medium" style={{ color: C.mute }}>
-                          Tidak ada notifikasi
-                        </p>
-                        <p className="text-xs mt-1" style={{ color: C.mute, opacity: 0.7 }}>
-                          Notifikasi akan muncul di sini
-                        </p>
-                      </div>
-                    ) : (
-                      notifications.map((notif) => (
-                        <button
-                          key={notif.id}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleNotificationClick(notif);
-                          }}
-                          className="flex w-full items-start gap-3 px-4 py-3 text-left transition-all hover:bg-white/5 group"
-                          style={{
-                            borderBottom: `1px solid ${C.line}`,
-                            background: notif.is_read ? 'transparent' : C.flame + '05'
-                          }}>
-                          <div className="shrink-0 mt-0.5">
-                            <div className="flex h-8 w-8 items-center justify-center rounded-lg"
-                              style={{ background: notif.is_read ? C.mute + '20' : C.flame + '20' }}>
-                              <Bell size={14} style={{ color: notif.is_read ? C.mute : C.flame }} />
-                            </div>
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-start gap-2 mb-1">
-                              <h4 className="font-semibold text-sm flex-1" style={{ color: C.text, lineHeight: 1.3 }}>
-                                {notif.title}
-                              </h4>
-                              {!notif.is_read && (
-                                <span className="h-2 w-2 rounded-full shrink-0 mt-1" style={{ background: C.flame }} />
-                              )}
-                            </div>
-                            <p className="text-xs mb-2 line-clamp-2" style={{ color: C.mute, lineHeight: 1.4 }}>
-                              {notif.message}
-                            </p>
-                            <span className="text-[10px] font-medium" style={{ color: C.mute, opacity: 0.8 }}>
-                              {new Date(notif.created_at).toLocaleString('id-ID', {
-                                day: 'numeric',
-                                month: 'short',
-                                year: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })}
-                            </span>
-                          </div>
-                        </button>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {/* Toggle Button */}
+        {/* Collapse toggle */}
         <button
           onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-          className="mx-2 mb-2 flex items-center justify-center rounded-lg py-2 text-sm font-medium transition-colors hover:bg-white/5"
-          style={{ color: "#C9CFDC" }}>
-          {sidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          className="mx-2.5 mb-1.5 mt-1 flex items-center justify-center rounded-lg py-2 transition-colors"
+          style={{ color: "#9AA5B5" }}
+          title={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}>
+          {sidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
         </button>
 
-        <div style={{ borderTop: `1px solid ${C.inkLine}` }} className="mt-auto shrink-0">
+        {/* User / Sign in */}
+        <div style={{ borderTop: "1px solid rgba(255,255,255,.06)" }} className="shrink-0">
           {!currentUser ? (
             <button
               onClick={() => setShowLogin(true)}
-              className={`flex w-full items-center gap-2 px-4 py-3.5 text-sm font-semibold transition-colors hover:opacity-80 ${sidebarCollapsed ? "justify-center" : "justify-center"}`}
-              style={{ color: "#FFB07A" }}
-              title={sidebarCollapsed ? "Sign In" : ""}>
-              <LogIn size={18} />
+              className="flex w-full items-center justify-center gap-2 px-4 py-3.5 text-[13px] font-semibold transition-opacity hover:opacity-80"
+              style={{ color: "#FFB07A" }}>
+              <LogIn size={17} />
               {!sidebarCollapsed && "Sign In"}
             </button>
+          ) : sidebarCollapsed ? (
+            <div className="flex flex-col items-center gap-2 px-2 py-3">
+              <Avatar user={currentUser} size={34} />
+              <button
+                onClick={handleLogout}
+                className="rounded-lg p-2 transition-colors"
+                style={{ background: "rgba(255,255,255,.06)", color: "#C9CFDC" }}
+                title={currentUser.impersonated_by ? "Leave Impersonate" : "Logout"}>
+                <LogOut size={15} />
+              </button>
+            </div>
           ) : (
-            <div className="px-4 py-3">
-              {!sidebarCollapsed ? (
-                <>
-                  <div className="flex items-center gap-3 mb-2">
-                    <Avatar user={currentUser} size={36} />
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold truncate" style={{ color: "#fff" }}>{currentUser.name}</div>
-                      <div className="text-xs" style={{ color: "#7C8598" }}>@{currentUser.short}</div>
-                    </div>
+            <div className="p-3">
+              <div className="flex items-center gap-2.5 rounded-ui px-1.5 py-1.5">
+                <Avatar user={currentUser} size={32} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[11.5px] font-semibold text-white">
+                    {currentUser.name}
                   </div>
-                  <button
-                    onClick={handleLogout}
-                    className="w-full rounded-lg px-3 py-2 text-sm font-semibold transition-colors hover:opacity-80"
-                    style={{ background: C.inkLine, color: "#C9CFDC" }}>
-                    {currentUser.impersonated_by ? 'Leave Impersonate' : 'Logout'}
-                  </button>
-                </>
-              ) : (
-                <div className="flex flex-col items-center gap-2">
-                  <Avatar user={currentUser} size={36} />
-                  <button
-                    onClick={handleLogout}
-                    className="rounded-lg p-2 text-xs font-semibold transition-colors hover:opacity-80"
-                    style={{ background: C.inkLine, color: "#C9CFDC" }}
-                    title={currentUser.impersonated_by ? 'Leave Impersonate' : 'Logout'}>
-                    <LogIn size={16} />
-                  </button>
+                  <div className="mt-0.5 text-[10px]" style={{ color: "#75808F" }}>
+                    {currentUser.level || `@${currentUser.short}`}
+                  </div>
                 </div>
-              )}
+                <button
+                  onClick={handleLogout}
+                  className="grid h-7 w-7 place-items-center rounded-lg transition-colors"
+                  style={{ color: "#75808F" }}
+                  title={currentUser.impersonated_by ? "Leave Impersonate" : "Logout"}>
+                  <LogOut size={14} />
+                </button>
+              </div>
             </div>
           )}
         </div>
       </aside>
 
-      {/* MAIN */}
+      {/* ------------------------------- MAIN -------------------------------- */}
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Topbar */}
+        <header
+          className="flex h-[54px] shrink-0 items-center gap-3 border-b px-5"
+          style={{
+            borderColor: C.line,
+            background: `color-mix(in srgb, ${C.card} 82%, transparent)`,
+            backdropFilter: "blur(12px)",
+          }}>
+          <div className="flex min-w-0 items-center gap-1.5 text-[12px] font-medium" style={{ color: C.mute }}>
+            <Hash size={12} style={{ opacity: 0.6 }} />
+            <span>Workspace</span>
+            <span style={{ color: C.line }}>/</span>
+            <span className="truncate font-semibold" style={{ color: C.text }}>
+              {nav === "pm-workspace-detail" && selectedPMWorkspace
+                ? selectedPMWorkspace.name
+                : pageTitle}
+            </span>
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            <IconButton
+              title={theme === "dark" ? "Mode terang" : "Mode gelap"}
+              onClick={toggleTheme}>
+              {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
+            </IconButton>
+
+            {currentUser && (
+              <div className="relative" ref={notifRef}>
+                <IconButton
+                  title="Notifikasi"
+                  active={showNotifications}
+                  badge={unreadCount}
+                  onClick={() => setShowNotifications((v) => !v)}>
+                  <Bell size={15} />
+                </IconButton>
+
+                {showNotifications && (
+                  <div
+                    className="absolute right-0 top-[42px] z-50 w-[380px] animate-slide-up overflow-hidden rounded-card border shadow-pop"
+                    style={{ background: C.card, borderColor: C.line }}>
+                    <div
+                      className="flex items-center justify-between px-4 py-3"
+                      style={{ borderBottom: `1px solid ${C.line}` }}>
+                      <div className="text-[12.5px] font-bold" style={{ color: C.text }}>
+                        Notifikasi
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {unreadCount > 0 && (
+                          <button
+                            onClick={handleMarkAllRead}
+                            className="rounded-md px-2 py-1 text-[10.5px] font-semibold"
+                            style={{ color: C.flame, background: C.flame + "15" }}>
+                            Tandai dibaca
+                          </button>
+                        )}
+                        <button
+                          onClick={() => setShowNotifications(false)}
+                          className="grid h-6 w-6 place-items-center rounded"
+                          style={{ color: C.mute }}>
+                          <X size={14} />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="max-h-[26rem] overflow-y-auto">
+                      {notifications.length === 0 ? (
+                        <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+                          <Bell size={40} style={{ color: C.mute, opacity: 0.25 }} className="mb-3" />
+                          <p className="text-[12.5px] font-semibold" style={{ color: C.text }}>
+                            Tidak ada notifikasi
+                          </p>
+                          <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                            Notifikasi baru akan muncul di sini
+                          </p>
+                        </div>
+                      ) : (
+                        notifications.map((notif) => (
+                          <button
+                            key={notif.id}
+                            onClick={() => handleNotificationClick(notif)}
+                            className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors"
+                            style={{
+                              borderBottom: `1px solid ${C.line}`,
+                              background: notif.is_read ? "transparent" : C.flame + "08",
+                            }}>
+                            <div
+                              className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-lg"
+                              style={{
+                                background: notif.is_read ? C.paper : C.flame + "18",
+                                color: notif.is_read ? C.mute : C.flame,
+                              }}>
+                              <Bell size={13} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start gap-2">
+                                <h4
+                                  className="flex-1 text-[12px] font-semibold leading-snug"
+                                  style={{ color: C.text }}>
+                                  {notif.title}
+                                </h4>
+                                {!notif.is_read && (
+                                  <span
+                                    className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full"
+                                    style={{ background: C.flame }}
+                                  />
+                                )}
+                              </div>
+                              <p
+                                className="mt-1 line-clamp-2 text-[11px] leading-relaxed"
+                                style={{ color: C.mute }}>
+                                {notif.message}
+                              </p>
+                              <span className="mt-1.5 block text-[9.5px] font-medium" style={{ color: C.mute, opacity: 0.8 }}>
+                                {new Date(notif.created_at).toLocaleString("id-ID", {
+                                  day: "numeric",
+                                  month: "short",
+                                  year: "numeric",
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {currentUser && <Avatar user={currentUser} size={30} />}
+          </div>
+        </header>
+
+        {/* Impersonate banner */}
         {currentUser?.impersonated_by && (
-          <div className="flex items-center justify-between px-6 py-3 text-sm font-semibold" style={{ background: "#FFA500", color: "#000" }}>
-            <span>⚠️ Mode Impersonating: Anda sedang melihat sebagai {currentUser.name}</span>
+          <div
+            className="flex shrink-0 items-center justify-between px-5 py-2.5 text-[12px] font-semibold"
+            style={{ background: "#FFA500", color: "#1A1200" }}>
+            <span>⚠️ Mode Impersonating — Anda melihat sebagai {currentUser.name}</span>
             <button
               onClick={handleLogout}
-              className="rounded-lg px-3 py-1.5 font-bold transition-colors hover:bg-black/10"
-              style={{ background: "rgba(0,0,0,0.1)" }}>
+              className="rounded-lg px-3 py-1 text-[11.5px] font-bold"
+              style={{ background: "rgba(0,0,0,.12)" }}>
               Leave Impersonate
             </button>
           </div>
         )}
-        {nav === "dashboard" && <DashboardPage currentUser={currentUser} />}
-        {nav === "okr-monitoring" && <OKRMonitoringPage currentUser={currentUser} />}
-        {nav === "pm-workspaces" && <PMWorkspacesPage currentUser={currentUser} onSelectWorkspace={(ws) => { setSelectedPMWorkspace(ws); setNav("pm-workspace-detail"); }} />}
-        {nav === "pm-workspace-detail" && selectedPMWorkspace && <PMWorkspaceDetailPage currentUser={currentUser} workspace={selectedPMWorkspace} onBack={() => { setSelectedPMWorkspace(null); setNav("pm-workspaces"); }} />}
-        {nav === "direct-messages" && <DirectMessagesPage currentUser={currentUser} />}
-        {nav === "activity" && <ActivityLogPage currentUser={currentUser} />}
-        {nav === "settings" && <SettingsPage currentUser={currentUser} onMemberUpdate={handleMemberUpdate} />}
-        {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
+
+        {/* Pages */}
+        <div className="min-h-0 flex-1 overflow-hidden">
+          {nav === "dashboard" && <DashboardPage currentUser={currentUser} />}
+          {nav === "okr-monitoring" && <OKRMonitoringPage currentUser={currentUser} />}
+          {nav === "pm-workspaces" && (
+            <PMWorkspacesPage
+              currentUser={currentUser}
+              onSelectWorkspace={(ws) => {
+                setSelectedPMWorkspace(ws);
+                setNav("pm-workspace-detail");
+              }}
+            />
+          )}
+          {nav === "pm-workspace-detail" && selectedPMWorkspace && (
+            <PMWorkspaceDetailPage
+              currentUser={currentUser}
+              workspace={selectedPMWorkspace}
+              onBack={() => {
+                setSelectedPMWorkspace(null);
+                setNav("pm-workspaces");
+              }}
+            />
+          )}
+          {nav === "direct-messages" && <DirectMessagesPage currentUser={currentUser} />}
+          {nav === "activity" && <ActivityLogPage currentUser={currentUser} />}
+          {nav === "settings" && (
+            <SettingsPage currentUser={currentUser} onMemberUpdate={handleMemberUpdate} />
+          )}
+          {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
+        </div>
       </main>
 
-      {/* LOGIN MODAL */}
+      {/* ----------------------------- LOGIN MODAL ---------------------------- */}
       {!currentUser && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
-            <div className="flex items-center justify-center gap-3 px-8 pt-8">
-              <span className="flex h-12 w-12 items-center justify-center rounded-xl"
-                style={{ background: `linear-gradient(135deg,${C.ember},${C.amber})` }}>
+        <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center p-4">
+          <div
+            className="w-full max-w-[420px] animate-slide-up overflow-hidden rounded-card border"
+            style={{ background: C.card, borderColor: C.line, boxShadow: "var(--sd-pop)" }}>
+            <div className="px-8 pb-7 pt-9 text-center">
+              <div
+                className="mx-auto grid h-12 w-12 place-items-center rounded-[14px]"
+                style={{
+                  background: `linear-gradient(135deg,${C.flame},${C.amber})`,
+                  boxShadow: "0 10px 24px -8px rgba(232,89,12,.7)",
+                }}>
                 <Flame size={24} color="#fff" fill="#fff" />
-              </span>
-              <div>
-                <div style={{ fontFamily: FONT_D, fontWeight: 700, fontSize: 24, color: C.text }}>NyalaWorkspace</div>
-                <div className="text-sm" style={{ color: C.mute }}>Internal Workspace</div>
               </div>
+              <h1
+                className="mt-4 text-[21px] font-extrabold tracking-tight"
+                style={{ color: C.text, fontFamily: FONT_D, letterSpacing: "-.6px" }}>
+                Nyala Workspace
+              </h1>
+              <p className="mt-1 text-[12px]" style={{ color: C.mute }}>
+                Masuk untuk melanjutkan ke workspace
+              </p>
             </div>
 
-            <form onSubmit={handleLogin} className="p-8">
-              <div className="mb-5">
-                <label className="mb-1.5 block text-sm font-semibold" style={{ color: C.text }}>Email</label>
+            <form onSubmit={handleLogin} className="px-8 pb-8">
+              <div className="mb-4">
+                <label className="ui-label">Email</label>
                 <input
                   type="email"
                   value={loginForm.email}
@@ -633,36 +739,49 @@ export default function App() {
                   placeholder="user@nyalanesia.id"
                   required
                   autoFocus
-                  className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-                  style={{ fontFamily: FONT_B, background: C.paper, border: `1.5px solid ${C.line}`, color: C.text }}
+                  className="ui-input"
+                  style={{ padding: "10px 12px", fontSize: 13 }}
                 />
               </div>
 
-              <div className="mb-5">
-                <label className="mb-1.5 block text-sm font-semibold" style={{ color: C.text }}>Password</label>
+              <div className="mb-4">
+                <label className="ui-label">Password</label>
                 <input
                   type="password"
                   value={loginForm.password}
                   onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
                   placeholder="••••••••"
                   required
-                  className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-                  style={{ fontFamily: FONT_B, background: C.paper, border: `1.5px solid ${C.line}`, color: C.text }}
+                  className="ui-input"
+                  style={{ padding: "10px 12px", fontSize: 13 }}
                 />
               </div>
 
               {loginError && (
-                <div className="mb-4 rounded-lg px-3 py-2 text-sm font-medium" style={{ background: C.red + "15", color: C.red }}>
+                <div
+                  className="mb-4 rounded-ui px-3 py-2 text-[11.5px] font-semibold"
+                  style={{ background: C.red + "15", color: C.red }}>
                   {loginError}
                 </div>
               )}
 
-              <button
-                type="submit"
-                className="w-full rounded-lg px-4 py-3 text-sm font-bold text-white transition-opacity hover:opacity-90"
-                style={{ background: `linear-gradient(135deg,${C.ember},${C.amber})` }}>
+              <Button type="submit" className="w-full ui-btn-lg" style={{ width: "100%" }}>
                 Masuk
-              </button>
+              </Button>
+
+              <div className="mt-4 flex items-center justify-between">
+                <p className="text-[10.5px]" style={{ color: C.mute }}>
+                  Lupa password? Hubungi Helpdesk.
+                </p>
+                <button
+                  type="button"
+                  onClick={toggleTheme}
+                  className="flex items-center gap-1.5 text-[10.5px] font-semibold"
+                  style={{ color: C.mute }}>
+                  {theme === "dark" ? <Sun size={12} /> : <Moon size={12} />}
+                  {theme === "dark" ? "Terang" : "Gelap"}
+                </button>
+              </div>
             </form>
           </div>
         </div>

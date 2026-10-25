@@ -1,27 +1,29 @@
-// Design tokens & constants for NyalaOS v2
-export const C = {
-  // Base colors
-  paper: "#F8F9FA",
-  ink: "#161B26",
-  card: "#FFFFFF",
-  text: "#1F2937",
-  mute: "#6B7280",
-  line: "#E5E7EB",
-  inkLine: "#2A3142",
+// Design tokens & constants for Nyala Workspace
+import { getPalette } from "./theme.js";
 
-  // Brand colors
-  flame: "#E8590C",
-  ember: "#DC2626",
-  amber: "#F59E0B",
-
-  // Status colors
-  blue: "#2563EB",
-  green: "#16A34A",
-  red: "#DC2626",
-  yellow: "#F59E0B",
-  purple: "#7C3AED",
-  slate: "#64748B",
-};
+// `C` adalah Proxy: setiap pembacaan (C.text, C.line, ...) mengambil nilai dari
+// palet tema yang sedang aktif. Ini membuat ribuan inline style lama otomatis
+// light/dark tanpa perlu diubah, dan tetap hex sehingga pola `C.flame + "26"`
+// (alpha 8-digit) tetap valid.
+export const C = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      const palette = getPalette();
+      const value = palette[prop];
+      return value === undefined ? "#000000" : value;
+    },
+    has(_target, prop) {
+      return prop in getPalette();
+    },
+    ownKeys() {
+      return Object.keys(getPalette());
+    },
+    getOwnPropertyDescriptor() {
+      return { enumerable: true, configurable: true };
+    },
+  }
+);
 
 export const FONT_D = "'DM Sans', -apple-system, sans-serif";
 export const FONT_B = "'Inter', -apple-system, sans-serif";

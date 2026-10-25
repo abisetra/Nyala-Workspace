@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>NyalaOS v2 — Master OKR + drawer</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html[data-theme="light"]{
+  --canvas:#F6F7F9; --surface:#FFF; --surface-2:#FAFBFC; --surface-3:#F2F4F7;
+  --line:#EBEDF1; --line-2:#DFE3EA;
+  --txt:#111827; --txt-2:#475467; --mute:#667085; --faint:#8B95A5;
+  --brand:#E8590C; --brand-2:#F59E0B; --brand-soft:#FFF3EA;
+  --ok:#059669; --ok-soft:#E9FBF3; --info:#4F46E5; --info-soft:#EEF0FF;
+  --warn:#D97706; --warn-soft:#FFF7E6; --bad:#DC2626; --bad-soft:#FEF1F1;
+  --violet:#7C3AED; --violet-soft:#F5F0FF;
+  --sd-1:0 1px 2px rgba(16,24,40,.04);
+  --sd-2:0 1px 2px rgba(16,24,40,.04),0 12px 28px -16px rgba(16,24,40,.16);
+  --sd-pop:0 30px 80px -24px rgba(16,24,40,.4);
+  --side-bg:#0F1219; --side-bg2:#151A24; --overlay:rgba(16,24,40,.18);
+}
+html[data-theme="dark"]{
+  --canvas:#0A0D13; --surface:#11151D; --surface-2:#151A24; --surface-3:#1B2230;
+  --line:#232A38; --line-2:#333D50;
+  --txt:#E9EDF4; --txt-2:#B4BECE; --mute:#93A0B2; --faint:#6F7A8C;
+  --brand:#FF7A33; --brand-2:#FFAB4D; --brand-soft:rgba(255,122,51,.13);
+  --ok:#34D399; --ok-soft:rgba(52,211,153,.13); --info:#8B8BFF; --info-soft:rgba(139,139,255,.14);
+  --warn:#FBBF24; --warn-soft:rgba(251,191,36,.13); --bad:#FF6B6B; --bad-soft:rgba(255,107,107,.13);
+  --violet:#A78BFA; --violet-soft:rgba(167,139,250,.14);
+  --sd-1:0 1px 2px rgba(0,0,0,.4);
+  --sd-2:0 1px 2px rgba(0,0,0,.4),0 14px 32px -18px rgba(0,0,0,.85);
+  --sd-pop:0 30px 80px -24px rgba(0,0,0,.9);
+  --side-bg:#0C1017; --side-bg2:#111722; --overlay:rgba(0,0,0,.42);
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--canvas);color:var(--txt);
+  height:100vh;overflow:hidden;display:flex;-webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* sidebar (ringkas) */
+.side{width:252px;flex-shrink:0;display:flex;flex-direction:column;
+  background:linear-gradient(180deg,var(--side-bg),var(--side-bg2));border-right:1px solid rgba(255,255,255,.06)}
+.brand{display:flex;align-items:center;gap:11px;padding:20px 18px 16px}
+.logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;font-size:17px;
+  background:linear-gradient(135deg,var(--brand),var(--brand-2));
+  box-shadow:0 6px 18px -4px rgba(232,89,12,.55),inset 0 1px 0 rgba(255,255,255,.28)}
+.brand b{display:block;font-size:14px;font-weight:700;color:#fff;letter-spacing:-.25px}
+.brand span{display:block;font-size:10.5px;color:#75808F;margin-top:2px}
+.nav{padding:4px 10px;display:flex;flex-direction:column;gap:1px}
+.grp{font-size:9.5px;font-weight:700;color:#4E586A;letter-spacing:.1em;text-transform:uppercase;padding:15px 10px 6px}
+.item{display:flex;align-items:center;gap:10px;padding:8.5px 10px;border-radius:9px;font-size:12.5px;
+  font-weight:500;color:#9AA5B5;position:relative}
+.item svg{width:16px;height:16px;opacity:.85}
+.item.on{background:linear-gradient(90deg,rgba(232,89,12,.20),rgba(232,89,12,.03));color:#fff;font-weight:600}
+.item.on::before{content:"";position:absolute;left:-10px;top:8px;bottom:8px;width:2.5px;border-radius:0 3px 3px 0;
+  background:linear-gradient(var(--brand),var(--brand-2));box-shadow:0 0 12px rgba(232,89,12,.7)}
+.item.on svg{opacity:1;color:var(--brand-2)}
+.pill{margin-left:auto;background:#E5484D;color:#fff;font-size:9px;font-weight:700;padding:1.5px 6px;border-radius:20px}
+.side-foot{margin-top:auto;padding:12px;border-top:1px solid rgba(255,255,255,.06);display:flex;align-items:center;gap:9px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex-shrink:0;color:#fff;
+  font-size:10.5px;font-weight:700;background:linear-gradient(135deg,#4F46E5,#8B5CF6)}
+.side-foot b{display:block;font-size:11.5px;color:#E9EDF4;font-weight:600}
+.side-foot span{display:block;font-size:10px;color:#75808F}
+
+.main{flex:1;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top{height:60px;flex-shrink:0;display:flex;align-items:center;gap:12px;padding:0 24px;
+  border-bottom:1px solid var(--line);background:var(--surface);position:relative;z-index:3}
+.crumb{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--mute);font-weight:500}
+.crumb b{color:var(--txt);font-weight:600}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;min-width:230px;background:var(--surface-3);
+  border:1px solid var(--line);border-radius:9px;padding:7px 10px;font-size:12px;color:var(--faint)}
+.search svg{width:14px;height:14px}
+.kbd{margin-left:auto;font-size:9.5px;font-weight:600;color:var(--mute);background:var(--surface);
+  border:1px solid var(--line-2);border-radius:5px;padding:1.5px 5px}
+.iconbtn{width:34px;height:34px;border-radius:9px;border:1px solid var(--line);background:var(--surface);
+  display:grid;place-items:center;color:var(--txt-2);position:relative}
+.iconbtn svg{width:15px;height:15px}
+.dot{position:absolute;top:6px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--bad);
+  box-shadow:0 0 0 2px var(--surface)}
+
+.scroll{flex:1;overflow:auto;padding:20px 24px 34px}
+.phead{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px}
+.phead h1{font-size:24px;font-weight:800;letter-spacing:-.7px}
+.phead p{font-size:12.5px;color:var(--mute);margin-top:5px}
+.actions{display:flex;align-items:center;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:8.5px 13px;
+  border-radius:9px;border:1px solid transparent;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:linear-gradient(135deg,var(--brand),var(--brand-2));color:#fff;
+  box-shadow:0 6px 16px -6px rgba(232,89,12,.7),inset 0 1px 0 rgba(255,255,255,.24)}
+html[data-theme="dark"] .btn.primary{color:#140803}
+.btn.ghost{background:var(--surface);color:var(--txt-2);border-color:var(--line)}
+.seg{display:flex;background:var(--surface-3);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg span{font-size:11.5px;font-weight:600;color:var(--mute);padding:5.5px 11px;border-radius:7px}
+.seg span.on{background:var(--surface);color:var(--txt);box-shadow:var(--sd-1)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:15px;box-shadow:var(--sd-2);overflow:hidden}
+.fbar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;color:var(--txt-2);
+  background:var(--surface-3);border:1px solid transparent;border-radius:7px;padding:5px 9px}
+.chip.on{background:var(--brand-soft);color:var(--brand);border-color:color-mix(in srgb,var(--brand) 30%,transparent)}
+.chip svg{width:11px;height:11px}
+.fbar .right{margin-left:auto;display:flex;align-items:center;gap:9px;font-size:10.5px;color:var(--faint);font-weight:600}
+
+table{width:100%;border-collapse:separate;border-spacing:0}
+thead th{position:sticky;top:0;z-index:2;background:var(--surface-2);font-size:9.5px;font-weight:700;
+  color:var(--mute);text-transform:uppercase;letter-spacing:.07em;text-align:left;padding:9px 14px;
+  border-bottom:1px solid var(--line);white-space:nowrap}
+tbody td{padding:10px 14px;font-size:12px;color:var(--txt-2);border-bottom:1px solid var(--line);vertical-align:middle}
+th.r,td.r{text-align:right}
+th.c,td.c{text-align:center}
+
+/* objective row */
+tr.obj td{background:var(--surface-2);font-weight:700;color:var(--txt)}
+tr.obj td:first-child{padding-left:14px}
+.objline{display:flex;align-items:center;gap:9px}
+.caret{width:16px;height:16px;display:grid;place-items:center;color:var(--mute);flex-shrink:0}
+.caret svg{width:12px;height:12px}
+.onum{font-size:10px;font-weight:800;color:var(--brand);background:var(--brand-soft);
+  padding:2px 6px;border-radius:5px;font-variant-numeric:tabular-nums;flex-shrink:0}
+.otitle{font-size:12.5px;font-weight:700;color:var(--txt);letter-spacing:-.1px}
+
+/* kr row */
+tr.kr td{background:var(--surface)}
+tr.kr:hover td{background:var(--surface-2)}
+.krname{display:flex;align-items:flex-start;gap:8px;padding-left:26px}
+.krname .bullet{width:5px;height:5px;border-radius:50%;background:var(--line-2);margin-top:6px;flex-shrink:0}
+.krname p{font-size:12px;font-weight:500;color:var(--txt-2);line-height:1.45}
+
+.bobot{display:inline-grid;place-items:center;width:24px;height:22px;border-radius:6px;
+  font-size:10.5px;font-weight:800;background:var(--surface-3);color:var(--txt-2);
+  font-variant-numeric:tabular-nums}
+.bobot.w5{background:var(--violet-soft);color:var(--violet)}
+.bobot.w4{background:var(--info-soft);color:var(--info)}
+
+.type{font-size:9.5px;font-weight:700;padding:2.5px 6px;border-radius:5px;background:var(--surface-3);
+  color:var(--mute);white-space:nowrap}
+
+/* inline editable progress */
+.inline-prog{display:flex;align-items:center;gap:7px}
+.inline-prog .bar{flex:1;height:6px;border-radius:6px;background:var(--surface-3);overflow:hidden;min-width:56px}
+.inline-prog .bar i{display:block;height:100%;border-radius:6px}
+.inline-prog .pct{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;
+  color:var(--txt);font-variant-numeric:tabular-nums;background:var(--surface-3);border-radius:6px;
+  padding:2px 6px;min-width:44px;justify-content:flex-end;border:1px solid transparent}
+.inline-prog .pct.edit{border-color:color-mix(in srgb,var(--brand) 45%,transparent);
+  background:var(--brand-soft);color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 14%,transparent)}
+.caret-arrow{width:9px;height:9px;color:var(--faint)}
+
+/* avatars */
+.avstack{display:flex;align-items:center}
+.avstack .av{width:24px;height:24px;font-size:9px;margin-left:-6px;border:2px solid var(--surface)}
+.avstack .av:first-child{margin-left:0}
+.avstack .more{width:24px;height:24px;border-radius:50%;margin-left:-6px;border:2px solid var(--surface);
+  background:var(--surface-3);color:var(--txt-2);font-size:8.5px;font-weight:700;display:grid;place-items:center}
+
+.st{display:inline-flex;align-items:center;gap:5px;font-size:10px;font-weight:700;padding:3px 8px 3px 7px;
+  border-radius:20px;white-space:nowrap}
+.st::before{content:"";width:5px;height:5px;border-radius:50%;background:currentColor}
+.st.super{color:var(--violet);background:var(--violet-soft)}
+.st.high{color:var(--ok);background:var(--ok-soft)}
+.st.mid{color:var(--info);background:var(--info-soft)}
+.st.low{color:var(--warn);background:var(--warn-soft)}
+.st.on{color:var(--ok);background:var(--ok-soft)}
+.st.review{color:var(--mute);background:var(--surface-3)}
+.st.problem{color:var(--bad);background:var(--bad-soft)}
+
+.rowbtn{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;color:var(--faint);
+  border:1px solid transparent}
+.rowbtn:hover{background:var(--surface-3);color:var(--txt-2)}
+.rowbtn svg{width:14px;height:14px}
+
+/* ============ SLIDE-OVER DRAWER ============ */
+.overlay{position:fixed;inset:0;background:var(--overlay);z-index:40}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:452px;background:var(--surface);z-index:50;
+  box-shadow:var(--sd-pop);display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.dr-head{padding:16px 18px 14px;border-bottom:1px solid var(--line)}
+.dr-top{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.dr-kicker{font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+.dr-close{margin-left:auto;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
+  color:var(--mute);background:var(--surface-3)}
+.dr-close svg{width:14px;height:14px}
+.dr-head h3{font-size:15px;font-weight:700;letter-spacing:-.3px;line-height:1.4}
+.dr-meta{display:flex;align-items:center;gap:7px;margin-top:9px;flex-wrap:wrap}
+.dr-body{flex:1;overflow:auto;padding:16px 18px}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:10.5px;font-weight:700;color:var(--mute);letter-spacing:.03em;
+  text-transform:uppercase;margin-bottom:6px}
+.input{width:100%;background:var(--surface-3);border:1px solid var(--line);border-radius:8px;
+  padding:8px 10px;font-size:12px;color:var(--txt);font-family:inherit}
+.input.big{font-size:19px;font-weight:800;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+.hint{font-size:10px;color:var(--faint);margin-top:5px;font-weight:500}
+.slider{height:7px;border-radius:7px;background:var(--surface-3);position:relative;margin-top:12px}
+.slider i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;
+  background:linear-gradient(90deg,var(--brand-2),var(--brand));width:72%}
+.slider b{position:absolute;left:72%;top:50%;transform:translate(-50%,-50%);width:14px;height:14px;
+  border-radius:50%;background:var(--surface);border:3px solid var(--brand);box-shadow:var(--sd-1)}
+.slider-legend{display:flex;justify-content:space-between;font-size:9.5px;color:var(--faint);
+  margin-top:7px;font-weight:600}
+.divider{height:1px;background:var(--line);margin:16px 0}
+.sect{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sect h4{font-size:11.5px;font-weight:700;letter-spacing:.02em}
+.sect a{font-size:10.5px;font-weight:700;color:var(--brand)}
+.comment{display:flex;gap:9px;margin-bottom:12px}
+.comment .av{width:26px;height:26px;font-size:9px}
+.comment .cb{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;
+  padding:8px 10px;flex:1}
+.comment .cn{font-size:11px;font-weight:700;color:var(--txt)}
+.comment .ct{font-size:11px;color:var(--txt-2);margin-top:3px;line-height:1.5}
+.comment .cd{font-size:9.5px;color:var(--faint);margin-top:4px;font-weight:500}
+.dr-foot{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:8px;background:var(--surface-2)}
+.dr-foot .btn{flex:1;justify-content:center}
+</style>
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><div class="logo">🔥</div>
+    <div><b>Nyala Workspace</b><span>Workspace bersama</span></div></div>
+  <nav class="nav">
+    <div class="grp">Menu Utama</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Dashboard OKR</div>
+    <div class="item on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg>Master OKR</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-5 4 3 4-6 5 5"/></svg>OKR Monitoring</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M8 4v5"/></svg>PM Workspace</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v11H8l-4 4V5z"/></svg>Pesan<span class="pill">3</span></div>
+    <div class="grp">Manajemen</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/><circle cx="17.5" cy="9" r="2.4"/></svg>Tim</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Activity Log</div>
+    <div class="item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6"/></svg>Pengaturan</div>
+  </nav>
+  <div class="side-foot"><div class="av">BS</div>
+    <div><b>Khabib Bima</b><span>Direksi · Admin</span></div></div>
+</aside>
+
+<main class="main">
+  <header class="top">
+    <div class="crumb">Workspace <span style="color:var(--faint)">/</span> <b>Master OKR</b></div>
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+      Cari objective atau key result…
+      <span class="kbd">⌘K</span>
+    </div>
+    <div class="seg"><span class="on">Sep 2026</span><span>Agustus</span><span>Juli</span></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 13.5A8.5 8.5 0 019.5 3a8.5 8.5 0 1010.5 10.5z"/></svg></div>
+    <div class="iconbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15.5V10a6 6 0 10-12 0v5.5L4.5 18h15L18 15.5z"/><path d="M10 21h4"/></svg><span class="dot"></span></div>
+  </header>
+
+  <div class="scroll">
+    <div class="phead">
+      <div>
+        <h1>Master OKR — September 2026</h1>
+        <p>6 objective · 13 key result · periode aktif sampai 30 Sep 2026</p>
+      </div>
+      <div class="actions">
+        <div class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M8 11l4 4 4-4M4 19h16"/></svg>Impor</div>
+        <div class="btn ghost"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filter divisi</div>
+        <div class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>Tambah Objective</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="fbar">
+        <span class="chip on">Semua divisi</span>
+        <span class="chip">Product</span>
+        <span class="chip">Marketing</span>
+        <span class="chip">Editorial</span>
+        <span class="chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Status</span>
+        <div class="right">
+          <span>Bobot total: <b class="num" style="color:var(--txt)">5 / 5</b></span>
+          <span style="color:var(--line-2)">|</span>
+          <span>Rerata: <b class="num" style="color:var(--txt)">87.4%</b></span>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width:38%">Objective / Key Result</th>
+            <th class="c" style="width:52px">Bobot</th>
+            <th style="width:96px">Tipe</th>
+            <th style="width:180px">Progress</th>
+            <th style="width:118px">Leader</th>
+            <th style="width:104px">Status</th>
+            <th style="width:44px"></th>
+          </tr>
+        </thead>
+        <tbody>
+          <!-- OBJECTIVE 1 -->
+          <tr class="obj">
+            <td><div class="objline">
+              <span class="caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg></span>
+              <span class="onum">O1</span>
+              <span class="otitle">Meningkatkan retensi pembaca newsletter</span>
+            </div></td>
+            <td class="c">—</td><td></td>
+            <td>
+              <div class="inline-prog">
+                <span class="bar"><i style="width:82%;background:linear-gradient(90deg,#34D399,#059669)"></i></span>
+                <span class="pct num">82%</span>
+              </div>
+            </td>
+            <td><div class="avstack">
+              <div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+              <div class="more">+2</div>
+            </div></td>
+            <td><span class="st on">On track</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <!-- KR 1.1 -->
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Menambah <b style="color:var(--txt)">2.500 subscriber</b> baru dari kanal organik</p></div></td>
+            <td class="c"><span class="bobot w5">5</span></td>
+            <td><span class="type">Kuantitas</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:88%;background:linear-gradient(90deg,#A78BFA,#7C3AED)"></i></span>
+              <span class="pct edit num">88%
+                <svg class="caret-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+              </span>
+            </div></td>
+            <td><div class="avstack"><div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div></div></td>
+            <td><span class="st super">Super</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <!-- KR 1.2 -->
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Open rate naik dari 31% ke <b style="color:var(--txt)">40%</b></p></div></td>
+            <td class="c"><span class="bobot w4">4</span></td>
+            <td><span class="type">%progress</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:74%;background:linear-gradient(90deg,#818CF8,#4F46E5)"></i></span>
+              <span class="pct num">74%</span>
+            </div></td>
+            <td><div class="avstack">
+              <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+            </div></td>
+            <td><span class="st mid">Middle</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+
+          <!-- OBJECTIVE 2 -->
+          <tr class="obj">
+            <td><div class="objline">
+              <span class="caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg></span>
+              <span class="onum">O2</span>
+              <span class="otitle">Merilis 3 fitur workspace sebelum kuartal berakhir</span>
+            </div></td>
+            <td class="c">—</td><td></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:61%;background:linear-gradient(90deg,#818CF8,#4F46E5)"></i></span>
+              <span class="pct num">61%</span>
+            </div></td>
+            <td><div class="avstack">
+              <div class="av" style="background:linear-gradient(135deg,#0D9488,#14B8A6)">ML</div>
+              <div class="av" style="background:linear-gradient(135deg,#F59E0B,#DC2626)">AC</div>
+            </div></td>
+            <td><span class="st problem">Problem</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Fitur komentar task live di production <b style="color:var(--txt)">100%</b></p></div></td>
+            <td class="c"><span class="bobot w5">5</span></td>
+            <td><span class="type">1 atau 0</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:100%;background:linear-gradient(90deg,#34D399,#059669)"></i></span>
+              <span class="pct num">100%</span>
+            </div></td>
+            <td><div class="avstack"><div class="av" style="background:linear-gradient(135deg,#0D9488,#14B8A6)">ML</div></div></td>
+            <td><span class="st high">High</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Migrasi 444 task ke struktur list baru <b style="color:var(--txt)">70%</b></p></div></td>
+            <td class="c"><span class="bobot w4">4</span></td>
+            <td><span class="type">%progress</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:48%;background:linear-gradient(90deg,#FBBF24,#D97706)"></i></span>
+              <span class="pct num">48%</span>
+            </div></td>
+            <td><div class="avstack"><div class="av" style="background:linear-gradient(135deg,#F59E0B,#DC2626)">AC</div></div></td>
+            <td><span class="st low">Low</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+
+          <!-- OBJECTIVE 3 -->
+          <tr class="obj">
+            <td><div class="objline">
+              <span class="caret"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg></span>
+              <span class="onum">O3</span>
+              <span class="otitle">Menurunkan waktu review konten 40%</span>
+            </div></td>
+            <td class="c">—</td><td></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:94%;background:linear-gradient(90deg,#34D399,#059669)"></i></span>
+              <span class="pct num">94%</span>
+            </div></td>
+            <td><div class="avstack">
+              <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+            </div></td>
+            <td><span class="st on">On track</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Rata-rata waktu review turun ke <b style="color:var(--txt)">&lt; 2 hari</b></p></div></td>
+            <td class="c"><span class="bobot w5">5</span></td>
+            <td><span class="type">Waktu</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:94%;background:linear-gradient(90deg,#34D399,#059669)"></i></span>
+              <span class="pct num">94%</span>
+            </div></td>
+            <td><div class="avstack"><div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div></div></td>
+            <td><span class="st high">High</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+          <tr class="kr">
+            <td><div class="krname"><span class="bullet"></span>
+              <p>Template review dipakai 100% tim editorial</p></div></td>
+            <td class="c"><span class="bobot w4">4</span></td>
+            <td><span class="type">%check</span></td>
+            <td><div class="inline-prog">
+              <span class="bar"><i style="width:100%;background:linear-gradient(90deg,#A78BFA,#7C3AED)"></i></span>
+              <span class="pct num">100%</span>
+            </div></td>
+            <td><div class="avstack"><div class="av" style="background:linear-gradient(135deg,#0D9488,#14B8A6)">ML</div></div></td>
+            <td><span class="st super">Super</span></td>
+            <td><span class="rowbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="5" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="12" cy="19" r="1.4"/></svg></span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<!-- ============ DRAWER ============ -->
+<div class="overlay"></div>
+<aside class="drawer">
+  <div class="dr-head">
+    <div class="dr-top">
+      <span class="dr-kicker">Key Result · O1</span>
+      <span class="st review" style="margin-left:6px">For review</span>
+      <span class="dr-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
+    </div>
+    <h3>Menambah 2.500 subscriber baru dari kanal organik</h3>
+    <div class="dr-meta">
+      <span class="bobot w5">5</span>
+      <span class="type">Kuantitas</span>
+      <span class="type" style="background:var(--brand-soft);color:var(--brand)">Cap 125%</span>
+      <div class="avstack" style="margin-left:auto">
+        <div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+        <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dr-body">
+    <div class="field">
+      <label>Progress saat ini</label>
+      <div style="display:flex;align-items:baseline;gap:6px">
+        <span class="input big num" style="display:inline-block;width:auto;padding:4px 10px;
+          border-color:color-mix(in srgb,var(--brand) 45%,transparent);background:var(--brand-soft);
+          color:var(--brand)">2.180</span>
+        <span style="font-size:12px;color:var(--mute);font-weight:600">/ 2.500 subscriber</span>
+        <span style="margin-left:auto;font-size:16px;font-weight:800;color:var(--ok)" class="num">88%</span>
+      </div>
+      <div class="slider"><i></i><b></b></div>
+      <div class="slider-legend"><span>0</span><span>Target 2.500</span><span>Cap 3.125</span></div>
+    </div>
+
+    <div class="grid3">
+      <div class="field"><label>Qty target</label><div class="input num">2.500</div></div>
+      <div class="field"><label>Qty result</label><div class="input num">2.180</div></div>
+      <div class="field"><label>Bobot</label><div class="input num">5</div></div>
+    </div>
+
+    <div class="field">
+      <label>Status progress</label>
+      <div class="input" style="display:flex;align-items:center;gap:7px">
+        <span class="st super" style="margin:0">Super</span>
+        <span style="margin-left:auto;color:var(--faint)">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M6 9l6 6 6-6"/></svg>
+        </span>
+      </div>
+      <div class="hint">Skor 88% dari bobot 5 → 4.4 poin kontribusi</div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="sect">
+      <h4>Aktivitas & komentar</h4>
+      <a>Lihat semua</a>
+    </div>
+    <div class="comment">
+      <div class="av" style="background:linear-gradient(135deg,#4F46E5,#8B5CF6)">EI</div>
+      <div class="cb">
+        <div class="cn">Eka Indrayani</div>
+        <div class="ct">Subscriber naik 320 minggu ini, sepertinya dari kampanye LinkedIn. Kita perlu naikkan lagi sebelum tanggal 28.</div>
+        <div class="cd">2 jam lalu</div>
+      </div>
+    </div>
+    <div class="comment">
+      <div class="av" style="background:linear-gradient(135deg,#E8590C,#F59E0B)">AS</div>
+      <div class="cb">
+        <div class="cn">Abiyyu Setrayana</div>
+        <div class="ct">Sudah saya update progress-nya ke 2.180. Sisa 320 lagi, on track.</div>
+        <div class="cd">5 jam lalu</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="dr-foot">
+    <div class="btn ghost">Batal</div>
+    <div class="btn primary">Simpan perubahan</div>
+  </div>
+</aside>
+</body>
+</html>

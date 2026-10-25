@@ -1,6 +1,15 @@
-import React from "react";
+import React, { createContext, useContext, useEffect } from "react";
+import { X } from "lucide-react";
 import { C } from "../constants.js";
 
+// ============================================================================
+// Primitif UI Nyala Workspace
+// Semua komponen memakai kelas .ui-* dari index.css (berbasis CSS variable),
+// jadi otomatis ikut tema terang/gelap.
+// API ekspor dipertahankan agar 14 halaman lama tetap jalan tanpa diubah.
+// ============================================================================
+
+/* ---------------------------------- Avatar --------------------------------- */
 export function Avatar({ user, size = 36 }) {
   if (!user) return null;
 
@@ -8,12 +17,13 @@ export function Avatar({ user, size = 36 }) {
 
   return (
     <div
-      className="flex items-center justify-center rounded-full font-bold text-white"
+      className="flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-[var(--c-card)]"
       style={{
         width: size,
         height: size,
         background: user.color || C.slate,
         fontSize: size * 0.4,
+        letterSpacing: ".01em",
       }}
       title={user.name}>
       {initials}
@@ -21,107 +31,156 @@ export function Avatar({ user, size = 36 }) {
   );
 }
 
+/* ---------------------------------- Badge ---------------------------------- */
 export function Badge({ children, color, small }) {
+  const base = color || C.mute;
   return (
     <span
-      className={`inline-flex items-center rounded-full font-semibold ${small ? "px-2 py-0.5 text-xs" : "px-2.5 py-1 text-sm"}`}
-      style={{ background: color + "1A", color }}>
+      className={`inline-flex items-center rounded-full font-semibold ${
+        small ? "px-2 py-0.5 text-[10.5px]" : "px-2.5 py-1 text-[11.5px]"
+      }`}
+      style={{ background: base + "1A", color: base }}>
       {children}
     </span>
   );
 }
 
-export function Card({ children, className = "", style = {} }) {
+/* ---------------------------------- Card ----------------------------------- */
+export function Card({ children, className = "", style = {}, padded = true }) {
   return (
-    <div
-      className={`rounded-2xl p-6 ${className}`}
-      style={{ background: C.card, border: `1px solid ${C.line}`, ...style }}>
+    <div className={`ui-card ${padded ? "ui-card-pad" : ""} ${className}`} style={style}>
       {children}
     </div>
   );
 }
 
-export function Button({ children, onClick, variant = "primary", disabled, icon, small, className = "" }) {
-  const styles = {
-    primary: {
-      background: `linear-gradient(135deg, ${C.ember}, ${C.flame})`,
-      color: "#fff",
-    },
-    secondary: {
-      background: C.card,
-      color: C.text,
-      border: `1px solid ${C.line}`,
-    },
-    ghost: {
-      background: "transparent",
-      color: C.mute,
-    },
+/* --------------------------------- Button ---------------------------------- */
+export function Button({
+  children,
+  onClick,
+  variant = "primary",
+  disabled,
+  icon,
+  small,
+  className = "",
+  type = "button",
+  title,
+  style,
+}) {
+  const variants = {
+    primary: "ui-btn-primary",
+    secondary: "ui-btn-secondary",
+    ghost: "ui-btn-ghost",
+    danger: "ui-btn-danger",
   };
 
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`flex items-center justify-center gap-2 rounded-xl font-bold transition-opacity disabled:opacity-50 ${
-        small ? "px-3 py-1.5 text-sm" : "px-4 py-2.5 text-sm"
-      } ${className}`}
-      style={styles[variant]}>
+      title={title}
+      style={style}
+      className={`ui-btn ${variants[variant] || variants.primary} ${
+        small ? "ui-btn-sm" : ""
+      } ${className}`}>
       {icon}
       {children}
     </button>
   );
 }
 
+/* --------------------------------- Modal ----------------------------------- */
 export function Modal({ children, onClose, title, wide }) {
+  // Tutup dengan Escape — perilaku standar dialog.
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: "rgba(22, 27, 38, 0.8)" }}
-      onClick={onClose}>
+      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center p-4"
+      style={{ background: "rgba(9,12,18,.52)", backdropFilter: "blur(3px)" }}
+      onMouseDown={onClose}>
       <div
-        className={`rounded-2xl p-6 shadow-2xl ${wide ? "max-w-4xl" : "max-w-lg"} w-full`}
-        style={{ background: C.card }}
-        onClick={(e) => e.stopPropagation()}>
+        className={`w-full animate-slide-up rounded-card border shadow-pop ${
+          wide ? "max-w-4xl" : "max-w-lg"
+        }`}
+        style={{
+          background: C.card,
+          borderColor: C.line,
+          maxHeight: "calc(100vh - 64px)",
+          display: "flex",
+          flexDirection: "column",
+        }}
+        onMouseDown={(e) => e.stopPropagation()}>
         {title && (
-          <div className="mb-4 text-xl font-bold" style={{ color: C.text }}>
-            {title}
+          <div
+            className="flex items-center justify-between gap-3 px-5 py-4"
+            style={{ borderBottom: `1px solid ${C.line}` }}>
+            <div className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
+              {title}
+            </div>
+            <button
+              onClick={onClose}
+              className="grid h-7 w-7 place-items-center rounded-lg transition-colors"
+              style={{ color: C.mute, background: C.paper }}
+              title="Tutup (Esc)">
+              <X size={15} />
+            </button>
           </div>
         )}
-        {children}
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </div>
   );
 }
 
-export function Input({ value, onChange, placeholder, type = "text", disabled }) {
-  return (
+/* --------------------------------- Input ----------------------------------- */
+export function Input({
+  value,
+  onChange,
+  placeholder,
+  type = "text",
+  disabled,
+  label,
+  className = "",
+  ...rest
+}) {
+  const input = (
     <input
       type={type}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
+      value={value ?? ""}
+      onChange={(e) => onChange?.(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      className="w-full rounded-lg px-3 py-2 text-sm outline-none transition-colors"
-      style={{
-        background: C.paper,
-        border: `1px solid ${C.line}`,
-        color: C.text,
-      }}
+      className={`ui-input ${className}`}
+      {...rest}
     />
+  );
+
+  if (!label) return input;
+
+  return (
+    <div>
+      <label className="ui-label">{label}</label>
+      {input}
+    </div>
   );
 }
 
-export function Select({ value, onChange, options, placeholder }) {
-  return (
+/* --------------------------------- Select ---------------------------------- */
+export function Select({ value, onChange, options, placeholder, label, className = "", ...rest }) {
+  const select = (
     <select
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-      style={{
-        background: C.paper,
-        border: `1px solid ${C.line}`,
-        color: C.text,
-      }}>
+      value={value ?? ""}
+      onChange={(e) => onChange?.(e.target.value)}
+      className={`ui-input ${className}`}
+      {...rest}>
       {placeholder && <option value="">{placeholder}</option>}
       {options.map((opt) => (
         <option key={opt.value} value={opt.value}>
@@ -130,4 +189,130 @@ export function Select({ value, onChange, options, placeholder }) {
       ))}
     </select>
   );
+
+  if (!label) return select;
+
+  return (
+    <div>
+      <label className="ui-label">{label}</label>
+      {select}
+    </div>
+  );
+}
+
+/* ----------------------------- Tambahan baru ------------------------------ */
+
+/** Tombol ikon persegi (topbar, aksi tabel). */
+export function IconButton({ children, onClick, title, active, badge }) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className={`relative grid h-[34px] w-[34px] place-items-center rounded-ui border transition-colors ${
+        active ? "border-transparent" : ""
+      }`}
+      style={{
+        background: active ? C.paper : C.card,
+        borderColor: active ? C.flame + "44" : C.line,
+        color: active ? C.flame : C.text,
+      }}>
+      {children}
+      {badge > 0 && (
+        <span
+          className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full px-1 text-[9px] font-bold text-white"
+          style={{ background: C.red, boxShadow: `0 0 0 2px ${C.card}` }}>
+          {badge > 99 ? "99+" : badge}
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** Segmented control (periode: Bulanan/Tahunan). */
+export function Segmented({ value, onChange, options }) {
+  return (
+    <div
+      className="flex items-center rounded-ui border p-[2px]"
+      style={{ background: C.paper, borderColor: C.line }}>
+      {options.map((opt) => {
+        const on = opt.value === value;
+        return (
+          <button
+            key={opt.value}
+            onClick={() => onChange?.(opt.value)}
+            className="rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+            style={
+              on
+                ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" }
+                : { color: C.mute }
+            }>
+            {opt.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Badge status dengan titik (Super/High/Middle/Low). */
+const STATUS_TONE = {
+  super: { color: "#7C3AED", bg: "#F5F0FF", darkBg: "rgba(167,139,250,.14)" },
+  high: { color: "#059669", bg: "#E9FBF3", darkBg: "rgba(52,211,153,.13)" },
+  middle: { color: "#2563EB", bg: "#EEF0FF", darkBg: "rgba(139,139,255,.14)" },
+  low: { color: "#D97706", bg: "#FFF7E6", darkBg: "rgba(251,191,36,.13)" },
+  bad: { color: "#DC2626", bg: "#FEF1F1", darkBg: "rgba(255,107,107,.13)" },
+  neutral: { color: "#667085", bg: "#F2F4F7", darkBg: "rgba(147,160,178,.14)" },
+};
+
+export function StatusBadge({ tone = "neutral", children }) {
+  const t = STATUS_TONE[tone] || STATUS_TONE.neutral;
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  return (
+    <span
+      className="ui-badge"
+      style={{ color: t.color, background: isDark ? t.darkBg : t.bg }}>
+      {children}
+    </span>
+  );
+}
+
+/** Empty state ringkas. */
+export function EmptyState({ icon, title, description, action }) {
+  return (
+    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+      {icon && (
+        <div
+          className="mb-3 grid h-11 w-11 place-items-center rounded-xl"
+          style={{ background: C.paper, color: C.mute }}>
+          {icon}
+        </div>
+      )}
+      <div className="text-[13px] font-bold" style={{ color: C.text }}>
+        {title}
+      </div>
+      {description && (
+        <p className="mt-1 max-w-xs text-[11.5px] leading-relaxed" style={{ color: C.mute }}>
+          {description}
+        </p>
+      )}
+      {action && <div className="mt-4">{action}</div>}
+    </div>
+  );
+}
+
+/** Wrapper skeleton untuk state loading. */
+export function Skeleton({ h = 12, w = "100%", radius = 6, className = "" }) {
+  return (
+    <div
+      className={`animate-pulse ${className}`}
+      style={{ height: h, width: w, borderRadius: radius, background: C.paper }}
+    />
+  );
+}
+
+/* --------------------------- Konteks bantu label --------------------------- */
+export const FormLabelContext = createContext(null);
+export function useFormLabel() {
+  return useContext(FormLabelContext);
 }
