@@ -10,8 +10,12 @@ name: Deploy ke VPS
 # (systemd timer) di VPS — lihat DEPLOY.md bagian "CI/CD tanpa secrets".
 
 on:
-  push:
-    branches: [main]
+  # Sengaja manual: deploy otomatis sudah ditangani dual-push (GitHub + bare
+  # repo VPS dengan hook post-receive). Aktifkan mode push di bawah HANYA
+  # setelah 3 secret (VPS_HOST, VPS_USER, VPS_SSH_KEY) terisi — kalau tidak,
+  # setiap push akan menghasilkan workflow gagal.
+  # push:
+  #   branches: [main]
   workflow_dispatch:
 
 concurrency:
