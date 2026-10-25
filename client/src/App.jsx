@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import {
   LayoutDashboard, Target, Users, LogIn, Flame, Box, Settings,
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield,
-  Moon, Sun, LogOut, Hash,
+  Moon, Sun, LogOut, Hash, User,
 } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
@@ -74,11 +74,13 @@ export default function App() {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedPMWorkspace, setSelectedPMWorkspace] = useState(null);
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
 
   const { theme, toggle: toggleTheme } = useTheme();
   const notifRef = useRef(null);
+  const profileRef = useRef(null);
 
   // Update URL hash when nav or selected workspace changes
   useEffect(() => {
@@ -126,6 +128,25 @@ export default function App() {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [showNotifications]);
+
+  // Klik di luar / Escape menutup dropdown profil
+  useEffect(() => {
+    if (!showProfileMenu) return;
+    function onDown(e) {
+      if (profileRef.current && !profileRef.current.contains(e.target)) {
+        setShowProfileMenu(false);
+      }
+    }
+    function onKey(e) {
+      if (e.key === "Escape") setShowProfileMenu(false);
+    }
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showProfileMenu]);
 
   // Restore selected PM workspace from URL hash after workspaces are loaded (e.g. on browser refresh)
   useEffect(() => {
@@ -569,7 +590,7 @@ export default function App() {
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         {/* Topbar */}
         <header
-          className="flex h-[54px] shrink-0 items-center gap-3 border-b px-5"
+          className="relative z-40 flex h-[54px] shrink-0 items-center gap-3 border-b px-5"
           style={{
             borderColor: C.line,
             background: `color-mix(in srgb, ${C.card} 82%, transparent)`,
@@ -605,7 +626,7 @@ export default function App() {
 
                 {showNotifications && (
                   <div
-                    className="absolute right-0 top-[42px] z-50 w-[380px] animate-slide-up overflow-hidden rounded-card border shadow-pop"
+                    className="absolute right-0 top-[42px] z-[60] w-[380px] animate-slide-up overflow-hidden rounded-card border shadow-pop"
                     style={{ background: C.card, borderColor: C.line }}>
                     <div
                       className="flex items-center justify-between px-4 py-3"
@@ -698,7 +719,115 @@ export default function App() {
               </div>
             )}
 
-            {currentUser && <Avatar user={currentUser} size={30} />}
+            {currentUser && (
+              <div className="relative" ref={profileRef}>
+                <button
+                  onClick={() => setShowProfileMenu((v) => !v)}
+                  className="flex items-center gap-2 rounded-full py-[3px] pl-[3px] pr-2 transition-colors"
+                  style={{
+                    background: showProfileMenu ? C.paper : "transparent",
+                  }}
+                  title="Menu profil"
+                  aria-haspopup="menu"
+                  aria-expanded={showProfileMenu}>
+                  <Avatar user={currentUser} size={30} />
+                  <ChevronDown
+                    size={13}
+                    style={{
+                      color: C.mute,
+                      transform: showProfileMenu ? "rotate(180deg)" : "none",
+                      transition: "transform .15s",
+                    }}
+                  />
+                </button>
+
+                {showProfileMenu && (
+                  <div
+                    className="absolute right-0 top-[46px] z-[60] w-[248px] animate-slide-up overflow-hidden rounded-card border shadow-pop"
+                    style={{ background: C.card, borderColor: C.line }}
+                    role="menu">
+                    {/* Identitas */}
+                    <div
+                      className="flex items-center gap-2.5 px-3.5 py-3"
+                      style={{ borderBottom: `1px solid ${C.line}` }}>
+                      <Avatar user={currentUser} size={34} />
+                      <div className="min-w-0">
+                        <div
+                          className="truncate text-[12.5px] font-bold leading-tight"
+                          style={{ color: C.text }}>
+                          {currentUser.name}
+                        </div>
+                        <div className="mt-0.5 truncate text-[10.5px]" style={{ color: C.mute }}>
+                          {currentUser.level || currentUser.role}
+                          {currentUser.email ? ` · ${currentUser.email}` : ""}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Aksi */}
+                    <div className="p-1.5">
+                      {[
+                        {
+                          label: "Profil saya",
+                          icon: User,
+                          onClick: () => {
+                            setSettingsTab("profile");
+                            setNav("settings");
+                            setShowProfileMenu(false);
+                          },
+                        },
+                        {
+                          label: "Notifikasi",
+                          icon: Bell,
+                          onClick: () => {
+                            setShowProfileMenu(false);
+                            setShowNotifications(true);
+                          },
+                        },
+                        {
+                          label: "Pengaturan",
+                          icon: Settings,
+                          onClick: () => {
+                            setSettingsTab(null);
+                            setNav("settings");
+                            setShowProfileMenu(false);
+                          },
+                        },
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          onClick={item.onClick}
+                          role="menuitem"
+                          className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium transition-colors"
+                          style={{ color: C.text }}
+                          onMouseEnter={(e) => (e.currentTarget.style.background = C.paper)}
+                          onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                          <item.icon size={14} style={{ color: C.mute }} />
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Keluar */}
+                    <div className="p-1.5 pt-0" style={{ borderTop: `1px solid ${C.line}` }}>
+                      <button
+                        onClick={() => {
+                          setShowProfileMenu(false);
+                          handleLogout();
+                        }}
+                        role="menuitem"
+                        className="mt-1.5 flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-semibold transition-colors"
+                        style={{ color: C.red }}
+                        onMouseEnter={(e) => (e.currentTarget.style.background = C.red + "14")}
+                        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}>
+                        <LogOut size={14} />
+                        {currentUser.impersonated_by ? "Keluar dari Impersonate" : "Keluar"}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </header>
 
