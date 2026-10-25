@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import {
   Trophy, Target, TrendingUp, CircleDot, AlertCircle, Users,
   ArrowUp, ArrowDown, ChevronDown, ChevronUp, Inbox,
+  Wallet,
 } from "lucide-react";
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
@@ -89,7 +90,7 @@ function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer 
   const t = tones[tone];
   return (
     <div
-      className="ui-card relative overflow-hidden transition-transform duration-200 hover:-translate-y-px"
+      className="ui-card relative col-span-2 overflow-hidden transition-transform duration-200 hover:-translate-y-px"
       style={{ padding: "15px 16px 14px" }}>
       <div className="mb-2.5 flex items-center justify-between">
         <span
@@ -138,14 +139,76 @@ export function DashboardPage({ currentUser }) {
   const [sortBy, setSortBy] = useState("score");
   const [sortOrder, setSortOrder] = useState("desc");
   const [detailOpen, setDetailOpen] = useState(false);
+  // Mode dashboard: OKR bulanan (default) atau OKR tahunan.
+  const [okrMode, setOkrMode] = useState("monthly"); // monthly | yearly
 
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [viewMode, currentUser]);
+  }, [viewMode, currentUser, okrMode]);
 
   async function loadData() {
     setLoading(true);
+
+    // ---- Mode tahunan: pakai periode & KR tahunan ----
+    if (okrMode === "yearly") {
+      try {
+        const yp = await api.getActiveYearlyPeriod().catch(() => null);
+        if (!yp) {
+          setActivePeriod(null);
+          setPerformance(null);
+          setKeyResults([]);
+          setLoading(false);
+          return;
+        }
+        setActivePeriod(yp);
+
+        const krs = await api.getYearlyKeyResults({ period_id: yp.id }).catch(() => []);
+        const mapped = (krs || []).map((kr) => {
+          const nama =
+            String(kr.assignee_names || "").split(",")[0].trim() ||
+            kr.leader_name ||
+            "Tanpa assignee";
+          return {
+            ...kr,
+            qty_result: Number(kr.qty_result || 0),
+            qty_target: Number(kr.qty_target || 0),
+            assignee_name: nama,
+          };
+        });
+
+        // Ranking tahunan dihitung per assignee.
+        const perOrang = new Map();
+        mapped.forEach((kr) => {
+          const k = kr.assignee_name;
+          if (!perOrang.has(k)) {
+            perOrang.set(k, { user_name: k, division_name: null, total: 0, nilai: 0, diisi: 0 });
+          }
+          const r = perOrang.get(k);
+          r.total += 1;
+          if (kr.qty_result > 0) r.diisi += 1;
+          if (kr.qty_target > 0) r.nilai += Math.min(100, (kr.qty_result / kr.qty_target) * 100);
+        });
+        const rankingsTahunan = [...perOrang.values()].map((r) => ({
+          user_name: r.user_name,
+          division_name: r.division_name,
+          performance_percent: r.total ? r.nilai / r.total : 0,
+          filled_count: r.diisi,
+        }));
+        const rata = rankingsTahunan.length
+          ? rankingsTahunan.reduce((a, b) => a + b.performance_percent, 0) / rankingsTahunan.length
+          : 0;
+
+        setKeyResults(mapped);
+        setPerformance({ rankings: rankingsTahunan, average: rata, status_distribution: {} });
+        setHistory([]);
+      } catch (e) {
+        console.error("Failed to load yearly dashboard:", e);
+      }
+      setLoading(false);
+      return;
+    }
+
     try {
       const period = await api.getActiveOKRPeriod();
       if (!period) {
@@ -223,6 +286,13 @@ export function DashboardPage({ currentUser }) {
   const visibleRankings = useMemo(() => {
     let rows = [...rankings];
     if (division !== "all") rows = rows.filter((r) => r.division_name === division);
+    // Sembunyikan anggota yang OKR-nya belum diatur / belum diisi sama sekali.
+    rows = rows.filter(
+      (r) =>
+        Number(r.performance_percent) > 0 ||
+        Number(r.filled_count || 0) > 0 ||
+        usersWithData.has(r.user_name)
+    );
     rows.sort((a, b) => {
       if (sortBy === "name") {
         return sortOrder === "asc"
@@ -234,7 +304,7 @@ export function DashboardPage({ currentUser }) {
       return sortOrder === "asc" ? av - bv : bv - av;
     });
     return rows;
-  }, [rankings, division, sortBy, sortOrder]);
+  }, [rankings, division, sortBy, sortOrder, usersWithData]);
 
   const previousAverage = useMemo(() => {
     const rows = (history || []).filter(
@@ -288,7 +358,7 @@ export function DashboardPage({ currentUser }) {
           <Skeleton h={26} w={260} />
           <Skeleton h={12} w={340} />
         </div>
-        <div className="mb-3 grid grid-cols-4 gap-3">
+        <div className="mb-3 grid grid-cols-[repeat(9,minmax(0,1fr))] gap-3">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="ui-card" style={{ padding: 16, height: 122 }}>
               <Skeleton h={10} w={90} />
@@ -359,12 +429,36 @@ export function DashboardPage({ currentUser }) {
             </h1>
             <p className="mt-1.5 text-[12.5px]" style={{ color: C.mute }}>
               {viewMode === "self" ? "Performa Anda" : "Ringkasan performa organisasi"} ·{" "}
-              <b style={{ color: C.text }}>{activePeriod.name}</b> · penutupan{" "}
+              <b style={{ color: C.text }}>{activePeriod.name}</b> ·{" "}
+              {okrMode === "yearly" ? "periode tahunan berakhir" : "penutupan"}{" "}
               {activePeriod.due_date || "-"}
             </p>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            <div
+              className="flex items-center rounded-ui border p-[2px]"
+              style={{ background: C.paper, borderColor: C.line }}>
+              {[
+                { id: "monthly", label: "OKR Bulanan" },
+                { id: "yearly", label: "OKR Tahunan" },
+              ].map((opt) => {
+                const on = okrMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    onClick={() => setOkrMode(opt.id)}
+                    className="rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+                    style={
+                      on
+                        ? { background: C.card, color: C.flame, boxShadow: "var(--sd-1)" }
+                        : { color: C.mute }
+                    }>
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
             <div
               className="flex items-center rounded-ui border p-[2px]"
               style={{ background: C.paper, borderColor: C.line }}>
@@ -416,6 +510,34 @@ export function DashboardPage({ currentUser }) {
 
         {/* -------------------------------- KPI ------------------------------ */}
         <div className="mb-3 grid grid-cols-4 gap-3">
+          <div
+            className="ui-card col-span-1 flex flex-col justify-center"
+            style={{ padding: "12px 11px" }}>
+            <div
+              className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider"
+              style={{ color: C.mute }}>
+              <Wallet size={10} />
+              Revenue
+            </div>
+            <div
+              className="num mt-1 text-[15px] font-extrabold leading-none tracking-tight"
+              style={{ color: C.text }}>
+              {(() => {
+                const nilai = Number(activePeriod?.revenue_target || 0);
+                if (!nilai) return "\u2014";
+                const jt = nilai / 1_000_000;
+                if (jt >= 1000) {
+                  const m = jt / 1000;
+                  return "Rp " + (Number.isInteger(m) ? m.toLocaleString("id-ID") : m.toFixed(1).replace(".", ",")) + " M";
+                }
+                return "Rp " + (Number.isInteger(jt) ? jt.toLocaleString("id-ID") : jt.toFixed(1).replace(".", ",")) + " jt";
+              })()}
+            </div>
+            <div className="mt-1 text-[9px]" style={{ color: C.mute }}>
+              {Number(activePeriod?.revenue_target || 0) > 0 ? "target periode" : "belum diatur"}
+            </div>
+          </div>
+
           <KpiCard
             label="Rerata Performa"
             value={average.toFixed(1)}

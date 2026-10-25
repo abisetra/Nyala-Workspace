@@ -80,6 +80,9 @@ export const api = {
 
   getActivePeriod: () => fetchJson("/api/okr/periods/active"),
 
+  /** Periode dikelompokkan: [{ ...periode tahunan, months: [...] }] */
+  getGroupedPeriods: () => fetchJson("/api/okr/periods/grouped"),
+
   createPeriod: (data) =>
     fetchJson("/api/okr/periods", {
       method: "POST",

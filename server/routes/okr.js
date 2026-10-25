@@ -5,6 +5,22 @@ import { requireAuth, requireAdmin, requireOKRMonthlyEdit, requireOKRManage, req
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
+const MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
+  "Agustus","September","Oktober","November","Desember"];
+
+// Terima nomor (1-12) atau nama bulan Indonesia.
+function monthIndexOf(value) {
+  if (typeof value === "number" && value >= 1 && value <= 12) return value;
+  const i = MONTHS_ID.indexOf(String(value || "").trim());
+  return i >= 0 ? i + 1 : 0;
+}
+
+function monthRange(year, monthIndex) {
+  const start = `${year}-${String(monthIndex).padStart(2, "0")}-01`;
+  const lastDay = new Date(year, monthIndex, 0).getDate();
+  return { start, due: `${year}-${String(monthIndex).padStart(2, "0")}-${lastDay}` };
+}
+
 const router = Router();
 
 // ============================================================
@@ -12,13 +28,57 @@ const router = Router();
 // ============================================================
 
 router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
-    const showHidden = req.query.show_hidden === 'true';
+    // Urut berdasarkan start_date, bukan nama bulan (TEXT) yang urutannya
+    // alfabetis dan salah (Agustus < Juli < September).
     const periods = db.prepare(`
-      SELECT * FROM okr_periods
-      ${showHidden ? '' : 'WHERE is_hidden = 0'}
-      ORDER BY year DESC, month DESC
+      SELECT p.*, y.id AS yearly_id, y.name AS yearly_name, y.year AS yearly_year
+      FROM okr_periods p
+      LEFT JOIN okr_yearly_periods y ON y.id = p.yearly_period_id
+      ORDER BY p.year DESC, p.start_date DESC
     `).all();
     res.json(periods);
+  });
+
+  // Hierarki: tiap periode tahunan berisi periode bulanan miliknya.
+  router.get("/api/okr/periods/grouped", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const yearly = db.prepare("SELECT * FROM okr_yearly_periods ORDER BY year DESC").all();
+    const months = db.prepare("SELECT * FROM okr_periods ORDER BY start_date DESC").all();
+
+    const perInduk = new Map();
+    const tanpaInduk = [];
+    for (const m of months) {
+      if (m.yearly_period_id) {
+        if (!perInduk.has(m.yearly_period_id)) perInduk.set(m.yearly_period_id, []);
+        perInduk.get(m.yearly_period_id).push(m);
+      } else {
+        tanpaInduk.push(m);
+      }
+    }
+
+    const groups = yearly.map((y) => ({
+      ...y,
+      months: perInduk.get(y.id) || [],
+    }));
+
+    // Jaga-jaga: periode bulanan yang belum tersambung tetap tampil.
+    const yatimPerYear = new Map();
+    for (const m of tanpaInduk) {
+      if (!yatimPerYear.has(m.year)) yatimPerYear.set(m.year, []);
+      yatimPerYear.get(m.year).push(m);
+    }
+    for (const [year, list] of yatimPerYear) {
+      groups.push({
+        id: null,
+        name: `OKR Tahunan ${year}`,
+        year,
+        status: "active",
+        revenue_target: 0,
+        months: list,
+        orphan: true,
+      });
+    }
+
+    res.json(groups);
   });
 
   router.get("/api/okr/periods/active", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
@@ -44,17 +104,50 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.post("/api/okr/periods", requireAdmin, (req, res) => {
+    const { name, month, year, start_date, due_date, yearly_period_id } = req.body || {};
 
-    const { name, month, year, start_date, due_date } = req.body;
+    // Tahun periode bulanan SELALU mengikuti periode tahunan induknya.
+    let induk = null;
+    if (yearly_period_id) {
+      induk = db.prepare("SELECT * FROM okr_yearly_periods WHERE id = ?").get(yearly_period_id);
+      if (!induk) return res.status(400).json({ error: "Periode tahunan tidak ditemukan" });
+    } else if (year) {
+      induk = db.prepare("SELECT * FROM okr_yearly_periods WHERE year = ?").get(year);
+      if (!induk) {
+        return res.status(400).json({
+          error: `Belum ada Periode Tahunan ${year}. Buat periode tahunannya dulu.`,
+        });
+      }
+    } else {
+      return res.status(400).json({ error: "Pilih periode tahunan induk" });
+    }
+
+    const mi = monthIndexOf(month);
+    if (!mi) return res.status(400).json({ error: "Bulan tidak valid" });
+
+    const tahun = induk.year;
+    if (db.prepare("SELECT id FROM okr_periods WHERE year = ? AND month = ?").get(tahun, MONTHS_ID[mi - 1])) {
+      return res.status(409).json({ error: `${MONTHS_ID[mi - 1]} ${tahun} sudah ada` });
+    }
+
+    const range = monthRange(tahun, mi);
     const id = "period_" + Date.now();
-    const now = Date.now();
-
     db.prepare(`
-      INSERT INTO okr_periods (id, name, month, year, start_date, due_date, status, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
-    `).run(id, name, month, year, start_date, due_date, now);
+      INSERT INTO okr_periods
+        (id, name, month, year, start_date, due_date, status, created_at, yearly_period_id)
+      VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?)
+    `).run(
+      id,
+      name || `${MONTHS_ID[mi - 1]} ${tahun}`,
+      MONTHS_ID[mi - 1],
+      tahun,
+      start_date || range.start,
+      due_date || range.due,
+      Date.now(),
+      induk.id
+    );
 
-    res.json({ id });
+    res.json({ id, yearly_period_id: induk.id, year: tahun });
   });
 
   router.patch("/api/okr/periods/:id", requireAdmin, (req, res) => {

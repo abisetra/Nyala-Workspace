@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
-  Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info, CheckCircle2, XCircle,
+  Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info,
+  CheckCircle2, ChevronDown, ChevronRight, Wallet, ListTree, Pencil,
 } from "lucide-react";
 import { C } from "../constants.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
@@ -9,11 +10,10 @@ import { api } from "../api.js";
 // ============================================================================
 // Pengaturan Periode OKR
 //
-// Menggabungkan tiga hal yang sebelumnya tersebar:
-//  1. Periode aktif (bulanan)
-//  2. Periode restrukturisasi — sekarang GLOBAL, sama untuk semua periode.
-//     Hanya membatasi penambahan/penghapusan Objective; mengisi result KR bebas.
-//  3. Pembuatan periode bulanan & tahunan (dulu hanya ada di halaman Master OKR).
+// Hierarki: Periode Tahunan  →  Periode Bulanan.
+// Tahun periode bulanan TIDAK diinput manual; diambil dari periode tahunan
+// induknya sehingga bulan selalu menempel di tahun yang benar.
+// Target revenue diatur di dua tingkat: tahunan (di header grup) dan bulanan.
 // ============================================================================
 
 const MONTHS = [
@@ -28,11 +28,10 @@ function rangeFor(year, monthIndex) {
   const m = Number(monthIndex); // 0-11
   const start = `${y}-${pad(m + 1)}-01`;
   const lastDay = new Date(y, m + 1, 0).getDate();
-  const due = `${y}-${pad(m + 1)}-${pad(lastDay)}`;
-  return { start, due };
+  return { start, due: `${y}-${pad(m + 1)}-${pad(lastDay)}` };
 }
 
-const MONTH_SHORT = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Ags","Sep","Okt","Nov","Des"];
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Ags", "Sep", "Okt", "Nov", "Des"];
 
 function fmtDate(iso) {
   if (!iso) return "belum diatur";
@@ -41,9 +40,27 @@ function fmtDate(iso) {
   return `${d} ${MONTH_SHORT[m - 1]} ${y}`;
 }
 
-function fmtRange(start, due) {
-  if (!start || !due) return "-";
-  return `${fmtDate(start)} – ${fmtDate(due)}`;
+/** 150000000 -> "Rp 150 jt" ; 1800000000 -> "Rp 1,8 M" */
+function rupiahJuta(value) {
+  const n = Number(value) || 0;
+  if (!n) return "belum diatur";
+  const juta = n / 1_000_000;
+  if (juta >= 1000) {
+    const m = juta / 1000;
+    return "Rp " + (Number.isInteger(m) ? m.toLocaleString("id-ID") : m.toFixed(1).replace(".", ",")) + " M";
+  }
+  return "Rp " + (Number.isInteger(juta) ? juta.toLocaleString("id-ID") : juta.toFixed(1).replace(".", ",")) + " jt";
+}
+
+function StatusPill({ status }) {
+  const aktif = status === "active";
+  return (
+    <span
+      className="rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide"
+      style={{ background: (aktif ? C.green : C.mute) + "18", color: aktif ? C.green : C.mute }}>
+      {aktif ? "aktif" : "ditutup"}
+    </span>
+  );
 }
 
 function SectionCard({ title, description, icon, children, aside }) {
@@ -74,61 +91,53 @@ export function OkrPeriodSettings() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
-  const [periods, setPeriods] = useState([]);
-  const [yearlyPeriods, setYearlyPeriods] = useState([]);
+  const [groups, setGroups] = useState([]);
   const [activePeriod, setActivePeriod] = useState(null);
   const [selectedPeriodId, setSelectedPeriodId] = useState("");
+  const [collapsed, setCollapsed] = useState({});
 
-  const [restructure, setRestructure] = useState({
-    start: "",
-    end: "",
-    isActive: false,
-  });
+  const [restructure, setRestructure] = useState({ start: "", end: "", isActive: false });
 
   const now = new Date();
-  const [createType, setCreateType] = useState("monthly"); // monthly | yearly
-  const [newPeriod, setNewPeriod] = useState(() => {
-    const { start, due } = rangeFor(now.getFullYear(), now.getMonth());
-    return { year: now.getFullYear(), month: now.getMonth(), start, due };
-  });
-  const [newYearly, setNewYearly] = useState(() => ({
-    year: now.getFullYear(),
-    start: `${now.getFullYear()}-01-01`,
-    due: `${now.getFullYear()}-12-31`,
-  }));
+  const [createType, setCreateType] = useState("monthly");
+  const [parentId, setParentId] = useState("");
+  const [newMonth, setNewMonth] = useState(now.getMonth());
+  const [newYear, setNewYear] = useState(now.getFullYear());
 
-  const [revenueEdit, setRevenueEdit] = useState({ id: null, value: "" });
+  const [revEdit, setRevEdit] = useState({ key: null, value: "" });
+  const [revBusy, setRevBusy] = useState("");
 
-  useEffect(() => {
-    load();
-  }, []);
-
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [active, monthly, yearly, status, settings] = await Promise.all([
+      const [grouped, active, status, settings] = await Promise.all([
+        api.getGroupedPeriods().catch(() => []),
         api.getActiveOKRPeriod().catch(() => null),
-        api.getPeriods({ show_hidden: true }).catch(() => []),
-        api.getYearlyPeriods().catch(() => []),
         api.getRestructureStatus().catch(() => null),
         api.getAllSettings().catch(() => ({})),
       ]);
 
-      setActivePeriod(active);
-      setPeriods(monthly || []);
-      setYearlyPeriods(yearly || []);
-      setSelectedPeriodId(active?.id || monthly?.[0]?.id || "");
+      setGroups(Array.isArray(grouped) ? grouped : []);
+      setActivePeriod(active || null);
       setRestructure({
         start: status?.restructure_start_date || settings?.okr_restructure_start || "",
         end: status?.restructure_end_date || settings?.okr_restructure_end || "",
         isActive: !!status?.isRestructurePeriod,
       });
+
+      const bulanPertama = (grouped || []).flatMap((g) => g.months || [])[0];
+      setSelectedPeriodId((prev) => prev || active?.id || bulanPertama?.id || "");
+      const indukPertama = (grouped || []).find((g) => g.id);
+      setParentId((prev) => prev || (indukPertama ? indukPertama.id : ""));
     } catch (e) {
-      console.error("Failed to load period settings:", e);
-      showError("Gagal memuat pengaturan periode");
+      showError("Gagal memuat pengaturan periode: " + e.message);
     }
     setLoading(false);
-  }
+  }, []);
+
+  useEffect(() => { load(); }, [load]);
+
+  /* ------------------------------- aksi ------------------------------- */
 
   async function saveActivePeriod() {
     if (!selectedPeriodId) return showWarning("Pilih periode terlebih dahulu");
@@ -154,7 +163,7 @@ export function OkrPeriodSettings() {
       showSuccess("Periode restrukturisasi disimpan");
       await load();
     } catch (e) {
-      showError("Gagal menyimpan periode restrukturisasi: " + e.message);
+      showError("Gagal menyimpan: " + e.message);
     }
     setBusy("");
   }
@@ -163,23 +172,17 @@ export function OkrPeriodSettings() {
     setBusy("create");
     try {
       if (createType === "monthly") {
-        const year = Number(newPeriod.year);
-        const monthIndex = Number(newPeriod.month);
-        await api.createPeriod({
-          name: `${MONTHS[monthIndex]} ${year}`,
-          month: MONTHS[monthIndex],
-          year,
-          start_date: newPeriod.start,
-          due_date: newPeriod.due,
-        });
-        showSuccess(`Periode ${MONTHS[monthIndex]} ${year} dibuat`);
+        if (!parentId) throw new Error("Pilih periode tahunan dulu");
+        const induk = groups.find((g) => g.id === parentId);
+        await api.createPeriod({ yearly_period_id: parentId, month: Number(newMonth) + 1 });
+        showSuccess(`${MONTHS[newMonth]} ditambahkan ke ${induk?.name || "periode tahunan"}`);
       } else {
-        const year = Number(newYearly.year);
+        const year = Number(newYear);
         await api.createYearlyPeriod({
-          name: `Tahun ${year}`,
+          name: `OKR Tahunan ${year}`,
           year,
-          start_date: newYearly.start,
-          due_date: newYearly.due,
+          start_date: `${year}-01-01`,
+          due_date: `${year}-12-31`,
         });
         showSuccess(`Periode tahunan ${year} dibuat`);
       }
@@ -190,37 +193,56 @@ export function OkrPeriodSettings() {
     setBusy("");
   }
 
-  async function toggleHidden(period) {
+  async function simpanRevenue(kind, id, key) {
+    setRevBusy(key);
     try {
-      await api.updatePeriod(period.id, { is_hidden: period.is_hidden ? 0 : 1 });
+      const nilai = Number(revEdit.value) || 0;
+      if (kind === "yearly") await api.updateYearlyPeriod(id, { revenue_target: nilai });
+      else await api.updatePeriod(id, { revenue_target: nilai });
+      setRevEdit({ key: null, value: "" });
+      await load();
+      showSuccess("Target revenue disimpan");
+    } catch (e) {
+      showError("Gagal menyimpan revenue: " + e.message);
+    }
+    setRevBusy("");
+  }
+
+  async function ubahStatus(kind, row) {
+    try {
+      const berikut = row.status === "active" ? "closed" : "active";
+      const fn = kind === "yearly" ? api.updateYearlyPeriod : api.updatePeriod;
+      await fn(row.id, { status: berikut });
+      await load();
+      showSuccess(berikut === "closed" ? "Periode ditutup" : "Periode diaktifkan");
+    } catch (e) {
+      showError("Gagal mengubah status: " + e.message);
+    }
+  }
+
+  async function toggleHidden(kind, row) {
+    try {
+      const fn = kind === "yearly" ? api.updateYearlyPeriod : api.updatePeriod;
+      await fn(row.id, { is_hidden: row.is_hidden ? 0 : 1 });
       await load();
     } catch (e) {
       showError("Gagal mengubah visibilitas: " + e.message);
     }
   }
 
-  async function saveRevenue(periodId) {
-    try {
-      await api.updatePeriod(periodId, { revenue_target: Number(revenueEdit.value) || 0 });
-      setRevenueEdit({ id: null, value: "" });
-      await load();
-      showSuccess("Revenue target disimpan");
-    } catch (e) {
-      showError("Gagal menyimpan revenue: " + e.message);
-    }
-  }
+  /* ------------------------------ render ------------------------------ */
 
   if (loading) {
     return (
       <div className="space-y-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="ui-card" style={{ height: 96 }} />
-        ))}
+        {[0, 1, 2].map((i) => <div key={i} className="ui-card" style={{ height: 96 }} />)}
       </div>
     );
   }
 
-  const monthlyRange = rangeFor(newPeriod.year, newPeriod.month);
+  const indukList = groups.filter((g) => g.id);
+  const semuaBulan = groups.flatMap((g) => g.months || []);
+  const rangeBulanBaru = rangeFor(newYear, newMonth);
 
   return (
     <div className="space-y-3">
@@ -228,7 +250,7 @@ export function OkrPeriodSettings() {
       <SectionCard
         icon={<Calendar size={14} />}
         title="Periode OKR Aktif"
-        description="Menentukan periode yang dipakai di Dashboard dan Monitoring."
+        description="Dipakai Dashboard dan Monitoring. Pilihan dikelompokkan per periode tahunan."
         aside={
           activePeriod ? (
             <span
@@ -239,17 +261,24 @@ export function OkrPeriodSettings() {
           ) : null
         }>
         <div className="flex flex-wrap items-end gap-2">
-          <div className="min-w-[260px] flex-1">
+          <div className="min-w-[280px] flex-1">
             <label className="ui-label">Pilih periode bulanan</label>
             <select
               value={selectedPeriodId}
               onChange={(e) => setSelectedPeriodId(e.target.value)}
               className="ui-input">
-              {periods.length === 0 && <option value="">Belum ada periode</option>}
-              {periods.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} · {fmtRange(p.start_date, p.due_date)}{p.is_hidden ? " · disembunyikan" : ""}
-                </option>
+              {semuaBulan.length === 0 && <option value="">Belum ada periode bulanan</option>}
+              {groups.map((g) => (
+                (g.months || []).length > 0 && (
+                  <optgroup key={g.id || g.year} label={`${g.name} (${g.year})`}>
+                    {(g.months || []).map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} · {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
+                        {m.is_hidden ? " · disembunyikan" : ""}
+                      </option>
+                    ))}
+                  </optgroup>
+                )
               ))}
             </select>
           </div>
@@ -263,6 +292,221 @@ export function OkrPeriodSettings() {
         </div>
       </SectionCard>
 
+      {/* --------------------------- HIERARKI PERIODE ------------------------- */}
+      <SectionCard
+        icon={<ListTree size={14} />}
+        title="Hierarki Periode & Target Revenue"
+        description="Periode tahunan menampung periode bulanannya. Klik nominal untuk mengubah target."
+        aside={
+          <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
+            {indukList.length} tahun · {semuaBulan.length} bulan
+          </span>
+        }>
+        {groups.length === 0 ? (
+          <div className="px-4 py-8 text-center text-[12px]" style={{ color: C.mute }}>
+            Belum ada periode. Buat periode tahunan dulu di kartu bawah.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {groups.map((g) => {
+              const key = g.id || `orphan-${g.year}`;
+              const tutup = collapsed[key];
+              const yKey = `y:${key}`;
+              return (
+                <div key={key} className="overflow-hidden rounded-ui border" style={{ borderColor: C.line }}>
+                  {/* Header periode tahunan */}
+                  <div className="flex flex-wrap items-center gap-2 px-3 py-2.5" style={{ background: C.paper }}>
+                    <button
+                      onClick={() => setCollapsed({ ...collapsed, [key]: !tutup })}
+                      className="grid h-6 w-6 place-items-center rounded-md"
+                      style={{ color: C.mute }}
+                      title={tutup ? "Buka" : "Tutup"}>
+                      {tutup ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                    <span
+                      className="rounded-md px-1.5 py-[1px] text-[10px] font-extrabold"
+                      style={{ background: C.flame + "1A", color: C.flame }}>
+                      {g.year}
+                    </span>
+                    <span className="text-[12.5px] font-bold tracking-tight" style={{ color: C.text }}>
+                      {g.name}
+                    </span>
+                    <StatusPill status={g.status} />
+                    <span className="text-[10.5px]" style={{ color: C.mute }}>
+                      {g.months?.length || 0} bulan
+                    </span>
+
+                    <div className="ml-auto flex items-center gap-1.5">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
+                        Revenue tahunan
+                      </span>
+                      {g.id ? (
+                        revEdit.key === yKey ? (
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              autoFocus
+                              value={revEdit.value}
+                              onChange={(e) => setRevEdit({ key: yKey, value: e.target.value })}
+                              className="ui-input num"
+                              style={{ width: 130, padding: "3px 6px", fontSize: 11 }}
+                            />
+                            <button
+                              onClick={() => simpanRevenue("yearly", g.id, yKey)}
+                              disabled={revBusy === yKey}
+                              className="grid h-6 w-6 place-items-center rounded"
+                              style={{ background: C.green + "18", color: C.green }}
+                              title="Simpan">
+                              <Save size={12} />
+                            </button>
+                            <button
+                              onClick={() => setRevEdit({ key: null, value: "" })}
+                              className="grid h-6 w-6 place-items-center rounded text-[11px]"
+                              style={{ background: C.paper, color: C.mute }}
+                              title="Batal">
+                              ✕
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            onClick={() => setRevEdit({ key: yKey, value: String(g.revenue_target || 0) })}
+                            className="flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[11px] font-semibold transition-colors"
+                            style={{
+                              background: C.card,
+                              color: g.revenue_target ? C.text : C.mute,
+                              borderColor: C.line,
+                            }}
+                            title="Klik untuk mengubah target revenue tahunan">
+                            <Wallet size={10} />
+                            {rupiahJuta(g.revenue_target)}
+                            <Pencil size={9} style={{ opacity: 0.55 }} />
+                          </button>
+                        )
+                      ) : (
+                        <span className="text-[11px]" style={{ color: C.mute }}>—</span>
+                      )}
+
+                      {g.id && (
+                        <>
+                          <button
+                            onClick={() => ubahStatus("yearly", g)}
+                            className="ui-btn ui-btn-ghost ui-btn-sm"
+                            title={g.status === "active" ? "Tutup periode tahunan" : "Aktifkan"}>
+                            {g.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
+                          </button>
+                          <button
+                            onClick={() => toggleHidden("yearly", g)}
+                            className="ui-btn ui-btn-ghost ui-btn-sm"
+                            title={g.is_hidden ? "Tampilkan" : "Sembunyikan"}>
+                            {g.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Bulan di dalamnya */}
+                  {!tutup && (
+                    (g.months || []).length === 0 ? (
+                      <div className="px-3 py-3 text-[11.5px]" style={{ color: C.mute }}>
+                        Belum ada bulan. Tambahkan lewat kartu “Tambah Periode” di bawah.
+                      </div>
+                    ) : (
+                      <table className="w-full">
+                        <tbody>
+                          {g.months.map((m) => {
+                            const mKey = `m:${m.id}`;
+                            const aktif = activePeriod?.id === m.id;
+                            return (
+                              <tr key={m.id} className="border-t" style={{ borderColor: C.line }}>
+                                <td className="px-3 py-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="text-[12px] font-semibold" style={{ color: C.text }}>
+                                      {m.name}
+                                    </span>
+                                    {aktif ? (
+                                      <span
+                                        className="rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wide"
+                                        style={{ background: C.flame + "18", color: C.flame }}>
+                                        periode aktif
+                                      </span>
+                                    ) : (
+                                      <StatusPill status={m.status} />
+                                    )}
+                                    {m.is_hidden ? (
+                                      <span className="text-[9px] font-bold uppercase" style={{ color: C.mute }}>
+                                        disembunyikan
+                                      </span>
+                                    ) : null}
+                                  </div>
+                                  <div className="mt-0.5 text-[10.5px]" style={{ color: C.mute }}>
+                                    {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
+                                  </div>
+                                </td>
+                                <td className="w-[170px] px-3 py-2 text-right">
+                                  {revEdit.key === mKey ? (
+                                    <div className="flex items-center justify-end gap-1">
+                                      <input
+                                        type="number"
+                                        autoFocus
+                                        value={revEdit.value}
+                                        onChange={(e) => setRevEdit({ key: mKey, value: e.target.value })}
+                                        className="ui-input num"
+                                        style={{ width: 110, padding: "3px 6px", fontSize: 11 }}
+                                      />
+                                      <button
+                                        onClick={() => simpanRevenue("monthly", m.id, mKey)}
+                                        disabled={revBusy === mKey}
+                                        className="grid h-6 w-6 place-items-center rounded"
+                                        style={{ background: C.green + "18", color: C.green }}
+                                        title="Simpan">
+                                        <CheckCircle2 size={12} />
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={() => setRevEdit({ key: mKey, value: String(m.revenue_target || 0) })}
+                                      className="num inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[11.5px] font-semibold transition-colors"
+                                      style={{
+                                        color: m.revenue_target ? C.text : C.mute,
+                                        borderColor: C.line,
+                                      }}
+                                      title="Klik untuk mengubah target revenue bulan ini">
+                                      {m.revenue_target ? rupiahJuta(m.revenue_target) : "atur revenue"}
+                                      <Pencil size={9} style={{ opacity: 0.55 }} />
+                                    </button>
+                                  )}
+                                </td>
+                                <td className="w-[80px] px-3 py-2 text-right">
+                                  <div className="flex items-center justify-end gap-1">
+                                    <button
+                                      onClick={() => ubahStatus("monthly", m)}
+                                      className="ui-btn ui-btn-ghost ui-btn-sm"
+                                      title={m.status === "active" ? "Tutup bulan ini" : "Aktifkan"}>
+                                      {m.status === "active" ? <Lock size={12} /> : <Unlock size={12} />}
+                                    </button>
+                                    <button
+                                      onClick={() => toggleHidden("monthly", m)}
+                                      className="ui-btn ui-btn-ghost ui-btn-sm"
+                                      title={m.is_hidden ? "Tampilkan" : "Sembunyikan"}>
+                                      {m.is_hidden ? <EyeOff size={12} /> : <Eye size={12} />}
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    )
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </SectionCard>
+
       {/* ------------------------- PERIODE RESTRUKTURISASI -------------------- */}
       <SectionCard
         icon={<Lock size={14} />}
@@ -271,11 +515,9 @@ export function OkrPeriodSettings() {
         aside={
           <span
             className="flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-bold"
-            style={
-              restructure.isActive
-                ? { background: C.green + "18", color: C.green }
-                : { background: C.paper, color: C.mute }
-            }>
+            style={restructure.isActive
+              ? { background: C.green + "18", color: C.green }
+              : { background: C.paper, color: C.mute }}>
             {restructure.isActive ? <Unlock size={10} /> : <Lock size={10} />}
             {restructure.isActive ? "Sedang berlangsung" : "Tidak aktif"}
           </span>
@@ -344,7 +586,7 @@ export function OkrPeriodSettings() {
       <SectionCard
         icon={<CalendarPlus size={14} />}
         title="Tambah Periode"
-        description="Buat periode bulanan atau tahunan baru tanpa pindah halaman."
+        description="Tahun periode bulanan mengikuti periode tahunan yang dipilih."
         aside={
           <div
             className="flex items-center rounded-ui border p-[2px]"
@@ -359,11 +601,7 @@ export function OkrPeriodSettings() {
                   key={opt.id}
                   onClick={() => setCreateType(opt.id)}
                   className="rounded-[7px] px-2.5 py-[4px] text-[11px] font-semibold transition-all"
-                  style={
-                    on
-                      ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" }
-                      : { color: C.mute }
-                  }>
+                  style={on ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" } : { color: C.mute }}>
                   {opt.label}
                 </button>
               );
@@ -373,63 +611,39 @@ export function OkrPeriodSettings() {
         {createType === "monthly" ? (
           <div className="flex flex-wrap items-end gap-2">
             <div>
-              <label className="ui-label">Tahun</label>
-              <input
-                type="number"
-                value={newPeriod.year}
-                onChange={(e) => {
-                  const year = Number(e.target.value);
-                  const r = rangeFor(year, newPeriod.month);
-                  setNewPeriod({ ...newPeriod, year, start: r.start, due: r.due });
-                }}
-                className="ui-input num"
-                style={{ width: 100, height: 34 }}
-              />
-            </div>
-            <div>
-              <label className="ui-label">Bulan</label>
+              <label className="ui-label">Periode tahunan</label>
               <select
-                value={newPeriod.month}
-                onChange={(e) => {
-                  const month = Number(e.target.value);
-                  const r = rangeFor(newPeriod.year, month);
-                  setNewPeriod({ ...newPeriod, month, start: r.start, due: r.due });
-                }}
+                value={parentId}
+                onChange={(e) => setParentId(e.target.value)}
                 className="ui-input"
-                style={{ width: 150, height: 34, paddingTop: 0, paddingBottom: 0 }}>
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={i}>
-                    {m}
+                style={{ minWidth: 210, height: 34, paddingTop: 0, paddingBottom: 0 }}>
+                {indukList.length === 0 && <option value="">Belum ada periode tahunan</option>}
+                {indukList.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name} · {g.year} ({g.months?.length || 0} bulan)
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="ui-label">Mulai</label>
-              <input
-                type="date"
-                value={newPeriod.start}
-                onChange={(e) => setNewPeriod({ ...newPeriod, start: e.target.value })}
+              <label className="ui-label">Bulan</label>
+              <select
+                value={newMonth}
+                onChange={(e) => setNewMonth(Number(e.target.value))}
                 className="ui-input"
-                style={{ width: 168 }}
-              />
-            </div>
-            <div>
-              <label className="ui-label">Penutupan</label>
-              <input
-                type="date"
-                value={newPeriod.due}
-                onChange={(e) => setNewPeriod({ ...newPeriod, due: e.target.value })}
-                className="ui-input"
-                style={{ width: 168 }}
-              />
+                style={{ width: 150, height: 34, paddingTop: 0, paddingBottom: 0 }}>
+                {MONTHS.map((m, i) => (
+                  <option key={m} value={i}>{m}</option>
+                ))}
+              </select>
             </div>
             <button onClick={createPeriod} disabled={busy === "create"} className="ui-btn ui-btn-primary">
               <Plus size={13} />
-              {busy === "create" ? "Membuat…" : `Tambah ${MONTHS[newPeriod.month]} ${newPeriod.year}`}
+              {busy === "create" ? "Membuat…" : "Tambah Bulan"}
             </button>
             <div className="w-full text-[10.5px]" style={{ color: C.mute }}>
-              Rentang otomatis: {monthlyRange.start} — {monthlyRange.due} (bisa diubah manual)
+              Tahun diambil dari periode tahunan terpilih · rentang{" "}
+              {rangeBulanBaru.start} — {rangeBulanBaru.due} (otomatis)
             </div>
           </div>
         ) : (
@@ -438,174 +652,21 @@ export function OkrPeriodSettings() {
               <label className="ui-label">Tahun</label>
               <input
                 type="number"
-                value={newYearly.year}
-                onChange={(e) => {
-                  const year = Number(e.target.value);
-                  setNewYearly({
-                    year,
-                    start: `${year}-01-01`,
-                    due: `${year}-12-31`,
-                  });
-                }}
+                value={newYear}
+                onChange={(e) => setNewYear(Number(e.target.value))}
                 className="ui-input num"
-                style={{ width: 100 }}
-              />
-            </div>
-            <div>
-              <label className="ui-label">Mulai</label>
-              <input
-                type="date"
-                value={newYearly.start}
-                onChange={(e) => setNewYearly({ ...newYearly, start: e.target.value })}
-                className="ui-input"
-                style={{ width: 168 }}
-              />
-            </div>
-            <div>
-              <label className="ui-label">Penutupan</label>
-              <input
-                type="date"
-                value={newYearly.due}
-                onChange={(e) => setNewYearly({ ...newYearly, due: e.target.value })}
-                className="ui-input"
-                style={{ width: 168 }}
+                style={{ width: 100, height: 34 }}
               />
             </div>
             <button onClick={createPeriod} disabled={busy === "create"} className="ui-btn ui-btn-primary">
               <Plus size={13} />
-              {busy === "create" ? "Membuat…" : `Tambah Tahun ${newYearly.year}`}
+              {busy === "create" ? "Membuat…" : `Tambah Tahun ${newYear}`}
             </button>
+            <div className="w-full text-[10.5px]" style={{ color: C.mute }}>
+              Rentang otomatis: {newYear}-01-01 — {newYear}-12-31
+            </div>
           </div>
         )}
-      </SectionCard>
-
-      {/* ----------------------------- DAFTAR PERIODE ------------------------ */}
-      <SectionCard
-        icon={<Eye size={14} />}
-        title="Daftar Periode"
-        description="Sembunyikan periode yang tidak dipakai agar dropdown tetap ringkas."
-        aside={
-          <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
-            {periods.length} periode bulanan · {yearlyPeriods.length} periode tahunan
-          </span>
-        }>
-        <div className="overflow-x-auto">
-          <table>
-            <thead>
-              <tr>
-                <th className="ui-th">Periode</th>
-                <th className="ui-th">Rentang</th>
-                <th className="ui-th" style={{ width: 150 }}>Revenue target</th>
-                <th className="ui-th" style={{ width: 110 }}>Status</th>
-                <th className="ui-th" style={{ width: 110, textAlign: "right" }}>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ...periods.map((p) => ({ ...p, kind: "monthly" })),
-                ...yearlyPeriods.map((p) => ({ ...p, kind: "yearly" })),
-              ].map((p) => {
-                const isActive = p.status === "active" && p.id === activePeriod?.id;
-                return (
-                  <tr key={p.id} className="ui-row">
-                    <td className="ui-td">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold" style={{ color: C.text }}>
-                          {p.name}
-                        </span>
-                        <span
-                          className="rounded px-1.5 py-[1px] text-[9px] font-bold uppercase"
-                          style={{ background: C.paper, color: C.mute }}>
-                          {p.kind === "monthly" ? "bulan" : "tahun"}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="ui-td" style={{ fontSize: 11 }}>
-                      {fmtRange(p.start_date, p.due_date)}
-                    </td>
-                    <td className="ui-td">
-                      {p.kind === "monthly" ? (
-                        revenueEdit.id === p.id ? (
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              value={revenueEdit.value}
-                              onChange={(e) => setRevenueEdit({ id: p.id, value: e.target.value })}
-                              className="ui-input num"
-                              style={{ width: 100, padding: "4px 6px", fontSize: 11 }}
-                              autoFocus
-                            />
-                            <button
-                              onClick={() => saveRevenue(p.id)}
-                              className="grid h-6 w-6 place-items-center rounded"
-                              style={{ background: C.green + "18", color: C.green }}>
-                              <CheckCircle2 size={12} />
-                            </button>
-                            <button
-                              onClick={() => setRevenueEdit({ id: null, value: "" })}
-                              className="grid h-6 w-6 place-items-center rounded"
-                              style={{ background: C.red + "18", color: C.red }}>
-                              <XCircle size={12} />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() =>
-                              setRevenueEdit({ id: p.id, value: String(p.revenue_target || 0) })
-                            }
-                            className="num text-[11.5px] font-semibold"
-                            style={{ color: p.revenue_target ? C.text : C.mute }}>
-                            {p.revenue_target
-                              ? `Rp ${Number(p.revenue_target).toLocaleString("id-ID")}`
-                              : "belum diatur"}
-                          </button>
-                        )
-                      ) : (
-                        <span className="text-[11px]" style={{ color: C.mute }}>
-                          —
-                        </span>
-                      )}
-                    </td>
-                    <td className="ui-td">
-                      {isActive ? (
-                        <span
-                          className="rounded-full px-2 py-[2px] text-[10px] font-bold"
-                          style={{ background: C.flame + "18", color: C.flame }}>
-                          Aktif
-                        </span>
-                      ) : p.is_hidden ? (
-                        <span
-                          className="rounded-full px-2 py-[2px] text-[10px] font-bold"
-                          style={{ background: C.paper, color: C.mute }}>
-                          Disembunyikan
-                        </span>
-                      ) : (
-                        <span className="text-[11px]" style={{ color: C.mute }}>
-                          Tersedia
-                        </span>
-                      )}
-                    </td>
-                    <td className="ui-td" style={{ textAlign: "right" }}>
-                      {p.kind === "monthly" && (
-                        <button
-                          onClick={() => toggleHidden(p)}
-                          className="ui-btn ui-btn-ghost ui-btn-sm"
-                          title={p.is_hidden ? "Tampilkan" : "Sembunyikan"}>
-                          {p.is_hidden ? <Eye size={12} /> : <EyeOff size={12} />}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {periods.length === 0 && yearlyPeriods.length === 0 && (
-            <div className="py-8 text-center text-[12px]" style={{ color: C.mute }}>
-              Belum ada periode. Buat lewat kartu "Tambah Periode" di atas.
-            </div>
-          )}
-        </div>
       </SectionCard>
     </div>
   );

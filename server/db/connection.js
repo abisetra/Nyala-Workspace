@@ -71,6 +71,36 @@ function migrateColumns() {
     db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0");
   }
 
+  // --- Integrasi periode bulanan <-> tahunan + revenue target per periode ---
+  if (!cols("okr_periods").has("yearly_period_id")) {
+    console.log("[db] Menambah kolom yearly_period_id di okr_periods...");
+    db.exec("ALTER TABLE okr_periods ADD COLUMN yearly_period_id TEXT");
+  }
+  if (!cols("okr_periods").has("revenue_target")) {
+    console.log("[db] Menambah kolom revenue_target di okr_periods...");
+    db.exec("ALTER TABLE okr_periods ADD COLUMN revenue_target REAL NOT NULL DEFAULT 0");
+  }
+  if (!cols("okr_yearly_periods").has("revenue_target")) {
+    console.log("[db] Menambah kolom revenue_target di okr_yearly_periods...");
+    db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN revenue_target REAL NOT NULL DEFAULT 0");
+  }
+
+  // Setiap tahun yang punya periode bulanan harus punya periode tahunan induk.
+  for (const { year } of db.prepare("SELECT DISTINCT year FROM okr_periods").all()) {
+    let induk = db.prepare("SELECT id FROM okr_yearly_periods WHERE year = ?").get(year);
+    if (!induk) {
+      const yid = "period_yearly_" + year;
+      db.prepare(`INSERT INTO okr_yearly_periods (id, name, year, start_date, due_date, status, created_at)
+                  VALUES (?, ?, ?, ?, ?, 'active', ?)`)
+        .run(yid, `OKR Tahunan ${year}`, year, `${year}-01-01`, `${year}-12-31`, Date.now());
+      induk = { id: yid };
+      console.log(`[db] Periode tahunan ${year} dibuat otomatis`);
+    }
+    db.prepare(`UPDATE okr_periods SET yearly_period_id = ?
+                WHERE year = ? AND (yearly_period_id IS NULL OR yearly_period_id = '')`)
+      .run(induk.id, year);
+  }
+
   // Remove can_edit_revenue column from roles (revenue is now per-period, not per-role)
   if (cols("roles").has("can_edit_revenue")) {
     console.log("[db] Migrating roles table: removing can_edit_revenue column...");

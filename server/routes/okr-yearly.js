@@ -45,7 +45,7 @@ router.post("/api/okr-yearly/periods", requireAdmin, (req, res) => {
 });
 
 router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
-  const { status, is_hidden } = req.body;
+  const { status, is_hidden, revenue_target } = req.body;
   const updates = [];
   const values = [];
 
@@ -61,6 +61,12 @@ router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
   if (is_hidden !== undefined) {
     updates.push("is_hidden = ?");
     values.push(is_hidden ? 1 : 0);
+  }
+
+  // Target revenue tahunan
+  if (revenue_target !== undefined) {
+    updates.push("revenue_target = ?");
+    values.push(parseFloat(revenue_target) || 0);
   }
 
   if (updates.length > 0) {
