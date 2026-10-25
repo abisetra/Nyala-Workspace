@@ -504,7 +504,7 @@ export function DashboardPage({ currentUser }) {
                 </span>
               </div>
               <span className="text-[9.5px] font-semibold" style={{ color: C.mute }}>
-                {Number(activePeriod?.revenue_target || 0) > 0 ? "target periode" : ""}
+                {Number(activePeriod?.revenue_target || 0) > 0 ? "pencapaian periode" : ""}
               </span>
             </div>
 
@@ -535,7 +535,7 @@ export function DashboardPage({ currentUser }) {
               {Number(activePeriod?.revenue_target || 0) > 0
                 ? okrMode === "yearly"
                   ? "Jumlah otomatis dari revenue bulanan"
-                  : "Target revenue periode ini"
+                  : ""
                 : "Belum diatur — atur di Pengaturan → Periode OKR"}
             </div>
           </div>
