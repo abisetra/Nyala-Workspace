@@ -1,9 +1,36 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
-import { Target, Calendar, TrendingUp, Award, ChevronDown, ChevronUp, Edit2, X, Save } from "lucide-react";
-import { C, FONT_B, FONT_D } from "../constants.js";
-import { Card, Avatar, Button } from "../components/UI.jsx";
+import { showError } from "../utils/alert.js";
+import {
+  Target, ChevronDown, ChevronUp, Edit2, X, Save, Award, Inbox, Info,
+} from "lucide-react";
+import { C } from "../constants.js";
+import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+
+// ============================================================================
+// Monitoring OKR — tampilan mengikuti design/mockups/6-master-okr.html
+// Logika data (filter KR milik user, kapping, skor berbobot) tidak diubah.
+// ============================================================================
+
+const MONITORING_META = {
+  "kick off": { label: "Kick Off", tone: "info" },
+  "on track": { label: "On Track", tone: "ok" },
+  problem: { label: "Problem", tone: "warn" },
+  tertinggal: { label: "Tertinggal", tone: "bad" },
+};
+
+function toneColors(tone) {
+  const map = {
+    info: { fg: "#2563EB", light: "#EEF0FF", dark: "rgba(139,139,255,.14)" },
+    ok: { fg: "#059669", light: "#E9FBF3", dark: "rgba(52,211,153,.13)" },
+    warn: { fg: "#D97706", light: "#FFF7E6", dark: "rgba(251,191,36,.13)" },
+    bad: { fg: "#DC2626", light: "#FEF1F1", dark: "rgba(255,107,107,.13)" },
+    neutral: { fg: "#667085", light: "#F2F4F7", dark: "rgba(147,160,178,.14)" },
+  };
+  const t = map[tone] || map.neutral;
+  const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+  return { fg: t.fg, bg: isDark ? t.dark : t.light };
+}
 
 export function OKRMonitoringPage({ currentUser }) {
   const [view, setView] = useState("monthly"); // monthly | yearly
@@ -20,6 +47,7 @@ export function OKRMonitoringPage({ currentUser }) {
   useEffect(() => {
     loadThresholds();
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
   async function loadThresholds() {
@@ -34,27 +62,23 @@ export function OKRMonitoringPage({ currentUser }) {
   async function loadData() {
     setLoading(true);
     try {
-      // Get active period from settings
       const activePeriod = await api.getActiveOKRPeriod();
 
       if (view === "monthly") {
         const periodsData = await api.getPeriods();
         setPeriods(periodsData);
-
-        // Use the active period from settings, or fallback to first period
         const periodToUse = activePeriod || periodsData[0];
-
         if (periodToUse) {
           setSelectedPeriod(periodToUse);
-          await loadPeriodData(periodToUse.id, 'monthly');
+          await loadPeriodData(periodToUse.id, "monthly");
         }
       } else {
         const periodsData = await api.getYearlyPeriods();
         setPeriods(periodsData);
-        const activePeriod = periodsData.find(p => p.status === 'active') || periodsData[0];
-        if (activePeriod) {
-          setSelectedPeriod(activePeriod);
-          await loadPeriodData(activePeriod.id, 'yearly');
+        const active = periodsData.find((p) => p.status === "active") || periodsData[0];
+        if (active) {
+          setSelectedPeriod(active);
+          await loadPeriodData(active.id, "yearly");
         }
       }
     } catch (e) {
@@ -66,29 +90,25 @@ export function OKRMonitoringPage({ currentUser }) {
   async function loadPeriodData(periodId, type) {
     try {
       let objData, krData;
-      if (type === 'monthly') {
+      if (type === "monthly") {
         [objData, krData] = await Promise.all([
           api.getObjectives({ period_id: periodId }),
-          api.getKeyResults({ period_id: periodId })
+          api.getKeyResults({ period_id: periodId }),
         ]);
       } else {
         [objData, krData] = await Promise.all([
           api.getYearlyObjectives({ period_id: periodId }),
-          api.getYearlyKeyResults({ period_id: periodId })
+          api.getYearlyKeyResults({ period_id: periodId }),
         ]);
       }
 
-      // Filter only KRs assigned to current user OR where current user is leader
-      const myKRs = krData.filter(kr => {
-        // Check if user is leader
+      // Hanya KR milik user (leader atau assignee) — perilaku lama dipertahankan.
+      const myKRs = krData.filter((kr) => {
         if (kr.leader_id === currentUser.id) return true;
-
-        // Check if user is in assignees
         if (!kr.assignee_ids) return false;
         try {
-          const assignees = typeof kr.assignee_ids === 'string'
-            ? JSON.parse(kr.assignee_ids)
-            : kr.assignee_ids;
+          const assignees =
+            typeof kr.assignee_ids === "string" ? JSON.parse(kr.assignee_ids) : kr.assignee_ids;
           return Array.isArray(assignees) && assignees.includes(currentUser.id);
         } catch {
           return false;
@@ -98,9 +118,8 @@ export function OKRMonitoringPage({ currentUser }) {
       setObjectives(objData);
       setKeyResults(myKRs);
 
-      // Auto-expand all objectives that have my KRs
       const expanded = {};
-      myKRs.forEach(kr => {
+      myKRs.forEach((kr) => {
         expanded[kr.objective_id] = true;
       });
       setExpandedObjectives(expanded);
@@ -117,11 +136,10 @@ export function OKRMonitoringPage({ currentUser }) {
     let totalProgressFinal = 0;
     let countKRs = 0;
 
-    keyResults.forEach(kr => {
+    keyResults.forEach((kr) => {
       const progress = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
       let progressFinal = progress;
 
-      // Apply capping based on capping_point
       if (kr.capping_point === "Cap 100%" && progress > 100) progressFinal = 100;
       else if (kr.capping_point === "Cap 125%" && progress > 125) progressFinal = 125;
       else if (kr.capping_point === "Cap 150%" && progress > 150) progressFinal = 150;
@@ -138,7 +156,6 @@ export function OKRMonitoringPage({ currentUser }) {
       countKRs++;
     });
 
-    // percentResult should be average of capped progress, not raw calculation
     const percentResult = countKRs > 0 ? totalProgressFinal / countKRs : 0;
     const totalNilai = totalBobot > 0 ? (totalSkorBerbobot / totalBobot) * 100 : 0;
 
@@ -148,53 +165,48 @@ export function OKRMonitoringPage({ currentUser }) {
       totalQtyResult,
       percentResult,
       totalSkorBerbobot,
-      totalNilai
+      totalNilai,
     };
   }
 
   function getPerformanceCategory(totalNilai) {
     if (thresholds.length === 0) {
-      // Fallback to hardcoded values if thresholds not loaded yet
       if (totalNilai >= 95) return { label: "High Performer", color: C.green };
       if (totalNilai >= 85) return { label: "Middle Performer", color: C.blue };
       if (totalNilai >= 60) return { label: "Low Performer", color: C.yellow };
       return { label: "Bad Performer", color: C.red };
     }
-
-    // Use thresholds from database
     for (const threshold of thresholds) {
       if (totalNilai >= threshold.min_percent && totalNilai <= threshold.max_percent) {
         return { label: threshold.label, color: threshold.color };
       }
     }
-
-    // Default fallback
     return { label: "Bad Performer", color: C.red };
   }
 
   function getMonitoringColor(status) {
     const colors = {
-      'kick off': C.blue,
-      'on track': C.green,
-      'problem': C.yellow,
-      'tertinggal': C.red
+      "kick off": C.blue,
+      "on track": C.green,
+      problem: C.yellow,
+      tertinggal: C.red,
     };
     return colors[status?.toLowerCase()] || C.mute;
   }
 
   function toggleObjective(objId) {
-    setExpandedObjectives(prev => ({ ...prev, [objId]: !prev[objId] }));
+    setExpandedObjectives((prev) => ({ ...prev, [objId]: !prev[objId] }));
   }
 
   function getKRsForObjective(objId) {
-    return keyResults.filter(kr => kr.objective_id === objId);
+    return keyResults.filter((kr) => kr.objective_id === objId);
   }
 
   function startEditKR(kr) {
     setEditingKR(kr.id);
     setEditForm({
       qty_result: kr.qty_result || 0,
-      monitoring: kr.monitoring || 'kick off'
+      monitoring: kr.monitoring || "kick off",
     });
   }
 
@@ -205,10 +217,8 @@ export function OKRMonitoringPage({ currentUser }) {
 
   async function saveKR(krId) {
     try {
-      const updateFn = view === 'monthly' ? api.updateKeyResult : api.updateYearlyKeyResult;
+      const updateFn = view === "monthly" ? api.updateKeyResult : api.updateYearlyKeyResult;
       await updateFn(krId, editForm);
-
-      // Reload data
       await loadPeriodData(selectedPeriod.id, view);
       setEditingKR(null);
       setEditForm({});
@@ -217,25 +227,34 @@ export function OKRMonitoringPage({ currentUser }) {
     }
   }
 
+  /* --------------------------------- states -------------------------------- */
+
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center" style={{ background: C.paper }}>
-        <div className="text-sm" style={{ color: C.mute }}>Memuat...</div>
+      <div className="h-full overflow-y-auto px-6 py-5">
+        <Skeleton h={26} w={280} />
+        <div className="mt-2">
+          <Skeleton h={12} w={200} />
+        </div>
+        <div className="ui-card mt-5" style={{ padding: 16, height: 92 }} />
+        <div className="mt-3 space-y-2">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="ui-card" style={{ padding: 16, height: 64 }} />
+          ))}
+        </div>
       </div>
     );
   }
 
   if (!selectedPeriod) {
     return (
-      <div className="flex h-full items-center justify-center" style={{ background: C.paper }}>
-        <div className="text-center">
-          <Target size={48} style={{ color: C.mute, margin: "0 auto 16px" }} />
-          <div className="text-lg font-bold mb-2" style={{ color: C.text }}>
-            Belum Ada Periode OKR
-          </div>
-          <div className="text-sm" style={{ color: C.mute }}>
-            Periode {view === 'monthly' ? 'bulanan' : 'tahunan'} belum dibuat
-          </div>
+      <div className="grid h-full place-items-center p-6">
+        <div className="ui-card w-full max-w-md">
+          <EmptyState
+            icon={<Target size={20} />}
+            title={`Belum ada periode ${view === "monthly" ? "bulanan" : "tahunan"}`}
+            description="Periode OKR belum dibuat. Hubungi admin untuk membuat periode baru."
+          />
         </div>
       </div>
     );
@@ -243,237 +262,344 @@ export function OKRMonitoringPage({ currentUser }) {
 
   const totals = calculateTotals();
   const performance = getPerformanceCategory(totals.totalNilai);
+  const hasData = keyResults.some((kr) => Number(kr.qty_result) > 0);
+  const perfTone = hasData ? toneColors("neutral") : toneColors("neutral");
 
-  // Group objectives with their KRs
   const objectivesWithKRs = objectives
-    .map(obj => ({
-      ...obj,
-      krs: getKRsForObjective(obj.id)
-    }))
-    .filter(obj => obj.krs.length > 0);
+    .map((obj) => ({ ...obj, krs: getKRsForObjective(obj.id) }))
+    .filter((obj) => obj.krs.length > 0);
+
+  const summaryItems = [
+    { label: "Bobot", value: totals.totalBobot.toFixed(1) },
+    { label: "Qty Target", value: totals.totalQtyTarget.toLocaleString("id-ID") },
+    { label: "Qty Result", value: totals.totalQtyResult.toLocaleString("id-ID"), accent: C.flame },
+    { label: "% Result", value: `${totals.percentResult.toFixed(1)}%`, accent: C.flame },
+    { label: "Skor Berbobot", value: totals.totalSkorBerbobot.toFixed(2) },
+  ];
 
   return (
-    <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
-      {/* Header */}
-      <div className="shrink-0 px-8 py-6" style={{ borderBottom: `1px solid ${C.line}` }}>
-        <div className="flex items-start justify-between mb-4">
-          <div className="flex-1">
-            <div className="flex items-center gap-2 mb-2">
-              <Target size={20} style={{ color: C.flame }} />
-              <span className="text-xs font-semibold uppercase tracking-wider" style={{ color: C.mute }}>
-                MONITORING OKR PRIBADI
+    <div className="h-full overflow-y-auto bg-canvas">
+      <div className="px-6 py-5">
+        {/* ------------------------------ HEADER ----------------------------- */}
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <div>
+            <h1
+              className="text-[25px] font-extrabold leading-tight tracking-tight"
+              style={{ color: C.text }}>
+              Monitoring OKR
+            </h1>
+            <div className="mt-1.5 flex items-center gap-2.5 text-[12.5px]" style={{ color: C.mute }}>
+              <span>
+                {currentUser.name} · <b style={{ color: C.text }}>@{currentUser.short}</b>
+              </span>
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2 py-[2px] text-[10.5px] font-bold"
+                style={
+                  hasData
+                    ? { background: performance.color + "18", color: performance.color }
+                    : toneColors("neutral")
+                }>
+                <Award size={10} />
+                {hasData ? performance.label : "Belum diisi"}
               </span>
             </div>
-            <h1 className="text-2xl font-bold mb-2" style={{ color: C.text, fontFamily: FONT_D }}>
-              {currentUser.name}
-            </h1>
-            <div className="flex items-center gap-3">
-              <div className="text-sm" style={{ color: C.mute }}>
-                @{currentUser.short}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              className="flex items-center rounded-ui border p-[2px]"
+              style={{ background: C.paper, borderColor: C.line }}>
+              {[
+                { id: "monthly", label: "Bulanan" },
+                { id: "yearly", label: "Tahunan" },
+              ].map((opt) => {
+                const on = view === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    onClick={() => setView(opt.id)}
+                    className="rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+                    style={
+                      on
+                        ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" }
+                        : { color: C.mute }
+                    }>
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <select
+              value={selectedPeriod?.id || ""}
+              onChange={(e) => {
+                const period = periods.find((p) => p.id === e.target.value);
+                setSelectedPeriod(period);
+                if (period) loadPeriodData(period.id, view);
+              }}
+              className="ui-input"
+              style={{ width: 186, padding: "7px 10px", fontWeight: 600 }}>
+              {periods.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                  {p.status === "active" ? " (aktif)" : ""}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {/* --------------------------- RINGKASAN ---------------------------- */}
+        <div
+          className="ui-card mb-3 grid grid-cols-6 items-center gap-0"
+          style={{ padding: "14px 4px" }}>
+          {summaryItems.map((item, i) => (
+            <div
+              key={item.label}
+              className="px-4"
+              style={{ borderLeft: i === 0 ? "none" : `1px solid ${C.line}` }}>
+              <div
+                className="text-[9.5px] font-bold uppercase tracking-wide"
+                style={{ color: C.mute }}>
+                {item.label}
               </div>
-              <div className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-                style={{ background: performance.color + "15", color: performance.color }}>
-                <Award size={12} />
-                {performance.label}
+              <div
+                className="num mt-1 text-[17px] font-extrabold leading-none tracking-tight"
+                style={{ color: item.accent || C.text }}>
+                {item.value}
               </div>
+            </div>
+          ))}
+          <div className="px-4" style={{ borderLeft: `1px solid ${C.line}` }}>
+            <div
+              className="text-[9.5px] font-bold uppercase tracking-wide"
+              style={{ color: C.mute }}>
+              Total Nilai
+            </div>
+            <div className="mt-1 flex items-baseline gap-1.5">
+              <span
+                className="num text-[19px] font-extrabold leading-none tracking-tight"
+                style={{ color: hasData ? performance.color : C.mute }}>
+                {hasData ? `${totals.totalNilai.toFixed(1)}%` : "—"}
+              </span>
+              {!hasData && (
+                <span className="text-[9.5px] font-semibold" style={{ color: C.mute }}>
+                  belum diisi
+                </span>
+              )}
             </div>
           </div>
         </div>
 
-        {/* View Toggle */}
-        <div className="flex items-center gap-4 mb-4">
-          <div className="flex gap-2">
-            <button
-              onClick={() => setView("monthly")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                view === "monthly" ? "" : ""
-              }`}
-              style={view === "monthly"
-                ? { background: C.flame + "15", color: C.flame }
-                : { background: C.paper, border: `1px solid ${C.line}`, color: C.mute }
-              }>
-              OKR Bulanan
-            </button>
-            <button
-              onClick={() => setView("yearly")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
-                view === "yearly" ? "" : ""
-              }`}
-              style={view === "yearly"
-                ? { background: C.flame + "15", color: C.flame }
-                : { background: C.paper, border: `1px solid ${C.line}`, color: C.mute }
-              }>
-              OKR Tahunan
-            </button>
+        {/* Penjelasan bila belum ada progress */}
+        {!hasData && keyResults.length > 0 && (
+          <div
+            className="mb-3 flex items-start gap-2.5 rounded-ui border px-3.5 py-2.5"
+            style={{ background: C.blue + "12", borderColor: C.blue + "33" }}>
+            <Info size={14} style={{ color: C.blue, marginTop: 1, flexShrink: 0 }} />
+            <div className="text-[11.5px] leading-relaxed" style={{ color: C.text }}>
+              Belum ada Qty Result yang diisi pada periode ini. Nilai 0% berarti{" "}
+              <b>belum ada data</b>, bukan penilaian gagal.
+            </div>
           </div>
+        )}
 
-          <select
-            value={selectedPeriod?.id || ""}
-            onChange={(e) => {
-              const period = periods.find(p => p.id === e.target.value);
-              setSelectedPeriod(period);
-              if (period) loadPeriodData(period.id, view);
-            }}
-            className="px-3 py-2 rounded-lg text-sm font-medium"
-            style={{ background: C.card, border: `1px solid ${C.line}`, color: C.text }}>
-            {periods.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name} {p.status === 'active' ? '⭐' : ''}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Summary Stats */}
-        <div className="grid grid-cols-6 gap-3">
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>Total Bobot</div>
-            <div className="text-lg font-bold" style={{ color: C.text }}>{totals.totalBobot.toFixed(1)}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>Qty Target</div>
-            <div className="text-lg font-bold" style={{ color: C.text }}>{totals.totalQtyTarget.toLocaleString()}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>Qty Result</div>
-            <div className="text-lg font-bold" style={{ color: C.flame }}>{totals.totalQtyResult.toLocaleString()}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>% Result</div>
-            <div className="text-lg font-bold" style={{ color: C.flame }}>{totals.percentResult.toFixed(1)}%</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>Skor Berbobot</div>
-            <div className="text-lg font-bold" style={{ color: C.text }}>{totals.totalSkorBerbobot.toFixed(2)}</div>
-          </Card>
-          <Card className="p-3">
-            <div className="text-xs font-semibold mb-1" style={{ color: C.mute }}>Total Nilai</div>
-            <div className="text-xl font-bold" style={{ color: performance.color }}>{totals.totalNilai.toFixed(1)}%</div>
-          </Card>
-        </div>
-      </div>
-
-      {/* OKR Table */}
-      <div className="flex-1 overflow-y-auto px-8 py-6">
+        {/* ---------------------------- OBJECTIVES --------------------------- */}
         {objectivesWithKRs.length === 0 ? (
-          <Card className="p-8 text-center">
-            <Target size={48} style={{ color: C.mute, margin: "0 auto 16px" }} />
-            <div className="text-sm font-semibold mb-2" style={{ color: C.text }}>
-              Belum Ada Key Result yang Ditugaskan
-            </div>
-            <div className="text-xs" style={{ color: C.mute }}>
-              Anda belum memiliki Key Result untuk periode ini
-            </div>
-          </Card>
+          <div className="ui-card">
+            <EmptyState
+              icon={<Inbox size={20} />}
+              title="Belum ada Key Result untuk Anda"
+              description="Anda belum ditunjuk sebagai leader atau assignee pada periode ini."
+            />
+          </div>
         ) : (
-          <div className="space-y-4">
-            {objectivesWithKRs.map((obj) => {
+          <div className="space-y-2.5">
+            {objectivesWithKRs.map((obj, objIdx) => {
               const isExpanded = expandedObjectives[obj.id];
               const objKRs = obj.krs;
+              const objHasData = objKRs.some((kr) => Number(kr.qty_result) > 0);
 
               return (
-                <Card key={obj.id}>
-                  {/* Objective Header */}
-                  <div
-                    className="flex items-center justify-between p-4 cursor-pointer hover:bg-gray-50"
+                <div key={obj.id} className="ui-card overflow-hidden">
+                  {/* Objective header */}
+                  <button
                     onClick={() => toggleObjective(obj.id)}
-                    style={{ borderBottom: isExpanded ? `1px solid ${C.line}` : 'none' }}>
-                    <div className="flex items-center gap-3">
-                      {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                      <div>
-                        <div className="font-bold text-base" style={{ color: C.text }}>
-                          {obj.name}
-                        </div>
-                        {obj.description && (
-                          <div className="text-xs mt-0.5" style={{ color: C.mute }}>
-                            {obj.description}
-                          </div>
-                        )}
+                    className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
+                    style={{ borderBottom: isExpanded ? `1px solid ${C.line}` : "none" }}>
+                    <span
+                      className="grid h-[22px] w-[22px] shrink-0 place-items-center rounded-[6px] text-[9.5px] font-extrabold"
+                      style={{ background: C.flame + "16", color: C.flame }}>
+                      O{objIdx + 1}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className="truncate text-[12.5px] font-bold tracking-tight"
+                        style={{ color: C.text }}>
+                        {obj.name}
                       </div>
+                      {obj.description && (
+                        <div className="mt-0.5 truncate text-[10.5px]" style={{ color: C.mute }}>
+                          {obj.description}
+                        </div>
+                      )}
                     </div>
-                    <div className="text-xs font-semibold px-3 py-1 rounded-full"
-                      style={{ background: C.flame + "10", color: C.flame }}>
+                    <span
+                      className="shrink-0 rounded-full px-2 py-[2px] text-[9.5px] font-bold"
+                      style={{ background: C.paper, color: C.mute }}>
                       {objKRs.length} KR
-                    </div>
-                  </div>
+                    </span>
+                    {hasData && !objHasData && (
+                      <span
+                        className="shrink-0 rounded-full px-2 py-[2px] text-[9.5px] font-bold"
+                        style={toneColors("neutral")}>
+                        belum diisi
+                      </span>
+                    )}
+                    <span className="shrink-0" style={{ color: C.mute }}>
+                      {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    </span>
+                  </button>
 
-                  {/* KRs Table */}
+                  {/* KR table */}
                   {isExpanded && (
                     <div className="overflow-x-auto">
-                      <table className="w-full text-xs">
+                      <table>
                         <thead>
-                          <tr style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
-                            <th className="px-3 py-2 text-left font-semibold" style={{ color: C.mute }}>Key Result</th>
-                            <th className="px-3 py-2 text-left font-semibold" style={{ color: C.mute }}>Leader</th>
-                            <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Bobot</th>
-                            <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Qty Target</th>
-                            <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Qty Result</th>
-                            <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>% Result</th>
-                            <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Skor Berbobot</th>
-                            <th className="px-3 py-2 text-center font-semibold" style={{ color: C.mute }}>Monitoring</th>
-                            <th className="px-3 py-2 text-center font-semibold" style={{ color: C.mute }}>Aksi</th>
+                          <tr>
+                            <th className="ui-th">Key Result</th>
+                            <th className="ui-th" style={{ width: 62, textAlign: "center" }}>
+                              Bobot
+                            </th>
+                            <th className="ui-th" style={{ width: 92 }}>Tipe</th>
+                            <th className="ui-th" style={{ width: 168 }}>Progress</th>
+                            <th className="ui-th" style={{ width: 104 }}>Leader</th>
+                            <th className="ui-th" style={{ width: 112 }}>Monitoring</th>
+                            <th className="ui-th" style={{ width: 76, textAlign: "center" }}>
+                              Aksi
+                            </th>
                           </tr>
                         </thead>
                         <tbody>
-                          {objKRs.map(kr => {
-                            const progress = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
+                          {objKRs.map((kr) => {
+                            const progress =
+                              kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
                             let progressFinal = progress;
-
-                            // Apply capping based on capping_point
                             if (kr.capping_point === "Cap 100%" && progress > 100) progressFinal = 100;
                             else if (kr.capping_point === "Cap 125%" && progress > 125) progressFinal = 125;
                             else if (kr.capping_point === "Cap 150%" && progress > 150) progressFinal = 150;
                             else if (kr.capping_point === "Cap 200%" && progress > 200) progressFinal = 200;
-                            else if (kr.tipe_okr === "1 Atau 0") progressFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
+                            else if (kr.tipe_okr === "1 Atau 0")
+                              progressFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
 
                             const skorBerbobot = (progressFinal / 100) * kr.bobot;
                             const isEditing = editingKR === kr.id;
+                            const canEdit = kr.leader_id === currentUser.id;
+                            const empty = Number(kr.qty_result) === 0;
+                            const monitorTone =
+                              MONITORING_META[(kr.monitoring || "kick off").toLowerCase()]?.tone ||
+                              "neutral";
+                            const mColors = toneColors(monitorTone);
+                            const barColor = empty
+                              ? C.line
+                              : progressFinal >= 100
+                              ? C.green
+                              : progressFinal >= 50
+                              ? C.flame
+                              : C.yellow;
 
                             return (
-                              <tr key={kr.id} style={{ borderTop: `1px solid ${C.line}` }}>
-                                <td className="px-3 py-3 font-medium" style={{ color: C.text }}>{kr.name}</td>
-                                <td className="px-3 py-3">
-                                  <div className="flex items-center gap-1.5">
-                                    <Avatar user={{
-                                      name: kr.leader_name,
-                                      short: kr.leader_short,
-                                      color: kr.leader_color
-                                    }} size={20} />
-                                    <span className="text-xs">{kr.leader_short}</span>
+                              <tr key={kr.id} className="ui-row">
+                                <td className="ui-td">
+                                  <div className="flex items-start gap-2">
+                                    <span
+                                      className="mt-[6px] h-[5px] w-[5px] shrink-0 rounded-full"
+                                      style={{ background: C.line }}
+                                    />
+                                    <span
+                                      className="text-[12px] font-medium leading-snug"
+                                      style={{ color: C.text }}>
+                                      {kr.name}
+                                    </span>
                                   </div>
                                 </td>
-                                <td className="px-3 py-3 text-right font-semibold">{kr.bobot}</td>
-                                <td className="px-3 py-3 text-right">{kr.qty_target.toLocaleString()}</td>
-                                <td className="px-3 py-3 text-right font-bold" style={{ color: C.flame }}>
-                                  {isEditing ? (
-                                    <input
-                                      type="number"
-                                      value={editForm.qty_result}
-                                      onChange={(e) => setEditForm({ ...editForm, qty_result: Number(e.target.value) })}
-                                      className="w-24 px-2 py-1 text-right rounded text-xs"
-                                      style={{ border: `1px solid ${C.line}`, background: C.card }}
-                                    />
-                                  ) : (
-                                    kr.qty_result.toLocaleString()
-                                  )}
-                                </td>
-                                <td className="px-3 py-3 text-right font-semibold">
-                                  <span style={{
-                                    color: progressFinal >= 100 ? C.green : progressFinal >= 50 ? C.yellow : C.red
-                                  }}>
-                                    {progressFinal.toFixed(1)}%
+                                <td className="ui-td" style={{ textAlign: "center" }}>
+                                  <span
+                                    className="num inline-grid h-[22px] w-[24px] place-items-center rounded-[6px] text-[10.5px] font-extrabold"
+                                    style={
+                                      kr.bobot >= 5
+                                        ? { background: C.purple + "18", color: C.purple }
+                                        : { background: C.paper, color: C.mute }
+                                    }>
+                                    {kr.bobot}
                                   </span>
                                 </td>
-                                <td className="px-3 py-3 text-right font-bold" style={{ color: C.text }}>
-                                  {skorBerbobot.toFixed(2)}
+                                <td className="ui-td">
+                                  <span
+                                    className="rounded-[5px] px-1.5 py-[2px] text-[9.5px] font-bold"
+                                    style={{ background: C.paper, color: C.mute }}>
+                                    {kr.tipe_okr || "—"}
+                                  </span>
                                 </td>
-                                <td className="px-3 py-3 text-center">
+                                <td className="ui-td">
+                                  <div className="flex items-center gap-2">
+                                    <div
+                                      className="relative h-[7px] w-full overflow-visible rounded-full"
+                                      style={{ background: isDarkTrack() }}>
+                                      <i
+                                        className="block h-full rounded-full"
+                                        style={{
+                                          width: `${Math.min(100, progressFinal)}%`,
+                                          background: barColor,
+                                        }}
+                                      />
+                                      <span
+                                        className="absolute -bottom-[3px] -top-[3px] w-[2px] rounded-sm"
+                                        style={{ left: "100%", background: C.mute, opacity: 0.6 }}
+                                      />
+                                    </div>
+                                    <em
+                                      className="num shrink-0 text-[10.5px] font-bold not-italic"
+                                      style={{
+                                        color: empty ? C.mute : C.text,
+                                        minWidth: 38,
+                                        textAlign: "right",
+                                      }}>
+                                      {empty ? "—" : `${progressFinal.toFixed(1)}%`}
+                                    </em>
+                                  </div>
+                                  <div
+                                    className="num mt-1 text-[9.5px] font-medium"
+                                    style={{ color: C.mute }}>
+                                    {Number(kr.qty_result).toLocaleString("id-ID")} /{" "}
+                                    {Number(kr.qty_target).toLocaleString("id-ID")} · skor{" "}
+                                    {skorBerbobot.toFixed(2)}
+                                  </div>
+                                </td>
+                                <td className="ui-td">
+                                  <div className="flex items-center gap-1.5">
+                                    <Avatar
+                                      user={{
+                                        name: kr.leader_name,
+                                        short: kr.leader_short,
+                                        color: kr.leader_color,
+                                      }}
+                                      size={22}
+                                    />
+                                    <span className="text-[11px]" style={{ color: C.text }}>
+                                      {kr.leader_short || "-"}
+                                    </span>
+                                  </div>
+                                </td>
+                                <td className="ui-td">
                                   {isEditing ? (
                                     <select
                                       value={editForm.monitoring}
-                                      onChange={(e) => setEditForm({ ...editForm, monitoring: e.target.value })}
-                                      className="px-2 py-1 rounded text-xs font-semibold uppercase"
-                                      style={{ border: `1px solid ${C.line}`, background: C.card, color: C.text }}>
+                                      onChange={(e) =>
+                                        setEditForm({ ...editForm, monitoring: e.target.value })
+                                      }
+                                      className="ui-input"
+                                      style={{ padding: "4px 6px", fontSize: 11 }}>
                                       <option value="kick off">Kick Off</option>
                                       <option value="on track">On Track</option>
                                       <option value="problem">Problem</option>
@@ -481,46 +607,48 @@ export function OKRMonitoringPage({ currentUser }) {
                                     </select>
                                   ) : (
                                     <span
-                                      className="inline-block px-2 py-1 rounded text-xs font-semibold uppercase"
-                                      style={{
-                                        background: getMonitoringColor(kr.monitoring) + "15",
-                                        color: getMonitoringColor(kr.monitoring)
-                                      }}>
-                                      {kr.monitoring || 'kick off'}
+                                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10px] font-bold capitalize"
+                                      style={{ ...mColors, boxShadow: `inset 0 0 0 1px ${mColors.fg}40` }}>
+                                      <span
+                                        className="h-[5px] w-[5px] rounded-full"
+                                        style={{ background: mColors.fg }}
+                                      />
+                                      {kr.monitoring || "kick off"}
                                     </span>
                                   )}
                                 </td>
-                                <td className="px-3 py-3 text-center">
-                                  {/* Only show edit button if current user is the leader */}
-                                  {kr.leader_id === currentUser.id ? (
+                                <td className="ui-td" style={{ textAlign: "center" }}>
+                                  {canEdit ? (
                                     isEditing ? (
                                       <div className="flex items-center justify-center gap-1">
                                         <button
                                           onClick={() => saveKR(kr.id)}
-                                          className="p-1 rounded hover:bg-green-100 transition-colors"
-                                          style={{ color: C.green }}
+                                          className="grid h-6 w-6 place-items-center rounded-md"
+                                          style={{ background: C.green + "18", color: C.green }}
                                           title="Simpan">
-                                          <Save size={14} />
+                                          <Save size={12} />
                                         </button>
                                         <button
                                           onClick={cancelEdit}
-                                          className="p-1 rounded hover:bg-red-100 transition-colors"
-                                          style={{ color: C.red }}
+                                          className="grid h-6 w-6 place-items-center rounded-md"
+                                          style={{ background: C.red + "18", color: C.red }}
                                           title="Batal">
-                                          <X size={14} />
+                                          <X size={12} />
                                         </button>
                                       </div>
                                     ) : (
                                       <button
                                         onClick={() => startEditKR(kr)}
-                                        className="p-1 rounded hover:bg-gray-100 transition-colors"
-                                        style={{ color: C.flame }}
-                                        title="Edit Result">
-                                        <Edit2 size={14} />
+                                        className="grid h-6 w-6 place-items-center rounded-md"
+                                        style={{ background: C.flame + "18", color: C.flame }}
+                                        title="Edit Qty Result">
+                                        <Edit2 size={12} />
                                       </button>
                                     )
                                   ) : (
-                                    <span className="text-xs" style={{ color: C.mute }}>-</span>
+                                    <span className="text-[11px]" style={{ color: C.mute }}>
+                                      —
+                                    </span>
                                   )}
                                 </td>
                               </tr>
@@ -528,51 +656,83 @@ export function OKRMonitoringPage({ currentUser }) {
                           })}
                         </tbody>
                       </table>
+
+                      {/* Input qty result saat mengedit — di baris terpisah agar tabel tetap rapi */}
+                      {objKRs.some((kr) => editingKR === kr.id) && (
+                        <div
+                          className="flex items-center gap-2 px-4 py-2.5 text-[11.5px]"
+                          style={{ background: C.flame + "0A", borderTop: `1px solid ${C.line}` }}>
+                          <span className="font-semibold" style={{ color: C.text }}>
+                            Qty Result baru:
+                          </span>
+                          <input
+                            type="number"
+                            value={editForm.qty_result}
+                            onChange={(e) =>
+                              setEditForm({ ...editForm, qty_result: Number(e.target.value) })
+                            }
+                            className="ui-input num"
+                            style={{ width: 120, padding: "5px 8px", textAlign: "right" }}
+                            autoFocus
+                          />
+                          <span style={{ color: C.mute }}>
+                            untuk {objKRs.find((k) => k.id === editingKR)?.name?.slice(0, 60)}…
+                          </span>
+                        </div>
+                      )}
                     </div>
                   )}
-                </Card>
+                </div>
               );
             })}
 
-            {/* Grand Total */}
-            <Card className="p-4" style={{ background: C.flame + "08" }}>
-              <div className="flex items-center justify-between">
-                <div className="text-base font-bold" style={{ color: C.text }}>
-                  GRAND TOTAL
-                </div>
-                <div className="flex items-center gap-6 text-sm">
-                  <div>
-                    <span style={{ color: C.mute }}>Bobot: </span>
-                    <span className="font-bold" style={{ color: C.text }}>{totals.totalBobot.toFixed(1)}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: C.mute }}>Target: </span>
-                    <span className="font-bold" style={{ color: C.text }}>{totals.totalQtyTarget.toLocaleString()}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: C.mute }}>Result: </span>
-                    <span className="font-bold" style={{ color: C.flame }}>{totals.totalQtyResult.toLocaleString()}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: C.mute }}>% Result: </span>
-                    <span className="font-bold" style={{ color: C.flame }}>{totals.percentResult.toFixed(1)}%</span>
-                  </div>
-                  <div>
-                    <span style={{ color: C.mute }}>Skor: </span>
-                    <span className="font-bold" style={{ color: C.text }}>{totals.totalSkorBerbobot.toFixed(2)}</span>
-                  </div>
-                  <div>
-                    <span style={{ color: C.mute }}>Total Nilai: </span>
-                    <span className="text-lg font-bold" style={{ color: performance.color }}>
-                      {totals.totalNilai.toFixed(1)}%
+            {/* Grand total */}
+            <div
+              className="ui-card flex items-center justify-between gap-4 px-4 py-3"
+              style={{ background: C.flame + "08" }}>
+              <div className="text-[11.5px] font-extrabold uppercase tracking-wide" style={{ color: C.text }}>
+                Grand Total
+              </div>
+              <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+                {[
+                  { label: "Bobot", value: totals.totalBobot.toFixed(1), color: C.text },
+                  { label: "Target", value: totals.totalQtyTarget.toLocaleString("id-ID"), color: C.text },
+                  { label: "Result", value: totals.totalQtyResult.toLocaleString("id-ID"), color: C.flame },
+                  { label: "% Result", value: `${totals.percentResult.toFixed(1)}%`, color: C.flame },
+                  { label: "Skor", value: totals.totalSkorBerbobot.toFixed(2), color: C.text },
+                  {
+                    label: "Total Nilai",
+                    value: hasData ? `${totals.totalNilai.toFixed(1)}%` : "—",
+                    color: hasData ? performance.color : C.mute,
+                    big: true,
+                  },
+                ].map((it) => (
+                  <div key={it.label} className="flex flex-col">
+                    <span
+                      className="text-[9px] font-bold uppercase tracking-wide"
+                      style={{ color: C.mute }}>
+                      {it.label}
+                    </span>
+                    <span
+                      className={`num font-extrabold leading-tight ${
+                        it.big ? "text-[15px]" : "text-[12.5px]"
+                      }`}
+                      style={{ color: it.color }}>
+                      {it.value}
                     </span>
                   </div>
-                </div>
+                ))}
               </div>
-            </Card>
+            </div>
           </div>
         )}
       </div>
     </div>
   );
+}
+
+function isDarkTrack() {
+  return document.documentElement.getAttribute("data-theme") === "dark"
+    ? "rgba(255,255,255,.10)"
+    : "#E9ECF2";
 }
