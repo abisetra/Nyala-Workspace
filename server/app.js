@@ -24,7 +24,33 @@ initDb();
 
 const app = express();
 
-app.use(cors({ origin: true, credentials: true }));
+// CORS: hanya origin yang dikenal. Sebelumnya `origin: true` mencerminkan origin
+// apa pun sambil mengirim cookie (credentials: true).
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ||
+  "http://localhost:5373,http://127.0.0.1:5373,https://workspace.nyalanesia.id")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, cb) {
+      // Tanpa Origin = permintaan same-origin / curl / server-to-server.
+      if (!origin || ALLOWED_ORIGINS.includes(origin)) return cb(null, true);
+      return cb(new Error("Origin tidak diizinkan: " + origin));
+    },
+    credentials: true,
+  })
+);
+
+// Header keamanan dasar (tanpa menambah dependensi).
+app.use((req, res, next) => {
+  res.set("X-Content-Type-Options", "nosniff");
+  res.set("X-Frame-Options", "DENY");
+  res.set("Referrer-Policy", "no-referrer");
+  res.set("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
+  next();
+});
 app.use(express.json({ limit: "5mb" }));
 app.use(cookieParser());
 
@@ -60,6 +86,22 @@ app.use(roleRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 app.use((err, req, res, next) => {
+  // Error dari multer / validasi upload: balas 400 dengan pesan yang bisa dibaca
+  // pengguna, bukan 500 "internal error".
+  const isUploadError =
+    err?.name === "MulterError" ||
+    /^Tipe file tidak diizinkan/.test(err?.message || "") ||
+    /Multipart|Unexpected end of form/i.test(err?.message || "");
+
+  if (/^Origin tidak diizinkan/.test(err?.message || "")) {
+    return res.status(403).json({ error: "Origin tidak diizinkan" });
+  }
+
+  if (isUploadError) {
+    console.warn("[nyalaos] upload ditolak:", err.message);
+    return res.status(400).json({ error: err.message || "Berkas tidak valid" });
+  }
+
   console.error("[nyalaos]", err);
   res.status(500).json({ error: "internal error" });
 });

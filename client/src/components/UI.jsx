@@ -10,6 +10,20 @@ import { C } from "../constants.js";
 // ============================================================================
 
 /* ---------------------------------- Avatar --------------------------------- */
+/* ---------------------------------- Avatar --------------------------------- */
+// Warna teks otomatis: inisial harus tetap terbaca di atas warna avatar apa pun
+// (putih di atas kuning/amber kontrasnya jatuh ke ~1.9).
+function readableOn(hex) {
+  const h = String(hex || "").replace("#", "");
+  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+  if (full.length < 6) return "#FFFFFF";
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum > 0.62 ? "#12151C" : "#FFFFFF";
+}
+
 export function Avatar({ user, size = 36 }) {
   if (!user) return null;
 
@@ -17,11 +31,12 @@ export function Avatar({ user, size = 36 }) {
 
   return (
     <div
-      className="flex shrink-0 items-center justify-center rounded-full font-bold text-white ring-2 ring-[var(--c-card)]"
+      className="flex shrink-0 items-center justify-center rounded-full font-bold ring-2 ring-[var(--c-card)]"
       style={{
         width: size,
         height: size,
         background: user.color || C.slate,
+        color: readableOn(user.color || C.slate),
         fontSize: size * 0.4,
         letterSpacing: ".01em",
       }}

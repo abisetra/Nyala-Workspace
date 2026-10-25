@@ -4,7 +4,7 @@ import multer from "multer";
 import { db } from "../db/connection.js";
 import { requireAuth } from "../middleware/auth.js";
 import { requireTaskAccess } from "../middleware/pm-access.js";
-import { dirname, join } from "node:path";
+import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync } from "node:fs";
 
@@ -26,13 +26,32 @@ const storage = multer.diskStorage({
   },
   filename: (req, file, cb) => {
     const uniqueSuffix = Date.now() + "-" + Math.random().toString(36).slice(2, 9);
-    cb(null, uniqueSuffix + "-" + file.originalname);
+    const base = path
+      .basename(file.originalname || "file")
+      .replace(/[^\w.\- ]+/g, "_")
+      .slice(-120);
+    cb(null, uniqueSuffix + "-" + base);
   }
 });
 
+// Ekstensi yang diizinkan. Tanpa whitelist, file .html/.svg/.js bisa diunggah
+// dan berpotensi menjadi stored XSS saat dibuka di browser.
+const ALLOWED_EXT = new Set([
+  ".jpg", ".jpeg", ".png", ".gif", ".webp",
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".txt", ".csv", ".zip", ".rar", ".7z",
+]);
+
 const upload = multer({
   storage,
-  limits: { fileSize: 10 * 1024 * 1024 } // 10MB max
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 }, // 10MB max, 1 file
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!ALLOWED_EXT.has(ext)) {
+      return cb(new Error("Tipe file tidak diizinkan: " + (ext || "tanpa ekstensi")));
+    }
+    cb(null, true);
+  },
 });
 
 const router = Router();

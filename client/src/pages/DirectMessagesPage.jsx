@@ -195,7 +195,7 @@ export function DirectMessagesPage({ currentUser }) {
       {/* ------------------------- PANEL KIRI: DAFTAR CHAT ------------------------ */}
       <div
         className="flex w-[324px] shrink-0 flex-col border-r"
-        style={{ background: C.card, borderColor: C.line }}>
+        style={{ background: C.card, borderColor: C.line, boxShadow: "1px 0 0 0 " + C.line }}>
         <div className="shrink-0 px-4 pb-3 pt-4">
           <div className="flex items-center justify-between">
             <h2 className="text-[15px] font-bold tracking-tight" style={{ color: C.text }}>
@@ -333,7 +333,7 @@ export function DirectMessagesPage({ currentUser }) {
             {/* Header chat */}
             <div
               className="flex shrink-0 items-center gap-3 border-b px-5 py-3"
-              style={{ borderColor: C.line, background: C.card }}>
+              style={{ borderColor: C.line, background: C.card, boxShadow: "0 1px 0 0 " + C.line }}>
               <Avatar
                 user={{
                   name: selectedConversation.participant_name,

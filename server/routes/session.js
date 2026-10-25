@@ -35,6 +35,7 @@ router.post("/api/session/login", async (req, res) => {
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     maxAge: SESSION_TTL,
     path: "/",
   });
@@ -50,6 +51,7 @@ router.post("/api/session", (req, res) => {
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     maxAge: SESSION_TTL,
     path: "/",
   });
@@ -66,6 +68,7 @@ router.delete("/api/session", (req, res) => {
     res.cookie(SESSION_COOKIE, originalSid, {
       httpOnly: true,
       sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
       maxAge: SESSION_TTL,
       path: "/",
     });
@@ -99,6 +102,7 @@ router.post("/api/session/impersonate", requireAdminOrHelpdesk, (req, res) => {
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
     maxAge: SESSION_TTL,
     path: "/",
   });

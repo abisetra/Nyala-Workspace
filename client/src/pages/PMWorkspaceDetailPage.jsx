@@ -441,127 +441,128 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
       {/* Header */}
-      <div className="shrink-0" style={{ background: C.card, borderBottom: `1px solid ${C.line}` }}>
-        <div className="px-6 py-5">
-          <div className="flex items-center gap-4">
+      <div className="shrink-0 border-b" style={{ background: C.card, borderColor: C.line }}>
+        <div className="px-5 pb-3 pt-4">
+          <div className="flex items-start gap-3">
             <button
               onClick={onBack}
-              className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/5"
-              style={{ color: C.mute }}>
-              <ArrowLeft size={20} />
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-ui border transition-colors"
+              style={{ borderColor: C.line, color: C.mute }}
+              title="Kembali ke daftar workspace">
+              <ArrowLeft size={16} />
             </button>
+
             <div
-              className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl"
-              style={{ background: workspace.color + "20" }}>
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-lg"
+              style={{ background: (workspace.color || C.ember) + "22" }}>
               {workspace.icon || "📁"}
             </div>
-            <div className="flex-1">
+
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
+                <h1
+                  className="truncate text-[19px] font-extrabold leading-tight tracking-tight"
+                  style={{ color: C.text }}>
                   {workspace.name}
                 </h1>
                 {unreadCount > 0 && (
                   <span
-                    className="flex h-6 min-w-[24px] items-center justify-center rounded-full px-2 text-xs font-bold text-white"
+                    className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1.5 text-[9.5px] font-bold text-white"
                     style={{ background: C.red }}>
-                    {unreadCount > 99 ? '99+' : unreadCount}
+                    {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </div>
-              {workspace.description && (
-                <p className="mt-0.5 text-sm" style={{ color: C.mute }}>
-                  {workspace.description}
-                </p>
-              )}
+              <p className="mt-0.5 truncate text-[11.5px]" style={{ color: C.mute }}>
+                {workspace.description || "Kelola category, list, dan task workspace ini."}
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="flex gap-1 rounded-lg p-1" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-                <button
-                  onClick={() => setTaskViewTab("active")}
-                  className="rounded px-3 py-1.5 text-xs font-semibold transition-colors"
-                  style={{
-                    background: taskViewTab === "active" ? C.blue : "transparent",
-                    color: taskViewTab === "active" ? "#fff" : C.text
-                  }}>
-                  Aktif
-                </button>
-                <button
-                  onClick={() => setTaskViewTab("my-tasks")}
-                  className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors"
-                  style={{
-                    background: taskViewTab === "my-tasks" ? C.blue : "transparent",
-                    color: taskViewTab === "my-tasks" ? "#fff" : C.text
-                  }}>
-                  <User size={12} />
-                  My Tasks
-                </button>
-                <button
-                  onClick={() => setTaskViewTab("completed")}
-                  className="rounded px-3 py-1.5 text-xs font-semibold transition-colors"
-                  style={{
-                    background: taskViewTab === "completed" ? C.green : "transparent",
-                    color: taskViewTab === "completed" ? "#fff" : C.text
-                  }}>
-                  Selesai
-                </button>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <div
+                className="flex items-center gap-1 rounded-ui border p-[2px]"
+                style={{ background: C.paper, borderColor: C.line }}>
+                {[
+                  { id: "active", label: "Aktif", icon: null },
+                  { id: "my-tasks", label: "My Tasks", icon: User },
+                  { id: "completed", label: "Selesai", icon: null },
+                ].map((tab) => {
+                  const on = taskViewTab === tab.id;
+                  return (
+                    <button
+                      key={tab.id}
+                      onClick={() => setTaskViewTab(tab.id)}
+                      className="flex items-center gap-1.5 rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+                      style={
+                        on
+                          ? { background: C.card, color: C.flame, boxShadow: "var(--sd-1)" }
+                          : { color: C.mute }
+                      }>
+                      {tab.icon && <tab.icon size={11} />}
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
+
               <button
                 onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
-                className="relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/5"
-                style={{ color: C.mute }}
-                title="Notifikasi Workspace">
-                <Bell size={18} />
+                className="relative grid h-[34px] w-[34px] place-items-center rounded-ui border transition-colors"
+                style={{ borderColor: C.line, background: C.card, color: C.mute }}
+                title="Notifikasi workspace">
+                <Bell size={15} />
                 {unreadCount > 0 && (
                   <span
-                    className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
-                    style={{ background: C.red }}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
+                    className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full px-1 text-[9px] font-bold text-white"
+                    style={{ background: C.red, boxShadow: `0 0 0 2px ${C.card}` }}>
+                    {unreadCount > 9 ? "9+" : unreadCount}
                   </span>
                 )}
               </button>
+
               <button
                 onClick={() => setShowSettingsModal(true)}
-                className="flex items-center gap-2 rounded-lg px-4 py-2 font-medium transition-colors hover:bg-white/5"
-                style={{ color: C.text, border: `1px solid ${C.line}` }}>
-                <Settings size={16} />
-                Settings
+                className="ui-btn ui-btn-secondary ui-btn-sm"
+                title="Pengaturan workspace">
+                <Settings size={13} />
+                Atur
               </button>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setShowCategoryModal(true)}
-                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
-                style={{ background: C.flame + "15", color: C.flame }}>
-                <Plus size={16} />
-                Category
-              </button>
-            </div>
+          <div className="mt-2.5 flex items-center justify-between gap-2">
+            <span className="text-[10.5px]" style={{ color: C.mute }}>
+              Category mengelompokkan list, list menampung task.
+            </span>
+            <button
+              onClick={() => setShowCategoryModal(true)}
+              className="ui-btn ui-btn-primary ui-btn-sm">
+              <Plus size={13} />
+              Category
+            </button>
           </div>
         </div>
       </div>
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto px-8 py-6">
+      <div className="flex-1 overflow-y-auto px-5 py-4">
         {categories.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 text-center">
-            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
-              style={{ background: C.mute + "15" }}>
-              <Plus size={32} style={{ color: C.mute }} />
+          <div className="ui-card mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center">
+            <div
+              className="mb-3 grid h-11 w-11 place-items-center rounded-xl"
+              style={{ background: C.paper, color: C.mute }}>
+              <Plus size={20} />
             </div>
-            <h3 className="text-lg font-semibold" style={{ color: C.text }}>
-              Mulai Organisir Proyek
+            <h3 className="text-[13px] font-bold" style={{ color: C.text }}>
+              Mulai organisir proyek
             </h3>
-            <p className="mt-2 max-w-md text-sm" style={{ color: C.mute }}>
-              Buat category pertama untuk mengelompokkan list dan task
+            <p className="mt-1 max-w-xs text-[11.5px] leading-relaxed" style={{ color: C.mute }}>
+              Buat category pertama untuk mengelompokkan list dan task workspace ini.
             </p>
             <button
               onClick={() => setShowCategoryModal(true)}
-              className="mt-6 rounded-lg px-6 py-3 font-semibold text-white"
-              style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+              className="ui-btn ui-btn-primary mt-4">
+              <Plus size={14} />
               Buat Category
             </button>
           </div>
@@ -572,7 +573,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
               const isExpanded = expandedCategories[category.id];
 
               return (
-                <div key={category.id} className="rounded-xl" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                <div key={category.id} className="ui-card overflow-hidden" style={{ padding: 0 }}>
                   {/* Category Header */}
                   <div className="flex w-full items-center gap-3 px-5 py-4">
                     <button
@@ -598,7 +599,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                           setEditingList(null);
                           setShowListModal(true);
                         }}
-                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                         style={{ color: C.blue }}
                         title="Tambah list">
                         <Plus size={16} />
@@ -610,7 +611,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                           setCategoryForm({ name: category.name, color: category.color });
                           setShowCategoryModal(true);
                         }}
-                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                         style={{ color: C.mute }}
                         title="Edit category">
                         <Edit2 size={16} />
@@ -620,7 +621,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                           e.stopPropagation();
                           handleDeleteCategory(category.id);
                         }}
-                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                         style={{ color: C.red }}
                         title="Hapus category">
                         <Trash2 size={16} />
@@ -632,7 +633,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                   {isExpanded && (
                     <div className="space-y-3 px-5 pb-5">
                       {categoryLists.length === 0 ? (
-                        <div className="rounded-lg px-4 py-8 text-center" style={{ background: C.paper }}>
+                        <div className="rounded-ui px-4 py-6 text-center" style={{ background: C.paper }}>
                           <p className="text-sm" style={{ color: C.mute }}>
                             Belum ada list di category ini
                           </p>
@@ -643,11 +644,11 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                           const completedCount = listTasks.filter(t => t.status === "done").length;
 
                           return (
-                            <div key={list.id} className="rounded-lg" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+                            <div key={list.id} className="rounded-ui border" style={{ background: C.card, borderColor: C.line }}>
                               {/* List Header */}
-                              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: `1px solid ${C.line}` }}>
+                              <div className="flex items-center justify-between px-3.5 py-2.5" style={{ borderBottom: `1px solid ${C.line}` }}>
                                 <div className="flex items-center gap-2">
-                                  <h3 className="font-bold" style={{ color: C.text }}>
+                                  <h3 className="text-[12.5px] font-bold tracking-tight" style={{ color: C.text }}>
                                     {list.name}
                                   </h3>
                                   <span className="text-xs font-medium" style={{ color: C.mute }}>
@@ -660,7 +661,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                                       setTaskForm({ ...taskForm, list_id: list.id });
                                       setShowTaskModal(true);
                                     }}
-                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                                     style={{ color: C.mute }}
                                     title="Tambah task">
                                     <Plus size={16} />
@@ -671,14 +672,14 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                                       setListForm({ name: list.name, category_id: list.category_id });
                                       setShowListModal(true);
                                     }}
-                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                                     style={{ color: C.mute }}
                                     title="Edit list">
                                     <Edit2 size={16} />
                                   </button>
                                   <button
                                     onClick={() => handleDeleteList(list.id)}
-                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                                     style={{ color: C.red }}
                                     title="Hapus list">
                                     <Trash2 size={16} />
@@ -687,9 +688,9 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                               </div>
 
                               {/* Tasks */}
-                              <div className="p-2">
+                              <div className="p-1.5">
                                 {listTasks.length === 0 ? (
-                                  <div className="px-2 py-4 text-center text-sm" style={{ color: C.mute }}>
+                                  <div className="px-2 py-4 text-center text-[11.5px]" style={{ color: C.mute }}>
                                     Belum ada task
                                   </div>
                                 ) : (
@@ -720,7 +721,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                                       return (
                                         <div
                                           key={task.id}
-                                          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/5">
+                                          className="group flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors">
                                           <button
                                             onClick={() => handleUpdateTaskStatus(task, task.status === "done" ? "todo" : "done")}
                                             className="shrink-0">
@@ -733,22 +734,30 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                                           <div
                                             className="min-w-0 flex-1 cursor-pointer"
                                             onClick={() => openTaskDetail(task)}>
-                                            <div className="flex items-center gap-2">
-                                              <div className={`text-sm font-medium ${task.status === "done" ? "line-through" : ""}`}
+                                            <div className="flex min-w-0 items-center gap-2">
+                                              <div className={`truncate text-[12.5px] font-semibold tracking-tight ${task.status === "done" ? "line-through" : ""}`}
                                                 style={{ color: task.status === "done" ? C.mute : C.text }}>
                                                 {task.name}
                                               </div>
-                                              <span
-                                                className="shrink-0 rounded px-2 py-0.5 text-xs font-semibold"
-                                                style={{
-                                                  background: task.status === "done" ? C.green + "15" : task.status === "in_progress" ? C.blue + "15" : task.status === "blocked" ? C.red + "15" : task.status === "on_hold" ? C.amber + "15" : C.card,
-                                                  color: task.status === "done" ? C.green : task.status === "in_progress" ? C.blue : task.status === "blocked" ? C.red : task.status === "on_hold" ? C.amber : C.mute
-                                                }}>
-                                                {task.status === "done" ? "Done" : task.status === "in_progress" ? "In Progress" : task.status === "blocked" ? "Blocked" : task.status === "on_hold" ? "On Hold" : "To Do"}
-                                              </span>
+                                              {(() => {
+                                                const st =
+                                                  task.status === "done" ? { l: "Done", c: C.green } :
+                                                  task.status === "in_progress" ? { l: "In Progress", c: C.blue } :
+                                                  task.status === "blocked" ? { l: "Blocked", c: C.red } :
+                                                  task.status === "on_hold" ? { l: "On Hold", c: C.amber } :
+                                                  { l: "To Do", c: C.mute };
+                                                return (
+                                                  <span
+                                                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider"
+                                                    style={{ background: st.c + "1A", color: st.c }}>
+                                                    <span className="h-1 w-1 rounded-full" style={{ background: st.c }} />
+                                                    {st.l}
+                                                  </span>
+                                                );
+                                              })()}
                                             </div>
                                             {task.description && (
-                                              <div className="mt-0.5 text-xs line-clamp-1" style={{ color: C.mute }}>
+                                              <div className="mt-0.5 text-[11px] line-clamp-1" style={{ color: C.mute }}>
                                                 {task.description}
                                               </div>
                                             )}

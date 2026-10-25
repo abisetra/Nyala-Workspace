@@ -8,8 +8,6 @@ import { C, FONT_D } from "./constants.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
 import { useTheme } from "./contexts/ThemeContext.jsx";
 import { DashboardPage } from "./pages/DashboardPage.jsx";
-import { MasterOKRPage } from "./pages/MasterOKRPage.jsx";
-import { TeamPage } from "./pages/TeamPage.jsx";
 import { ActivityLogPage } from "./pages/ActivityLogPage.jsx";
 import { SettingsPage } from "./pages/SettingsPage.jsx";
 import { OKRMonitoringPage } from "./pages/OKRMonitoringPage.jsx";

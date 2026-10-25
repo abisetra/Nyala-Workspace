@@ -129,7 +129,8 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
     border: `1px solid ${C.line}`,
     borderRadius: 8,
     padding: "5px 8px",
-    fontSize: 13,
+    fontSize: 12.5,
+    color: C.text,
     fontFamily: FONT_B,
   };
 
@@ -142,11 +143,15 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
 
   return (
     <>
-      <div className="fixed inset-0 z-30" style={{ background: "rgba(22,27,38,.35)" }} onClick={close} />
+      <div
+        className="fixed inset-0 z-30 animate-fade-in"
+        style={{ background: "rgba(9,12,18,.48)", backdropFilter: "blur(2px)" }}
+        onClick={close}
+      />
       <aside
-        className="fixed right-0 top-0 z-40 flex h-full w-full max-w-md flex-col overflow-hidden shadow-2xl"
-        style={{ background: C.card }}>
-        <div className="flex items-center gap-2 px-5 py-3.5" style={{ borderBottom: `1px solid ${C.line}` }}>
+        className="fixed right-0 top-0 z-40 flex h-full w-full max-w-[430px] animate-slide-left flex-col overflow-hidden border-l"
+        style={{ background: C.card, borderColor: C.line, boxShadow: "var(--sd-pop)" }}>
+        <div className="flex items-center gap-2 px-4 py-3" style={{ borderBottom: `1px solid ${C.line}` }}>
           <StatusPill status={status} />
           <span className="truncate text-xs" style={{ color: C.mute }}>
             {list.spaceName} / {list.name}
@@ -154,12 +159,17 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
           <button
             onClick={gatedRemove}
             disabled={!canEdit}
-            className="ml-auto rounded-lg p-1.5 hover:bg-red-50 disabled:opacity-30"
+            className="ml-auto grid h-7 w-7 place-items-center rounded-md transition-colors disabled:opacity-30"
+            style={{ color: C.red, background: C.red + "12" }}
             title="Hapus tugas">
-            <Trash2 size={16} style={{ color: C.red }} />
+            <Trash2 size={13} />
           </button>
-          <button onClick={close} className="rounded-lg p-1.5 hover:bg-gray-100">
-            <X size={17} />
+          <button
+            onClick={close}
+            className="grid h-7 w-7 place-items-center rounded-md transition-colors"
+            style={{ color: C.mute, background: C.paper }}
+            title="Tutup (Esc)">
+            <X size={15} />
           </button>
         </div>
 
@@ -171,12 +181,13 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
             rows={2}
             className="w-full resize-none bg-transparent"
             style={{
-              fontFamily: FONT_D,
-              fontWeight: 700,
-              fontSize: 20,
-              lineHeight: 1.25,
+              fontWeight: 800,
+              fontSize: 17,
+              letterSpacing: "-.3px",
+              lineHeight: 1.35,
               border: "none",
               outline: "none",
+              color: C.text,
             }}
           />
 
@@ -243,7 +254,7 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
                     key={p.id}
                     disabled={!canEdit}
                     onClick={() => gatedUpdate({ priority: p.id })}
-                    className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold disabled:opacity-60"
+                    className="flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold transition-colors disabled:opacity-60"
                     style={{
                       border: `1.5px solid ${task.priority === p.id ? p.color : C.line}`,
                       color: task.priority === p.id ? p.color : C.mute,
@@ -259,7 +270,7 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
 
           {/* Subtasks */}
           <div className="mt-4">
-            <div className="mb-1.5 text-xs font-semibold tracking-wider" style={{ color: C.mute }}>
+            <div className="mb-1.5 text-[9.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
               SUBTUGAS ({(task.subtasks || []).filter((s) => s.done).length}/{(task.subtasks || []).length})
             </div>
             <div className="space-y-1">
@@ -445,7 +456,7 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
           <div className="flex items-end gap-2">
             <button
               onClick={() => setShowMention(!showMention)}
-              className="rounded-lg p-2"
+              className="grid h-8 w-8 place-items-center rounded-md transition-colors"
               style={{
                 background: showMention ? C.flame + "1A" : C.card,
                 border: `1px solid ${C.line}`,
