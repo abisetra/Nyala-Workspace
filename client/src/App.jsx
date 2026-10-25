@@ -31,8 +31,15 @@ export default function App() {
   });
   const [pendingWorkspaceId, setPendingWorkspaceId] = useState(() => {
     const hash = window.location.hash.slice(1); // Remove #
-    const [, wsId] = hash.split(":");
-    return wsId || null;
+    const [navPart, wsId] = hash.split(":");
+    // Bagian kedua hash hanya berarti id workspace untuk halaman detail PM.
+    return navPart === "pm-workspace-detail" ? wsId || null : null;
+  });
+  // Tab Pengaturan yang diminta lewat URL, mis. #settings:okr_period
+  const [settingsTab, setSettingsTab] = useState(() => {
+    const hash = window.location.hash.slice(1);
+    const [navPart, extra] = hash.split(":");
+    return navPart === "settings" ? extra || null : null;
   });
   const [showLogin, setShowLogin] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
@@ -55,10 +62,12 @@ export default function App() {
   useEffect(() => {
     if (nav === "pm-workspace-detail" && selectedPMWorkspace) {
       window.location.hash = `${nav}:${selectedPMWorkspace.id}`;
+    } else if (nav === "settings" && settingsTab) {
+      window.location.hash = `settings:${settingsTab}`;
     } else {
       window.location.hash = nav;
     }
-  }, [nav, selectedPMWorkspace]);
+  }, [nav, selectedPMWorkspace, settingsTab]);
 
   // Dukung tombol back/forward browser & URL yang dibuka langsung.
   useEffect(() => {
@@ -67,7 +76,8 @@ export default function App() {
       const [navPart, wsId] = hash.split(":");
       if (!navPart) return;
       setNav(navPart);
-      setPendingWorkspaceId(wsId || null);
+      setPendingWorkspaceId(navPart === "pm-workspace-detail" ? wsId || null : null);
+      setSettingsTab(navPart === "settings" ? wsId || null : null);
     }
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
@@ -711,7 +721,11 @@ export default function App() {
           {nav === "direct-messages" && <DirectMessagesPage currentUser={currentUser} />}
           {nav === "activity" && <ActivityLogPage currentUser={currentUser} />}
           {nav === "settings" && (
-            <SettingsPage currentUser={currentUser} onMemberUpdate={handleMemberUpdate} />
+            <SettingsPage
+              currentUser={currentUser}
+              onMemberUpdate={handleMemberUpdate}
+              initialTab={settingsTab}
+            />
           )}
           {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
         </div>

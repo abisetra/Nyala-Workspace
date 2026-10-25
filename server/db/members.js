@@ -29,6 +29,8 @@ export function getDivision(id) {
 // either flat columns or a prefixed set (e.g. "author_name" when joined from
 // a comments row) via the optional `prefix` argument.
 export function massageMember(m, prefix = "") {
+  const role = m[prefix + "role"] || m.role || "staff";
+  const rawIsAdmin = m.is_admin ?? (m[prefix + "is_admin"] ?? 0);
   return {
     id: m[prefix + "id"],
     name: m[prefix + "name"],
@@ -40,7 +42,9 @@ export function massageMember(m, prefix = "") {
     division_name: m[prefix + "division_name"] ?? m.division_name ?? null,
     division_color: m[prefix + "division_color"] ?? m.division_color ?? null,
     is_bot: m.is_bot ?? (m[prefix + "is_bot"] ?? 0),
-    is_admin: m.is_admin ?? (m[prefix + "is_admin"] ?? 0),
-    role: m[prefix + "role"] || m.role || "staff",
+    // Normalisasi: role "admin"/"helpdesk" selalu dianggap admin, supaya
+    // pengecekan lama yang hanya membaca is_admin tidak salah menolak akses.
+    is_admin: rawIsAdmin || role === "admin" || role === "helpdesk" ? 1 : 0,
+    role,
   };
 }

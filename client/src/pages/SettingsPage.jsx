@@ -3,14 +3,21 @@ import { Settings, User, Bell, Shield, Database, Palette, Target, Users, Zap, Ca
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { OkrPeriodSettings } from "../components/OkrPeriodSettings.jsx";
+import { SystemConfigEditor } from "../components/SystemConfigEditor.jsx";
 import { MasterOKRPage } from "./MasterOKRPage.jsx";
 import { MasterOKRYearlyPage } from "./MasterOKRYearlyPage.jsx";
 import { TeamPage } from "./TeamPage.jsx";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
-export function SettingsPage({ currentUser, onMemberUpdate }) {
-  const [activeTab, setActiveTab] = useState("profile");
+export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
+  const [activeTab, setActiveTab] = useState(initialTab || "profile");
+
+  // Ikuti tab yang diminta lewat URL (mis. #settings:okr_period)
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
   const [thresholds, setThresholds] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -656,227 +663,17 @@ export function SettingsPage({ currentUser, onMemberUpdate }) {
 
           {/* OKR Period Tab (Admin Only) */}
           {activeTab === "okr_period" && isAdminOrHelpdesk && (
-            <div className="space-y-6">
+            <div className="space-y-3">
               <div>
-                <h2 className="text-2xl font-bold mb-2" style={{ color: C.text }}>
-                  Periode OKR Aktif
+                <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
+                  Periode OKR
                 </h2>
-                <p className="text-sm" style={{ color: C.mute }}>
-                  Konfigurasi bulan dan tahun OKR yang sedang berjalan
+                <p className="mt-1 text-[12.5px]" style={{ color: C.mute }}>
+                  Periode aktif, periode restrukturisasi, dan pembuatan periode bulanan/tahunan
+                  dalam satu tempat.
                 </p>
               </div>
-
-              {loading ? (
-                <div className="flex justify-center py-8" style={{ color: C.mute }}>
-                  Memuat data...
-                </div>
-              ) : (
-                <Card>
-                  <div className="space-y-6">
-                    <div className="rounded-lg p-4" style={{ background: C.flame + "08", border: `1px solid ${C.flame}33` }}>
-                      <div className="flex items-center gap-2 mb-2">
-                        <Calendar size={18} style={{ color: C.flame }} />
-                        <span className="font-bold" style={{ color: C.flame }}>
-                          Info Penting
-                        </span>
-                      </div>
-                      <p className="text-sm" style={{ color: C.text }}>
-                        Pengaturan ini menentukan periode OKR mana yang aktif dan ditampilkan di dashboard.
-                        Pastikan periode yang dipilih sesuai dengan bulan pelaporan yang sedang berjalan.
-                      </p>
-                    </div>
-
-                    <div>
-                      <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
-                        Pilih Periode OKR
-                      </label>
-                      <select
-                        value={selectedPeriodId}
-                        onChange={(e) => setSelectedPeriodId(e.target.value)}
-                        className="w-full rounded-lg px-3 py-2.5 text-sm outline-none"
-                        style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                        {allPeriods.length === 0 && (
-                          <option value="">Tidak ada periode tersedia</option>
-                        )}
-                        {allPeriods.map((period) => (
-                          <option key={period.id} value={period.id}>
-                            {period.name} ({period.start_date} - {period.due_date})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    {okrPeriod && (
-                      <div className="rounded-lg p-4" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                        <div className="text-sm font-semibold mb-1" style={{ color: C.text }}>
-                          Periode Aktif Saat Ini
-                        </div>
-                        <div className="text-2xl font-bold" style={{ color: C.flame, fontFamily: FONT_D }}>
-                          {okrPeriod.name}
-                        </div>
-                        <div className="text-xs mt-1" style={{ color: C.mute }}>
-                          {okrPeriod.start_date} - {okrPeriod.due_date}
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="flex justify-end pt-4">
-                      <button
-                        onClick={handleSaveOKRPeriod}
-                        disabled={saving || !selectedPeriodId}
-                        className="rounded-lg px-6 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50"
-                        style={{ background: `linear-gradient(135deg,${C.ember},${C.amber})` }}>
-                        {saving ? "Menyimpan..." : "Simpan Periode OKR"}
-                      </button>
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              {/* Period Visibility Management */}
-              {!loading && (
-                <Card>
-                  <div className="space-y-4">
-                    <div>
-                      <h3 className="text-lg font-bold mb-1" style={{ color: C.text }}>
-                        Kelola Visibility Periode
-                      </h3>
-                      <p className="text-sm" style={{ color: C.mute }}>
-                        Sembunyikan periode yang tidak aktif dari dropdown di halaman OKR
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      {allPeriods.length === 0 ? (
-                        <div className="text-center py-8" style={{ color: C.mute }}>
-                          Tidak ada periode tersedia
-                        </div>
-                      ) : (
-                        allPeriods.map((period) => (
-                          <div
-                            key={period.id}
-                            className="flex items-center justify-between p-3 rounded-lg"
-                            style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                            <div className="flex-1">
-                              <div className="font-semibold text-sm" style={{ color: C.text }}>
-                                {period.name}
-                              </div>
-                              <div className="text-xs" style={{ color: C.mute }}>
-                                {period.start_date} - {period.due_date}
-                                {period.status === 'active' && (
-                                  <span className="ml-2 px-2 py-0.5 rounded text-xs font-semibold" style={{ background: C.flame + '20', color: C.flame }}>
-                                    Aktif
-                                  </span>
-                                )}
-                              </div>
-                              <div className="flex items-center gap-2 mt-1">
-                                <div className="text-xs font-bold" style={{ color: C.mute }}>Rp</div>
-                                {editingPeriodId === period.id ? (
-                                  <input
-                                    type="number"
-                                    value={editingRevenue}
-                                    onChange={(e) => setEditingRevenue(e.target.value)}
-                                    min="0"
-                                    step="1000000"
-                                    placeholder="0"
-                                    className="w-48 rounded px-2 py-1 text-xs outline-none"
-                                    style={{
-                                      background: C.card,
-                                      border: `1px solid ${C.line}`,
-                                      color: C.text
-                                    }}
-                                  />
-                                ) : (
-                                  <span className="text-xs font-semibold" style={{ color: C.text }}>
-                                    Revenue: Rp {(period.revenue_target || 0).toLocaleString('id-ID')}
-                                  </span>
-                                )}
-                              </div>
-                              {editingPeriodId === period.id && (
-                                <div className="mt-2 space-y-2">
-                                  <div className="text-xs font-semibold" style={{ color: C.text }}>
-                                    Periode Restrukturisasi OKR:
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <input
-                                      type="date"
-                                      value={editingRestructureStart}
-                                      onChange={(e) => setEditingRestructureStart(e.target.value)}
-                                      className="w-36 rounded px-2 py-1 text-xs outline-none"
-                                      style={{
-                                        background: C.card,
-                                        border: `1px solid ${C.line}`,
-                                        color: C.text
-                                      }}
-                                    />
-                                    <span className="text-xs" style={{ color: C.mute }}>s/d</span>
-                                    <input
-                                      type="date"
-                                      value={editingRestructureEnd}
-                                      onChange={(e) => setEditingRestructureEnd(e.target.value)}
-                                      className="w-36 rounded px-2 py-1 text-xs outline-none"
-                                      style={{
-                                        background: C.card,
-                                        border: `1px solid ${C.line}`,
-                                        color: C.text
-                                      }}
-                                    />
-                                  </div>
-                                </div>
-                              )}
-                              {editingPeriodId !== period.id && period.restructure_start_date && period.restructure_end_date && (
-                                <div className="mt-1 text-xs" style={{ color: C.mute }}>
-                                  Restrukturisasi: {period.restructure_start_date} - {period.restructure_end_date}
-                                </div>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {editingPeriodId === period.id ? (
-                                <>
-                                  <button
-                                    onClick={() => handleUpdatePeriodRevenue(period.id)}
-                                    className="px-3 py-1.5 rounded text-xs font-semibold transition-opacity hover:opacity-80"
-                                    style={{ background: C.green + '20', color: C.green, border: `1px solid ${C.green}40` }}>
-                                    <Save size={14} />
-                                  </button>
-                                  <button
-                                    onClick={() => {
-                                      setEditingPeriodId(null);
-                                      setEditingRevenue(0);
-                                      setEditingRestructureStart("");
-                                      setEditingRestructureEnd("");
-                                    }}
-                                    className="px-3 py-1.5 rounded text-xs font-semibold transition-opacity hover:opacity-80"
-                                    style={{ background: C.red + '20', color: C.red, border: `1px solid ${C.red}40` }}>
-                                    <X size={14} />
-                                  </button>
-                                </>
-                              ) : (
-                                <button
-                                  onClick={() => startEditRevenue(period)}
-                                  className="px-3 py-1.5 rounded text-xs font-semibold transition-opacity hover:opacity-80"
-                                  style={{ background: C.blue + '20', color: C.blue, border: `1px solid ${C.blue}40` }}>
-                                  <Edit2 size={14} />
-                                </button>
-                              )}
-                              <button
-                                onClick={() => handleTogglePeriodVisibility(period.id, period.is_hidden)}
-                                className="px-4 py-1.5 rounded text-xs font-semibold transition-opacity hover:opacity-80"
-                                style={{
-                                  background: period.is_hidden ? C.line : C.ember + '20',
-                                  color: period.is_hidden ? C.mute : C.ember,
-                                  border: `1px solid ${period.is_hidden ? C.line : C.ember + '40'}`
-                                }}>
-                                {period.is_hidden ? 'Tampilkan' : 'Sembunyikan'}
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                </Card>
-              )}
+              <OkrPeriodSettings />
             </div>
           )}
 
@@ -983,145 +780,16 @@ export function SettingsPage({ currentUser, onMemberUpdate }) {
 
           {/* System Config Tab (Admin Only) */}
           {activeTab === "system_config" && isAdminOrHelpdesk && (
-            <div className="space-y-6">
+            <div className="space-y-3">
               <div>
-                <h2 className="text-2xl font-bold mb-2" style={{ color: C.text }}>
+                <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
                   Konfigurasi Sistem
                 </h2>
-                <p className="text-sm" style={{ color: C.mute }}>
-                  Kelola konstanta dan konfigurasi dinamis sistem (OKR, Monitoring, Approval)
+                <p className="mt-1 text-[12.5px]" style={{ color: C.mute }}>
+                  Ubah pilihan yang muncul di form OKR — tanpa perlu menulis JSON.
                 </p>
               </div>
-
-              {loading ? (
-                <div className="flex justify-center py-8" style={{ color: C.mute }}>
-                  Memuat data...
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {/* Only show OKR category (performance is in Threshold tab) */}
-                  {["okr"].map((category) => {
-                    const categoryConfigs = systemConfigs.filter((c) => c.category === category);
-                    if (categoryConfigs.length === 0) return null;
-
-                    return (
-                      <Card key={category}>
-                        <div className="mb-4">
-                          <h3 className="text-lg font-bold" style={{ color: C.text }}>
-                            Konfigurasi OKR
-                          </h3>
-                        </div>
-
-                        <div className="space-y-4">
-                          {categoryConfigs.map((configItem) => (
-                            <div
-                              key={configItem.id}
-                              className="rounded-lg p-4"
-                              style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                              <div className="mb-2 flex items-center justify-between">
-                                <div>
-                                  <div className="font-bold text-sm" style={{ color: C.text }}>
-                                    {configItem.label}
-                                  </div>
-                                  {configItem.description && (
-                                    <div className="text-xs mt-0.5" style={{ color: C.mute }}>
-                                      {configItem.description}
-                                    </div>
-                                  )}
-                                  <div className="text-xs font-mono mt-1" style={{ color: C.mute }}>
-                                    {configItem.category}.{configItem.key}
-                                  </div>
-                                </div>
-                                {editingConfig === configItem.id ? (
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      onClick={() => saveEditConfig(configItem.id)}
-                                      className="rounded p-1.5 transition-colors hover:bg-green-500/10"
-                                      style={{ color: C.green }}
-                                      title="Simpan">
-                                      <Save size={16} />
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        setEditingConfig(null);
-                                        setEditingValue("");
-                                      }}
-                                      className="rounded p-1.5 transition-colors hover:bg-red-500/10"
-                                      style={{ color: C.red }}
-                                      title="Batal">
-                                      <X size={16} />
-                                    </button>
-                                  </div>
-                                ) : (
-                                  <button
-                                    onClick={() => startEditConfig(configItem)}
-                                    className="rounded p-1.5 transition-colors hover:bg-blue-500/10"
-                                    style={{ color: C.blue }}
-                                    title="Edit">
-                                    <Edit2 size={16} />
-                                  </button>
-                                )}
-                              </div>
-
-                              <div className="mt-3">
-                                {editingConfig === configItem.id ? (
-                                  configItem.type === "json_array" ? (
-                                    <textarea
-                                      value={editingValue}
-                                      onChange={(e) => setEditingValue(e.target.value)}
-                                      rows={6}
-                                      className="w-full rounded px-3 py-2 text-xs font-mono"
-                                      style={{
-                                        background: C.card,
-                                        border: `1px solid ${C.line}`,
-                                        color: C.text
-                                      }}
-                                      placeholder='["item1", "item2", "item3"]'
-                                    />
-                                  ) : configItem.type === "json_object" ? (
-                                    <textarea
-                                      value={editingValue}
-                                      onChange={(e) => setEditingValue(e.target.value)}
-                                      rows={8}
-                                      className="w-full rounded px-3 py-2 text-xs font-mono"
-                                      style={{
-                                        background: C.card,
-                                        border: `1px solid ${C.line}`,
-                                        color: C.text
-                                      }}
-                                      placeholder='[{"value": "key", "label": "Label", "color": "#hexcode"}]'
-                                    />
-                                  ) : (
-                                    <input
-                                      type="text"
-                                      value={editingValue}
-                                      onChange={(e) => setEditingValue(e.target.value)}
-                                      className="w-full rounded px-3 py-2 text-sm"
-                                      style={{
-                                        background: C.card,
-                                        border: `1px solid ${C.line}`,
-                                        color: C.text
-                                      }}
-                                    />
-                                  )
-                                ) : (
-                                  <div
-                                    className="rounded px-3 py-2 text-xs font-mono overflow-auto max-h-48"
-                                    style={{ background: C.card, border: `1px solid ${C.line}`, color: C.text }}>
-                                    {configItem.type === "json_array" || configItem.type === "json_object"
-                                      ? JSON.stringify(JSON.parse(configItem.value), null, 2)
-                                      : configItem.value}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </Card>
-                    );
-                  })}
-                </div>
-              )}
+              <SystemConfigEditor />
             </div>
           )}
 

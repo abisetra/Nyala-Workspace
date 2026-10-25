@@ -382,6 +382,16 @@ export const api = {
 
   // System Settings
   getAllSettings: () => fetchJson("/api/settings"),
+
+  /** Set satu system setting (dipakai untuk tanggal restrukturisasi global). */
+  setSetting: (key, value) =>
+    fetchJson(`/api/settings/${encodeURIComponent(key)}`, {
+      method: "POST",
+      body: JSON.stringify({ value }),
+    }),
+
+  /** Status periode restrukturisasi (global, berlaku untuk semua periode). */
+  getRestructureStatus: () => fetchJson("/api/okr/periods/restructure-status"),
   getActiveOKRPeriod: () => fetchJson("/api/settings/okr-period"),
   setActiveOKRPeriod: (periodId) =>
     fetchJson("/api/settings/okr-period", { method: "POST", body: JSON.stringify({ periodId }) }),

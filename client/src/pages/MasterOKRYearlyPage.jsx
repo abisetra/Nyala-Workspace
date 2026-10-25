@@ -213,8 +213,14 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
           </div>
           <div className="flex gap-2">
             {!readOnly && currentUser?.is_admin && (
-              <Button onClick={() => setShowPeriodModal(true)} variant="secondary" icon={<Plus size={16} />}>
-                Tambah Periode
+              <Button
+                onClick={() => {
+                  window.location.hash = "settings:okr_period";
+                }}
+                variant="secondary"
+                icon={<Plus size={16} />}
+                title="Periode dibuat di Pengaturan → Periode OKR">
+                Kelola Periode
               </Button>
             )}
             <div className="flex items-center gap-2">

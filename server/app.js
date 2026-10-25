@@ -31,6 +31,16 @@ app.use(cookieParser());
 // Best-effort session resolution: attaches `req.user` if a valid session
 // cookie is present, otherwise leaves it null. Routes decide their own auth
 // requirements via `requireAuth` / `requireAdmin` / `requireRoleAbove`.
+// Data API tidak boleh di-cache browser: sesi/permission bisa berubah dan
+// respons lama membuat UI menampilkan state basi (mis. tab admin hilang).
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api")) {
+    res.set("Cache-Control", "no-store, no-cache, must-revalidate");
+    res.set("Pragma", "no-cache");
+  }
+  next();
+});
+
 app.use(attachSession);
 
 app.use(sessionRoutes);

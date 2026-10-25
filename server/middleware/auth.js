@@ -1,6 +1,7 @@
 import { SESSION_COOKIE, LEVEL_RANK } from "../config.js";
 import { getSession } from "../db/sessions.js";
 import { db } from "../db/connection.js";
+import { getSetting } from "../db/settings.js";
 
 // Best-effort session resolution: attaches `req.user` if a valid session
 // cookie is present, otherwise leaves it null. Routes decide their own
@@ -42,99 +43,143 @@ export const requireRoleAbove = (min) => (req, res, next) => {
   next();
 };
 
-// OKR-specific role requirements
-// Staff: read-only
-// Manager: can edit monthly OKR ONLY during restructure period
-// VP: can edit monthly and yearly OKR ONLY during restructure period
-// BoD/Admin: can edit everything anytime
-// Leaders can edit their own KRs during restructure period (assignees cannot edit unless they are leader)
+// ============================================================================
+// PERIZINAN OKR
+//
+// Aturan (hasil diskusi dengan user):
+//  - Periode restrukturisasi HANYA membatasi PENAMBAHAN / PENGHAPUSAN OBJECTIVE.
+//  - Mengisi atau mengubah Qty Result / monitoring Key Result SELALU boleh,
+//    tidak terpengaruh tanggal restrukturisasi.
+//  - Tanggal restrukturisasi bersifat GLOBAL (system_settings), sama untuk
+//    semua periode. Kolom okr_periods hanya dipakai sebagai fallback data lama.
+// ============================================================================
+
+const MANAGER_ROLES = ["admin", "bod", "vp", "manager", "helpdesk"];
+
+function todayStr() {
+  return new Date().toISOString().split("T")[0]; // YYYY-MM-DD
+}
+
+/** Jendela restrukturisasi aktif: global dulu, fallback ke kolom periode. */
+export function getRestructureWindow() {
+  const start = getSetting("okr_restructure_start");
+  const end = getSetting("okr_restructure_end");
+  if (start && end) return { start, end, source: "global" };
+
+  const period = db
+    .prepare(
+      `SELECT restructure_start_date, restructure_end_date FROM okr_periods
+       WHERE status = 'active' ORDER BY year DESC, month DESC LIMIT 1`
+    )
+    .get();
+  if (period?.restructure_start_date && period?.restructure_end_date) {
+    return {
+      start: period.restructure_start_date,
+      end: period.restructure_end_date,
+      source: "period",
+    };
+  }
+  return null;
+}
+
+/** Status restrukturisasi untuk ditampilkan di UI. */
+export function restructureStatus() {
+  const win = getRestructureWindow();
+  const today = todayStr();
+  return {
+    isRestructurePeriod: !!(win && today >= win.start && today <= win.end),
+    restructure_start_date: win?.start ?? null,
+    restructure_end_date: win?.end ?? null,
+    source: win?.source ?? null,
+    today,
+  };
+}
+
+function isManager(req) {
+  return !!(req.user?.is_admin || MANAGER_ROLES.includes(req.user?.role || "staff"));
+}
+
+/** Apakah user adalah leader/assignee dari KR pada req.params.id. */
+function isKROwner(userId, krId) {
+  if (!krId) return false;
+  const monthly = db
+    .prepare("SELECT leader_id FROM okr_key_results WHERE id = ?")
+    .get(krId);
+  const yearly = monthly
+    ? null
+    : db.prepare("SELECT leader_id FROM okr_yearly_key_results WHERE id = ?").get(krId);
+  if ((monthly?.leader_id || yearly?.leader_id) === userId) return true;
+
+  const inMonthly = db
+    .prepare("SELECT COUNT(*) c FROM okr_kr_assignees WHERE kr_id = ? AND member_id = ?")
+    .get(krId, userId);
+  if (inMonthly && inMonthly.c > 0) return true;
+
+  const inYearly = db
+    .prepare("SELECT COUNT(*) c FROM okr_yearly_kr_assignees WHERE kr_id = ? AND member_id = ?")
+    .get(krId, userId);
+  return !!(inYearly && inYearly.c > 0);
+}
+
+function denyRestructure(res, win) {
+  const range = win ? `${win.start} s/d ${win.end}` : "belum diatur admin";
+  return res.status(403).json({
+    error: `Menambah atau menghapus Objective hanya bisa dilakukan pada periode restrukturisasi (${range}).`,
+    restructure_start_date: win?.start ?? null,
+    restructure_end_date: win?.end ?? null,
+    scope: "objective_only",
+  });
+}
+
+/** Gate untuk MENAMBAH / MENGHAPUS objective bulanan. */
 export async function requireOKRMonthlyEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
 
-  const role = req.user.role || 'staff';
-  const isAdmin = req.user.is_admin;
+  const role = req.user.role || "staff";
+  // Administrator & BoD tidak dibatasi jendela restrukturisasi.
+  if (req.user.is_admin || role === "bod" || role === "admin") return next();
 
-  // Admin and BoD can edit anytime
-  if (isAdmin || role === 'bod') {
-    return next();
-  }
+  const win = getRestructureWindow();
+  const today = todayStr();
+  if (!win || today < win.start || today > win.end) return denyRestructure(res, win);
 
-  // Check if currently in restructure period
-  const { db } = await import("../db/connection.js");
-  const period = db.prepare(`
-    SELECT restructure_start_date, restructure_end_date
-    FROM okr_periods
-    WHERE status = 'active'
-    ORDER BY year DESC, month DESC
-    LIMIT 1
-  `).get();
-
-  const now = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-  const isRestructurePeriod = period?.restructure_start_date && period?.restructure_end_date &&
-                              now >= period.restructure_start_date && now <= period.restructure_end_date;
-
-  // Outside restructure period, deny everyone except admin/bod
-  if (!isRestructurePeriod) {
-    return res.status(403).json({
-      error: "OKR hanya dapat diedit selama periode restrukturisasi",
-      restructure_start_date: period?.restructure_start_date,
-      restructure_end_date: period?.restructure_end_date
-    });
-  }
-
-  // During restructure period: VP, Manager can edit
-  if (role === 'vp' || role === 'manager') {
-    return next();
-  }
-
-  // Check if user is leader or assignee of this specific KR
-  if (req.params.id) {
-    const kr = db.prepare(`
-      SELECT leader_id FROM okr_key_results WHERE id = ?
-    `).get(req.params.id);
-
-    if (kr && kr.leader_id === req.user.id) {
-      return next();
-    }
-
-    // Check if user is assignee
-    const assignee = db.prepare(`
-      SELECT COUNT(*) as count FROM okr_kr_assignees
-      WHERE kr_id = ? AND member_id = ?
-    `).get(req.params.id, req.user.id);
-
-    if (assignee && assignee.count > 0) {
-      return next();
-    }
-  }
-
-  return res.status(403).json({ error: "insufficient permissions for monthly OKR edit" });
+  if (role === "vp" || role === "manager") return next();
+  return res.status(403).json({ error: "insufficient permissions for monthly OKR restructure" });
 }
 
+/** Gate untuk MENAMBAH / MENGHAPUS objective tahunan. */
 export async function requireOKRYearlyEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
 
-  const role = req.user.role || 'staff';
-  const isAdmin = req.user.is_admin;
+  const role = req.user.role || "staff";
+  if (req.user.is_admin || role === "bod" || role === "admin") return next();
 
-  // Admin, BoD, VP can edit yearly
-  if (isAdmin || role === 'bod' || role === 'vp') {
-    return next();
-  }
+  const win = getRestructureWindow();
+  const today = todayStr();
+  if (!win || today < win.start || today > win.end) return denyRestructure(res, win);
 
-  // Check if user is leader of this specific KR
-  if (req.params.id) {
-    const { db } = await import("../db/connection.js");
-    const kr = db.prepare(`
-      SELECT leader_id FROM okr_yearly_key_results WHERE id = ?
-    `).get(req.params.id);
+  if (role === "vp") return next();
+  return res.status(403).json({ error: "insufficient permissions for yearly OKR restructure" });
+}
 
-    if (kr && kr.leader_id === req.user.id) {
-      return next();
-    }
-  }
+/** Kelola struktur OKR (edit objective, tambah/hapus KR) — tanpa batas tanggal. */
+export function requireOKRManage(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  if (isManager(req)) return next();
+  return res.status(403).json({ error: "insufficient permissions to manage OKR structure" });
+}
 
-  return res.status(403).json({ error: "insufficient permissions for yearly OKR edit" });
+/**
+ * Mengisi / mengubah RESULT Key Result — tidak dibatasi periode restrukturisasi.
+ * Manager ke atas boleh untuk KR apa pun; staff hanya untuk KR miliknya.
+ */
+export function requireOKRResultEdit(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  if (isManager(req)) return next();
+  if (isKROwner(req.user.id, req.params.id)) return next();
+  return res.status(403).json({
+    error: "Anda hanya bisa mengubah Key Result yang menjadi tanggung jawab Anda.",
+  });
 }
 
 // Check if user has specific permission based on role_permissions table

@@ -1,7 +1,7 @@
 // OKR Tahunan (Yearly OKR) Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdmin, requireOKRYearlyEdit, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -110,7 +110,7 @@ router.post("/api/okr-yearly/objectives", requireOKRYearlyEdit, (req, res) => {
   res.json({ id });
 });
 
-router.patch("/api/okr-yearly/objectives/:id", requireOKRYearlyEdit, (req, res) => {
+router.patch("/api/okr-yearly/objectives/:id", requireOKRManage, (req, res) => {
   const { name, description, owner_id } = req.body;
   const updates = [];
   const values = [];
@@ -246,7 +246,7 @@ router.get("/api/okr-yearly/key-results/my-assigned", requireAuth, requirePermis
   res.json(keyResults);
 });
 
-router.post("/api/okr-yearly/key-results", requireOKRYearlyEdit, (req, res) => {
+router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
   const {
     objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
     bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note
@@ -295,7 +295,7 @@ router.post("/api/okr-yearly/key-results", requireOKRYearlyEdit, (req, res) => {
   res.json({ id });
 });
 
-router.patch("/api/okr-yearly/key-results/:id", requireOKRYearlyEdit, (req, res) => {
+router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res) => {
   const allowedFields = [
     "name", "leader_id", "assignee_id", "start_date", "due_date",
     "bobot", "tipe_okr", "qty_target", "qty_result",
@@ -369,7 +369,7 @@ router.patch("/api/okr-yearly/key-results/:id", requireOKRYearlyEdit, (req, res)
   res.json({ success: true });
 });
 
-router.delete("/api/okr-yearly/key-results/:id", requireOKRYearlyEdit, (req, res) => {
+router.delete("/api/okr-yearly/key-results/:id", requireOKRManage, (req, res) => {
   db.prepare("DELETE FROM okr_yearly_key_results WHERE id = ?").run(req.params.id);
   res.json({ success: true });
 });

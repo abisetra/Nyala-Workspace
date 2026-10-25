@@ -1,7 +1,7 @@
 // OKR Performance System Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdmin, requireOKRMonthlyEdit, requireOKRYearlyEdit, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -32,7 +32,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   // Check if currently in restructure period
-  router.get("/api/okr/periods/restructure-status", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+  router.get("/api/okr/periods/restructure-status", requireAuth, (req, res) => {
     const period = db.prepare(`
       SELECT * FROM okr_periods
       WHERE status = 'active'
@@ -40,20 +40,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       LIMIT 1
     `).get();
 
-    if (!period) {
-      return res.json({ isRestructurePeriod: false, period: null });
-    }
-
-    const now = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
-    const isRestructurePeriod = period.restructure_start_date && period.restructure_end_date &&
-                                now >= period.restructure_start_date && now <= period.restructure_end_date;
-
-    res.json({
-      isRestructurePeriod,
-      period,
-      restructure_start_date: period.restructure_start_date,
-      restructure_end_date: period.restructure_end_date
-    });
+    res.json({ ...restructureStatus(), period: period || null });
   });
 
   router.post("/api/okr/periods", requireAdmin, (req, res) => {
@@ -152,7 +139,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ id });
   });
 
-  router.patch("/api/okr/objectives/:id", requireOKRMonthlyEdit, (req, res) => {
+  router.patch("/api/okr/objectives/:id", requireOKRManage, (req, res) => {
     const { name, description, owner_id } = req.body;
     const updates = [];
     const values = [];
@@ -290,7 +277,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json(keyResults);
   });
 
-  router.post("/api/okr/key-results", requireOKRMonthlyEdit, (req, res) => {
+  router.post("/api/okr/key-results", requireOKRManage, (req, res) => {
     const {
       objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
       bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
@@ -347,7 +334,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ id });
   });
 
-  router.patch("/api/okr/key-results/:id", requireOKRMonthlyEdit, (req, res) => {
+  router.patch("/api/okr/key-results/:id", requireOKRResultEdit, (req, res) => {
     const allowedFields = [
       "name", "leader_id", "assignee_id", "start_date", "due_date",
       "bobot", "tipe_okr", "qty_target", "qty_target_w2", "qty_result",
@@ -421,7 +408,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ success: true });
   });
 
-  router.delete("/api/okr/key-results/:id", requireOKRMonthlyEdit, (req, res) => {
+  router.delete("/api/okr/key-results/:id", requireOKRManage, (req, res) => {
     db.prepare("DELETE FROM okr_key_results WHERE id = ?").run(req.params.id);
     res.json({ success: true });
   });
