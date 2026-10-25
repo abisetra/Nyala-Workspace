@@ -35,8 +35,8 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
   function getRoleBadge(role) {
     const badges = {
       admin: { bg: C.flame + "20", color: C.flame, label: "ADMIN" },
+      helpdesk: { bg: C.flame + "20", color: C.flame, label: "HELPDESK" },
       helpdesk: { bg: "#0EA5E9" + "20", color: "#0EA5E9", label: "HELPDESK" },
-      superadmin: { bg: "#E11D48" + "20", color: "#E11D48", label: "SUPERADMIN" },
       bod: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
       direksi: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
       vp: { bg: "#06B6D4" + "20", color: "#06B6D4", label: "VP" },
@@ -72,8 +72,16 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       ]);
       setMembers(membersData.filter((m) => !m.is_bot));
       setDivisions(divisionsData);
+      // Urutkan dari kasta tertinggi (Helpdesk) ke terendah.
+      const urutanLevel = ["helpdesk", "bod", "vp", "manager", "staff", "intern"];
       setRoleOptions(
-        (rolesData || []).filter((r) => r.key).map((r) => ({ value: r.key, label: r.name }))
+        (rolesData || [])
+          .filter((r) => r.key)
+          .sort(
+            (a, b) =>
+              (urutanLevel.indexOf(a.key) + 1 || 99) - (urutanLevel.indexOf(b.key) + 1 || 99)
+          )
+          .map((r) => ({ value: r.key, label: r.name }))
       );
     } catch (e) {
       console.error("Failed to load team data:", e);
@@ -380,7 +388,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                           )}
                           <div className="flex gap-1 mt-2">
-                            {(currentUser.role === "admin" || currentUser.role === "helpdesk") && m.id !== currentUser.id && (
+                            {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
                               <button
                                 onClick={() => handleImpersonate(m)}
                                 className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"
@@ -442,7 +450,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                         )}
                         <div className="flex gap-1 mt-2">
-                          {(currentUser.role === "admin" || currentUser.role === "helpdesk") && m.id !== currentUser.id && (
+                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
                             <button
                               onClick={() => handleImpersonate(m)}
                               className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"

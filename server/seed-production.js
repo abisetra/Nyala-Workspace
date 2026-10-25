@@ -232,7 +232,7 @@ const passwordHash = bcrypt.hashSync(adminPassword, 10);
 
 db.prepare(`
   INSERT INTO members (id, name, short, init, color, division_id, is_bot, is_admin, role, level, email, password_hash, created_at)
-  VALUES (?, ?, ?, ?, ?, NULL, 0, 1, 'admin', 'Direksi', ?, ?, unixepoch())
+  VALUES (?, ?, ?, ?, ?, NULL, 0, 1, 'helpdesk', 'Direksi', ?, ?, unixepoch())
 `).run(adminId, "Admin", "admin", "AD", "#FF5722", "admin@nyalanesia.id", passwordHash);
 
 console.log("  - Email: admin@nyalanesia.id");

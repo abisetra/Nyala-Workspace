@@ -102,7 +102,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
     if (activeTab === "okr_period") {
       loadOKRPeriod();
     }
-    if (activeTab === "data" && (currentUser.role === "admin" || currentUser.role === "direksi")) {
+    if (activeTab === "data" && (currentUser?.is_admin || currentUser?.role === "helpdesk")) {
       loadMembers();
     }
     if (activeTab === "system_config") {
@@ -484,9 +484,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
     manager: 1,
     vp: 2,
     bod: 3,
-    helpdesk: 3,
-    admin: 4,
-    superadmin: 5
+    helpdesk: 5
   };
 
   const visibleTabs = tabs.filter(tab => {

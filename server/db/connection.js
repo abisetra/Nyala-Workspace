@@ -104,9 +104,7 @@ function migrateColumns() {
   // --- Level tunggal: role & level disatukan, plus level superadmin ---
   // Daftar level resmi (urut dari tertinggi). Satu konsep untuk akses + jabatan.
   const LEVEL_SEED = [
-    ["superadmin", "Superadmin", "Akses penuh di atas admin"],
-    ["admin", "Admin", "Administrator"],
-    ["helpdesk", "Helpdesk", "Setara admin untuk operasional"],
+    ["helpdesk", "Helpdesk", "Kasta tertinggi — akses penuh"],
     ["bod", "Direksi", "Board of Directors"],
     ["vp", "Vice President", "Wakil direksi"],
     ["manager", "Manager", "Manajer divisi"],
@@ -138,9 +136,24 @@ function migrateColumns() {
     }
   }
 
+  // Level "admin" & "superadmin" dihapus — Helpdesk adalah kasta tertinggi.
+  for (const keyLama of ["admin", "superadmin"]) {
+    const peran = db.prepare("SELECT id FROM roles WHERE key = ?").get(keyLama);
+    if (!peran) continue;
+    const dipakai = db.prepare("SELECT COUNT(*) c FROM members WHERE role = ?").get(keyLama).c;
+    if (dipakai > 0) {
+      db.prepare("UPDATE members SET role = 'helpdesk', level = 'Helpdesk' WHERE role = ?").run(keyLama);
+      console.log(`[db] ${dipakai} anggota level ${keyLama} -> helpdesk`);
+    }
+    db.prepare("DELETE FROM role_permissions WHERE role_id = ?").run(peran.id);
+    db.prepare("DELETE FROM roles WHERE id = ?").run(peran.id);
+    console.log(`[db] level ${keyLama} dihapus`);
+  }
+  db.prepare("UPDATE members SET is_admin = 1 WHERE role = 'helpdesk'").run();
+
   // Level baru belum punya permission -> tanpa ini mereka terkunci dari API
   // yang dijaga requirePermission. Salin dari level pembanding terdekat.
-  const WARISAN_PERMISSION = { superadmin: "admin", vp: "manager" };
+  const WARISAN_PERMISSION = { vp: "manager" };
   for (const [levelBaru, sumber] of Object.entries(WARISAN_PERMISSION)) {
     const baru = db.prepare("SELECT id FROM roles WHERE key = ?").get(levelBaru);
     const asal = db.prepare("SELECT id FROM roles WHERE key = ?").get(sumber);
@@ -162,7 +175,7 @@ function migrateColumns() {
   // Turunkan role dari kolom level (teks) untuk member non-admin-tier,
   // supaya angka 5 Manager vs 2 role manager tidak lagi bertentangan.
   const LEVEL_TO_KEY = {
-    superadmin: "superadmin",
+    helpdesk: "helpdesk",
     direksi: "bod",
     bod: "bod",
     "vice president": "vp",
@@ -173,7 +186,7 @@ function migrateColumns() {
   };
   for (const m of db.prepare("SELECT id, role, level FROM members").all()) {
     const keyAwal = String(m.role || "").toLowerCase();
-    if (["superadmin", "admin", "helpdesk"].includes(keyAwal)) continue;
+    if (keyAwal === "helpdesk") continue;
     const key = LEVEL_TO_KEY[String(m.level || "").toLowerCase()] || keyAwal || "staff";
     if (key !== m.role) {
       db.prepare("UPDATE members SET role = ? WHERE id = ?").run(key, m.id);

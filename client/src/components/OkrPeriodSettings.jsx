@@ -100,11 +100,8 @@ function SectionCard({ title, description, icon, children, aside }) {
 }
 
 export function OkrPeriodSettings({ currentUser }) {
-  // Superadmin = admin & helpdesk (helpdesk setara admin di aplikasi ini).
-  const isSuperAdmin =
-    !!currentUser?.is_admin ||
-    currentUser?.role === "admin" ||
-    currentUser?.role === "helpdesk";
+  // Helpdesk = kasta tertinggi, satu-satunya yang boleh membuka kunci.
+  const isSuperAdmin = !!currentUser?.is_admin || currentUser?.role === "helpdesk";
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
 
@@ -552,7 +549,7 @@ export function OkrPeriodSettings({ currentUser }) {
                             className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
                             title={
                               g.is_locked
-                                ? "Terkunci — hanya superadmin yang bisa membuka"
+                                ? "Terkunci — hanya Helpdesk yang bisa membuka"
                                 : g.status === "active"
                                 ? "Tutup periode tahunan"
                                 : "Aktifkan"
@@ -570,7 +567,7 @@ export function OkrPeriodSettings({ currentUser }) {
                             <button
                               onClick={() => toggleLock("yearly", g)}
                               className="ui-btn ui-btn-secondary ui-btn-sm"
-                              title="Buka kunci periode (superadmin)">
+                              title="Buka kunci periode (Helpdesk)">
                               <Unlock size={12} />
                               Buka
                             </button>
@@ -650,7 +647,7 @@ export function OkrPeriodSettings({ currentUser }) {
                                       }}
                                       title={
                                         m.is_locked
-                                          ? "Terkunci — hanya superadmin yang bisa membuka"
+                                          ? "Terkunci — hanya Helpdesk yang bisa membuka"
                                           : "Klik untuk mengubah target revenue bulan ini"
                                       }>
                                       {m.revenue_target ? rupiahJuta(m.revenue_target) : "atur revenue"}
@@ -664,7 +661,7 @@ export function OkrPeriodSettings({ currentUser }) {
                                       <button
                                         onClick={() => toggleLock("monthly", m)}
                                         className="ui-btn ui-btn-ghost ui-btn-sm"
-                                        title="Buka kunci periode (superadmin)">
+                                        title="Buka kunci periode (Helpdesk)">
                                         <Unlock size={12} />
                                       </button>
                                     )}

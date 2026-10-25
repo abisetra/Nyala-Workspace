@@ -54,7 +54,7 @@ export const requireRoleAbove = (min) => (req, res, next) => {
 //    semua periode. Kolom okr_periods hanya dipakai sebagai fallback data lama.
 // ============================================================================
 
-const MANAGER_ROLES = ["superadmin", "admin", "bod", "vp", "manager", "helpdesk"];
+const MANAGER_ROLES = ["helpdesk", "bod", "vp", "manager"];
 
 function todayStr() {
   return new Date().toISOString().split("T")[0]; // YYYY-MM-DD
@@ -137,7 +137,7 @@ export async function requireOKRMonthlyEdit(req, res, next) {
 
   const role = req.user.role || "staff";
   // Administrator & BoD tidak dibatasi jendela restrukturisasi.
-  if (req.user.is_admin || role === "bod" || role === "admin") return next();
+  if (req.user.is_admin || role === "bod") return next();
 
   const win = getRestructureWindow();
   const today = todayStr();
@@ -152,7 +152,7 @@ export async function requireOKRYearlyEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
 
   const role = req.user.role || "staff";
-  if (req.user.is_admin || role === "bod" || role === "admin") return next();
+  if (req.user.is_admin || role === "bod") return next();
 
   const win = getRestructureWindow();
   const today = todayStr();

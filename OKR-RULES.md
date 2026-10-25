@@ -47,24 +47,22 @@ Pengaturan UI: **Pengaturan → Periode OKR → card "Periode Restrukturisasi"**
    **Pengaturan → Periode OKR** (bulanan & tahunan), dan tombol di halaman Master OKR
    mengarah ke sana lewat `#settings:okr_period`.
 
-## Level (role & level digabung)
+## Level (satu konsep akses + jabatan)
 
-Sejak penyatuan, aplikasi hanya punya **satu konsep akses: Level**. Kolom
-`members.role` (key: `superadmin`, `admin`, `helpdesk`, `bod`, `vp`, `manager`,
-`staff`, `intern`) dan `members.level` (nama tampilan) selalu ditulis
-bersamaan oleh server — UI hanya menampilkan satu dropdown "Level".
+Aplikasi hanya punya **satu konsep akses: Level**. Kolom `members.role` (key)
+dan `members.level` (nama tampilan) selalu ditulis bersamaan oleh server; UI
+hanya menampilkan satu dropdown "Level".
 
 | Level | Peringkat | Catatan |
 |---|---|---|
-| superadmin | 5 | Akses penuh, di atas admin |
-| admin | 4 | Administrator |
-| helpdesk | 3 | Setara admin untuk operasional |
-| bod | 3 | Direksi |
-| vp | 2 | Vice President |
-| manager | 1 | Manajer |
-| staff | 0 | Anggota tim |
-| intern | 0 | Magang |
+| **Helpdesk** | 5 | **Kasta tertinggi** — akses penuh (`permissions: *`) |
+| Direksi (bod) | 3 | Board of Directors |
+| Vice President (vp) | 2 | Wakil direksi |
+| Manager | 1 | Manajer divisi |
+| Staff | 0 | Anggota tim |
+| Intern | 0 | Magang |
 
-- Buka kunci periode yang sudah lewat: `superadmin`, `admin`, `helpdesk`.
-- Level `superadmin` mewarisi seluruh permission level `admin`; level `vp`
-  mewarisi permission level `manager` (disalin otomatis saat migrasi).
+- Level **admin** dan **superadmin** sudah dihapus; seluruh anggotanya
+  dipindahkan ke Helpdesk. Tidak ada lagi peran di atas Helpdesk.
+- Buka kunci periode yang sudah lewat: hanya **Helpdesk**.
+- Level `vp` mewarisi permission level `manager` (disalin otomatis saat migrasi).

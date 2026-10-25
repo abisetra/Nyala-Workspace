@@ -59,13 +59,10 @@ router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
   }
   if (
     (terkunci || mintaBuka) &&
-    !(
-      req.user.is_admin ||
-      ["superadmin", "admin", "helpdesk"].includes(req.user.role)
-    )
+    !(req.user.is_admin || req.user.role === "helpdesk")
   ) {
     return res.status(403).json({
-      error: "Periode ini sudah terlewati dan terkunci. Hanya superadmin yang bisa membukanya.",
+      error: "Periode ini sudah terlewati dan terkunci. Hanya Helpdesk yang bisa membukanya.",
     });
   }
 

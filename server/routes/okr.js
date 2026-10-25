@@ -25,7 +25,7 @@ const router = Router();
 
 // ---- Kunci periode yang sudah lewat ----
 // Periode dianggap terkunci bila tanggal selesainya sudah lewat dan belum
-// dibuka paksa. Hanya superadmin (admin) yang boleh membuka.
+// dibuka paksa. Hanya Helpdesk yang boleh membuka.
 function todayISO() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -37,13 +37,9 @@ function isLocked(row) {
 }
 
 function isSuperAdmin(user) {
-  // Superadmin = admin DAN helpdesk (kebijakan aplikasi: helpdesk setara
-  // admin). `is_admin` di sesi sudah dinormalisasi untuk kedua role ini.
+  // Helpdesk adalah kasta tertinggi (satu-satunya level "admin").
   if (!user) return false;
-  return !!(
-    user.is_admin ||
-    ["superadmin", "admin", "helpdesk"].includes(user.role)
-  );
+  return !!(user.is_admin || user.role === "helpdesk");
 }
 
 /** Revenue tahunan = jumlah revenue seluruh bulan di tahun itu. */
@@ -198,11 +194,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
     if (!periode) return res.status(404).json({ error: "Periode tidak ditemukan" });
 
-    // Periode yang sudah lewat terkunci: hanya superadmin yang boleh mengubah.
+    // Periode yang sudah lewat terkunci: hanya Helpdesk yang boleh mengubah.
     const mintaBuka = req.body?.is_unlocked !== undefined;
     if ((isLocked(periode) || mintaBuka) && !isSuperAdmin(req.user)) {
       return res.status(403).json({
-        error: "Periode ini sudah terlewati dan terkunci. Hanya superadmin yang bisa membukanya.",
+        error: "Periode ini sudah terlewati dan terkunci. Hanya Helpdesk yang bisa membukanya.",
       });
     }
 

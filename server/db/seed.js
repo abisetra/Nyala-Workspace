@@ -254,7 +254,7 @@ export function seed(db, { divisions, members, spaces, goals, automations }) {
       division_id: dv?.id || null,
       level: deriveLevel(title),
       is_admin: name === "Lenang Manggala" ? 1 : 0,
-      role: name === "Lenang Manggala" ? "admin" : name === "Ririn Hani" ? "helpdesk" : "staff",
+      role: name === "Lenang Manggala" ? "helpdesk" : name === "Ririn Hani" ? "helpdesk" : "staff",
       email: name === "Ririn Hani" ? "helpdesk@nyalanesia.id" : null,
       password_hash: name === "Ririn Hani" ? "$2b$10$xRqDG1nDeAYLh5D0MTefx.CmmzfUvsbNLBznTA7SQLzzbiPoD72XC" : null,
     });
@@ -270,7 +270,7 @@ export function seed(db, { divisions, members, spaces, goals, automations }) {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   );
   for (const m of memberSeeds) {
-    const role = m.role || (m.is_admin ? "admin" : "staff");
+    const role = m.role || (m.is_admin ? "helpdesk" : "staff");
     mInsert.run(
       m.id, m.name, m.short, m.init, m.color, m.division_id,
       m.is_bot || 0, m.is_admin || 0, m.level, role,

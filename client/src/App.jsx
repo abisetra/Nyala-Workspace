@@ -344,7 +344,7 @@ export default function App() {
       permission: "direct_messages.view",
     },
     { id: "settings", icon: Settings, label: "Pengaturan", permission: "settings.view" },
-    ...(["superadmin", "admin", "helpdesk"].includes(currentUser?.role)
+    ...(currentUser?.is_admin || currentUser?.role === "helpdesk"
       ? [{ id: "role-management", icon: Shield, label: "Level & Hak Akses" }]
       : []),
   ].filter((it) => {
