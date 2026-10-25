@@ -1,15 +1,33 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, lazy, Suspense } from "react";
 import { Settings, User, Bell, Shield, Database, Palette, Target, Users, Zap, Calendar, Edit2, Save, X, Sliders } from "lucide-react";
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { OkrPeriodSettings } from "../components/OkrPeriodSettings.jsx";
-import { SystemConfigEditor } from "../components/SystemConfigEditor.jsx";
-import { MasterOKRPage } from "./MasterOKRPage.jsx";
-import { MasterOKRYearlyPage } from "./MasterOKRYearlyPage.jsx";
-import { TeamPage } from "./TeamPage.jsx";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
+
+// Isi tab dimuat saat tab dibuka. Sebelumnya kelima komponen ini ikut dalam
+// bundel Pengaturan (191 kB) padahal hanya satu tab yang terlihat.
+const lazyNamed = (loader, name) =>
+  lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const OkrPeriodSettings = lazyNamed(() => import("../components/OkrPeriodSettings.jsx"), "OkrPeriodSettings");
+const SystemConfigEditor = lazyNamed(() => import("../components/SystemConfigEditor.jsx"), "SystemConfigEditor");
+const MasterOKRPage = lazyNamed(() => import("./MasterOKRPage.jsx"), "MasterOKRPage");
+const MasterOKRYearlyPage = lazyNamed(() => import("./MasterOKRYearlyPage.jsx"), "MasterOKRYearlyPage");
+const TeamPage = lazyNamed(() => import("./TeamPage.jsx"), "TeamPage");
+
+function TabLoading() {
+  return (
+    <div className="flex items-center gap-2 py-10" style={{ color: C.mute }}>
+      <div
+        className="h-4 w-4 animate-spin rounded-full border-2 border-t-transparent"
+        style={{ borderColor: C.line, borderTopColor: C.flame }}
+      />
+      <span className="text-[11.5px]">Memuat tab…</span>
+    </div>
+  );
+}
 
 export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
   const [activeTab, setActiveTab] = useState(initialTab || "profile");
@@ -518,6 +536,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
       {/* Main Content */}
       <main className="flex-1 overflow-y-auto">
         <div className="mx-auto max-w-4xl px-8 py-8">
+          <Suspense fallback={<TabLoading />}>
           {/* Profile Tab */}
           {activeTab === "profile" && (
             <div className="space-y-6">
@@ -1028,6 +1047,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
               </Card>
             </div>
           )}
+          </Suspense>
         </div>
       </main>
     </div>
