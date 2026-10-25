@@ -101,6 +101,15 @@ function migrateColumns() {
       .run(induk.id, year);
   }
 
+  // --- Attachment pada pesan langsung (DM) ---
+  if (!cols("dm_messages").has("attachment_name")) {
+    console.log("[db] Menambah kolom attachment di dm_messages...");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_name TEXT");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_original TEXT");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_mime TEXT");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_size INTEGER");
+  }
+
   // --- Delivered & read receipt untuk Direct Messages ---
   if (!cols("dm_messages").has("delivered_at")) {
     console.log("[db] Menambah kolom delivered_at & read_at di dm_messages...");

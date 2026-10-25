@@ -475,10 +475,31 @@ CREATE TABLE IF NOT EXISTS direct_messages (
   message TEXT NOT NULL,
   read INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
-  delivered_at INTEGER,            -- kapan sampai ke perangkat penerima
-  read_at INTEGER,                 -- kapan dibuka/dibaca penerima
   FOREIGN KEY (from_user_id) REFERENCES members(id) ON DELETE CASCADE,
   FOREIGN KEY (to_user_id) REFERENCES members(id) ON DELETE CASCADE
+);
+
+-- Percakapan langsung (dipakai aplikasi; sebelumnya hanya ada via migrasi)
+CREATE TABLE IF NOT EXISTS dm_conversations (
+  id TEXT PRIMARY KEY,
+  user1_id TEXT NOT NULL,
+  user2_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS dm_messages (
+  id TEXT PRIMARY KEY,
+  conversation_id TEXT NOT NULL,
+  sender_id TEXT NOT NULL,
+  message TEXT NOT NULL DEFAULT '',
+  is_read INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  delivered_at INTEGER,            -- kapan sampai ke perangkat penerima
+  read_at INTEGER,                 -- kapan dibuka/dibaca penerima
+  attachment_name TEXT,            -- nama berkas di disk
+  attachment_original TEXT,        -- nama asli untuk diunduh
+  attachment_mime TEXT,
+  attachment_size INTEGER
 );
 
 -- System settings (key-value configuration)

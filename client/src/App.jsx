@@ -24,6 +24,7 @@ const PMWorkspaceDetailPage = lazyPage(
   "PMWorkspaceDetailPage"
 );
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
+import DMChatPopup from "./components/DMChatPopup.jsx";
 const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
 
 /* Fallback saat modul halaman sedang diunduh (biasanya < 100 ms). */
@@ -77,6 +78,11 @@ export default function App() {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedPMWorkspace, setSelectedPMWorkspace] = useState(null);
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
+  const [dmPopup, setDmPopup] = useState(null);
+  const [pendingDMConversation, setPendingDMConversation] = useState(null);
+  const dmSeenRef = useRef({});   // id percakapan -> last_message_at yang sudah diberitahukan
+  const navRef = useRef("dashboard");
+  navRef.current = nav;
 
   const { theme, toggle: toggleTheme } = useTheme();
   const notifRef = useRef(null);
@@ -220,6 +226,28 @@ export default function App() {
       const convs = await api.getDMConversations();
       const total = convs.reduce((sum, c) => sum + (c.unread_count || 0), 0);
       setDmUnreadCount(total);
+
+      // ---- Popup pesan baru (kiri bawah) ----
+      // Tidak ditampilkan saat pengguna sedang membuka halaman Direct Messages.
+      const belumDibaca = convs.filter((c) => (c.unread_count || 0) > 0);
+      if (belumDibaca.length && navRef.current !== "direct-messages") {
+        const terbaru = belumDibaca.reduce((a, b) =>
+          (b.last_message_at || 0) > (a.last_message_at || 0) ? b : a
+        );
+        const sudahDilihat = dmSeenRef.current[terbaru.id] || 0;
+        if ((terbaru.last_message_at || 0) > sudahDilihat) {
+          setDmPopup((prev) => ({
+            conversationId: terbaru.id,
+            name: terbaru.participant_name || "Anggota",
+            init: terbaru.participant_init,
+            color: terbaru.participant_color,
+            message: terbaru.last_message || "",
+            count: terbaru.unread_count || 1,
+            time: terbaru.last_message_at,
+            minimized: prev && prev.conversationId === terbaru.id ? prev.minimized : false,
+          }));
+        }
+      }
     } catch (e) {
       console.error("Failed to load DM unread count:", e);
     }
@@ -872,7 +900,13 @@ export default function App() {
               }}
             />
           )}
-          {nav === "direct-messages" && <DirectMessagesPage currentUser={currentUser} />}
+          {nav === "direct-messages" && (
+            <DirectMessagesPage
+              currentUser={currentUser}
+              openConversationId={pendingDMConversation}
+              onConversationOpened={() => setPendingDMConversation(null)}
+            />
+          )}
           {nav === "activity" && <ActivityLogPage currentUser={currentUser} />}
           {nav === "settings" && (
             <SettingsPage
@@ -885,6 +919,25 @@ export default function App() {
           </Suspense>
         </div>
       </main>
+
+      {/* ------------------- POPUP PESAN LANGSUNG MASUK ------------------- */}
+      <DMChatPopup
+        data={dmPopup}
+        onOpen={() => {
+          if (!dmPopup) return;
+          dmSeenRef.current[dmPopup.conversationId] = dmPopup.time || Date.now();
+          setPendingDMConversation(dmPopup.conversationId);
+          setNav("direct-messages");
+          setDmPopup(null);
+        }}
+        onToggleMinimize={() =>
+          setDmPopup((prev) => (prev ? { ...prev, minimized: !prev.minimized } : prev))
+        }
+        onClose={() => {
+          if (dmPopup) dmSeenRef.current[dmPopup.conversationId] = dmPopup.time || Date.now();
+          setDmPopup(null);
+        }}
+      />
 
       {/* ----------------------------- LOGIN MODAL ---------------------------- */}
       {!currentUser && (
@@ -921,6 +974,13 @@ export default function App() {
                   placeholder="user@nyalanesia.id"
                   required
                   autoFocus
+                  onKeyDown={(e) => {
+                    // Enter di kolom email langsung kirim form
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   className="ui-input"
                   style={{ padding: "10px 12px", fontSize: 13 }}
                 />
@@ -934,6 +994,13 @@ export default function App() {
                   onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
                   placeholder="••••••••"
                   required
+                  onKeyDown={(e) => {
+                    // Enter di kolom password langsung login
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      e.currentTarget.form?.requestSubmit();
+                    }
+                  }}
                   className="ui-input"
                   style={{ padding: "10px 12px", fontSize: 13 }}
                 />

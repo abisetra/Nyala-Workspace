@@ -1,9 +1,46 @@
 // Direct Messages Routes
 import { Router } from "express";
+import multer from "multer";
+import path from "node:path";
+import fs from "node:fs";
 import { db } from "../db/connection.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 
 const router = Router();
+
+/* ---------------------------------------------------------------------------
+ * Lampiran pesan (gambar / dokumen)
+ * ------------------------------------------------------------------------- */
+const DM_UPLOAD_DIR = path.resolve(process.cwd(), "uploads/dm-attachments");
+if (!fs.existsSync(DM_UPLOAD_DIR)) fs.mkdirSync(DM_UPLOAD_DIR, { recursive: true });
+
+const DM_ALLOWED_EXT = new Set([
+  ".jpg", ".jpeg", ".png", ".gif", ".webp",
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".txt", ".csv", ".zip", ".rar", ".7z",
+]);
+
+const dmUpload = multer({
+  storage: multer.diskStorage({
+    destination: (req, file, cb) => cb(null, DM_UPLOAD_DIR),
+    filename: (req, file, cb) => {
+      const unik = Date.now() + "-" + Math.random().toString(36).slice(2, 9);
+      const base = path
+        .basename(file.originalname || "file")
+        .replace(/[^\w.\- ]+/g, "_")
+        .slice(-120);
+      cb(null, unik + "-" + base);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!DM_ALLOWED_EXT.has(ext)) {
+      return cb(new Error("Tipe file tidak diizinkan: " + (ext || "tanpa ekstensi")));
+    }
+    cb(null, true);
+  },
+});
 
 /* ---------------------------------------------------------------------------
  * Status pesan (receipt)
@@ -61,6 +98,10 @@ router.get("/api/dm-conversations", requireAuth, requirePermission("direct_messa
         WHEN c.user1_id = ? THEN m2.color
         ELSE m1.color
       END as participant_color,
+      CASE
+        WHEN c.user1_id = ? THEN m2.init
+        ELSE m1.init
+      END as participant_init,
       (
         SELECT message FROM dm_messages
         WHERE conversation_id = c.id
@@ -84,7 +125,10 @@ router.get("/api/dm-conversations", requireAuth, requirePermission("direct_messa
     LEFT JOIN members m2 ON c.user2_id = m2.id
     WHERE c.user1_id = ? OR c.user2_id = ?
     ORDER BY last_message_at DESC
-  `).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
+  `).all(
+    req.user.id, req.user.id, req.user.id, req.user.id,
+    req.user.id, req.user.id, req.user.id, req.user.id
+  );
 
   // Aplikasi penerima sudah menerima daftar ini -> tandai delivered.
   markDelivered(req.user.id);
@@ -151,6 +195,73 @@ router.get("/api/dm-conversations/:id/messages", requireAuth, requirePermission(
   `).all(req.params.id);
 
   res.json(messages);
+});
+
+// Kirim pesan dengan lampiran (multipart: file, conversation_id, message?)
+router.post("/api/dm-attachments", requireAuth, dmUpload.single("file"), (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: "Berkas tidak ditemukan" });
+
+    const conversationId = req.body?.conversation_id;
+    const teks = String(req.body?.message || "").trim();
+
+    const conversation = db
+      .prepare("SELECT * FROM dm_conversations WHERE id = ? AND (user1_id = ? OR user2_id = ?)")
+      .get(conversationId, req.user.id, req.user.id);
+    if (!conversation) {
+      fs.unlink(req.file.path, () => {});
+      return res.status(403).json({ error: "Access denied" });
+    }
+
+    const id = "dmmsg_" + Date.now() + Math.random().toString(36).slice(2, 6);
+    const now = Date.now();
+
+    db.prepare(
+      `INSERT INTO dm_messages
+         (id, conversation_id, sender_id, message, created_at,
+          attachment_name, attachment_original, attachment_mime, attachment_size)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      id,
+      conversationId,
+      req.user.id,
+      teks,
+      now,
+      req.file.filename,
+      req.file.originalname,
+      req.file.mimetype,
+      req.file.size
+    );
+
+    const row = db.prepare("SELECT * FROM dm_messages WHERE id = ?").get(id);
+    res.json(row);
+  } catch (e) {
+    if (req.file?.path) fs.unlink(req.file.path, () => {});
+    console.error("[dm] gagal simpan lampiran:", e);
+    res.status(500).json({ error: "Gagal mengunggah berkas" });
+  }
+});
+
+// Unduh / tampilkan lampiran (hanya peserta percakapan)
+router.get("/api/dm-attachments/:messageId", requireAuth, (req, res) => {
+  const msg = db.prepare("SELECT * FROM dm_messages WHERE id = ?").get(req.params.messageId);
+  if (!msg || !msg.attachment_name) return res.status(404).json({ error: "Berkas tidak ditemukan" });
+
+  const conversation = db
+    .prepare("SELECT * FROM dm_conversations WHERE id = ? AND (user1_id = ? OR user2_id = ?)")
+    .get(msg.conversation_id, req.user.id, req.user.id);
+  if (!conversation) return res.status(403).json({ error: "Access denied" });
+
+  const filePath = path.join(DM_UPLOAD_DIR, msg.attachment_name);
+  if (!fs.existsSync(filePath)) return res.status(404).json({ error: "Berkas hilang di server" });
+
+  const inline = /^image\//.test(msg.attachment_mime || "");
+  res.setHeader("Content-Type", msg.attachment_mime || "application/octet-stream");
+  res.setHeader(
+    "Content-Disposition",
+    `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(msg.attachment_original || "berkas")}"`
+  );
+  res.sendFile(filePath);
 });
 
 // Send a message

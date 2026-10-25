@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
-import { showSuccess, showError, showConfirm } from "../utils/alert.js";
-import { Send, Search, Trash2, MessageSquare, Inbox, Plus, Check, CheckCheck } from "lucide-react";
+import { showSuccess, showError, showConfirm, showWarning } from "../utils/alert.js";
+import { Send, Search, Trash2, MessageSquare, Inbox, Plus, Check, CheckCheck, Paperclip, FileText, Download, X, Image as ImageIcon } from "lucide-react";
 import { C } from "../constants.js";
 import { api } from "../api.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
+import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 
 // ============================================================================
 // Direct Messages — tata letak dua panel mengikuti design system.
@@ -21,12 +22,15 @@ function timeShort(ts) {
   return d.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 }
 
-export function DirectMessagesPage({ currentUser }) {
+export function DirectMessagesPage({ currentUser, openConversationId, onConversationOpened }) {
   const [conversations, setConversations] = useState([]);
   const [members, setMembers] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [messageText, setMessageText] = useState("");
+  const [pendingFile, setPendingFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
   const messagesEndRef = useRef(null);
@@ -34,6 +38,16 @@ export function DirectMessagesPage({ currentUser }) {
   useEffect(() => {
     loadData();
   }, []);
+
+  // Popup pesan baru mengirim id percakapan -> langsung buka
+  useEffect(() => {
+    if (!openConversationId || !conversations.length) return;
+    const target = conversations.find((c) => c.id === openConversationId);
+    if (target) {
+      setSelectedConversation(target);
+      onConversationOpened?.();
+    }
+  }, [openConversationId, conversations]);
 
   useEffect(() => {
     if (selectedConversation) {
@@ -89,17 +103,52 @@ export function DirectMessagesPage({ currentUser }) {
   }
 
   async function handleSendMessage() {
-    if (!messageText.trim() || !selectedConversation) return;
+    if (!selectedConversation) return;
+    if (!messageText.trim() && !pendingFile) return;
+
     try {
-      await api.sendDMMessage({
-        conversation_id: selectedConversation.id,
-        message: messageText,
-      });
+      if (pendingFile) {
+        setUploading(true);
+        await api.sendDMAttachment(selectedConversation.id, pendingFile, messageText.trim());
+        setPendingFile(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+      } else {
+        await api.sendDMMessage({
+          conversation_id: selectedConversation.id,
+          message: messageText,
+        });
+      }
       setMessageText("");
       await loadMessages();
     } catch (err) {
-      showError("Gagal mengirim pesan: " + err.message);
+      if (isRejectionMessage(err.message)) {
+        await showWarning(err.message, "Berkas ditolak");
+      } else {
+        showError("Gagal mengirim pesan: " + err.message);
+      }
+    } finally {
+      setUploading(false);
     }
+  }
+
+  /** Pilih berkas: periksa dulu, tolak dengan popup kalau mencurigakan. */
+  async function handlePickFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const cek = inspectUpload(file);
+    if (cek.suspicious) {
+      e.target.value = "";
+      await showWarning(cek.reason, "Berkas ditolak");
+      return;
+    }
+    setPendingFile(file);
+  }
+
+  function formatBytes(n) {
+    const v = Number(n) || 0;
+    if (v < 1024) return v + " B";
+    if (v < 1024 * 1024) return (v / 1024).toFixed(0) + " KB";
+    return (v / (1024 * 1024)).toFixed(1) + " MB";
   }
 
   async function handleDeleteAllMessages() {
@@ -250,6 +299,7 @@ export function DirectMessagesPage({ currentUser }) {
                     name: conv.participant_name,
                     short: conv.participant_short,
                     color: conv.participant_color,
+                    init: conv.participant_init,
                   }}
                   size={34}
                 />
@@ -339,6 +389,7 @@ export function DirectMessagesPage({ currentUser }) {
                   name: selectedConversation.participant_name,
                   short: selectedConversation.participant_short,
                   color: selectedConversation.participant_color,
+                  init: selectedConversation.participant_init,
                 }}
                 size={34}
               />
@@ -413,6 +464,7 @@ export function DirectMessagesPage({ currentUser }) {
                                     name: selectedConversation.participant_name,
                                     short: selectedConversation.participant_short,
                                     color: selectedConversation.participant_color,
+                                    init: selectedConversation.participant_init,
                                   }}
                                   size={28}
                                 />
@@ -438,7 +490,51 @@ export function DirectMessagesPage({ currentUser }) {
                                       borderRadius: "14px 14px 14px 4px",
                                     }
                               }>
-                              {msg.message}
+                              {/* Lampiran: gambar tampil sebagai thumbnail, dokumen sebagai kartu */}
+                              {msg.attachment_name && (
+                                <div className={msg.message ? "mb-1.5" : ""}>
+                                  {String(msg.attachment_mime || "").startsWith("image/") ? (
+                                    <a
+                                      href={api.dmAttachmentUrl(msg.id)}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      title={msg.attachment_original}>
+                                      <img
+                                        src={api.dmAttachmentUrl(msg.id)}
+                                        alt={msg.attachment_original || "gambar"}
+                                        className="max-h-[220px] w-auto max-w-full rounded-lg object-cover"
+                                        loading="lazy"
+                                      />
+                                    </a>
+                                  ) : (
+                                    <a
+                                      href={api.dmAttachmentUrl(msg.id)}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                      download={msg.attachment_original}
+                                      className="flex items-center gap-2 rounded-lg px-2 py-1.5 transition hover:opacity-80"
+                                      style={{
+                                        background: isOwn ? "rgba(255,255,255,0.18)" : C.bg,
+                                        border: `1px solid ${isOwn ? "rgba(255,255,255,0.28)" : C.line}`,
+                                        color: isOwn ? "#fff" : C.text,
+                                      }}>
+                                      <FileText size={16} className="shrink-0" />
+                                      <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-[12px] font-semibold">
+                                          {msg.attachment_original || "berkas"}
+                                        </span>
+                                        <span
+                                          className="block text-[10px]"
+                                          style={{ color: isOwn ? "rgba(255,255,255,0.75)" : C.mute }}>
+                                          {formatBytes(msg.attachment_size)}
+                                        </span>
+                                      </span>
+                                      <Download size={14} className="shrink-0" />
+                                    </a>
+                                  )}
+                                </div>
+                              )}
+                              {msg.message && <span className="whitespace-pre-wrap">{msg.message}</span>}
                             </div>
                             <span
                               className="mt-1 flex items-center gap-1 px-1 text-[9.5px] font-medium"
@@ -478,7 +574,51 @@ export function DirectMessagesPage({ currentUser }) {
 
             {/* Komposer */}
             <div className="shrink-0 border-t px-5 py-3" style={{ borderColor: C.line, background: C.card }}>
+              {/* Berkas yang akan dikirim */}
+              {pendingFile && (
+                <div
+                  className="mb-2 flex items-center gap-2 rounded-lg px-2.5 py-2"
+                  style={{ background: C.bg, border: `1px solid ${C.line}` }}>
+                  {String(pendingFile.type || "").startsWith("image/") ? (
+                    <ImageIcon size={15} style={{ color: C.blue }} />
+                  ) : (
+                    <FileText size={15} style={{ color: C.blue }} />
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[11.5px] font-semibold" style={{ color: C.text }}>
+                      {pendingFile.name}
+                    </span>
+                    <span className="block text-[10px]" style={{ color: C.mute }}>
+                      {formatBytes(pendingFile.size)} · siap dikirim
+                    </span>
+                  </span>
+                  <button
+                    onClick={() => {
+                      setPendingFile(null);
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                    className="rounded p-1 transition hover:opacity-70"
+                    style={{ color: C.mute }}
+                    title="Batalkan berkas">
+                    <X size={14} />
+                  </button>
+                </div>
+              )}
+
               <div className="flex items-end gap-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  className="hidden"
+                  onChange={handlePickFile}
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="rounded-lg p-2 transition hover:opacity-80"
+                  style={{ height: 38, color: C.mute, border: `1px solid ${C.line}` }}
+                  title="Lampirkan berkas">
+                  <Paperclip size={16} />
+                </button>
                 <textarea
                   value={messageText}
                   onChange={(e) => setMessageText(e.target.value)}
@@ -495,7 +635,7 @@ export function DirectMessagesPage({ currentUser }) {
                 />
                 <button
                   onClick={handleSendMessage}
-                  disabled={!messageText.trim()}
+                  disabled={(!messageText.trim() && !pendingFile) || uploading}
                   className="ui-btn ui-btn-primary"
                   style={{ height: 38, width: 42, padding: 0 }}
                   title="Kirim (Enter)">
@@ -503,7 +643,9 @@ export function DirectMessagesPage({ currentUser }) {
                 </button>
               </div>
               <div className="mt-1.5 text-[9.5px]" style={{ color: C.mute }}>
-                Enter untuk mengirim · Shift+Enter untuk baris baru
+                {uploading
+                  ? "Mengunggah berkas…"
+                  : "Enter untuk mengirim · Shift+Enter untuk baris baru · Lampiran maks 10 MB"}
               </div>
             </div>
           </>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
+import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText } from "lucide-react";
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { api } from "../api.js";
@@ -395,6 +396,14 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
     const file = e.target.files?.[0];
     if (!file || !selectedTask) return;
 
+    // Berkas mencurigakan -> popup peringatan, jangan dikirim ke server
+    const cek = inspectUpload(file);
+    if (cek.suspicious) {
+      e.target.value = "";
+      await showWarning(cek.reason, "Berkas ditolak");
+      return;
+    }
+
     setUploadingFile(true);
     try {
       await api.uploadPMTaskAttachment(selectedTask.id, file);
@@ -402,9 +411,13 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
       // Reload attachments
       const attachments = await api.getPMTaskAttachments(selectedTask.id);
       setTaskAttachments(attachments);
-    } catch (e) {
-      console.error("Failed to upload file:", e);
-      showError("Gagal upload file: " + e.message);
+    } catch (err) {
+      console.error("Failed to upload file:", err);
+      if (isRejectionMessage(err.message)) {
+        await showWarning(err.message, "Berkas ditolak");
+      } else {
+        showError("Gagal upload file: " + err.message);
+      }
     } finally {
       setUploadingFile(false);
       e.target.value = "";

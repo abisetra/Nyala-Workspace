@@ -24,10 +24,35 @@ function readableOn(hex) {
   return lum > 0.62 ? "#12151C" : "#FFFFFF";
 }
 
+/**
+ * Inisial yang konsisten di seluruh aplikasi.
+ * Urutan: `init` dari database -> huruf awal nama -> dua huruf pertama `short`.
+ * Tanpa ini, komponen yang menerima objek user tanpa `init` (mis. hasil join
+ * percakapan) menampilkan "HE" sementara di tempat lain "HD".
+ */
+export function initialsOf(user) {
+  if (!user) return "??";
+  const dariDb = String(user.init || "").trim();
+  if (dariDb) return dariDb.slice(0, 2).toUpperCase();
+
+  const nama = String(user.name || "").trim();
+  if (nama) {
+    const kata = nama.split(/\s+/).filter(Boolean);
+    if (kata.length >= 2) {
+      return (kata[0][0] + kata[1][0]).toUpperCase();
+    }
+    return kata[0].slice(0, 2).toUpperCase();
+  }
+
+  const singkat = String(user.short || "").trim();
+  if (singkat) return singkat.slice(0, 2).toUpperCase();
+  return "??";
+}
+
 export function Avatar({ user, size = 36 }) {
   if (!user) return null;
 
-  const initials = user.init || user.short?.slice(0, 2).toUpperCase() || "??";
+  const initials = initialsOf(user);
 
   return (
     <div

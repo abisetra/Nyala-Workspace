@@ -6,6 +6,7 @@ import { C, FONT_D, FONT_B } from "../constants.js";
 import { Avatar } from "./UI.jsx";
 import { api } from "../api.js";
 import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
+import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 
 const PRIORITIES = [
   { id: "low", name: "Rendah", color: "#94A3B8" },
@@ -85,13 +86,25 @@ export function TaskDrawer({ list, task, members, close, update, remove, canEdit
     const file = e.target.files?.[0];
     if (!file) return;
 
+    // Berkas mencurigakan -> popup peringatan, jangan dikirim ke server
+    const cek = inspectUpload(file);
+    if (cek.suspicious) {
+      e.target.value = "";
+      await showWarning(cek.reason, "Berkas ditolak");
+      return;
+    }
+
     setUploading(true);
     try {
       const attachment = await api.uploadAttachment(file);
       const attachments = [...(task.attachments || []), attachment];
       update({ attachments });
-    } catch (e) {
-      showError("Gagal upload file: " + e.message);
+    } catch (err) {
+      if (isRejectionMessage(err.message)) {
+        await showWarning(err.message, "Berkas ditolak");
+      } else {
+        showError("Gagal upload file: " + err.message);
+      }
     } finally {
       setUploading(false);
       e.target.value = "";

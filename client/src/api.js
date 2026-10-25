@@ -378,6 +378,22 @@ export const api = {
   getDMMessages: (conversationId) => fetchJson(`/api/dm-conversations/${conversationId}/messages`),
   sendDMMessage: (data) =>
     fetchJson("/api/dm-messages", { method: "POST", body: JSON.stringify(data) }),
+  /** Kirim pesan dengan lampiran (multipart/form-data). */
+  sendDMAttachment: async (conversationId, file, message = "") => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("conversation_id", conversationId);
+    if (message) fd.append("message", message);
+    const res = await fetch("/api/dm-attachments", {
+      method: "POST",
+      credentials: "include",
+      body: fd,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  },
+  dmAttachmentUrl: (messageId) => `/api/dm-attachments/${messageId}`,
   deleteDMMessage: (id) =>
     fetchJson(`/api/dm-messages/${id}`, { method: "DELETE" }),
   deleteAllDMMessages: (conversationId) =>
