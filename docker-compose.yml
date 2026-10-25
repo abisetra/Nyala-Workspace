@@ -1,0 +1,59 @@
+# NyalaOS v2 — development stack
+#
+# Port host sengaja dipilih supaya tidak bentrok dengan project lain
+# (3000, 5040, 5141, 5236, 5432, 6379 sudah dipakai):
+#   API  : http://localhost:5370
+#   Web  : http://localhost:5373
+#
+# Jalankan:  docker compose up -d --build
+# Log     :  docker compose logs -f
+# Stop    :  docker compose down
+
+name: nyalaos
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: nyalaos:v2
+    working_dir: /app/server
+    # nodemon --legacy-watch: polling, karena fs event tidak sampai lewat bind mount Windows
+    command: npm run dev:docker
+    environment:
+      PORT: "5170"
+      NODE_ENV: development
+      DB_PATH: /app/server/db/nyalaos.sqlite
+      SESSION_SECRET: nyalaos-dev
+      TZ: Asia/Makassar
+    ports:
+      - "5370:5170"
+    volumes:
+      # Kode & data (database + uploads) tetap di host
+      - .:/app
+      # Trik penting: node_modules diambil dari image (Linux, ter-compile benar),
+      # bukan dari host yang berisi binary Linux hasil copy-an mesin lain.
+      - /app/node_modules
+      - /app/server/node_modules
+      - /app/client/node_modules
+    restart: unless-stopped
+
+  web:
+    image: nyalaos:v2
+    working_dir: /app/client
+    command: npm run dev
+    environment:
+      VITE_API_TARGET: http://api:5170
+      VITE_PORT: "5173"
+      VITE_HMR_CLIENT_PORT: "5373"
+      TZ: Asia/Makassar
+    ports:
+      - "5373:5173"
+    depends_on:
+      - api
+    volumes:
+      - .:/app
+      - /app/node_modules
+      - /app/server/node_modules
+      - /app/client/node_modules
+    restart: unless-stopped

@@ -1,0 +1,1943 @@
+import React, { useState, useEffect } from "react";
+import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
+import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText } from "lucide-react";
+import { C, FONT_B, FONT_D } from "../constants.js";
+import { api } from "../api.js";
+import { Avatar } from "../components/UI.jsx";
+
+export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
+  const [categories, setCategories] = useState([]);
+  const [lists, setLists] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [allMembers, setAllMembers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [expandedCategories, setExpandedCategories] = useState({});
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [workspaceNotifications, setWorkspaceNotifications] = useState([]);
+  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
+
+  // Modals
+  const [showCategoryModal, setShowCategoryModal] = useState(false);
+  const [showListModal, setShowListModal] = useState(false);
+  const [showTaskModal, setShowTaskModal] = useState(false);
+  const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const [showAssigneeModal, setShowAssigneeModal] = useState(false);
+  const [showTaskDetailModal, setShowTaskDetailModal] = useState(false);
+  const [selectedTask, setSelectedTask] = useState(null);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [editingList, setEditingList] = useState(null);
+  const [categoryForm, setCategoryForm] = useState({ name: "", color: "#E8590C" });
+  const [listForm, setListForm] = useState({ name: "", category_id: "" });
+  const [settingsForm, setSettingsForm] = useState({
+    name: workspace.name,
+    description: workspace.description || "",
+    color: workspace.color || "#E8590C"
+  });
+
+  // Task detail data
+  const [taskComments, setTaskComments] = useState([]);
+  const [taskAttachments, setTaskAttachments] = useState([]);
+  const [commentInput, setCommentInput] = useState("");
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [editingTaskTitle, setEditingTaskTitle] = useState(false);
+  const [editingTaskDesc, setEditingTaskDesc] = useState(false);
+  const [editTaskForm, setEditTaskForm] = useState({ name: "", description: "" });
+  const [taskViewTab, setTaskViewTab] = useState("active"); // active | my-tasks | completed
+  const [showEditAssigneeModal, setShowEditAssigneeModal] = useState(false);
+  const [editingAssignees, setEditingAssignees] = useState([]);
+  const [editingDeadline, setEditingDeadline] = useState(false);
+
+  // Forms
+  const [taskForm, setTaskForm] = useState({
+    name: "",
+    description: "",
+    list_id: "",
+    assignee_ids: [],
+    due_date: "",
+    status: "todo"
+  });
+
+  useEffect(() => {
+    loadAll();
+    loadUnreadCount();
+
+    // Poll unread count for realtime updates
+    const interval = setInterval(loadUnreadCount, 5000);
+    return () => clearInterval(interval);
+  }, [workspace]);
+
+  async function loadUnreadCount() {
+    try {
+      const notifs = await api.getNotifications({ limit: 100 });
+      const workspaceNotifs = notifs.filter(n =>
+        n.link && n.link.includes(`pm-workspace:${workspace.id}`) && !n.is_read
+      );
+      setUnreadCount(workspaceNotifs.length);
+      setWorkspaceNotifications(notifs.filter(n =>
+        n.link && n.link.includes(`pm-workspace:${workspace.id}`)
+      ));
+    } catch (err) {
+      console.error("Failed to load unread count:", err);
+    }
+  }
+
+  async function handleSaveSettings() {
+    if (!settingsForm.name.trim()) {
+      showError("Nama workspace tidak boleh kosong");
+      return;
+    }
+    try {
+      await api.updatePMWorkspace(workspace.id, settingsForm);
+      showSuccess("Pengaturan workspace berhasil disimpan");
+      setShowSettingsModal(false);
+      // Update parent
+      if (onBack) {
+        onBack(); // Go back to refresh
+      }
+    } catch (err) {
+      showError("Gagal menyimpan pengaturan: " + err.message);
+    }
+  }
+
+  async function handleMarkNotificationRead(notif) {
+    try {
+      await api.markNotificationRead(notif.id);
+      await loadUnreadCount();
+    } catch (err) {
+      console.error("Failed to mark notification as read:", err);
+    }
+  }
+
+  async function loadAll() {
+    try {
+      const [cats, lsts, tsks, mems, allMems] = await Promise.all([
+        api.getPMCategories(workspace.id),
+        api.getPMLists(workspace.id),
+        api.getPMTasks(workspace.id),
+        api.getPMWorkspaceMembers(workspace.id),
+        api.members()
+      ]);
+      setCategories(cats || []);
+      setLists(lsts || []);
+      setTasks(tsks || []);
+      setMembers(mems || []);
+      setAllMembers(allMems || []);
+
+      // Expand all categories by default
+      const expanded = {};
+      cats.forEach(cat => { expanded[cat.id] = true; });
+      setExpandedCategories(expanded);
+    } catch (err) {
+      console.error("Failed to load workspace data:", err);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCreateCategory() {
+    if (!categoryForm.name.trim()) return;
+    try {
+      if (editingCategory) {
+        await api.updatePMCategory(editingCategory.id, categoryForm);
+        showSuccess("Category berhasil diupdate");
+      } else {
+        await api.createPMCategory(workspace.id, categoryForm);
+        showSuccess("Category berhasil dibuat");
+      }
+      setShowCategoryModal(false);
+      setCategoryForm({ name: "", color: "#E8590C" });
+      setEditingCategory(null);
+      loadAll();
+    } catch (err) {
+      showError("Gagal menyimpan category: " + err.message);
+    }
+  }
+
+  async function handleDeleteCategory(categoryId) {
+    const result = await showConfirm("Hapus category ini? Semua list dan task di dalamnya akan ikut terhapus.");
+    if (!result.isConfirmed) return;
+    try {
+      await api.deletePMCategory(categoryId);
+      showSuccess("Category berhasil dihapus");
+      loadAll();
+    } catch (err) {
+      showError("Gagal menghapus category: " + err.message);
+    }
+  }
+
+  async function handleCreateList() {
+    if (!listForm.name.trim() || !listForm.category_id) return;
+    try {
+      if (editingList) {
+        await api.updatePMList(editingList.id, listForm);
+        showSuccess("List berhasil diupdate");
+      } else {
+        await api.createPMList(workspace.id, listForm);
+        showSuccess("List berhasil dibuat");
+      }
+      setShowListModal(false);
+      setListForm({ name: "", category_id: "" });
+      setEditingList(null);
+      loadAll();
+    } catch (err) {
+      showError("Gagal menyimpan list: " + err.message);
+    }
+  }
+
+  async function handleCreateTask() {
+    if (!taskForm.name.trim() || !taskForm.list_id) return;
+    try {
+      await api.createPMTask(taskForm.list_id, {
+        name: taskForm.name,
+        description: taskForm.description,
+        assignee_ids: taskForm.assignee_ids,
+        due_date: taskForm.due_date,
+        status: taskForm.status
+      });
+      setShowTaskModal(false);
+      setTaskForm({ name: "", description: "", list_id: "", assignee_ids: [], due_date: "", status: "todo" });
+      loadAll();
+    } catch (err) {
+      showError("Gagal membuat task: " + err.message);
+    }
+  }
+
+  async function handleUpdateTaskStatus(task, newStatus) {
+    try {
+      await api.updatePMTask(task.id, { status: newStatus });
+
+      // Update selectedTask if modal is open
+      if (selectedTask && selectedTask.id === task.id) {
+        setSelectedTask({ ...selectedTask, status: newStatus });
+      }
+
+      loadAll();
+    } catch (err) {
+      console.error("Failed to update task status:", err);
+      showError("Gagal update status: " + err.message);
+    }
+  }
+
+  async function handleSaveTaskTitle() {
+    if (!editTaskForm.name.trim()) {
+      showError("Judul task tidak boleh kosong");
+      return;
+    }
+    try {
+      await api.updatePMTask(selectedTask.id, { name: editTaskForm.name });
+      setSelectedTask({ ...selectedTask, name: editTaskForm.name });
+      setEditingTaskTitle(false);
+      showSuccess("Judul task berhasil diupdate");
+      loadAll();
+    } catch (err) {
+      showError("Gagal update judul: " + err.message);
+    }
+  }
+
+  async function handleSaveTaskDesc() {
+    try {
+      await api.updatePMTask(selectedTask.id, { description: editTaskForm.description });
+      setSelectedTask({ ...selectedTask, description: editTaskForm.description });
+      setEditingTaskDesc(false);
+      showSuccess("Deskripsi task berhasil diupdate");
+      loadAll();
+    } catch (err) {
+      showError("Gagal update deskripsi: " + err.message);
+    }
+  }
+
+  function handleOpenEditAssignee() {
+    // Parse current assignees - keep as strings since member IDs are strings
+    const currentAssignees = selectedTask.assignee_ids
+      ? selectedTask.assignee_ids.split(',').filter(id => id.trim())
+      : [];
+    setEditingAssignees(currentAssignees);
+    setShowEditAssigneeModal(true);
+  }
+
+  async function handleSaveAssignees() {
+    try {
+      // Filter out invalid assignee IDs (null, undefined, empty strings, NaN)
+      const validAssignees = editingAssignees.filter(id => id && id !== 'NaN' && String(id).trim() !== '');
+
+      await api.updatePMTask(selectedTask.id, { assignee_ids: validAssignees });
+
+      // Reload task details
+      const fullTask = await api.getPMTask(selectedTask.id);
+      setSelectedTask(fullTask);
+
+      setShowEditAssigneeModal(false);
+      showSuccess("Assignee berhasil diupdate");
+      loadAll();
+    } catch (err) {
+      showError("Gagal update assignee: " + err.message);
+    }
+  }
+
+  async function handleSaveDeadline(newDeadline) {
+    try {
+      await api.updatePMTask(selectedTask.id, { due_date: newDeadline });
+
+      // Reload task details
+      const fullTask = await api.getPMTask(selectedTask.id);
+      setSelectedTask(fullTask);
+
+      setEditingDeadline(false);
+      showSuccess("Deadline berhasil diupdate");
+      loadAll();
+    } catch (err) {
+      showError("Gagal update deadline: " + err.message);
+    }
+  }
+
+  function toggleAssignee(memberId) {
+    if (editingAssignees.includes(memberId)) {
+      setEditingAssignees(editingAssignees.filter(id => id !== memberId));
+    } else {
+      setEditingAssignees([...editingAssignees, memberId]);
+    }
+  }
+
+  async function handleDeleteTask(taskId) {
+    const result = await showConfirm("Hapus task ini?"); if (!result.isConfirmed) return;
+    try {
+      await api.deletePMTask(taskId);
+      loadAll();
+    } catch (err) {
+      showError("Gagal menghapus task: " + err.message);
+    }
+  }
+
+  async function handleDeleteList(listId) {
+    const result = await showConfirm("Hapus list ini? Semua task di dalam list akan ikut terhapus."); if (!result.isConfirmed) return;
+    try {
+      await api.deletePMList(listId);
+      loadAll();
+    } catch (err) {
+      showError("Gagal menghapus list: " + err.message);
+    }
+  }
+
+  async function openTaskDetail(task) {
+    setShowTaskDetailModal(true);
+    setCommentInput("");
+    setSelectedFile(null);
+    setEditingTaskTitle(false);
+    setEditingTaskDesc(false);
+    setEditTaskForm({ name: task.name, description: task.description || "" });
+
+    // Load full task details from backend
+    try {
+      const fullTask = await api.getPMTask(task.id);
+      setSelectedTask(fullTask);
+      setEditTaskForm({ name: fullTask.name, description: fullTask.description || "" });
+    } catch (e) {
+      console.error("Failed to load task details:", e);
+      setSelectedTask(task); // fallback to list data
+    }
+
+    // Load comments with attachments
+    try {
+      const data = await api.getPMTaskComments(task.id);
+      setTaskComments(data.comments || []);
+      setTaskAttachments(data.standaloneAttachments || []);
+    } catch (e) {
+      console.error("Failed to load task comments:", e);
+    }
+  }
+
+  async function handleAddComment() {
+    if ((!commentInput.trim() && !selectedFile) || !selectedTask) return;
+
+    try {
+      // Create comment first (even if empty, if there's a file)
+      const commentData = await api.addPMTaskComment(selectedTask.id, commentInput.trim() || "(file attachment)");
+
+      // Upload file with comment_id if file selected
+      if (selectedFile) {
+        setUploadingFile(true);
+        await api.uploadPMTaskAttachment(selectedTask.id, selectedFile, commentData.id);
+        setUploadingFile(false);
+      }
+
+      setCommentInput("");
+      setSelectedFile(null);
+
+      // Reload comments
+      const data = await api.getPMTaskComments(selectedTask.id);
+      setTaskComments(data.comments || []);
+      setTaskAttachments(data.standaloneAttachments || []);
+    } catch (e) {
+      console.error("Failed to add comment:", e);
+      setUploadingFile(false);
+    }
+  }
+
+  async function handleDeleteComment(commentId) {
+    const result = await showConfirm("Hapus komentar ini?"); if (!result.isConfirmed) return;
+
+    try {
+      await api.deletePMTaskComment(commentId);
+
+      // Reload comments and attachments
+      const data = await api.getPMTaskComments(selectedTask.id);
+      setTaskComments(data.comments || []);
+      setTaskAttachments(data.standaloneAttachments || []);
+    } catch (e) {
+      console.error("Failed to delete comment:", e);
+    }
+  }
+
+  async function handleFileUpload(e) {
+    const file = e.target.files?.[0];
+    if (!file || !selectedTask) return;
+
+    setUploadingFile(true);
+    try {
+      await api.uploadPMTaskAttachment(selectedTask.id, file);
+
+      // Reload attachments
+      const attachments = await api.getPMTaskAttachments(selectedTask.id);
+      setTaskAttachments(attachments);
+    } catch (e) {
+      console.error("Failed to upload file:", e);
+      showError("Gagal upload file: " + e.message);
+    } finally {
+      setUploadingFile(false);
+      e.target.value = "";
+    }
+  }
+
+  async function handleDeleteAttachment(attachmentId) {
+    const result = await showConfirm("Hapus file ini?"); if (!result.isConfirmed) return;
+
+    try {
+      await api.deletePMAttachment(attachmentId);
+
+      // Reload comments and attachments
+      const data = await api.getPMTaskComments(selectedTask.id);
+      setTaskComments(data.comments || []);
+      setTaskAttachments(data.standaloneAttachments || []);
+    } catch (e) {
+      console.error("Failed to delete attachment:", e);
+    }
+  }
+
+  function toggleCategory(catId) {
+    setExpandedCategories(prev => ({ ...prev, [catId]: !prev[catId] }));
+  }
+
+  if (loading) {
+    return (
+      <div className="flex h-full items-center justify-center" style={{ background: C.paper }}>
+        <div className="text-lg font-medium" style={{ color: C.mute }}>Memuat workspace...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
+      {/* Header */}
+      <div className="shrink-0" style={{ background: C.card, borderBottom: `1px solid ${C.line}` }}>
+        <div className="px-8 py-6">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={onBack}
+              className="flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/5"
+              style={{ color: C.mute }}>
+              <ArrowLeft size={20} />
+            </button>
+            <div
+              className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl"
+              style={{ background: workspace.color + "20" }}>
+              {workspace.icon || "📁"}
+            </div>
+            <div className="flex-1">
+              <div className="flex items-center gap-2">
+                <h1 className="text-2xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                  {workspace.name}
+                </h1>
+                {unreadCount > 0 && (
+                  <span
+                    className="flex h-6 min-w-[24px] items-center justify-center rounded-full px-2 text-xs font-bold text-white"
+                    style={{ background: C.red }}>
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </div>
+              {workspace.description && (
+                <p className="mt-0.5 text-sm" style={{ color: C.mute }}>
+                  {workspace.description}
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="flex gap-1 rounded-lg p-1" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setTaskViewTab("active")}
+                  className="rounded px-3 py-1.5 text-xs font-semibold transition-colors"
+                  style={{
+                    background: taskViewTab === "active" ? C.blue : "transparent",
+                    color: taskViewTab === "active" ? "#fff" : C.text
+                  }}>
+                  Aktif
+                </button>
+                <button
+                  onClick={() => setTaskViewTab("my-tasks")}
+                  className="flex items-center gap-1.5 rounded px-3 py-1.5 text-xs font-semibold transition-colors"
+                  style={{
+                    background: taskViewTab === "my-tasks" ? C.blue : "transparent",
+                    color: taskViewTab === "my-tasks" ? "#fff" : C.text
+                  }}>
+                  <User size={12} />
+                  My Tasks
+                </button>
+                <button
+                  onClick={() => setTaskViewTab("completed")}
+                  className="rounded px-3 py-1.5 text-xs font-semibold transition-colors"
+                  style={{
+                    background: taskViewTab === "completed" ? C.green : "transparent",
+                    color: taskViewTab === "completed" ? "#fff" : C.text
+                  }}>
+                  Selesai
+                </button>
+              </div>
+              <button
+                onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
+                className="relative flex h-10 w-10 items-center justify-center rounded-lg transition-colors hover:bg-white/5"
+                style={{ color: C.mute }}
+                title="Notifikasi Workspace">
+                <Bell size={18} />
+                {unreadCount > 0 && (
+                  <span
+                    className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full px-1 text-[10px] font-bold text-white"
+                    style={{ background: C.red }}>
+                    {unreadCount > 9 ? '9+' : unreadCount}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => setShowSettingsModal(true)}
+                className="flex items-center gap-2 rounded-lg px-4 py-2 font-medium transition-colors hover:bg-white/5"
+                style={{ color: C.text, border: `1px solid ${C.line}` }}>
+                <Settings size={16} />
+                Settings
+              </button>
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <div className="flex gap-2">
+              <button
+                onClick={() => setShowCategoryModal(true)}
+                className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                style={{ background: C.flame + "15", color: C.flame }}>
+                <Plus size={16} />
+                Category
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="flex-1 overflow-y-auto px-8 py-6">
+        {categories.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl"
+              style={{ background: C.mute + "15" }}>
+              <Plus size={32} style={{ color: C.mute }} />
+            </div>
+            <h3 className="text-lg font-semibold" style={{ color: C.text }}>
+              Mulai Organisir Proyek
+            </h3>
+            <p className="mt-2 max-w-md text-sm" style={{ color: C.mute }}>
+              Buat category pertama untuk mengelompokkan list dan task
+            </p>
+            <button
+              onClick={() => setShowCategoryModal(true)}
+              className="mt-6 rounded-lg px-6 py-3 font-semibold text-white"
+              style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+              Buat Category
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-6">
+            {categories.map(category => {
+              const categoryLists = lists.filter(l => l.category_id === category.id);
+              const isExpanded = expandedCategories[category.id];
+
+              return (
+                <div key={category.id} className="rounded-xl" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                  {/* Category Header */}
+                  <div className="flex w-full items-center gap-3 px-5 py-4">
+                    <button
+                      onClick={() => toggleCategory(category.id)}
+                      className="flex flex-1 items-center gap-3 text-left transition-colors hover:opacity-80">
+                      {isExpanded ? <ChevronDown size={18} style={{ color: C.mute }} /> : <ChevronRight size={18} style={{ color: C.mute }} />}
+                      <div
+                        className="h-3 w-3 rounded-full"
+                        style={{ background: category.color }}
+                      />
+                      <h2 className="flex-1 text-lg font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                        {category.name}
+                      </h2>
+                      <span className="text-sm font-medium" style={{ color: C.mute }}>
+                        {categoryLists.length} lists
+                      </span>
+                    </button>
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setListForm({ name: "", category_id: category.id });
+                          setEditingList(null);
+                          setShowListModal(true);
+                        }}
+                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        style={{ color: C.blue }}
+                        title="Tambah list">
+                        <Plus size={16} />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setEditingCategory(category);
+                          setCategoryForm({ name: category.name, color: category.color });
+                          setShowCategoryModal(true);
+                        }}
+                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        style={{ color: C.mute }}
+                        title="Edit category">
+                        <Edit2 size={16} />
+                      </button>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteCategory(category.id);
+                        }}
+                        className="rounded p-1.5 transition-colors hover:bg-white/10"
+                        style={{ color: C.red }}
+                        title="Hapus category">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Lists */}
+                  {isExpanded && (
+                    <div className="space-y-3 px-5 pb-5">
+                      {categoryLists.length === 0 ? (
+                        <div className="rounded-lg px-4 py-8 text-center" style={{ background: C.paper }}>
+                          <p className="text-sm" style={{ color: C.mute }}>
+                            Belum ada list di category ini
+                          </p>
+                        </div>
+                      ) : (
+                        categoryLists.map(list => {
+                          const listTasks = tasks.filter(t => t.list_id === list.id);
+                          const completedCount = listTasks.filter(t => t.status === "done").length;
+
+                          return (
+                            <div key={list.id} className="rounded-lg" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+                              {/* List Header */}
+                              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: `1px solid ${C.line}` }}>
+                                <div className="flex items-center gap-2">
+                                  <h3 className="font-bold" style={{ color: C.text }}>
+                                    {list.name}
+                                  </h3>
+                                  <span className="text-xs font-medium" style={{ color: C.mute }}>
+                                    {completedCount}/{listTasks.length}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    onClick={() => {
+                                      setTaskForm({ ...taskForm, list_id: list.id });
+                                      setShowTaskModal(true);
+                                    }}
+                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    style={{ color: C.mute }}
+                                    title="Tambah task">
+                                    <Plus size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => {
+                                      setEditingList(list);
+                                      setListForm({ name: list.name, category_id: list.category_id });
+                                      setShowListModal(true);
+                                    }}
+                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    style={{ color: C.mute }}
+                                    title="Edit list">
+                                    <Edit2 size={16} />
+                                  </button>
+                                  <button
+                                    onClick={() => handleDeleteList(list.id)}
+                                    className="rounded p-1 transition-colors hover:bg-white/10"
+                                    style={{ color: C.red }}
+                                    title="Hapus list">
+                                    <Trash2 size={16} />
+                                  </button>
+                                </div>
+                              </div>
+
+                              {/* Tasks */}
+                              <div className="p-2">
+                                {listTasks.length === 0 ? (
+                                  <div className="px-2 py-4 text-center text-sm" style={{ color: C.mute }}>
+                                    Belum ada task
+                                  </div>
+                                ) : (
+                                  <div className="space-y-1">
+                                    {listTasks
+                                      .filter(task => {
+                                        // Tab filter logic
+                                        if (taskViewTab === "completed") {
+                                          return task.status === "done";
+                                        } else if (taskViewTab === "my-tasks") {
+                                          // Show only tasks assigned to current user (not done)
+                                          return task.status !== "done" &&
+                                                 task.assignee_ids &&
+                                                 task.assignee_ids.split(',').includes(String(currentUser.id));
+                                        } else {
+                                          // "active" tab: show all tasks except done
+                                          return task.status !== "done";
+                                        }
+                                      })
+                                      .map(task => {
+                                      const assignees = task.assignee_ids ? task.assignee_ids.split(',').map((id, i) => ({
+                                        id,
+                                        name: task.assignee_names?.split(',')[i] || '',
+                                        short: task.assignee_shorts?.split(',')[i] || '',
+                                        color: task.assignee_colors?.split(',')[i] || '#888'
+                                      })) : [];
+
+                                      return (
+                                        <div
+                                          key={task.id}
+                                          className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/5">
+                                          <button
+                                            onClick={() => handleUpdateTaskStatus(task, task.status === "done" ? "todo" : "done")}
+                                            className="shrink-0">
+                                            {task.status === "done" ? (
+                                              <CheckCircle2 size={18} style={{ color: C.green }} />
+                                            ) : (
+                                              <Circle size={18} style={{ color: C.mute }} />
+                                            )}
+                                          </button>
+                                          <div
+                                            className="min-w-0 flex-1 cursor-pointer"
+                                            onClick={() => openTaskDetail(task)}>
+                                            <div className="flex items-center gap-2">
+                                              <div className={`text-sm font-medium ${task.status === "done" ? "line-through" : ""}`}
+                                                style={{ color: task.status === "done" ? C.mute : C.text }}>
+                                                {task.name}
+                                              </div>
+                                              <span
+                                                className="shrink-0 rounded px-2 py-0.5 text-xs font-semibold"
+                                                style={{
+                                                  background: task.status === "done" ? C.green + "15" : task.status === "in_progress" ? C.blue + "15" : task.status === "blocked" ? C.red + "15" : task.status === "on_hold" ? C.amber + "15" : C.card,
+                                                  color: task.status === "done" ? C.green : task.status === "in_progress" ? C.blue : task.status === "blocked" ? C.red : task.status === "on_hold" ? C.amber : C.mute
+                                                }}>
+                                                {task.status === "done" ? "Done" : task.status === "in_progress" ? "In Progress" : task.status === "blocked" ? "Blocked" : task.status === "on_hold" ? "On Hold" : "To Do"}
+                                              </span>
+                                            </div>
+                                            {task.description && (
+                                              <div className="mt-0.5 text-xs line-clamp-1" style={{ color: C.mute }}>
+                                                {task.description}
+                                              </div>
+                                            )}
+                                          </div>
+                                          {assignees.length > 0 && (
+                                            <div className="flex -space-x-2">
+                                              {assignees.slice(0, 3).map((assignee, i) => (
+                                                <Avatar key={i} user={assignee} size={24} />
+                                              ))}
+                                              {assignees.length > 3 && (
+                                                <div className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                                                  style={{ background: C.mute, color: "#fff" }}>
+                                                  +{assignees.length - 3}
+                                                </div>
+                                              )}
+                                            </div>
+                                          )}
+                                          {task.due_date && (
+                                            <div className="flex items-center gap-1 text-xs font-medium" style={{ color: C.mute }}>
+                                              <Calendar size={12} />
+                                              {new Date(task.due_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
+                                            </div>
+                                          )}
+                                          <div className="flex items-center gap-1">
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                openTaskDetail(task);
+                                              }}
+                                              className="shrink-0 rounded p-1 opacity-0 transition-all hover:bg-blue-500/10 group-hover:opacity-100"
+                                              style={{ color: C.ember }}>
+                                              <Edit2 size={14} />
+                                            </button>
+                                            <button
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                handleDeleteTask(task.id);
+                                              }}
+                                              className="shrink-0 rounded p-1 opacity-0 transition-all hover:bg-red-500/10 group-hover:opacity-100"
+                                              style={{ color: C.red }}>
+                                              <Trash2 size={14} />
+                                            </button>
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Category Modal */}
+      {showCategoryModal && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(22,27,38,.8)" }} onClick={() => setShowCategoryModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
+              <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                  {editingCategory ? "Edit Category" : "Buat Category Baru"}
+                </h2>
+              </div>
+              <div className="space-y-4 px-6 py-6">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Nama Category *
+                  </label>
+                  <input
+                    type="text"
+                    value={categoryForm.name}
+                    onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                    placeholder="Nama category"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Warna
+                  </label>
+                  <input
+                    type="color"
+                    value={categoryForm.color}
+                    onChange={(e) => setCategoryForm({ ...categoryForm, color: e.target.value })}
+                    className="h-11 w-full cursor-pointer rounded-lg"
+                  />
+                </div>
+              </div>
+              <div className="flex gap-3 px-6 py-5" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setShowCategoryModal(false)}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}>
+                  Batal
+                </button>
+                <button
+                  onClick={handleCreateCategory}
+                  disabled={!categoryForm.name.trim()}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold text-white disabled:opacity-50"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Buat Category
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* List Modal */}
+      {showListModal && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(22,27,38,.8)" }} onClick={() => setShowListModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
+              <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                  {editingList ? "Edit List" : "Buat List Baru"}
+                </h2>
+              </div>
+              <div className="space-y-4 px-6 py-6">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Nama List *
+                  </label>
+                  <input
+                    type="text"
+                    value={listForm.name}
+                    onChange={(e) => setListForm({ ...listForm, name: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                    placeholder="Nama list"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Category *
+                  </label>
+                  <select
+                    value={listForm.category_id}
+                    onChange={(e) => setListForm({ ...listForm, category_id: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}>
+                    <option value="">Pilih category</option>
+                    {categories.map(cat => (
+                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div className="flex gap-3 px-6 py-5" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setShowListModal(false)}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}>
+                  Batal
+                </button>
+                <button
+                  onClick={handleCreateList}
+                  disabled={!listForm.name.trim() || !listForm.category_id}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold text-white disabled:opacity-50"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Buat List
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Task Modal */}
+      {showTaskModal && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(22,27,38,.8)" }} onClick={() => setShowTaskModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-lg rounded-2xl shadow-2xl" style={{ background: C.card }}>
+              <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                  Buat Task Baru
+                </h2>
+              </div>
+              <div className="space-y-4 px-6 py-6">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Nama Task *
+                  </label>
+                  <input
+                    type="text"
+                    value={taskForm.name}
+                    onChange={(e) => setTaskForm({ ...taskForm, name: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                    placeholder="Nama task"
+                    autoFocus
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Deskripsi
+                  </label>
+                  <textarea
+                    value={taskForm.description}
+                    onChange={(e) => setTaskForm({ ...taskForm, description: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                    rows={3}
+                    placeholder="Deskripsi task"
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    List *
+                  </label>
+                  <select
+                    value={taskForm.list_id}
+                    onChange={(e) => setTaskForm({ ...taskForm, list_id: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}>
+                    <option value="">Pilih list</option>
+                    {lists.map(list => (
+                      <option key={list.id} value={list.id}>{list.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Due Date
+                  </label>
+                  <input
+                    type="date"
+                    value={taskForm.due_date}
+                    onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })}
+                    className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                  />
+                </div>
+                <div>
+                  <label className="mb-2 block text-sm font-semibold" style={{ color: C.text }}>
+                    Assignees
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setShowAssigneeModal(true)}
+                    className="w-full rounded-lg border px-3 py-2.5 text-left text-sm outline-none hover:bg-white/5"
+                    style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: taskForm.assignee_ids.length > 0 ? C.text : C.mute, fontFamily: FONT_B }}>
+                    {taskForm.assignee_ids.length > 0
+                      ? `${taskForm.assignee_ids.length} member dipilih`
+                      : "Pilih assignees"}
+                  </button>
+                  {taskForm.assignee_ids.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {taskForm.assignee_ids.map(id => {
+                        const member = members.find(m => m.id === id);
+                        return member ? (
+                          <div key={id} className="flex items-center gap-1.5 rounded-full px-2.5 py-1" style={{ background: C.paper }}>
+                            <Avatar user={member} size={20} />
+                            <span className="text-xs font-medium" style={{ color: C.text }}>{member.name}</span>
+                            <button
+                              onClick={() => setTaskForm({ ...taskForm, assignee_ids: taskForm.assignee_ids.filter(aid => aid !== id) })}
+                              className="ml-1 hover:opacity-70">
+                              <span style={{ color: C.mute, fontSize: '14px' }}>×</span>
+                            </button>
+                          </div>
+                        ) : null;
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="flex gap-3 px-6 py-5" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setShowTaskModal(false)}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}>
+                  Batal
+                </button>
+                <button
+                  onClick={handleCreateTask}
+                  disabled={!taskForm.name.trim() || !taskForm.list_id}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold text-white disabled:opacity-50"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Buat Task
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Assignee Selection Modal */}
+      {showAssigneeModal && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(22,27,38,.8)" }} onClick={() => setShowAssigneeModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
+              <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                  Pilih Assignees
+                </h2>
+              </div>
+              <div className="px-6 py-4">
+                <input
+                  type="text"
+                  value={assigneeSearch}
+                  onChange={(e) => setAssigneeSearch(e.target.value)}
+                  placeholder="Cari member..."
+                  className="w-full rounded-lg border px-3 py-2.5 text-sm outline-none"
+                  style={{ background: C.paper, border: `1.5px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}
+                  autoFocus
+                />
+              </div>
+              <div className="max-h-80 overflow-y-auto px-6 pb-4">
+                {members
+                  .filter(m =>
+                    m.name.toLowerCase().includes(assigneeSearch.toLowerCase()) ||
+                    m.short?.toLowerCase().includes(assigneeSearch.toLowerCase())
+                  )
+                  .map(member => {
+                    const isSelected = taskForm.assignee_ids.includes(member.id);
+                    return (
+                      <button
+                        key={member.id}
+                        onClick={() => {
+                          if (isSelected) {
+                            setTaskForm({ ...taskForm, assignee_ids: taskForm.assignee_ids.filter(id => id !== member.id) });
+                          } else {
+                            setTaskForm({ ...taskForm, assignee_ids: [...taskForm.assignee_ids, member.id] });
+                          }
+                        }}
+                        className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-white/5"
+                        style={isSelected ? { background: C.flame + "15" } : {}}>
+                        <Avatar user={member} size={36} />
+                        <div className="flex-1 text-left">
+                          <div className="font-semibold" style={{ color: C.text }}>{member.name}</div>
+                          <div className="text-xs" style={{ color: C.mute }}>@{member.short}</div>
+                        </div>
+                        {isSelected && (
+                          <CheckCircle2 size={20} style={{ color: C.flame }} />
+                        )}
+                      </button>
+                    );
+                  })}
+              </div>
+              <div className="px-6 py-5" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => {
+                    setShowAssigneeModal(false);
+                    setAssigneeSearch("");
+                  }}
+                  className="w-full rounded-lg px-4 py-2.5 font-semibold text-white"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Selesai ({taskForm.assignee_ids.length} dipilih)
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Notifications Panel */}
+      {showNotificationsPanel && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            style={{ background: "rgba(22,27,38,.6)" }}
+            onClick={() => setShowNotificationsPanel(false)}
+          />
+          <div
+            className="fixed right-4 top-20 z-50 w-96 rounded-xl shadow-2xl overflow-hidden"
+            style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+            <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
+              <h3 className="text-lg font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                Notifikasi Workspace
+              </h3>
+              <button
+                onClick={() => setShowNotificationsPanel(false)}
+                className="rounded-lg p-1.5 transition-colors hover:bg-white/5"
+                style={{ color: C.mute }}>
+                <X size={18} />
+              </button>
+            </div>
+            <div className="max-h-[32rem] overflow-y-auto">
+              {workspaceNotifications.length === 0 ? (
+                <div className="flex flex-col items-center justify-center px-4 py-12 text-center">
+                  <Bell size={48} style={{ color: C.mute, opacity: 0.3 }} className="mb-3" />
+                  <p className="text-sm font-medium" style={{ color: C.mute }}>
+                    Tidak ada notifikasi
+                  </p>
+                  <p className="text-xs mt-1" style={{ color: C.mute, opacity: 0.7 }}>
+                    Notifikasi workspace akan muncul di sini
+                  </p>
+                </div>
+              ) : (
+                workspaceNotifications.map((notif) => (
+                  <button
+                    key={notif.id}
+                    onClick={() => handleMarkNotificationRead(notif)}
+                    className="flex w-full items-start gap-3 px-4 py-3 text-left transition-all hover:bg-white/5 group"
+                    style={{
+                      borderBottom: `1px solid ${C.line}`,
+                      background: notif.is_read ? 'transparent' : C.flame + '05'
+                    }}>
+                    <div className="shrink-0 mt-0.5">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg"
+                        style={{ background: notif.is_read ? C.mute + '20' : C.flame + '20' }}>
+                        <Bell size={14} style={{ color: notif.is_read ? C.mute : C.flame }} />
+                      </div>
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-sm font-medium leading-snug" style={{ color: notif.is_read ? C.mute : C.text }}>
+                        {notif.message}
+                      </p>
+                      <p className="mt-1.5 text-xs" style={{ color: C.mute }}>
+                        {new Date(notif.created_at).toLocaleString('id-ID', {
+                          day: 'numeric',
+                          month: 'short',
+                          year: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </p>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Settings Modal */}
+      {showSettingsModal && (
+        <>
+          <div
+            className="fixed inset-0 z-40"
+            style={{ background: "rgba(22,27,38,.85)" }}
+            onClick={() => setShowSettingsModal(false)}
+          />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            <div
+              className="w-full max-w-lg rounded-2xl shadow-2xl"
+              style={{ background: C.card, border: `1px solid ${C.line}` }}
+              onClick={(e) => e.stopPropagation()}>
+              <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h2 className="text-2xl font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                  Pengaturan Workspace
+                </h2>
+                <p className="text-sm mt-1" style={{ color: C.mute }}>
+                  Ubah nama, deskripsi, dan warna workspace
+                </p>
+              </div>
+              <div className="px-6 py-6 space-y-5">
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: C.text }}>
+                    Nama Workspace
+                  </label>
+                  <input
+                    type="text"
+                    value={settingsForm.name}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+                    placeholder="Masukkan nama workspace"
+                    className="w-full rounded-lg px-4 py-2.5 text-sm transition-colors focus:outline-none focus:ring-2"
+                    style={{
+                      background: C.paper,
+                      border: `1.5px solid ${C.line}`,
+                      color: C.text,
+                      fontFamily: FONT_B
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: C.text }}>
+                    Deskripsi
+                  </label>
+                  <textarea
+                    value={settingsForm.description}
+                    onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
+                    placeholder="Deskripsi workspace (opsional)"
+                    rows={4}
+                    className="w-full rounded-lg px-4 py-2.5 text-sm transition-colors resize-none focus:outline-none focus:ring-2"
+                    style={{
+                      background: C.paper,
+                      border: `1.5px solid ${C.line}`,
+                      color: C.text,
+                      fontFamily: FONT_B
+                    }}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2" style={{ color: C.text }}>
+                    Warna Workspace
+                  </label>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="color"
+                      value={settingsForm.color}
+                      onChange={(e) => setSettingsForm({ ...settingsForm, color: e.target.value })}
+                      className="h-12 w-20 rounded-lg cursor-pointer border"
+                      style={{ borderColor: C.line }}
+                    />
+                    <div className="flex-1">
+                      <input
+                        type="text"
+                        value={settingsForm.color}
+                        onChange={(e) => setSettingsForm({ ...settingsForm, color: e.target.value })}
+                        placeholder="#E8590C"
+                        className="w-full rounded-lg px-4 py-2.5 text-sm font-mono transition-colors focus:outline-none focus:ring-2"
+                        style={{
+                          background: C.paper,
+                          border: `1.5px solid ${C.line}`,
+                          color: C.text,
+                          fontFamily: FONT_B
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div className="px-6 py-5 flex gap-3" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setShowSettingsModal(false)}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold transition-all"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}>
+                  Batal
+                </button>
+                <button
+                  onClick={handleSaveSettings}
+                  className="flex-1 rounded-lg px-4 py-2.5 font-semibold text-white transition-opacity hover:opacity-90"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Simpan Perubahan
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Task Detail Modal */}
+      {showTaskDetailModal && selectedTask && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.6)" }} onClick={() => setShowTaskDetailModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+            <div className="w-full max-w-3xl max-h-[85vh] overflow-hidden rounded-2xl shadow-2xl pointer-events-auto" style={{ background: C.card, fontFamily: FONT_B }}>
+              {/* Header */}
+              <div className="px-6 py-5 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <div className="flex items-center gap-3 flex-1">
+                  {/* Editable Title */}
+                  {editingTaskTitle ? (
+                    <div className="flex items-center gap-2 flex-1">
+                      <input
+                        type="text"
+                        value={editTaskForm.name}
+                        onChange={(e) => setEditTaskForm({ ...editTaskForm, name: e.target.value })}
+                        className="flex-1 rounded-lg px-3 py-2 text-lg font-bold focus:outline-none focus:ring-2"
+                        style={{
+                          background: C.paper,
+                          border: `1px solid ${C.line}`,
+                          color: C.text,
+                          fontFamily: FONT_B
+                        }}
+                        autoFocus
+                      />
+                      <button
+                        onClick={handleSaveTaskTitle}
+                        className="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                        style={{ background: C.green + "15", color: C.green }}>
+                        Simpan
+                      </button>
+                      <button
+                        onClick={() => {
+                          setEditingTaskTitle(false);
+                          setEditTaskForm({ ...editTaskForm, name: selectedTask.name });
+                        }}
+                        className="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                        style={{ background: C.card, color: C.mute, border: `1px solid ${C.line}` }}>
+                        Batal
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2 flex-1 group">
+                      <h2 className="text-xl font-bold" style={{ color: C.text }}>
+                        {selectedTask.name}
+                      </h2>
+                      <button
+                        onClick={() => setEditingTaskTitle(true)}
+                        className="opacity-0 group-hover:opacity-100 rounded-lg p-1.5 transition-all hover:bg-gray-100"
+                        style={{ color: C.mute }}>
+                        <Edit2 size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <button
+                  onClick={() => setShowTaskDetailModal(false)}
+                  className="rounded-lg p-2 transition-colors hover:bg-gray-100"
+                  style={{ color: C.mute }}>
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Body - Scrollable */}
+              <div className="overflow-y-auto px-6 py-5 space-y-6" style={{ maxHeight: 'calc(85vh - 180px)' }}>
+                {/* Editable Description */}
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="text-xs font-semibold uppercase" style={{ color: C.mute }}>
+                      Deskripsi
+                    </div>
+                    {!editingTaskDesc && (
+                      <button
+                        onClick={() => setEditingTaskDesc(true)}
+                        className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+                        style={{ color: C.mute }}>
+                        <Edit2 size={14} />
+                      </button>
+                    )}
+                  </div>
+                  {editingTaskDesc ? (
+                    <div className="space-y-2">
+                      <textarea
+                        value={editTaskForm.description}
+                        onChange={(e) => setEditTaskForm({ ...editTaskForm, description: e.target.value })}
+                        placeholder="Tambahkan deskripsi task..."
+                        rows={4}
+                        className="w-full rounded-lg px-3 py-2 text-sm resize-none focus:outline-none focus:ring-2"
+                        style={{
+                          background: C.paper,
+                          border: `1px solid ${C.line}`,
+                          color: C.text,
+                          fontFamily: FONT_B
+                        }}
+                        autoFocus
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          onClick={handleSaveTaskDesc}
+                          className="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                          style={{ background: C.green + "15", color: C.green }}>
+                          Simpan
+                        </button>
+                        <button
+                          onClick={() => {
+                            setEditingTaskDesc(false);
+                            setEditTaskForm({ ...editTaskForm, description: selectedTask.description || "" });
+                          }}
+                          className="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
+                          style={{ background: C.card, color: C.mute, border: `1px solid ${C.line}` }}>
+                          Batal
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-sm" style={{ color: selectedTask.description ? C.text : C.mute }}>
+                      {selectedTask.description || "Belum ada deskripsi"}
+                    </div>
+                  )}
+                </div>
+
+                {/* Status */}
+                <div>
+                  <div className="text-xs font-semibold uppercase mb-2" style={{ color: C.mute }}>
+                    Status
+                  </div>
+                  <select
+                    value={selectedTask.status || "todo"}
+                    onChange={(e) => handleUpdateTaskStatus(selectedTask, e.target.value)}
+                    className="w-full rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors cursor-pointer"
+                    style={{
+                      background: selectedTask.status === "done" ? C.green + "15" : selectedTask.status === "in_progress" ? C.blue + "15" : selectedTask.status === "blocked" ? C.red + "15" : selectedTask.status === "on_hold" ? C.amber + "15" : C.card,
+                      color: selectedTask.status === "done" ? C.green : selectedTask.status === "in_progress" ? C.blue : selectedTask.status === "blocked" ? C.red : selectedTask.status === "on_hold" ? C.amber : C.mute,
+                      border: `1px solid ${C.line}`
+                    }}>
+                    <option value="todo">To Do</option>
+                    <option value="in_progress">In Progress</option>
+                    <option value="done">Done</option>
+                    <option value="blocked">Blocked</option>
+                    <option value="on_hold">On Hold</option>
+                  </select>
+                </div>
+
+                {/* Metadata */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="text-xs font-semibold uppercase" style={{ color: C.mute }}>
+                        Deadline
+                      </div>
+                      <button
+                        onClick={() => setEditingDeadline(!editingDeadline)}
+                        className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+                        style={{ color: C.mute }}>
+                        <Edit2 size={14} />
+                      </button>
+                    </div>
+                    {editingDeadline ? (
+                      <input
+                        type="date"
+                        defaultValue={selectedTask.due_date || ""}
+                        onBlur={(e) => {
+                          if (e.target.value && e.target.value !== selectedTask.due_date) {
+                            handleSaveDeadline(e.target.value);
+                          } else {
+                            setEditingDeadline(false);
+                          }
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.target.blur();
+                          } else if (e.key === 'Escape') {
+                            setEditingDeadline(false);
+                          }
+                        }}
+                        autoFocus
+                        className="w-full rounded-lg px-3 py-2 text-sm"
+                        style={{
+                          background: C.paper,
+                          border: `1px solid ${C.line}`,
+                          color: C.text
+                        }}
+                      />
+                    ) : (
+                      <div className="flex items-center gap-2 text-sm" style={{ color: selectedTask.due_date ? C.text : C.mute }}>
+                        <Calendar size={16} />
+                        {selectedTask.due_date
+                          ? new Date(selectedTask.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })
+                          : "Belum ada deadline"
+                        }
+                      </div>
+                    )}
+                  </div>
+
+                  {selectedTask.assignee_ids ? (
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-semibold uppercase" style={{ color: C.mute }}>
+                          Assignees
+                        </div>
+                        <button
+                          onClick={handleOpenEditAssignee}
+                          className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+                          style={{ color: C.mute }}>
+                          <Edit2 size={14} />
+                        </button>
+                      </div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {selectedTask.assignee_ids.split(',').map((id, i) => {
+                          const assignee = {
+                            id,
+                            name: selectedTask.assignee_names?.split(',')[i] || '',
+                            short: selectedTask.assignee_shorts?.split(',')[i] || '',
+                            color: selectedTask.assignee_colors?.split(',')[i] || '#888'
+                          };
+                          return (
+                            <div key={i} className="flex items-center gap-1.5">
+                              <Avatar user={assignee} size={24} />
+                              <span className="text-sm" style={{ color: C.text }}>{assignee.name}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <div className="text-xs font-semibold uppercase" style={{ color: C.mute }}>
+                          Assignees
+                        </div>
+                        <button
+                          onClick={handleOpenEditAssignee}
+                          className="rounded-lg p-1.5 transition-colors hover:bg-gray-100"
+                          style={{ color: C.mute }}>
+                          <Edit2 size={14} />
+                        </button>
+                      </div>
+                      <div className="text-sm" style={{ color: C.mute }}>
+                        Belum ada assignee
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Comments Section */}
+                <div>
+                  <div className="flex items-center gap-2 mb-3 text-sm font-semibold" style={{ color: C.text }}>
+                    <MessageSquare size={16} />
+                    Comments ({taskComments.length})
+                  </div>
+
+                  {/* Comments and Attachments List */}
+                  {(taskComments.length > 0 || taskAttachments.length > 0) && (
+                    <div className="space-y-3 mb-4">
+                      {/* Regular comments */}
+                      {taskComments.map((comment) => (
+                        <div
+                          key={comment.id}
+                          className="rounded-lg p-4"
+                          style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+                          <div className="flex items-start justify-between gap-3 mb-2">
+                            <div className="flex items-center gap-2">
+                              <Avatar user={{ short: comment.author_short, color: comment.author_color }} size={28} />
+                              <div>
+                                <div className="text-sm font-semibold" style={{ color: C.text }}>
+                                  {comment.author_name}
+                                </div>
+                                <div className="text-xs" style={{ color: C.mute }}>
+                                  {new Date(comment.created_at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                </div>
+                              </div>
+                            </div>
+                            {comment.author_id === currentUser.id && (
+                              <button
+                                onClick={() => handleDeleteComment(comment.id)}
+                                className="rounded-lg p-1.5 transition-colors hover:bg-red-50"
+                                style={{ color: C.red }}>
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                          <div className="text-sm whitespace-pre-wrap" style={{ color: C.text }}>
+                            {comment.content}
+                          </div>
+
+                          {/* Attachments within comment */}
+                          {comment.attachments && comment.attachments.length > 0 && (
+                            <div className="mt-3 space-y-2">
+                              {comment.attachments.map((att) => {
+                                const isImage = att.original_name.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i);
+                                return (
+                                  <div
+                                    key={att.id}
+                                    className="rounded-lg p-3"
+                                    style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                                    {isImage ? (
+                                      <div>
+                                        <img
+                                          src={api.downloadPMAttachment(att.id)}
+                                          alt={att.original_name}
+                                          className="max-w-full rounded-lg mb-2 cursor-pointer hover:opacity-90 transition-opacity"
+                                          onClick={() => window.open(api.downloadPMAttachment(att.id), '_blank')}
+                                        />
+                                        <div className="flex items-center justify-between">
+                                          <div className="flex items-center gap-2">
+                                            <FileText size={16} style={{ color: C.mute }} />
+                                            <div>
+                                              <div className="text-sm font-medium" style={{ color: C.text }}>
+                                                {att.original_name}
+                                              </div>
+                                              <div className="text-xs" style={{ color: C.mute }}>
+                                                {(att.file_size / 1024).toFixed(1)} KB
+                                              </div>
+                                            </div>
+                                          </div>
+                                          <div className="flex items-center gap-1">
+                                            <a
+                                              href={api.downloadPMAttachment(att.id)}
+                                              download
+                                              className="rounded-lg p-2 transition-colors hover:bg-gray-200"
+                                              style={{ color: C.mute }}>
+                                              <Download size={16} />
+                                            </a>
+                                            {att.uploaded_by === currentUser.id && (
+                                              <button
+                                                onClick={() => handleDeleteAttachment(att.id)}
+                                                className="rounded-lg p-2 transition-colors hover:bg-red-50"
+                                                style={{ color: C.red }}>
+                                                <Trash2 size={16} />
+                                              </button>
+                                            )}
+                                          </div>
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <div className="flex items-center gap-3">
+                                        <FileText size={18} style={{ color: C.mute }} />
+                                        <div className="flex-1 min-w-0">
+                                          <div className="text-sm font-medium truncate" style={{ color: C.text }}>
+                                            {att.original_name}
+                                          </div>
+                                          <div className="text-xs" style={{ color: C.mute }}>
+                                            {(att.file_size / 1024).toFixed(1)} KB
+                                          </div>
+                                        </div>
+                                        <a
+                                          href={api.downloadPMAttachment(att.id)}
+                                          download
+                                          className="rounded-lg p-2 transition-colors hover:bg-gray-200"
+                                          style={{ color: C.mute }}>
+                                          <Download size={16} />
+                                        </a>
+                                        {att.uploaded_by === currentUser.id && (
+                                          <button
+                                            onClick={() => handleDeleteAttachment(att.id)}
+                                            className="rounded-lg p-2 transition-colors hover:bg-red-50"
+                                            style={{ color: C.red }}>
+                                            <Trash2 size={16} />
+                                          </button>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+
+                      {/* Standalone Attachments as comment-like items */}
+                      {taskAttachments.map((att) => {
+                        const isImage = att.original_name.match(/\.(jpg|jpeg|png|gif|webp|bmp)$/i);
+                        return (
+                          <div
+                            key={att.id}
+                            className="rounded-lg p-4"
+                            style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+                            <div className="flex items-start justify-between gap-3 mb-3">
+                              <div className="flex items-center gap-2">
+                                <Avatar user={{ short: att.uploader_short, color: att.uploader_color }} size={28} />
+                                <div>
+                                  <div className="text-sm font-semibold" style={{ color: C.text }}>
+                                    {att.uploader_name}
+                                  </div>
+                                  <div className="text-xs" style={{ color: C.mute }}>
+                                    {new Date(att.uploaded_at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                                  </div>
+                                </div>
+                              </div>
+                              {att.uploaded_by === currentUser.id && (
+                                <button
+                                  onClick={() => handleDeleteAttachment(att.id)}
+                                  className="rounded-lg p-1.5 transition-colors hover:bg-red-50"
+                                  style={{ color: C.red }}>
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </div>
+                            {isImage ? (
+                              <div className="rounded-lg p-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                                <img
+                                  src={api.downloadPMAttachment(att.id)}
+                                  alt={att.original_name}
+                                  className="max-w-full rounded-lg mb-2 cursor-pointer hover:opacity-90 transition-opacity"
+                                  onClick={() => window.open(api.downloadPMAttachment(att.id), '_blank')}
+                                />
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-center gap-2">
+                                    <FileText size={16} style={{ color: C.mute }} />
+                                    <div>
+                                      <div className="text-sm font-medium" style={{ color: C.text }}>
+                                        {att.original_name}
+                                      </div>
+                                      <div className="text-xs" style={{ color: C.mute }}>
+                                        {(att.file_size / 1024).toFixed(1)} KB
+                                      </div>
+                                    </div>
+                                  </div>
+                                  <a
+                                    href={api.downloadPMAttachment(att.id)}
+                                    download
+                                    className="rounded-lg p-2 transition-colors hover:bg-gray-200"
+                                    style={{ color: C.mute }}>
+                                    <Download size={16} />
+                                  </a>
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-3 rounded-lg p-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                                <FileText size={18} style={{ color: C.mute }} />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-sm font-medium truncate" style={{ color: C.text }}>
+                                    {att.original_name}
+                                  </div>
+                                  <div className="text-xs" style={{ color: C.mute }}>
+                                    {(att.file_size / 1024).toFixed(1)} KB
+                                  </div>
+                                </div>
+                                <a
+                                  href={api.downloadPMAttachment(att.id)}
+                                  download
+                                  className="rounded-lg p-2 transition-colors hover:bg-gray-200"
+                                  style={{ color: C.mute }}>
+                                  <Download size={16} />
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Comment Input with Attachment */}
+                  <div className="rounded-lg p-4" style={{ background: C.paper, border: `1.5px solid ${C.line}` }}>
+                    <textarea
+                      value={commentInput}
+                      onChange={(e) => setCommentInput(e.target.value)}
+                      onPaste={(e) => {
+                        const items = e.clipboardData?.items;
+                        if (!items) return;
+
+                        for (let i = 0; i < items.length; i++) {
+                          const item = items[i];
+                          if (item.type.startsWith('image/')) {
+                            e.preventDefault();
+                            const file = item.getAsFile();
+                            if (file) {
+                              setSelectedFile(file);
+                              showSuccess("Gambar dari clipboard berhasil ditambahkan");
+                            }
+                            break;
+                          }
+                        }
+                      }}
+                      placeholder="Tulis komentar... "
+                      rows={3}
+                      className="w-full rounded-lg px-4 py-3 text-sm resize-none transition-colors focus:outline-none focus:ring-2 mb-3"
+                      style={{
+                        background: C.card,
+                        border: `1px solid ${C.line}`,
+                        color: C.text,
+                        fontFamily: FONT_B
+                      }}
+                    />
+
+                    {/* Selected File Preview */}
+                    {selectedFile && (
+                      <div className="rounded-lg p-3 mb-3" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+                        {selectedFile.type.startsWith('image/') ? (
+                          <div>
+                            <img
+                              src={URL.createObjectURL(selectedFile)}
+                              alt="Preview"
+                              className="max-w-full max-h-64 rounded-lg mb-2"
+                            />
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <FileText size={16} style={{ color: C.mute }} />
+                                <div>
+                                  <div className="text-sm font-medium" style={{ color: C.text }}>
+                                    {selectedFile.name}
+                                  </div>
+                                  <div className="text-xs" style={{ color: C.mute }}>
+                                    {(selectedFile.size / 1024).toFixed(1)} KB
+                                  </div>
+                                </div>
+                              </div>
+                              <button
+                                onClick={() => setSelectedFile(null)}
+                                className="rounded-lg p-1.5 transition-colors hover:bg-red-50"
+                                style={{ color: C.red }}>
+                                <X size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-3">
+                            <FileText size={16} style={{ color: C.mute }} />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium truncate" style={{ color: C.text }}>
+                                {selectedFile.name}
+                              </div>
+                              <div className="text-xs" style={{ color: C.mute }}>
+                                {(selectedFile.size / 1024).toFixed(1)} KB
+                              </div>
+                            </div>
+                            <button
+                              onClick={() => setSelectedFile(null)}
+                              className="rounded-lg p-1.5 transition-colors hover:bg-red-50"
+                              style={{ color: C.red }}>
+                              <X size={14} />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between">
+                      <label className="cursor-pointer">
+                        <input
+                          type="file"
+                          className="hidden"
+                          onChange={(e) => {
+                            if (e.target.files && e.target.files[0]) {
+                              setSelectedFile(e.target.files[0]);
+                            }
+                          }}
+                          disabled={uploadingFile}
+                        />
+                        <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-colors hover:opacity-80"
+                          style={{ background: C.card, color: C.mute, border: `1px solid ${C.line}` }}>
+                          <Paperclip size={14} />
+                          {selectedFile ? "Ganti File" : "Attach File"}
+                        </div>
+                      </label>
+                      <button
+                        onClick={handleAddComment}
+                        disabled={(!commentInput.trim() && !selectedFile) || uploadingFile}
+                        className="rounded-lg px-4 py-2 text-sm font-semibold text-white transition-opacity disabled:opacity-50"
+                        style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                        {uploadingFile ? "Mengirim..." : "Kirim Komentar"}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Removed separate Attachments Section - now integrated above */}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Edit Assignee Modal */}
+      {showEditAssigneeModal && (
+        <>
+          <div className="fixed inset-0 z-40" style={{ background: "rgba(0,0,0,0.6)" }} onClick={() => setShowEditAssigneeModal(false)} />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 pointer-events-none">
+            <div className="w-full max-w-md max-h-[80vh] overflow-hidden rounded-2xl shadow-2xl pointer-events-auto" style={{ background: C.card, fontFamily: FONT_B }}>
+              {/* Header */}
+              <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
+                <h3 className="text-lg font-bold" style={{ color: C.text }}>Edit Assignees</h3>
+                <button
+                  onClick={() => setShowEditAssigneeModal(false)}
+                  className="rounded-lg p-2 transition-colors hover:bg-gray-100"
+                  style={{ color: C.mute }}>
+                  <X size={20} />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="px-6 py-4 overflow-y-auto" style={{ maxHeight: 'calc(80vh - 140px)' }}>
+                <div className="space-y-2">
+                  {members.map(member => (
+                    <label
+                      key={member.id}
+                      className="flex items-center gap-3 p-3 rounded-lg cursor-pointer transition-colors hover:bg-gray-50"
+                      style={{ border: `1px solid ${C.line}` }}>
+                      <input
+                        type="checkbox"
+                        checked={editingAssignees.includes(member.id)}
+                        onChange={() => toggleAssignee(member.id)}
+                        className="w-4 h-4"
+                        style={{ accentColor: C.blue }}
+                      />
+                      <Avatar user={member} size={32} />
+                      <div className="flex-1">
+                        <div className="text-sm font-medium" style={{ color: C.text }}>
+                          {member.name}
+                        </div>
+                        <div className="text-xs" style={{ color: C.mute }}>
+                          {member.level}
+                        </div>
+                      </div>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              {/* Footer */}
+              <div className="px-6 py-4 flex gap-3" style={{ borderTop: `1px solid ${C.line}` }}>
+                <button
+                  onClick={() => setShowEditAssigneeModal(false)}
+                  className="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}>
+                  Batal
+                </button>
+                <button
+                  onClick={handleSaveAssignees}
+                  className="flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold text-white transition-opacity"
+                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  Simpan
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

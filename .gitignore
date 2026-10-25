@@ -1,0 +1,56 @@
+# ---------- Dependencies ----------
+node_modules/
+**/node_modules/
+.yarn/*
+!.yarn/patches
+.pnp.*
+
+# ---------- Build output ----------
+client/dist/
+dist/
+build/
+**/.vite/
+
+# ---------- Database (DATA ASLI — jangan di-commit) ----------
+# Berisi data pribadi 42 member + bcrypt password hash.
+# Backup manual: lihat DOCKER.md bagian "Backup database".
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+*.db-shm
+*.db-wal
+server/db/backups/
+server/db/temp/
+
+# ---------- Upload file user ----------
+uploads/
+server/uploads/
+
+# ---------- Secrets & environment ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------- Logs ----------
+*.log
+logs/
+npm-debug.log*
+yarn-error.log*
+server/server.log
+client/dev.log
+
+# ---------- OS / editor ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# ---------- File cadangan lokal ----------
+*.bak
+*.orig
+client/src/App.jsx.bak
+client/src/pages/MasterOKRPage.jsx.bak

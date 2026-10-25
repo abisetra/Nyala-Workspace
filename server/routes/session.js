@@ -1,0 +1,191 @@
+import { Router } from "express";
+import bcrypt from "bcryptjs";
+import { SESSION_COOKIE, SESSION_TTL } from "../config.js";
+import { db } from "../db/connection.js";
+import { createSession, getSession, deleteSession } from "../db/sessions.js";
+import { requireAuth, requireAdminOrHelpdesk } from "../middleware/auth.js";
+import { recordLog } from "../db/activity.js";
+
+const router = Router();
+
+// ---------- Sessions ----------
+router.get("/api/session", (req, res) => {
+  if (!req.user) return res.status(401).json({ error: "no session" });
+  res.json(req.user);
+});
+
+// Login with email/password
+router.post("/api/session/login", async (req, res) => {
+  const { email, password } = req.body || {};
+  if (!email || !password) {
+    return res.status(400).json({ error: "email and password required" });
+  }
+
+  const member = db.prepare("SELECT * FROM members WHERE email = ? AND is_bot = 0").get(email);
+  if (!member || !member.password_hash) {
+    return res.status(401).json({ error: "invalid credentials" });
+  }
+
+  const valid = await bcrypt.compare(password, member.password_hash);
+  if (!valid) {
+    return res.status(401).json({ error: "invalid credentials" });
+  }
+
+  const sid = createSession(member.id);
+  res.cookie(SESSION_COOKIE, sid, {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: SESSION_TTL,
+    path: "/",
+  });
+  res.json(getSession(sid));
+});
+
+// Legacy: Login with member picker (backward compatibility)
+router.post("/api/session", (req, res) => {
+  const { memberId } = req.body || {};
+  const m = memberId && db.prepare("SELECT id FROM members WHERE id=?").get(memberId);
+  if (!m) return res.status(400).json({ error: "invalid member" });
+  const sid = createSession(memberId);
+  res.cookie(SESSION_COOKIE, sid, {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: SESSION_TTL,
+    path: "/",
+  });
+  res.json(getSession(sid));
+});
+
+router.delete("/api/session", (req, res) => {
+  const sid = req.cookies?.[SESSION_COOKIE];
+
+  // If user is impersonated, return to original admin/helpdesk session
+  if (sid && req.user?.impersonated_by) {
+    deleteSession(sid);
+    const originalSid = createSession(req.user.impersonated_by);
+    res.cookie(SESSION_COOKIE, originalSid, {
+      httpOnly: true,
+      sameSite: "lax",
+      maxAge: SESSION_TTL,
+      path: "/",
+    });
+    return res.json(getSession(originalSid));
+  }
+
+  // Normal logout
+  if (sid) deleteSession(sid);
+  res.clearCookie(SESSION_COOKIE, { path: "/" });
+  res.json({ ok: true });
+});
+
+// Impersonate: Admin/Helpdesk can switch to another user's session
+router.post("/api/session/impersonate", requireAdminOrHelpdesk, (req, res) => {
+  const { memberId } = req.body || {};
+  if (!memberId) {
+    return res.status(400).json({ error: "memberId required" });
+  }
+
+  const target = db.prepare("SELECT id FROM members WHERE id = ? AND is_bot = 0").get(memberId);
+  if (!target) {
+    return res.status(404).json({ error: "member not found" });
+  }
+
+  // If already impersonating, use the original admin/helpdesk ID (not the current impersonated user)
+  // This prevents nested impersonation from creating wrong chain
+  const originalUserId = req.user.impersonated_by || req.user.id;
+
+  // Create new session for target user, tracking who initiated the impersonation
+  const sid = createSession(memberId, originalUserId);
+  res.cookie(SESSION_COOKIE, sid, {
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: SESSION_TTL,
+    path: "/",
+  });
+  res.json(getSession(sid));
+});
+
+// Change Password: User can change their own password
+router.post("/api/session/change-password", requireAuth, async (req, res) => {
+  const { old_password, new_password } = req.body || {};
+
+  if (!old_password || !new_password) {
+    return res.status(400).json({ error: "old_password and new_password required" });
+  }
+
+  if (new_password.length < 6) {
+    return res.status(400).json({ error: "new password must be at least 6 characters" });
+  }
+
+  // Get current user's password hash
+  const member = db.prepare("SELECT password_hash FROM members WHERE id = ?").get(req.user.id);
+  if (!member || !member.password_hash) {
+    return res.status(400).json({ error: "no password set for this account" });
+  }
+
+  // Verify old password
+  const valid = await bcrypt.compare(old_password, member.password_hash);
+  if (!valid) {
+    return res.status(401).json({ error: "old password is incorrect" });
+  }
+
+  // Hash new password
+  const newHash = await bcrypt.hash(new_password, 10);
+
+  // Update password
+  db.prepare("UPDATE members SET password_hash = ? WHERE id = ?").run(newHash, req.user.id);
+
+  res.json({ ok: true });
+});
+
+// Update notification deadline settings
+router.patch("/api/session/notification-settings", requireAuth, (req, res) => {
+  const { deadline_days } = req.body || {};
+
+  if (deadline_days === undefined) {
+    return res.status(400).json({ error: "deadline_days required" });
+  }
+
+  // Validate: should be array of numbers (1,3,7, etc)
+  const days = Array.isArray(deadline_days) ? deadline_days : [];
+  const validDays = days.filter(d => typeof d === 'number' && d > 0);
+
+  // Store as comma-separated string
+  const daysStr = validDays.join(',');
+
+  db.prepare("UPDATE members SET notif_deadline_days = ? WHERE id = ?").run(daysStr, req.user.id);
+
+  res.json({ ok: true, deadline_days: validDays });
+});
+
+// Update own profile (self-service: name, short, email)
+router.patch("/api/session/profile", requireAuth, (req, res) => {
+  const { name, short, email } = req.body || {};
+
+  if (!name || !short || !email) {
+    return res.status(400).json({ error: "name, short, and email are required" });
+  }
+
+  // Email harus unik (kecuali milik sendiri)
+  const dupe = db.prepare("SELECT id FROM members WHERE email = ? AND id != ?").get(email, req.user.id);
+  if (dupe) {
+    return res.status(400).json({ error: "email sudah dipakai user lain" });
+  }
+
+  const init = String(short).slice(0, 2).toUpperCase();
+  db.prepare("UPDATE members SET name = ?, short = ?, init = ?, email = ? WHERE id = ?")
+    .run(name, short, init, email, req.user.id);
+
+  recordLog({
+    actorId: req.user.id,
+    action: "update",
+    entityType: "member",
+    entityId: req.user.id,
+    entityName: name,
+    summary: `Memperbarui profil sendiri: ${name}`
+  });
+
+  res.json({ ok: true });
+});
+
+export default router;

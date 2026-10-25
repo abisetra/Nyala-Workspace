@@ -1,0 +1,217 @@
+// PM Workspace Access Control Middleware
+import { db } from "../db/connection.js";
+
+/**
+ * Check if user has access to a workspace
+ * @param {string} workspaceId
+ * @param {string} userId
+ * @returns {object|null} { role, isOwner } or null if no access
+ */
+export function checkWorkspaceAccess(workspaceId, userId) {
+  const access = db.prepare(`
+    SELECT w.owner_id, wm.role
+    FROM pm_workspaces w
+    LEFT JOIN pm_workspace_members wm
+      ON w.id = wm.workspace_id AND wm.member_id = ?
+    WHERE w.id = ?
+  `).get(userId, workspaceId);
+
+  if (!access) return null;
+
+  // Owner always has full access
+  if (access.owner_id === userId) {
+    return { role: 'owner', isOwner: true };
+  }
+
+  // Member access
+  if (access.role) {
+    return { role: access.role, isOwner: false };
+  }
+
+  return null;
+}
+
+/**
+ * Middleware to require workspace access
+ * Usage: router.get("/api/pm/workspaces/:id/...", requireAuth, requireWorkspaceAccess, ...)
+ */
+export function requireWorkspaceAccess(req, res, next) {
+  const workspaceId = req.params.id || req.params.workspaceId;
+
+  if (!workspaceId) {
+    return res.status(400).json({ error: "Workspace ID required" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access) {
+    return res.status(403).json({ error: "Access denied" });
+  }
+
+  // Attach access info and workspace ID to request for later use
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}
+
+/**
+ * Middleware to require workspace ownership
+ * Usage: router.delete("/api/pm/workspaces/:id", requireAuth, requireWorkspaceOwner, ...)
+ */
+export function requireWorkspaceOwner(req, res, next) {
+  const workspaceId = req.params.id || req.params.workspaceId;
+
+  if (!workspaceId) {
+    return res.status(400).json({ error: "Workspace ID required" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access || !access.isOwner) {
+    return res.status(403).json({ error: "Owner access required" });
+  }
+
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}
+
+/**
+ * Get workspace ID from a list ID
+ */
+export function getWorkspaceFromList(listId) {
+  const list = db.prepare("SELECT workspace_id FROM pm_lists WHERE id = ?").get(listId);
+  return list?.workspace_id || null;
+}
+
+/**
+ * Get workspace ID from a task ID
+ */
+export function getWorkspaceFromTask(taskId) {
+  const task = db.prepare("SELECT workspace_id FROM pm_tasks WHERE id = ?").get(taskId);
+  return task?.workspace_id || null;
+}
+
+/**
+ * Get workspace ID from a category ID
+ */
+export function getWorkspaceFromCategory(categoryId) {
+  const category = db.prepare("SELECT workspace_id FROM pm_categories WHERE id = ?").get(categoryId);
+  return category?.workspace_id || null;
+}
+
+/**
+ * Middleware to require access via list ID
+ */
+export function requireListAccess(req, res, next) {
+  const listId = req.params.listId || req.params.id;
+  const workspaceId = getWorkspaceFromList(listId);
+
+  if (!workspaceId) {
+    return res.status(404).json({ error: "List not found" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access) {
+    return res.status(403).json({ error: "Access denied" });
+  }
+
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}
+
+/**
+ * Middleware to require access via task ID
+ */
+export function requireTaskAccess(req, res, next) {
+  const taskId = req.params.id || req.params.taskId || req.params.task_id;
+  const workspaceId = getWorkspaceFromTask(taskId);
+
+  if (!workspaceId) {
+    return res.status(404).json({ error: "Task not found" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access) {
+    return res.status(403).json({ error: "Access denied" });
+  }
+
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}
+
+/**
+ * Middleware to require access via category ID
+ */
+export function requireCategoryAccess(req, res, next) {
+  const categoryId = req.params.id || req.params.categoryId;
+  const workspaceId = getWorkspaceFromCategory(categoryId);
+
+  if (!workspaceId) {
+    return res.status(404).json({ error: "Category not found" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access) {
+    return res.status(403).json({ error: "Access denied" });
+  }
+
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}
+
+/**
+ * Get workspace ID from a comment ID
+ */
+export function getWorkspaceFromComment(commentId) {
+  const comment = db.prepare(`
+    SELECT t.workspace_id
+    FROM pm_task_comments c
+    JOIN pm_tasks t ON c.task_id = t.id
+    WHERE c.id = ?
+  `).get(commentId);
+  return comment?.workspace_id || null;
+}
+
+/**
+ * Check if user owns a comment
+ */
+export function checkCommentOwnership(commentId, userId) {
+  const comment = db.prepare("SELECT author_id FROM pm_task_comments WHERE id = ?").get(commentId);
+  return comment?.author_id === userId;
+}
+
+/**
+ * Middleware to require comment access (workspace member or comment author for modifications)
+ */
+export function requireCommentAccess(req, res, next) {
+  const commentId = req.params.id || req.params.commentId;
+  const workspaceId = getWorkspaceFromComment(commentId);
+
+  if (!workspaceId) {
+    return res.status(404).json({ error: "Comment not found" });
+  }
+
+  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+
+  if (!access) {
+    return res.status(403).json({ error: "Access denied" });
+  }
+
+  // For PATCH/DELETE, also check ownership
+  if (req.method === 'PATCH' || req.method === 'DELETE') {
+    if (!checkCommentOwnership(commentId, req.user.id)) {
+      return res.status(403).json({ error: "You can only modify your own comments" });
+    }
+  }
+
+  req.workspaceAccess = access;
+  req.workspaceId = workspaceId;
+  next();
+}

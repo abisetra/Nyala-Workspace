@@ -1,0 +1,184 @@
+import { Router } from "express";
+import { uid } from "../utils.js";
+import { db } from "../db/connection.js";
+import { listMembers, listDivisions } from "../db/members.js";
+import { listActivityLog, recordLog } from "../db/activity.js";
+import { requireAuth, requireAdmin, requirePermission } from "../middleware/auth.js";
+import bcrypt from "bcryptjs";
+
+const router = Router();
+
+// ---------- Activity log ----------
+router.get("/api/activity-log", requireAuth, requirePermission("activity_log", "view"), (req, res) => {
+  const { limit = 50, offset = 0, actorId, entityType } = req.query;
+  res.json(listActivityLog({
+    limit: Math.min(200, Number(limit) || 50),
+    offset: Number(offset) || 0,
+    actorId: actorId || null,
+    entityType: entityType || null,
+  }));
+});
+
+// ---------- Members & Divisions (admin-managed) ----------
+// NOTE: GET /api/members sengaja publik karena dashboard dirender sebelum user
+// login (butuh grid member & leaderboard). Tapi endpoint publik TIDAK boleh
+// membocorkan kredensial: password_hash sudah dibuang di listMembers(), dan
+// email hanya dikirim kalau sesinya valid.
+// Mutations stay admin-guarded below.
+router.get("/api/members", (req, res) => {
+  const includeBot = req.query.include_bot !== "false";
+  const rows = listMembers({ includeBot });
+  if (req.user) return res.json(rows);
+  res.json(rows.map((m) => ({ ...m, email: null })));
+});
+
+router.post("/api/members", requireAdmin, async (req, res) => {
+  const { name, short, init, color, division_id, level, email, password, role } = req.body || {};
+  if (!name || !short) return res.status(400).json({ error: "name & short required" });
+  const id = uid();
+  const validLevels = ["Direksi", "Vice President", "Manager", "Staff"];
+  const safeLevel = validLevels.includes(level) ? level : "Staff";
+  const validRoleKeys = new Set(
+    db.prepare("SELECT key FROM roles WHERE key IS NOT NULL").all().map((r) => r.key)
+  );
+  const safeRole = validRoleKeys.has(role) ? role : "staff";
+
+  let passwordHash = null;
+  if (password) {
+    passwordHash = await bcrypt.hash(password, 10);
+  }
+
+  db.prepare(`INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, email, password_hash, role, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`)
+    .run(id, name, short, init || short.slice(0, 2).toUpperCase(), color || "#94A3B8", division_id || null, safeLevel, email || null, passwordHash, safeRole, Date.now());
+
+  recordLog({
+    actorId: req.user.id,
+    action: "create",
+    entityType: "member",
+    entityId: id,
+    entityName: name,
+    summary: `Membuat member baru: ${name} (${short})`
+  });
+
+  res.status(201).json({ id });
+});
+
+router.patch("/api/members/:id", requireAdmin, async (req, res) => {
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role"];
+  const validLevels = ["Direksi", "Vice President", "Manager", "Staff"];
+  const validRoleKeys = new Set(
+    db.prepare("SELECT key FROM roles WHERE key IS NOT NULL").all().map((r) => r.key)
+  );
+  const sets = [];
+  const vals = [];
+
+  for (const k of allowed) {
+    if (req.body[k] === undefined) continue;
+
+    if (k === "password") {
+      // Hash password if provided
+      if (req.body[k]) {
+        const passwordHash = await bcrypt.hash(req.body[k], 10);
+        sets.push("password_hash=?");
+        vals.push(passwordHash);
+      }
+    } else if (k === "level") {
+      const v = validLevels.includes(req.body[k]) ? req.body[k] : "Staff";
+      sets.push(`${k}=?`);
+      vals.push(v);
+    } else if (k === "role") {
+      const v = validRoleKeys.has(req.body[k]) ? req.body[k] : "staff";
+      sets.push(`${k}=?`);
+      vals.push(v);
+    } else if (k === "division_id") {
+      // Handle division_id - convert empty string to null
+      const v = req.body[k] || null;
+      // Validate division exists if not null
+      if (v !== null) {
+        const divExists = db.prepare("SELECT id FROM divisions WHERE id = ?").get(v);
+        if (!divExists) {
+          return res.status(400).json({ error: "Division not found" });
+        }
+      }
+      sets.push(`${k}=?`);
+      vals.push(v);
+    } else {
+      sets.push(`${k}=?`);
+      vals.push(req.body[k]);
+    }
+  }
+
+  if (!sets.length) return res.json({ ok: true });
+  vals.push(req.params.id);
+
+  const member = db.prepare("SELECT name FROM members WHERE id = ?").get(req.params.id);
+
+  try {
+    db.prepare(`UPDATE members SET ${sets.join(", ")} WHERE id=?`).run(...vals);
+  } catch (err) {
+    if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
+      return res.status(400).json({ error: "Foreign key constraint failed. Please check division_id or role values." });
+    }
+    throw err;
+  }
+
+  recordLog({
+    actorId: req.user.id,
+    action: "update",
+    entityType: "member",
+    entityId: req.params.id,
+    entityName: member?.name,
+    summary: `Mengupdate member: ${member?.name || req.params.id}`
+  });
+
+  res.json({ ok: true });
+});
+
+router.delete("/api/members/:id", requireAdmin, (req, res) => {
+  if (req.params.id === "bot") return res.status(400).json({ error: "cannot delete bot" });
+
+  const member = db.prepare("SELECT name FROM members WHERE id = ?").get(req.params.id);
+  db.prepare("DELETE FROM members WHERE id=?").run(req.params.id);
+
+  if (member) {
+    recordLog({
+      actorId: req.user.id,
+      action: "delete",
+      entityType: "member",
+      entityId: req.params.id,
+      entityName: member.name,
+      summary: `Menghapus member: ${member.name}`
+    });
+  }
+
+  res.json({ ok: true });
+});
+
+router.get("/api/divisions", (req, res) => res.json(listDivisions()));
+
+router.post("/api/divisions", requireAdmin, (req, res) => {
+  const { name, color } = req.body || {};
+  if (!name) return res.status(400).json({ error: "name required" });
+  const id = uid();
+  db.prepare("INSERT INTO divisions (id, name, color, created_at) VALUES (?, ?, ?, ?)")
+    .run(id, name, color || "#94A3B8", Date.now());
+  res.status(201).json({ id });
+});
+
+router.patch("/api/divisions/:id", requireAdmin, (req, res) => {
+  const allowed = ["name", "color"];
+  const sets = [], vals = [];
+  for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k}=?`); vals.push(req.body[k]); }
+  if (!sets.length) return res.json({ ok: true });
+  vals.push(req.params.id);
+  db.prepare(`UPDATE divisions SET ${sets.join(", ")} WHERE id=?`).run(...vals);
+  res.json({ ok: true });
+});
+
+router.delete("/api/divisions/:id", requireAdmin, (req, res) => {
+  db.prepare("DELETE FROM divisions WHERE id=?").run(req.params.id);
+  res.json({ ok: true });
+});
+
+export default router;

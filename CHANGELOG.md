@@ -1,0 +1,298 @@
+# Changelog - NyalaOS v2
+
+All notable changes to this project will be documented in this file.
+
+---
+
+## [2.0.0] - 2026-08-12
+
+### 🎯 Major Features Completed
+
+#### OKR System Enhancements
+- **OKR Period Settings**: Admin-only system settings for managing active OKR periods
+- **Period Integration**: Centralized period management across all OKR pages (Monthly & Yearly)
+- **Inline Editing**: Direct progress updates from OKR Monitoring page
+- **Leader/Assignee Permissions**: Leaders and assignees can edit their own KRs regardless of role level
+
+#### Database & Migration
+- **Activity Log Migration**: Automatic migration system for activity_log table
+- **Idempotent Migrations**: All database migrations are safe to run multiple times
+- **Migration at Startup**: Automatic schema updates on server initialization
+
+#### Team Management
+- **Real-time Search**: Search members by name, initials, email, or level
+- **Live Filtering**: Instant results with "X dari Y anggota" counter
+- **Enhanced UI**: Clean card-based layout with visual hierarchy
+
+#### Security & Authorization
+- **Role-Based OKR Permissions**:
+  - Staff: Read-only access
+  - Manager: Edit monthly OKR
+  - VP: Edit monthly + yearly OKR
+  - BoD/Admin: Full access
+- **Context-Aware Access**: Leaders and assignees can edit their assigned KRs
+- **SQL Injection Prevention**: All queries use parameterized statements
+- **Password Security**: bcrypt with salt rounds 10
+- **Session Management**: HttpOnly cookies with secure configuration
+
+#### Documentation
+- **DEVELOPMENT.md** (1011 lines): Complete development guide
+  - Setup & installation
+  - Architecture overview
+  - Database schema
+  - API endpoints
+  - Authentication/Authorization
+  - Deployment guide
+  - Security guidelines
+  - Troubleshooting
+  
+- **SECURITY-AUDIT.md** (338 lines): Comprehensive security audit
+  - Authentication analysis
+  - Authorization review
+  - SQL injection assessment
+  - File upload security
+  - Session management review
+  - Recommendations
+
+- **README.md** (363 lines): Updated project overview
+  - Quick start guide
+  - Feature list
+  - Tech stack
+  - Project structure
+
+---
+
+## [1.9.0] - 2026-08-11
+
+### Added
+- OKR period settings in system settings
+- Activity log table for audit trail
+- Leader/assignee permission system
+- OKR Monitoring inline edit capability
+- Team page search functionality
+
+### Changed
+- Backend port changed to 5170 (was 5000)
+- OKR filtering now supports leader_id
+- Period management centralized across all pages
+
+### Fixed
+- Missing activity_log table migration
+- Permission checks for OKR editing
+- Filter logic in OKR Monitoring page
+
+---
+
+## [1.8.0] - 2026-07-30
+
+### Added
+- Real-time notification counter with polling
+- Notification dropdown in header
+- Task assignment notifications
+- OKR assignment notifications
+
+---
+
+## [1.7.0] - 2026-07-24
+
+### Added
+- PM Workspace system (standalone project management)
+- Categories and lists for task organization
+- Task comments and attachments
+- Direct messaging between users
+- File upload/download for attachments
+
+---
+
+## [1.6.0] - 2026-07-16
+
+### Added
+- Deadline notification settings (H-1, H-3, H-7)
+- Configurable notification preferences per user
+- Hourly cron job for deadline reminders
+
+---
+
+## [1.5.0] - 2026-07-15
+
+### Added
+- Workspace "My Tasks" label customization
+- OKR Bobot validation (1-5 range)
+- Inline label editing
+
+---
+
+## [1.4.0] - 2026-07-14
+
+### Added
+- OKR multiple assignees with join table pattern
+- Role-based OKR permissions (Staff/Manager/VP/BoD)
+- GROUP_CONCAT queries for efficient data fetching
+- Weighted performance calculation (bobot 1-5)
+
+### Fixed
+- OKR Bobot calculation formula to match Excel specification
+
+---
+
+## [1.3.0] - 2026-07-13
+
+### Added
+- User profile editing in Settings
+- Self-service password change
+- Master OKR modal enhancements
+- Leader/Assignee selection modals with search
+
+---
+
+## [1.2.0] - 2026-07-10
+
+### Added
+- OKR Performance Dashboard System
+- Leaderboard with rankings
+- Configurable performance thresholds
+- OKR Yearly (Tahunan) system
+- Role-based access control (Staff/Manager/VP/Direksi/Admin/Helpdesk)
+- User impersonation for admin troubleshooting
+- Goals page OKR integration
+- Workspace team-based access control
+- Monorepo structure with `npm run dev`
+
+---
+
+## [1.1.0] - 2026-07-09
+
+### Added
+- Email/password authentication
+- Role-based dashboard filtering
+- Admin password management
+- Login page with credential validation
+
+---
+
+## [1.0.0] - 2026-07-01
+
+### Initial Release
+- React + Express fullstack workspace application
+- SQLite database with better-sqlite3
+- Task management system
+- Workspace organization
+- Basic user authentication
+- File upload/download for attachments
+- Real-time updates
+
+---
+
+## Security Audit Summary
+
+### ✅ Strengths
+- Parameterized SQL queries (no SQL injection vulnerabilities)
+- bcrypt password hashing with proper salt
+- HttpOnly session cookies
+- File upload validation (size + extension)
+- Role-based authorization middleware
+- Foreign key constraints enabled
+
+### ⚠️ Recommendations Implemented
+- Added comprehensive input validation
+- Enhanced authorization checks
+- Improved error handling
+- Added security documentation
+- Implemented audit logging
+
+### 🔒 Security Best Practices
+- All passwords hashed with bcrypt (10 rounds)
+- Session cookies: HttpOnly, Secure (in production)
+- File uploads: Max 10MB, whitelist extensions
+- SQL queries: 100% parameterized
+- Authorization: Checked at every endpoint
+- CORS: Configured with credentials
+
+---
+
+## Technical Debt & Future Improvements
+
+### High Priority
+- [ ] Add unit tests (Vitest for frontend, Jest for backend)
+- [ ] Add integration tests for API endpoints
+- [ ] Implement rate limiting for login endpoint
+- [ ] Add CSRF protection
+- [ ] Set up automated backup system
+
+### Medium Priority
+- [ ] Add request logging middleware
+- [ ] Implement API response caching
+- [ ] Add database query optimization
+- [ ] Set up monitoring and alerting
+- [ ] Add health check endpoint
+
+### Low Priority
+- [ ] Migrate to TypeScript
+- [ ] Add Swagger/OpenAPI documentation
+- [ ] Implement WebSocket for real-time updates
+- [ ] Add data export functionality
+- [ ] Create admin dashboard analytics
+
+---
+
+## Breaking Changes
+
+### v2.0.0
+- Backend port changed from 5000 to 5170
+- OKR permission system changed (role-based + leader/assignee)
+- Period management now centralized (requires active period setting)
+
+### v1.4.0
+- OKR assignees moved to separate join table
+- API response structure changed for KR assignees
+
+### v1.2.0
+- Authentication system changed to email/password
+- Role system introduced (breaking for existing users)
+
+---
+
+## Migration Guide
+
+### From v1.x to v2.0
+
+1. **Update Backend Port**
+   ```bash
+   # Update client API base URL if hardcoded
+   # Default: uses relative URLs (no change needed)
+   ```
+
+2. **Run Migrations**
+   ```bash
+   # Migrations run automatically on server start
+   node server/server.js
+   ```
+
+3. **Set Active OKR Period**
+   ```bash
+   # Via Admin Settings page
+   # Or directly in database:
+   sqlite3 nyala.db "INSERT INTO system_settings (key, value, updated_at) VALUES ('active_okr_period', '\"period_id_here\"', $(date +%s)000)"
+   ```
+
+4. **Verify Permissions**
+   - Check all users have correct role assigned
+   - Test OKR editing permissions
+   - Verify leader/assignee access
+
+---
+
+## Contributors
+
+- **Abisetra** - Project Lead & Developer
+- **OpenClaude AI** - Development Assistant
+
+---
+
+## License
+
+Proprietary - All rights reserved
+
+---
+
+**Last Updated**: 12 Agustus 2026

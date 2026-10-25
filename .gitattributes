@@ -1,0 +1,25 @@
+# Normalisasi line ending: LF di repo, apa pun OS-nya.
+# Tanpa ini, Windows menyimpan CRLF dan git memunculkan warning di setiap file.
+* text=auto eol=lf
+
+# File yang harus tetap apa adanya
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.sqlite binary
+*.db    binary
+*.pdf   binary
+*.docx  binary
+*.xlsx  binary
+*.zip   binary
+
+# Script shell harus LF
+*.sh   text eol=lf
+*.bash text eol=lf
+
+# Batch/PowerShell di Windows butuh CRLF
+*.bat  text eol=crlf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf

@@ -1,0 +1,720 @@
+// OKR Performance System Routes
+import { Router } from "express";
+import { db } from "../db/connection.js";
+import { requireAuth, requireAdmin, requireOKRMonthlyEdit, requireOKRYearlyEdit, requirePermission } from "../middleware/auth.js";
+import { createNotification } from "./notifications.js";
+import { recordLog } from "../db/activity.js";
+
+const router = Router();
+
+// ============================================================
+// OKR PERIODS
+// ============================================================
+
+router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const showHidden = req.query.show_hidden === 'true';
+    const periods = db.prepare(`
+      SELECT * FROM okr_periods
+      ${showHidden ? '' : 'WHERE is_hidden = 0'}
+      ORDER BY year DESC, month DESC
+    `).all();
+    res.json(periods);
+  });
+
+  router.get("/api/okr/periods/active", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const period = db.prepare(`
+      SELECT * FROM okr_periods
+      WHERE status = 'active'
+      ORDER BY year DESC, month DESC
+      LIMIT 1
+    `).get();
+    res.json(period || null);
+  });
+
+  // Check if currently in restructure period
+  router.get("/api/okr/periods/restructure-status", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const period = db.prepare(`
+      SELECT * FROM okr_periods
+      WHERE status = 'active'
+      ORDER BY year DESC, month DESC
+      LIMIT 1
+    `).get();
+
+    if (!period) {
+      return res.json({ isRestructurePeriod: false, period: null });
+    }
+
+    const now = new Date().toISOString().split('T')[0]; // YYYY-MM-DD
+    const isRestructurePeriod = period.restructure_start_date && period.restructure_end_date &&
+                                now >= period.restructure_start_date && now <= period.restructure_end_date;
+
+    res.json({
+      isRestructurePeriod,
+      period,
+      restructure_start_date: period.restructure_start_date,
+      restructure_end_date: period.restructure_end_date
+    });
+  });
+
+  router.post("/api/okr/periods", requireAdmin, (req, res) => {
+
+    const { name, month, year, start_date, due_date } = req.body;
+    const id = "period_" + Date.now();
+    const now = Date.now();
+
+    db.prepare(`
+      INSERT INTO okr_periods (id, name, month, year, start_date, due_date, status, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'active', ?)
+    `).run(id, name, month, year, start_date, due_date, now);
+
+    res.json({ id });
+  });
+
+  router.patch("/api/okr/periods/:id", requireAdmin, (req, res) => {
+
+    const { status, is_hidden, revenue_target, restructure_start_date, restructure_end_date } = req.body;
+    const updates = [];
+    const values = [];
+
+    if (status !== undefined) {
+      updates.push("status = ?");
+      values.push(status);
+      if (status === "closed") {
+        updates.push("closed_at = ?");
+        values.push(Date.now());
+      }
+    }
+
+    if (is_hidden !== undefined) {
+      updates.push("is_hidden = ?");
+      values.push(is_hidden ? 1 : 0);
+    }
+
+    if (revenue_target !== undefined) {
+      updates.push("revenue_target = ?");
+      values.push(parseFloat(revenue_target) || 0);
+    }
+
+    if (restructure_start_date !== undefined) {
+      updates.push("restructure_start_date = ?");
+      values.push(restructure_start_date);
+    }
+
+    if (restructure_end_date !== undefined) {
+      updates.push("restructure_end_date = ?");
+      values.push(restructure_end_date);
+    }
+
+    if (updates.length > 0) {
+      values.push(req.params.id);
+      db.prepare(`UPDATE okr_periods SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+    }
+
+    res.json({ success: true });
+  });
+
+  // ============================================================
+  // OKR OBJECTIVES
+  // ============================================================
+
+  router.get("/api/okr/objectives", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const { period_id } = req.query;
+
+    let query = `
+      SELECT o.*,
+        m.name as owner_name, m.short as owner_short, m.color as owner_color
+      FROM okr_objectives o
+      LEFT JOIN members m ON o.owner_id = m.id
+    `;
+
+    const params = [];
+    if (period_id) {
+      query += " WHERE o.period_id = ?";
+      params.push(period_id);
+    }
+
+    query += " ORDER BY o.created_at DESC";
+
+    const objectives = db.prepare(query).all(...params);
+    res.json(objectives);
+  });
+
+  router.post("/api/okr/objectives", requireOKRMonthlyEdit, (req, res) => {
+    const { name, description, owner_id, period_id } = req.body;
+    const id = "obj_" + Date.now() + Math.random().toString(36).slice(2, 6);
+    const now = Date.now();
+
+    db.prepare(`
+      INSERT INTO okr_objectives (id, name, description, owner_id, period_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(id, name, description || null, owner_id || null, period_id || null, now);
+
+    res.json({ id });
+  });
+
+  router.patch("/api/okr/objectives/:id", requireOKRMonthlyEdit, (req, res) => {
+    const { name, description, owner_id } = req.body;
+    const updates = [];
+    const values = [];
+
+    if (name !== undefined) { updates.push("name = ?"); values.push(name); }
+    if (description !== undefined) { updates.push("description = ?"); values.push(description); }
+    if (owner_id !== undefined) { updates.push("owner_id = ?"); values.push(owner_id); }
+
+    if (updates.length > 0) {
+      values.push(req.params.id);
+      db.prepare(`UPDATE okr_objectives SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+    }
+
+    res.json({ success: true });
+  });
+
+  router.delete("/api/okr/objectives/:id", requireOKRMonthlyEdit, (req, res) => {
+    db.prepare("DELETE FROM okr_objectives WHERE id = ?").run(req.params.id);
+    res.json({ success: true });
+  });
+
+  // ============================================================
+  // OKR KEY RESULTS
+  // ============================================================
+
+  router.get("/api/okr/key-results", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const { objective_id, period_id, assignee_id, user_id } = req.query;
+
+    let query = `
+      SELECT kr.*,
+        obj.name as objective_name, obj.period_id,
+        leader.name as leader_name, leader.short as leader_short, leader.color as leader_color,
+        GROUP_CONCAT(DISTINCT a.member_id) as assignee_ids,
+        GROUP_CONCAT(DISTINCT m.name) as assignee_names,
+        GROUP_CONCAT(DISTINCT m.short) as assignee_shorts,
+        GROUP_CONCAT(DISTINCT m.color) as assignee_colors
+      FROM okr_key_results kr
+      LEFT JOIN okr_objectives obj ON kr.objective_id = obj.id
+      LEFT JOIN members leader ON kr.leader_id = leader.id
+      LEFT JOIN okr_kr_assignees a ON kr.id = a.kr_id
+      LEFT JOIN members m ON a.member_id = m.id
+    `;
+
+    const conditions = [];
+    const params = [];
+
+    if (objective_id) {
+      conditions.push("kr.objective_id = ?");
+      params.push(objective_id);
+    }
+
+    if (period_id) {
+      conditions.push("obj.period_id = ?");
+      params.push(period_id);
+    }
+
+    // Support both assignee_id and user_id parameters
+    if (assignee_id || user_id) {
+      conditions.push("a.member_id = ?");
+      params.push(assignee_id || user_id);
+    }
+
+    if (conditions.length > 0) {
+      query += " WHERE " + conditions.join(" AND ");
+    }
+
+    query += " GROUP BY kr.id ORDER BY kr.created_at";
+
+    const keyResults = db.prepare(query).all(...params).map(kr => {
+      const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
+      const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
+      const assigneeShorts = kr.assignee_shorts ? kr.assignee_shorts.split(',') : [];
+      const assigneeColors = kr.assignee_colors ? kr.assignee_colors.split(',') : [];
+
+      return {
+        ...kr,
+        assignee_ids: assigneeIds,
+        assignees: assigneeIds.map((id, i) => ({
+          id,
+          name: assigneeNames[i] || '',
+          short: assigneeShorts[i] || '',
+          color: assigneeColors[i] || '#888'
+        })),
+        // Legacy fields
+        assignee_id: assigneeIds[0] || null,
+        assignee_name: assigneeNames[0] || null,
+        assignee_short: assigneeShorts[0] || null,
+        assignee_color: assigneeColors[0] || null
+      };
+    });
+
+    res.json(keyResults);
+  });
+
+  // Get my assigned key results
+  router.get("/api/okr/key-results/my-assigned", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
+    const userId = req.user.id;
+
+    const keyResults = db.prepare(`
+      SELECT kr.*,
+        o.name as objective_name,
+        p.name as period_name, p.month, p.year,
+        l.name as leader_name, l.short as leader_short, l.color as leader_color,
+        GROUP_CONCAT(DISTINCT a.id) as assignee_ids,
+        GROUP_CONCAT(DISTINCT a.name) as assignee_names,
+        GROUP_CONCAT(DISTINCT a.short) as assignee_shorts,
+        GROUP_CONCAT(DISTINCT a.color) as assignee_colors
+      FROM okr_key_results kr
+      LEFT JOIN okr_objectives o ON kr.objective_id = o.id
+      LEFT JOIN okr_periods p ON o.period_id = p.id
+      LEFT JOIN members l ON kr.leader_id = l.id
+      LEFT JOIN okr_kr_assignees ka ON kr.id = ka.kr_id
+      LEFT JOIN members a ON ka.member_id = a.id
+      WHERE ka.member_id = ?
+      GROUP BY kr.id
+      ORDER BY kr.created_at DESC
+    `).all(userId).map(kr => {
+      const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
+      const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
+      const assigneeShorts = kr.assignee_shorts ? kr.assignee_shorts.split(',') : [];
+      const assigneeColors = kr.assignee_colors ? kr.assignee_colors.split(',') : [];
+
+      return {
+        ...kr,
+        assignee_ids: assigneeIds,
+        assignees: assigneeIds.map((id, i) => ({
+          id,
+          name: assigneeNames[i] || '',
+          short: assigneeShorts[i] || '',
+          color: assigneeColors[i] || '#888'
+        }))
+      };
+    });
+
+    res.json(keyResults);
+  });
+
+  router.post("/api/okr/key-results", requireOKRMonthlyEdit, (req, res) => {
+    const {
+      objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
+      bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
+      approval_status, restructure_approval, catatan, note
+    } = req.body;
+
+    console.log("[CREATE KR] assignee_ids received:", assignee_ids, "Type:", typeof assignee_ids, "IsArray:", Array.isArray(assignee_ids));
+
+    const id = "kr_" + Date.now() + Math.random().toString(36).slice(2, 6);
+    const now = Date.now();
+
+    db.prepare(`
+      INSERT INTO okr_key_results (
+        id, objective_id, name, leader_id, assignee_id, start_date, due_date,
+        bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
+        approval_status, restructure_approval, catatan, note, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id, objective_id, name,
+      leader_id || null, assignee_id || null,
+      start_date || null, due_date || null,
+      bobot || 1, tipe_okr || "Kuantitas",
+      qty_target || 0, qty_target_w2 || 0, qty_result || 0,
+      monitoring || "kick off",
+      approval_status || "diajukan",
+      restructure_approval || null,
+      catatan || null, note || null, now
+    );
+
+    // Insert assignees into join table and send notifications
+    const assigneeList = Array.isArray(assignee_ids) ? assignee_ids : (assignee_id ? [assignee_id] : []);
+    console.log("[CREATE KR] assigneeList to insert:", assigneeList);
+
+    if (assigneeList.length > 0) {
+      const insertAssignee = db.prepare("INSERT OR IGNORE INTO okr_kr_assignees (kr_id, member_id) VALUES (?, ?)");
+      assigneeList.forEach((memberId, index) => {
+        console.log("[CREATE KR] Inserting assignee", index, ":", memberId);
+        insertAssignee.run(id, memberId);
+
+        // Send notification to assignee
+        if (memberId && req.user && memberId !== req.user.id) {
+          const objective = db.prepare("SELECT name FROM okr_objectives WHERE id = ?").get(objective_id);
+          createNotification(
+            memberId,
+            'okr_assigned',
+            'Key Result Baru Ditugaskan',
+            `Anda ditugaskan ke Key Result "${name}" dalam Objective "${objective?.name || 'Unknown'}"`,
+            '/okr/monitoring'
+          );
+        }
+      });
+    }
+
+    res.json({ id });
+  });
+
+  router.patch("/api/okr/key-results/:id", requireOKRMonthlyEdit, (req, res) => {
+    const allowedFields = [
+      "name", "leader_id", "assignee_id", "start_date", "due_date",
+      "bobot", "tipe_okr", "qty_target", "qty_target_w2", "qty_result",
+      "monitoring", "approval_status", "restructure_approval", "catatan", "note", "capping_point"
+    ];
+
+    // Get KR info for logging
+    const kr = db.prepare(`
+      SELECT kr.name, obj.name as objective_name
+      FROM okr_key_results kr
+      LEFT JOIN okr_objectives obj ON kr.objective_id = obj.id
+      WHERE kr.id = ?
+    `).get(req.params.id);
+
+    // Get old assignees before update
+    const oldAssignees = db.prepare(`
+      SELECT member_id FROM okr_kr_assignees WHERE kr_id = ?
+    `).all(req.params.id).map(a => a.member_id);
+
+    const updates = [];
+    const values = [];
+
+    allowedFields.forEach(field => {
+      if (req.body[field] !== undefined) {
+        updates.push(`${field} = ?`);
+        values.push(req.body[field]);
+      }
+    });
+
+    if (updates.length > 0) {
+      values.push(req.params.id);
+      db.prepare(`UPDATE okr_key_results SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+    }
+
+    // Update assignees in join table
+    if (req.body.assignee_ids !== undefined) {
+      db.prepare("DELETE FROM okr_kr_assignees WHERE kr_id = ?").run(req.params.id);
+
+      const assigneeList = req.body.assignee_ids || [];
+      if (assigneeList.length > 0) {
+        const insertAssignee = db.prepare("INSERT OR IGNORE INTO okr_kr_assignees (kr_id, member_id) VALUES (?, ?)");
+        assigneeList.forEach(memberId => {
+          insertAssignee.run(req.params.id, memberId);
+
+          // Send notification to newly added assignees only
+          if (memberId && req.user && memberId !== req.user.id && !oldAssignees.includes(memberId)) {
+            createNotification(
+              memberId,
+              'okr_assigned',
+              'Key Result Baru Ditugaskan',
+              `Anda ditugaskan ke Key Result "${kr.name}" dalam Objective "${kr.objective_name || 'Unknown'}"`,
+              '/okr/monitoring'
+            );
+          }
+        });
+      }
+    }
+
+    // Log activity
+    if (updates.length > 0 || req.body.assignee_ids !== undefined) {
+      recordLog({
+        actorId: req.user.id,
+        action: "update",
+        entityType: "okr_monthly",
+        entityId: req.params.id,
+        entityName: kr?.name || "Key Result",
+        summary: `Mengubah Key Result Bulanan: ${kr?.name || "Unknown"}`
+      });
+    }
+
+    res.json({ success: true });
+  });
+
+  router.delete("/api/okr/key-results/:id", requireOKRMonthlyEdit, (req, res) => {
+    db.prepare("DELETE FROM okr_key_results WHERE id = ?").run(req.params.id);
+    res.json({ success: true });
+  });
+
+  // ============================================================
+  // DASHBOARD - PERFORMANCE METRICS
+  // ============================================================
+
+  router.get("/api/okr/dashboard/performance", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
+    const { period_id, user_id } = req.query;
+
+    if (!period_id) {
+      return res.status(400).json({ error: "period_id required" });
+    }
+
+    // Get all key results for the period with their assignees
+    let query = `
+      SELECT
+        kr.*,
+        obj.owner_id as objective_owner_id,
+        GROUP_CONCAT(DISTINCT a.member_id) as assignee_ids
+      FROM okr_key_results kr
+      JOIN okr_objectives obj ON kr.objective_id = obj.id
+      LEFT JOIN okr_kr_assignees a ON kr.id = a.kr_id
+      WHERE obj.period_id = ?
+      GROUP BY kr.id
+    `;
+
+    const params = [period_id];
+    const keyResults = db.prepare(query).all(...params);
+
+    // Get all members for lookup
+    const members = db.prepare(`
+      SELECT m.id, m.name, m.short, m.color, m.division_id, d.name as division_name
+      FROM members m
+      LEFT JOIN divisions d ON m.division_id = d.id
+      WHERE m.is_bot = 0
+    `).all();
+
+    const memberMap = {};
+    members.forEach(m => {
+      memberMap[m.id] = m;
+    });
+
+    // Calculate performance for each user
+    const userPerformance = {};
+
+    keyResults.forEach(kr => {
+      // Parse assignee_ids from GROUP_CONCAT result
+      const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
+
+      // Calculate % result
+      const percentResult = (kr.qty_target > 0) ? (kr.qty_result / kr.qty_target) : 0;
+
+      // Calculate % final result based on capping_point
+      let percentFinal = percentResult;
+      if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
+      else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
+      else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
+      else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
+      else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 1 : 0;
+
+      // Calculate total skor berbobot
+      // Rumus: IF(%result < %final result, %result * bobot, %final result * bobot)
+      const totalSkor = (percentResult < percentFinal ? percentResult : percentFinal) * kr.bobot;
+
+      // Apply performance to each assignee
+      assigneeIds.forEach(assigneeId => {
+        if (!assigneeId) return;
+
+        // Filter by user_id if specified
+        if (user_id && assigneeId !== user_id) return;
+
+        const member = memberMap[assigneeId];
+        if (!member) return;
+
+        if (!userPerformance[assigneeId]) {
+          userPerformance[assigneeId] = {
+            user_id: assigneeId,
+            user_name: member.name,
+            user_short: member.short,
+            user_color: member.color,
+            division_name: member.division_name,
+            total_bobot: 0,
+            total_skor: 0,
+            key_results: []
+          };
+        }
+
+        userPerformance[assigneeId].total_bobot += kr.bobot;
+        userPerformance[assigneeId].total_skor += totalSkor;
+        userPerformance[assigneeId].key_results.push({
+          ...kr,
+          percent_result: percentResult * 100,
+          percent_final: percentFinal * 100,
+          total_skor: totalSkor
+        });
+      });
+    });
+
+    // Calculate final performance percentage for each user
+    const thresholds = db.prepare("SELECT * FROM performance_thresholds ORDER BY min_percent").all();
+
+    const rankings = Object.values(userPerformance).map(up => {
+      const performancePercent = up.total_bobot > 0 ? (up.total_skor / up.total_bobot) * 100 : 0;
+
+      // Determine status
+      let status = thresholds[0];
+      for (const t of thresholds) {
+        if (performancePercent >= t.min_percent && performancePercent <= t.max_percent) {
+          status = t;
+          break;
+        }
+      }
+
+      return {
+        ...up,
+        performance_percent: performancePercent,
+        status: status.status,
+        status_label: status.label,
+        status_color: status.color
+      };
+    }).sort((a, b) => b.performance_percent - a.performance_percent);
+
+    const average = rankings.length > 0
+      ? rankings.reduce((sum, r) => sum + r.performance_percent, 0) / rankings.length
+      : 0;
+
+    // Count status distribution
+    const statusDistribution = {};
+    thresholds.forEach(t => {
+      statusDistribution[t.status] = {
+        label: t.label,
+        color: t.color,
+        count: 0
+      };
+    });
+
+    rankings.forEach(r => {
+      if (statusDistribution[r.status]) {
+        statusDistribution[r.status].count++;
+      }
+    });
+
+    res.json({
+      rankings,
+      average,
+      period_id,
+      total_users: rankings.length,
+      status_distribution: statusDistribution
+    });
+  });
+
+  // ============================================================
+  // PERFORMANCE THRESHOLDS
+  // ============================================================
+
+  router.get("/api/okr/thresholds", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
+    const thresholds = db.prepare(`
+      SELECT * FROM performance_thresholds
+      ORDER BY min_percent
+    `).all();
+    res.json(thresholds);
+  });
+
+  router.patch("/api/okr/thresholds/:id", requireAdmin, (req, res) => {
+    const { min_percent, max_percent, label } = req.body;
+    const updates = [];
+    const values = [];
+
+    if (min_percent !== undefined) { updates.push("min_percent = ?"); values.push(min_percent); }
+    if (max_percent !== undefined) { updates.push("max_percent = ?"); values.push(max_percent); }
+    if (label !== undefined) { updates.push("label = ?"); values.push(label); }
+
+    if (updates.length > 0) {
+      values.push(req.params.id);
+      db.prepare(`UPDATE performance_thresholds SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+    }
+
+    res.json({ success: true });
+  });
+
+  // ============================================================
+  // 3-MONTH PERFORMANCE HISTORY
+  // ============================================================
+
+  router.get("/api/okr/dashboard/history", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
+    const { user_id } = req.query;
+
+    // Get last 3 periods (ordered by date)
+    const periods = db.prepare(`
+      SELECT * FROM okr_periods
+      ORDER BY year DESC, created_at DESC
+      LIMIT 3
+    `).all();
+
+    const history = [];
+
+    for (const period of periods) {
+      // Get all key results for this period and user
+      let query = `
+        SELECT kr.*, m.name as assignee_name
+        FROM okr_key_results kr
+        LEFT JOIN okr_objectives obj ON kr.objective_id = obj.id
+        LEFT JOIN okr_kr_assignees a ON kr.id = a.kr_id
+        LEFT JOIN members m ON a.member_id = m.id
+        WHERE obj.period_id = ?
+      `;
+      const params = [period.id];
+
+      if (user_id) {
+        query += ` AND a.member_id = ?`;
+        params.push(user_id);
+      }
+
+      const krs = db.prepare(query).all(...params);
+
+      // Calculate performance for this period
+      // Track KRs we've already processed to avoid double-counting when multiple assignees exist
+      const processedKRs = new Set();
+      const userScores = {};
+
+      krs.forEach(row => {
+        if (!row.assignee_name) return;
+
+        // Get member_id from the join (stored in 'a.member_id' which becomes available in the row)
+        // We need to query with GROUP_CONCAT instead to get proper aggregation
+        const assigneeId = row.id; // This needs fixing - the join returns wrong structure
+      });
+
+      // Actually, let's rewrite this query to use GROUP_CONCAT like the other endpoints
+      const krsGrouped = db.prepare(`
+        SELECT kr.*,
+          GROUP_CONCAT(DISTINCT a.member_id) as assignee_ids,
+          GROUP_CONCAT(DISTINCT m.name) as assignee_names
+        FROM okr_key_results kr
+        LEFT JOIN okr_objectives obj ON kr.objective_id = obj.id
+        LEFT JOIN okr_kr_assignees a ON kr.id = a.kr_id
+        LEFT JOIN members m ON a.member_id = m.id
+        WHERE obj.period_id = ?
+        GROUP BY kr.id
+      `).all(period.id);
+
+      krsGrouped.forEach(kr => {
+        const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
+        const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
+
+        // Calculate score once per KR
+        const percentResult = kr.qty_target > 0 ? kr.qty_result / kr.qty_target : 0;
+        let percentFinal = percentResult;
+
+        if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
+        else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
+        else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
+        else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
+        else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 1 : 0;
+
+        const score = (percentResult < percentFinal ? percentResult : percentFinal) * kr.bobot;
+
+        // Apply score to each assignee
+        assigneeIds.forEach((assigneeId, i) => {
+          if (!assigneeId) return;
+
+          // Filter by user_id if specified
+          if (user_id && assigneeId !== user_id) return;
+
+          if (!userScores[assigneeId]) {
+            userScores[assigneeId] = { total: 0, totalBobot: 0, name: assigneeNames[i] || '' };
+          }
+
+          userScores[assigneeId].total += score;
+          userScores[assigneeId].totalBobot += kr.bobot;
+        });
+      });
+
+      // Calculate average for the period
+      const performances = Object.values(userScores).map(u =>
+        u.totalBobot > 0 ? (u.total / u.totalBobot) * 100 : 0
+      );
+      const average = performances.length > 0
+        ? performances.reduce((a, b) => a + b, 0) / performances.length
+        : 0;
+
+      history.push({
+        period_id: period.id,
+        period_name: period.name,
+        month: period.month,
+        year: period.year,
+        average_percent: average,
+      });
+    }
+
+    res.json(history);
+  });
+
+export default router;

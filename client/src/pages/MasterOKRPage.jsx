@@ -1,0 +1,1179 @@
+import React, { useState, useEffect } from "react";
+import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
+import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
+import { C, FONT_B } from "../constants.js";
+import { Card, Button, Modal, Input, Select, Avatar } from "../components/UI.jsx";
+import { api } from "../api.js";
+import { useConfig } from "../contexts/ConfigContext.jsx";
+
+export function MasterOKRPage({ currentUser, readOnly = false }) {
+  const { config } = useConfig();
+  const [periods, setPeriods] = useState([]);
+  const [selectedPeriod, setSelectedPeriod] = useState(null);
+  const [objectives, setObjectives] = useState([]);
+  const [keyResults, setKeyResults] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [editingKR, setEditingKR] = useState(null);
+  const [showEditKRModal, setShowEditKRModal] = useState(false);
+  const [showObjectiveModal, setShowObjectiveModal] = useState(false);
+  const [newObjective, setNewObjective] = useState({ name: "", description: "" });
+  const [showPeriodModal, setShowPeriodModal] = useState(false);
+  const [newPeriod, setNewPeriod] = useState({ name: "", month: "", year: new Date().getFullYear(), start_date: "", due_date: "" });
+  const [showKRModal, setShowKRModal] = useState(false);
+  const [selectedObjectiveId, setSelectedObjectiveId] = useState(null);
+  const [showAssigneeModal, setShowAssigneeModal] = useState(false);
+  const [selectedKRForAssignee, setSelectedKRForAssignee] = useState(null);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
+  const [showLeaderModal, setShowLeaderModal] = useState(false);
+  const [selectedKRForLeader, setSelectedKRForLeader] = useState(null);
+  const [leaderSearch, setLeaderSearch] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [newKR, setNewKR] = useState({
+    name: "",
+    leader_id: "",
+    assignee_ids: [],
+    start_date: "",
+    due_date: "",
+    bobot: 1,
+    tipe_okr: "Kuantitas",
+    capping_point: "unlimited",
+    qty_target: 0,
+    monitoring: "kick off",
+    approval_status: "diajukan"
+  });
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    if (selectedPeriod) {
+      loadOKRData();
+    }
+  }, [selectedPeriod]);
+
+  async function loadData() {
+    setLoading(true);
+    try {
+      // Get active period from settings
+      const activePeriod = await api.getActiveOKRPeriod();
+
+      const [periodsData, membersData] = await Promise.all([
+        api.getPeriods(),
+        api.members(),
+      ]);
+      setPeriods(periodsData);
+      setMembers(membersData);
+
+      // Use the active period from settings, or fallback to first period
+      if (activePeriod) {
+        setSelectedPeriod(activePeriod);
+      } else if (periodsData.length > 0) {
+        setSelectedPeriod(periodsData[0]);
+      }
+    } catch (e) {
+      console.error("Failed to load data:", e);
+    }
+    setLoading(false);
+  }
+
+  async function loadOKRData() {
+    try {
+      const [objData, krData] = await Promise.all([
+        api.getObjectives({ period_id: selectedPeriod.id }),
+        api.getKeyResults({ period_id: selectedPeriod.id }),
+      ]);
+      setObjectives(objData);
+      setKeyResults(krData);
+    } catch (e) {
+      console.error("Failed to load OKR data:", e);
+    }
+  }
+
+  async function handleSetActivePeriod(periodId) {
+    try {
+      // Set all periods to inactive first
+      for (const period of periods) {
+        if (period.status === 'active') {
+          await api.updatePeriod(period.id, { status: 'inactive' });
+        }
+      }
+      // Set selected period to active
+      await api.updatePeriod(periodId, { status: 'active' });
+      await loadData();
+      showSuccess("Periode aktif berhasil diubah");
+    } catch (e) {
+      showError("Gagal mengubah periode aktif: " + e.message);
+    }
+  }
+
+  async function handleCreateObjective() {
+    if (!newObjective.name.trim()) {
+      showError("Nama objective tidak boleh kosong");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createObjective({ ...newObjective, period_id: selectedPeriod.id });
+      setShowObjectiveModal(false);
+      setNewObjective({ name: "", description: "" });
+      loadOKRData();
+    } catch (e) {
+      showError("Gagal membuat objective: " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCreatePeriod() {
+    if (!newPeriod.name.trim()) {
+      showError("Nama periode tidak boleh kosong");
+      return;
+    }
+    if (!newPeriod.start_date || !newPeriod.due_date) {
+      showSuccess("Tanggal mulai dan selesai harus diisi");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createPeriod(newPeriod);
+      setShowPeriodModal(false);
+      setNewPeriod({ name: "", month: "", year: new Date().getFullYear(), start_date: "", due_date: "" });
+      loadData();
+    } catch (e) {
+      showError("Gagal membuat periode: " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleCreateKR() {
+    if (!newKR.name.trim()) {
+      showError("Nama Key Result tidak boleh kosong");
+      return;
+    }
+    if (!newKR.leader_id) {
+      showError("Leader harus dipilih");
+      return;
+    }
+    if (!newKR.start_date || !newKR.due_date) {
+      showSuccess("Tanggal mulai dan selesai harus diisi");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.createKeyResult({ ...newKR, objective_id: selectedObjectiveId });
+      setShowKRModal(false);
+      setNewKR({
+        name: "",
+        leader_id: "",
+        assignee_ids: [],
+        start_date: "",
+        due_date: "",
+        bobot: 1,
+        tipe_okr: "Kuantitas",
+        qty_target: 0,
+        monitoring: "kick off",
+        approval_status: "diajukan"
+      });
+      setSelectedObjectiveId(null);
+      loadOKRData();
+    } catch (e) {
+      showError("Gagal membuat key result: " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleUpdateKR(kr) {
+    if (!kr.name.trim()) {
+      showError("Nama Key Result tidak boleh kosong");
+      return;
+    }
+    if (!kr.leader_id) {
+      showError("Leader harus dipilih");
+      return;
+    }
+    if (!kr.start_date || !kr.due_date) {
+      showSuccess("Tanggal mulai dan selesai harus diisi");
+      return;
+    }
+    if (kr.qty_target <= 0) {
+      showError("Target harus diisi");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.updateKeyResult(kr.id, kr);
+      setEditingKR(null);
+      setShowEditKRModal(false);
+      loadOKRData();
+    } catch (e) {
+      showError("Gagal update KR: " + e.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDeleteKR(id, krName) {
+    const result = await showConfirm(`Hapus Key Result "${krName}"?\n\nData yang dihapus tidak dapat dikembalikan.`); if (!result.isConfirmed) return;
+    try {
+      await api.deleteKeyResult(id);
+      loadOKRData();
+    } catch (e) {
+      showError("Gagal hapus KR: " + e.message);
+    }
+  }
+
+  async function handleDeleteObjective(id, objName) {
+    const result = await showConfirm(`Hapus Objective "${objName}" beserta semua Key Result-nya?\n\nData yang dihapus tidak dapat dikembalikan.`); if (!result.isConfirmed) return;
+    try {
+      await api.deleteObjective(id);
+      loadOKRData();
+    } catch (e) {
+      showError("Gagal hapus objective: " + e.message);
+    }
+  }
+
+  const groupedKRs = {};
+  keyResults.forEach((kr) => {
+    if (!groupedKRs[kr.objective_id]) {
+      groupedKRs[kr.objective_id] = [];
+    }
+    groupedKRs[kr.objective_id].push(kr);
+  });
+
+  if (loading) {
+    return (
+      <div className="flex h-screen items-center justify-center" style={{ color: C.mute }}>
+        Memuat Master OKR...
+      </div>
+    );
+  }
+
+  if (!selectedPeriod) {
+    return (
+      <div className="flex h-full items-center justify-center" style={{ background: C.paper, color: C.mute }}>
+        <div className="text-center">
+          <div className="mb-2 text-lg font-semibold">Belum Ada Periode OKR</div>
+          <div className="text-sm">Klik "Tambah Periode" untuk membuat periode bulanan</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 overflow-y-auto pb-10" style={{ background: C.paper, fontFamily: FONT_B }}>
+      {/* Header */}
+      <div className="sticky top-0 z-10 px-8 py-6" style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="text-xs font-semibold tracking-widest" style={{ color: C.mute }}>
+              MASTER OKR BULANAN
+            </div>
+            <h1 className="mt-1 text-2xl font-bold" style={{ color: C.text }}>
+              Manajemen OKR Bulanan
+            </h1>
+          </div>
+          <div className="flex gap-2">
+            {!readOnly && currentUser?.is_admin && (
+              <Button onClick={() => setShowPeriodModal(true)} variant="secondary" icon={<Plus size={16} />}>
+                Tambah Periode
+              </Button>
+            )}
+            <div className="flex items-center gap-2">
+              <Select
+                value={selectedPeriod?.id || ""}
+                onChange={(val) => {
+                  const period = periods.find((p) => p.id === val);
+                  setSelectedPeriod(period);
+                  if (period) loadOKRData();
+                }}
+                options={periods.map((p) => ({
+                  value: p.id,
+                  label: p.status === 'active' ? `${p.name} ⭐` : p.name
+                }))}
+                placeholder="Pilih periode"
+              />
+              {!readOnly && currentUser?.is_admin && selectedPeriod?.status !== 'active' && (
+                <Button
+                  onClick={() => handleSetActivePeriod(selectedPeriod.id)}
+                  variant="secondary"
+                  small>
+                  Set Aktif
+                </Button>
+              )}
+            </div>
+            {!readOnly ? (
+              <Button onClick={() => setShowObjectiveModal(true)} icon={<Plus size={16} />}>
+                Tambah Objective
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="px-8 py-6 space-y-6">
+        {objectives.map((obj) => {
+          const krs = groupedKRs[obj.id] || [];
+          return (
+            <Card key={obj.id}>
+              <div className="mb-4 flex items-start justify-between">
+                <div className="flex-1">
+                  <div className="text-lg font-bold" style={{ color: C.text }}>
+                    {obj.name}
+                  </div>
+                  {obj.description && (
+                    <div className="mt-1 text-sm" style={{ color: C.mute }}>
+                      {obj.description}
+                    </div>
+                  )}
+                </div>
+                {!readOnly && (
+                  <div className="flex gap-2">
+                    <Button
+                      small
+                      onClick={() => {
+                        setSelectedObjectiveId(obj.id);
+                        setShowKRModal(true);
+                      }}
+                      icon={<Plus size={14} />}>
+                      Tambah KR
+                    </Button>
+                    <button
+                      onClick={() => handleDeleteObjective(obj.id, obj.name)}
+                      className="rounded-lg p-2 transition-colors hover:bg-red-50"
+                      title="Hapus Objective">
+                      <Trash2 size={16} style={{ color: C.red }} />
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Key Results Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
+                  <thead>
+                    <tr style={{ background: C.paper }}>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Key Result</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Leader</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Assignee</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Start</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Due</th>
+                      <th className="px-2 py-2 text-right font-semibold" style={{ color: C.mute }}>Bobot</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Tipe</th>
+                      <th className="px-2 py-2 text-right font-semibold" style={{ color: C.mute }}>Target</th>
+                      <th className="px-2 py-2 text-right font-semibold" style={{ color: C.mute }}>Result</th>
+                      <th className="px-2 py-2 text-right font-semibold" style={{ color: C.mute }}>% Result</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Monitoring</th>
+                      <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Approval</th>
+                      {!readOnly && <th className="px-2 py-2 text-left font-semibold" style={{ color: C.mute }}>Aksi</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {krs.map((kr) => {
+                      return (
+                        <tr key={kr.id} style={{ borderTop: `1px solid ${C.line}` }}>
+                          <td className="px-2 py-2" style={{ color: C.text }}>
+                            {kr.name}
+                          </td>
+                          <td className="px-2 py-2">
+                            {kr.leader_short || "-"}
+                          </td>
+                          <td className="px-2 py-2">
+                            <div className="flex flex-wrap gap-1">
+                              {(kr.assignees || []).map((a) => (
+                                <span
+                                  key={a.id}
+                                  className="rounded-full px-2 py-0.5 text-xs font-medium"
+                                  style={{ background: a.color + "15", color: a.color }}>
+                                  {a.short}
+                                </span>
+                              ))}
+                              {(!kr.assignees || kr.assignees.length === 0) && "-"}
+                            </div>
+                          </td>
+                          <td className="px-2 py-2">
+                            {kr.start_date || "-"}
+                          </td>
+                          <td className="px-2 py-2">
+                            {kr.due_date || "-"}
+                          </td>
+                          <td className="px-2 py-2 text-right font-semibold">
+                            {kr.bobot}
+                          </td>
+                          <td className="px-2 py-2">
+                            {kr.tipe_okr}
+                            <br />
+                            {kr.capping_point}
+                          </td>
+                          <td className="px-2 py-2 text-right font-semibold">
+                            {kr.qty_target}
+                          </td>
+                          <td className="px-2 py-2 text-right font-bold" style={{ color: C.flame }}>
+                            {kr.qty_result}
+                          </td>
+                          <td className="px-2 py-2 text-right font-semibold">
+                            {(() => {
+                              const percentResult = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
+                              let percentFinal = percentResult;
+
+                              // Apply capping based on capping_point
+                              if (kr.capping_point === "Cap 100%" && percentResult > 100) percentFinal = 100;
+                              else if (kr.capping_point === "Cap 125%" && percentResult > 125) percentFinal = 125;
+                              else if (kr.capping_point === "Cap 150%" && percentResult > 150) percentFinal = 150;
+                              else if (kr.capping_point === "Cap 200%" && percentResult > 200) percentFinal = 200;
+                              else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
+
+                              let color = C.mute;
+                              if (percentFinal >= 100) color = '#16A34A';
+                              else if (percentFinal >= 50) color = '#F59E0B';
+                              else color = '#DC2626';
+                              return <span style={{ color }}>{percentFinal.toFixed(1)}%</span>;
+                            })()}
+                          </td>
+                          <td className="px-2 py-2">
+                            <span style={{ color: (config?.okr?.monitoring_status || []).find((s) => s.value === kr.monitoring)?.color }}>
+                              {(config?.okr?.monitoring_status || []).find((s) => s.value === kr.monitoring)?.label || kr.monitoring}
+                            </span>
+                          </td>
+                          <td className="px-2 py-2">
+                            <span style={{ color: (config?.okr?.approval_status || []).find((s) => s.value === kr.approval_status)?.color }}>
+                              {(config?.okr?.approval_status || []).find((s) => s.value === kr.approval_status)?.label || kr.approval_status}
+                            </span>
+                          </td>
+                          {!readOnly && (
+                            <td className="px-2 py-2">
+                              <div className="flex gap-1">
+                                <button
+                                  onClick={() => {
+                                    setEditingKR({
+                                      ...kr,
+                                      assignee_ids: kr.assignee_ids || (kr.assignee_id ? [kr.assignee_id] : [])
+                                    });
+                                    setShowEditKRModal(true);
+                                  }}
+                                  className="rounded p-1 hover:bg-orange-50"
+                                  title="Edit">
+                                  <Pencil size={14} style={{ color: C.mute }} />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteKR(kr.id, kr.name)}
+                                  className="rounded p-1 hover:bg-red-50"
+                                  title="Hapus">
+                                  <Trash2 size={14} style={{ color: C.mute }} />
+                                </button>
+                              </div>
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+          );
+        })}
+
+        {objectives.length === 0 && (
+          <Card>
+            <div className="py-8 text-center" style={{ color: C.mute }}>
+              Belum ada objective untuk periode ini. Klik "Tambah Objective" untuk membuat.
+            </div>
+          </Card>
+        )}
+      </div>
+
+      {/* Objective Modal */}
+      {showObjectiveModal && (
+        <Modal title="Tambah Objective" onClose={() => setShowObjectiveModal(false)}>
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Nama Objective
+              </label>
+              <Input
+                value={newObjective.name}
+                onChange={(v) => setNewObjective({ ...newObjective, name: v })}
+                placeholder="cth. Meningkatkan revenue perusahaan"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Deskripsi
+              </label>
+              <textarea
+                value={newObjective.description}
+                onChange={(e) => setNewObjective({ ...newObjective, description: e.target.value })}
+                placeholder="Deskripsi singkat objective"
+                rows={3}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="secondary" onClick={() => setShowObjectiveModal(false)} disabled={saving}>
+                Batal
+              </Button>
+              <Button onClick={handleCreateObjective} disabled={saving}>
+                {saving ? "Menyimpan..." : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Period Modal */}
+      {showPeriodModal && (
+        <Modal title="Tambah Periode OKR" onClose={() => setShowPeriodModal(false)}>
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Nama Periode
+              </label>
+              <Input
+                value={newPeriod.name}
+                onChange={(v) => setNewPeriod({ ...newPeriod, name: v })}
+                placeholder="cth. Agustus 2026"
+                autoFocus
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Bulan
+                </label>
+                <Select
+                  value={newPeriod.month}
+                  onChange={(v) => setNewPeriod({ ...newPeriod, month: v })}
+                  options={[
+                    { value: "Januari", label: "Januari" },
+                    { value: "Februari", label: "Februari" },
+                    { value: "Maret", label: "Maret" },
+                    { value: "April", label: "April" },
+                    { value: "Mei", label: "Mei" },
+                    { value: "Juni", label: "Juni" },
+                    { value: "Juli", label: "Juli" },
+                    { value: "Agustus", label: "Agustus" },
+                    { value: "September", label: "September" },
+                    { value: "Oktober", label: "Oktober" },
+                    { value: "November", label: "November" },
+                    { value: "Desember", label: "Desember" },
+                  ]}
+                  placeholder="Pilih bulan"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Tahun
+                </label>
+                <Input
+                  type="number"
+                  value={newPeriod.year}
+                  onChange={(v) => setNewPeriod({ ...newPeriod, year: parseInt(v) || 2026 })}
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Tanggal Mulai
+                </label>
+                <Input
+                  type="date"
+                  value={newPeriod.start_date}
+                  onChange={(v) => setNewPeriod({ ...newPeriod, start_date: v })}
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Tanggal Selesai
+                </label>
+                <Input
+                  type="date"
+                  value={newPeriod.due_date}
+                  onChange={(v) => setNewPeriod({ ...newPeriod, due_date: v })}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="secondary" onClick={() => setShowPeriodModal(false)} disabled={saving}>
+                Batal
+              </Button>
+              <Button onClick={handleCreatePeriod} disabled={saving}>
+                {saving ? "Menyimpan..." : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Key Result Modal */}
+      {showKRModal && (
+        <Modal title="Tambah Key Result" onClose={() => setShowKRModal(false)} wide>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Nama Key Result
+              </label>
+              <Input
+                value={newKR.name}
+                onChange={(v) => setNewKR({ ...newKR, name: v })}
+                placeholder="cth. Closing 20 deals baru"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Leader
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedKRForLeader(newKR);
+                  setShowLeaderModal(true);
+                }}
+                className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                style={{ border: `1px solid ${C.line}`, color: newKR.leader_id ? C.text : C.mute }}>
+                {newKR.leader_id
+                  ? members.find(m => m.id === newKR.leader_id)?.name || "Pilih leader"
+                  : "Pilih leader"}
+              </button>
+              {newKR.leader_id && (() => {
+                const leader = members.find(m => m.id === newKR.leader_id);
+                return leader ? (
+                  <div className="mt-2 flex items-center gap-2">
+                    <Avatar user={leader} size={28} />
+                    <div>
+                      <div className="text-xs font-semibold" style={{ color: C.text }}>{leader.name}</div>
+                      <div className="text-xs" style={{ color: C.mute }}>{leader.division_name || "No division"}</div>
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Assignees
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedKRForAssignee(newKR);
+                  setShowAssigneeModal(true);
+                }}
+                className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                style={{ border: `1px solid ${C.line}`, color: newKR.assignee_ids.length > 0 ? C.text : C.mute }}>
+                {newKR.assignee_ids.length > 0
+                  ? `${newKR.assignee_ids.length} anggota dipilih`
+                  : "Pilih assignees"}
+              </button>
+              {newKR.assignee_ids.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {newKR.assignee_ids.map((id) => {
+                    const m = members.find(x => x.id === id);
+                    return m ? (
+                      <span
+                        key={id}
+                        className="rounded-full px-2 py-0.5 text-xs font-medium"
+                        style={{ background: m.color + "15", color: m.color }}>
+                        {m.short}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tanggal Mulai
+              </label>
+              <Input
+                type="date"
+                value={newKR.start_date}
+                onChange={(v) => setNewKR({ ...newKR, start_date: v })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tanggal Selesai
+              </label>
+              <Input
+                type="date"
+                value={newKR.due_date}
+                onChange={(v) => setNewKR({ ...newKR, due_date: v })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Bobot
+              </label>
+              <Input
+                type="number"
+                min="1"
+                max="5"
+                value={newKR.bobot}
+                onChange={(v) => {
+                  const val = parseFloat(v) || 1;
+                  setNewKR({ ...newKR, bobot: Math.min(5, Math.max(1, val)) });
+                }}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tipe OKR
+              </label>
+              <Select
+                value={newKR.tipe_okr}
+                onChange={(v) => setNewKR({ ...newKR, tipe_okr: v })}
+                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Capping Point
+              </label>
+              <Select
+                value={newKR.capping_point}
+                onChange={(v) => setNewKR({ ...newKR, capping_point: v })}
+                options={(config?.okr?.capping_options || []).map((c) => ({ value: c, label: c }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Target (QTY)
+              </label>
+              <Input
+                type="number"
+                value={newKR.qty_target}
+                onChange={(v) => setNewKR({ ...newKR, qty_target: parseFloat(v) || 0 })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Monitoring Status
+              </label>
+              <Select
+                value={newKR.monitoring}
+                onChange={(v) => setNewKR({ ...newKR, monitoring: v })}
+                options={(config?.okr?.monitoring_status || []).map((s) => ({ value: s.value, label: s.label }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Approval Status
+              </label>
+              <Select
+                value={newKR.approval_status}
+                onChange={(v) => setNewKR({ ...newKR, approval_status: v })}
+                options={(config?.okr?.approval_status || []).map((s) => ({ value: s.value, label: s.label }))}
+              />
+            </div>
+            <div className="col-span-2 flex justify-end gap-2 pt-4">
+              <Button variant="secondary" onClick={() => setShowKRModal(false)} disabled={saving}>
+                Batal
+              </Button>
+              <Button onClick={handleCreateKR} disabled={saving}>
+                {saving ? "Menyimpan..." : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Edit KR Modal */}
+      {showEditKRModal && editingKR && (
+        <Modal
+          title="Edit Key Result"
+          onClose={() => {
+            setShowEditKRModal(false);
+            setEditingKR(null);
+          }}>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2">
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Nama Key Result
+              </label>
+              <Input
+                value={editingKR.name}
+                onChange={(v) => setEditingKR({ ...editingKR, name: v })}
+                placeholder="Contoh: Meningkatkan penjualan produk X"
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Leader
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedKRForLeader(editingKR);
+                  setShowLeaderModal(true);
+                }}
+                className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-50"
+                style={{ border: `1px solid ${C.line}`, color: editingKR.leader_id ? C.text : C.mute }}>
+                {editingKR.leader_id
+                  ? members.find(m => m.id === editingKR.leader_id)?.name || "Pilih leader"
+                  : "Pilih leader"}
+              </button>
+              {editingKR.leader_id && (() => {
+                const leader = members.find(m => m.id === editingKR.leader_id);
+                return leader ? (
+                  <div className="mt-2 flex items-center gap-2">
+                    <Avatar user={leader} size={28} />
+                    <div>
+                      <div className="text-xs font-semibold" style={{ color: C.text }}>{leader.name}</div>
+                      <div className="text-xs" style={{ color: C.mute }}>{leader.division_name || "No division"}</div>
+                    </div>
+                  </div>
+                ) : null;
+              })()}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Assignees
+              </label>
+              <button
+                onClick={() => {
+                  setSelectedKRForAssignee(editingKR);
+                  setShowAssigneeModal(true);
+                }}
+                className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-gray-50"
+                style={{ border: `1px solid ${C.line}`, color: C.text }}>
+                {(editingKR.assignee_ids || []).length === 0
+                  ? "Pilih assignees..."
+                  : `${(editingKR.assignee_ids || []).length} anggota dipilih`}
+              </button>
+              {(editingKR.assignee_ids || []).length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {(editingKR.assignee_ids || []).map((id) => {
+                    const m = members.find(x => x.id === id);
+                    return m ? (
+                      <span
+                        key={id}
+                        className="rounded-full px-2 py-0.5 text-xs font-medium"
+                        style={{ background: m.color + "15", color: m.color }}>
+                        {m.short}
+                      </span>
+                    ) : null;
+                  })}
+                </div>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tanggal Mulai
+              </label>
+              <Input
+                type="date"
+                value={editingKR.start_date || ""}
+                onChange={(v) => setEditingKR({ ...editingKR, start_date: v })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tanggal Selesai
+              </label>
+              <Input
+                type="date"
+                value={editingKR.due_date || ""}
+                onChange={(v) => setEditingKR({ ...editingKR, due_date: v })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Bobot
+              </label>
+              <Input
+                type="number"
+                min="1"
+                max="5"
+                value={editingKR.bobot}
+                onChange={(v) => {
+                  const val = parseFloat(v) || 1;
+                  setEditingKR({ ...editingKR, bobot: Math.min(5, Math.max(1, val)) });
+                }}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Tipe OKR
+              </label>
+              <Select
+                value={editingKR.tipe_okr}
+                onChange={(v) => setEditingKR({ ...editingKR, tipe_okr: v })}
+                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Capping Point
+              </label>
+              <Select
+                value={editingKR.capping_point || "unlimited"}
+                onChange={(v) => setEditingKR({ ...editingKR, capping_point: v })}
+                options={(config?.okr?.capping_options || []).map((c) => ({ value: c, label: c }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Target (QTY)
+              </label>
+              <Input
+                type="number"
+                value={editingKR.qty_target}
+                onChange={(v) => setEditingKR({ ...editingKR, qty_target: parseFloat(v) || 0 })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Result (QTY)
+              </label>
+              <Input
+                type="number"
+                value={editingKR.qty_result || 0}
+                onChange={(v) => setEditingKR({ ...editingKR, qty_result: parseFloat(v) || 0 })}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Monitoring Status
+              </label>
+              <Select
+                value={editingKR.monitoring}
+                onChange={(v) => setEditingKR({ ...editingKR, monitoring: v })}
+                options={(config?.okr?.monitoring_status || []).map((s) => ({ value: s.value, label: s.label }))}
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Approval Status
+              </label>
+              <Select
+                value={editingKR.approval_status}
+                onChange={(v) => setEditingKR({ ...editingKR, approval_status: v })}
+                options={(config?.okr?.approval_status || []).map((s) => ({ value: s.value, label: s.label }))}
+              />
+            </div>
+            <div className="col-span-2 flex justify-end gap-2 pt-4">
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setShowEditKRModal(false);
+                  setEditingKR(null);
+                }}
+                disabled={saving}>
+                Batal
+              </Button>
+              <Button onClick={() => handleUpdateKR(editingKR)} disabled={saving}>
+                {saving ? "Menyimpan..." : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Leader Selection Modal */}
+      {showLeaderModal && selectedKRForLeader && (
+        <Modal
+          title="Pilih Leader"
+          onClose={() => {
+            setShowLeaderModal(false);
+            setSelectedKRForLeader(null);
+            setLeaderSearch("");
+          }}>
+          <div className="space-y-3">
+            <div className="text-sm" style={{ color: C.mute }}>
+              Pilih satu anggota sebagai leader untuk Key Result ini.
+            </div>
+            <div>
+              <Input
+                value={leaderSearch}
+                onChange={(v) => setLeaderSearch(v)}
+                placeholder="Cari nama anggota..."
+                autoFocus
+              />
+            </div>
+            <div className="max-h-96 space-y-2 overflow-y-auto">
+              {(() => {
+                const filteredMembers = members
+                  .filter(m => !m.is_bot)
+                  .filter(m => {
+                    if (!leaderSearch) return true;
+                    const search = leaderSearch.toLowerCase();
+                    return m.name.toLowerCase().includes(search) ||
+                           (m.division_name || "").toLowerCase().includes(search);
+                  });
+
+                if (filteredMembers.length === 0) {
+                  return (
+                    <div className="py-8 text-center text-sm" style={{ color: C.mute }}>
+                      Tidak ada anggota yang sesuai dengan pencarian "{leaderSearch}"
+                    </div>
+                  );
+                }
+
+                return filteredMembers.map((m) => {
+                  const isSelected = selectedKRForLeader.leader_id === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        if (editingKR && editingKR.id === selectedKRForLeader.id) {
+                          setEditingKR({ ...selectedKRForLeader, leader_id: m.id });
+                        } else if (selectedKRForLeader === newKR) {
+                          setNewKR({ ...selectedKRForLeader, leader_id: m.id });
+                        }
+                        setSelectedKRForLeader({ ...selectedKRForLeader, leader_id: m.id });
+                        setShowLeaderModal(false);
+                        setSelectedKRForLeader(null);
+                        setLeaderSearch("");
+                      }}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-gray-50"
+                      style={{
+                        border: `2px solid ${isSelected ? m.color : C.line}`,
+                        background: isSelected ? m.color + "08" : "transparent",
+                      }}>
+                      <Avatar user={m} size={32} />
+                      <div className="flex-1">
+                        <div className="font-semibold text-sm" style={{ color: C.text }}>
+                          {m.name}
+                        </div>
+                        <div className="text-xs" style={{ color: C.mute }}>
+                          {m.division_name || "No division"}
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <div
+                          className="rounded-full px-2 py-1 text-xs font-semibold"
+                          style={{ background: m.color, color: "white" }}>
+                          ✓
+                        </div>
+                      )}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        </Modal>
+      )}
+
+      {/* Assignee Selection Modal */}
+      {showAssigneeModal && selectedKRForAssignee && (
+        <Modal
+          title="Pilih Assignees"
+          onClose={() => {
+            setShowAssigneeModal(false);
+            setSelectedKRForAssignee(null);
+            setAssigneeSearch("");
+          }}>
+          <div className="space-y-3">
+            <div className="text-sm" style={{ color: C.mute }}>
+              Pilih satu atau lebih anggota sebagai assignee untuk Key Result ini.
+            </div>
+            <div>
+              <Input
+                value={assigneeSearch}
+                onChange={(v) => setAssigneeSearch(v)}
+                placeholder="Cari nama anggota..."
+                autoFocus
+              />
+            </div>
+            <div className="max-h-96 space-y-2 overflow-y-auto">
+              {(() => {
+                const filteredMembers = members
+                  .filter(m => !m.is_bot)
+                  .filter(m => {
+                    if (!assigneeSearch) return true;
+                    const search = assigneeSearch.toLowerCase();
+                    return m.name.toLowerCase().includes(search) ||
+                           (m.division_name || "").toLowerCase().includes(search);
+                  });
+
+                if (filteredMembers.length === 0) {
+                  return (
+                    <div className="py-8 text-center text-sm" style={{ color: C.mute }}>
+                      Tidak ada anggota yang sesuai dengan pencarian "{assigneeSearch}"
+                    </div>
+                  );
+                }
+
+                return filteredMembers.map((m) => {
+                  const isSelected = (selectedKRForAssignee.assignee_ids || []).includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        const currentIds = selectedKRForAssignee.assignee_ids || [];
+                        const newIds = isSelected
+                          ? currentIds.filter(id => id !== m.id)
+                          : [...currentIds, m.id];
+
+                        if (editingKR && editingKR.id === selectedKRForAssignee.id) {
+                          setEditingKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                        } else if (selectedKRForAssignee === newKR) {
+                          setNewKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                        }
+                        setSelectedKRForAssignee({ ...selectedKRForAssignee, assignee_ids: newIds });
+                      }}
+                      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-gray-50"
+                      style={{
+                        border: `2px solid ${isSelected ? m.color : C.line}`,
+                        background: isSelected ? m.color + "08" : "transparent",
+                      }}>
+                      <Avatar user={m} size={32} />
+                      <div className="flex-1">
+                        <div className="font-semibold text-sm" style={{ color: C.text }}>
+                          {m.name}
+                        </div>
+                        <div className="text-xs" style={{ color: C.mute }}>
+                          {m.division_name || "No division"}
+                        </div>
+                      </div>
+                      {isSelected && (
+                        <div
+                          className="rounded-full px-2 py-1 text-xs font-semibold"
+                          style={{ background: m.color, color: "white" }}>
+                          ✓
+                        </div>
+                      )}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+            <div className="flex justify-between items-center pt-4" style={{ borderTop: `1px solid ${C.line}` }}>
+              <div className="text-sm font-medium" style={{ color: C.mute }}>
+                {(selectedKRForAssignee.assignee_ids || []).length} anggota dipilih
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setShowAssigneeModal(false);
+                    setSelectedKRForAssignee(null);
+                    setAssigneeSearch("");
+                  }}>
+                  Batal
+                </Button>
+                <Button
+                  onClick={() => {
+                    setShowAssigneeModal(false);
+                    setSelectedKRForAssignee(null);
+                    setAssigneeSearch("");
+                  }}>
+                  Selesai
+                </Button>
+              </div>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}

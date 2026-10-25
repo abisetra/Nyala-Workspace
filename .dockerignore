@@ -1,0 +1,22 @@
+# Dependencies — selalu di-install ulang di dalam image (host punya binary Linux/Windows yang salah platform)
+**/node_modules
+**/.vite
+
+# Build output lama
+client/dist
+client/dev.log
+
+# Artefak lokal
+**/.DS_Store
+**/*.log
+npm-debug.log*
+
+# Jangan masukkan database & uploads ke image — di-bind-mount dari host supaya data aman
+server/db
+server/db_backup
+server/*.db
+uploads
+
+# Dokumentasi tidak perlu
+*.md
+.git

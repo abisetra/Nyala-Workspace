@@ -1,0 +1,16 @@
+{
+  "name": "nyala-workspace-v2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "NyalaOS v2 — OKR Performance System (Node.js + SQLite + React)",
+  "scripts": {
+    "dev": "concurrently -n SERVER,CLIENT -c orange,cyan \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "install:all": "npm install && npm --prefix server install && npm --prefix client install",
+    "start": "npm --prefix server start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}

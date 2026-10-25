@@ -1,0 +1,410 @@
+import Database from "better-sqlite3";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { DB_PATH, OKR_SPACE_ID } from "../config.js";
+import { seed } from "./seed.js";
+import { initializeDefaultSettings } from "./settings.js";
+import { initializeRolesAndPermissions } from "./roles.js";
+import { initializeSystemConfig } from "./systemConfig.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+
+// SINGLE shared better-sqlite3 instance. Every other module imports { db }
+// from here so they all talk to the same connection / WAL state.
+export const db = new Database(DB_PATH);
+db.pragma("journal_mode = WAL");
+db.pragma("foreign_keys = ON");
+
+export function initDb() {
+  const schema = readFileSync(join(__dirname, "schema.sql"), "utf8");
+  db.exec(schema);
+
+  // Load roles schema
+  const rolesSchema = readFileSync(join(__dirname, "roles.sql"), "utf8");
+  db.exec(rolesSchema);
+
+  migrateColumns();
+
+  const count = db.prepare("SELECT COUNT(*) n FROM members").get().n;
+  if (count === 0) {
+    const stats = seed(db, {});
+    console.log(`[db] seeded:`, stats);
+  } else {
+    console.log(`[db] loaded existing database at ${DB_PATH}`);
+  }
+
+  // Initialize default system settings
+  initializeDefaultSettings();
+
+  // Initialize roles and permissions
+  initializeRolesAndPermissions();
+
+  // Initialize system config
+  initializeSystemConfig();
+}
+
+// Add columns introduced after the initial schema to existing databases.
+// Each addition is guarded by a column check so it is idempotent.
+function migrateColumns() {
+  const cols = (table) => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+
+  if (!cols("members").has("email")) {
+    db.exec("ALTER TABLE members ADD COLUMN email TEXT");
+  }
+  if (!cols("members").has("password_hash")) {
+    db.exec("ALTER TABLE members ADD COLUMN password_hash TEXT");
+  }
+  if (!cols("members").has("role")) {
+    db.exec("ALTER TABLE members ADD COLUMN role TEXT NOT NULL DEFAULT 'staff'");
+  }
+  if (!cols("workspaces").has("my_tasks_label")) {
+    db.exec("ALTER TABLE workspaces ADD COLUMN my_tasks_label TEXT DEFAULT 'My Tasks'");
+  }
+  if (!cols("members").has("notif_deadline_days")) {
+    db.exec("ALTER TABLE members ADD COLUMN notif_deadline_days TEXT DEFAULT '1,3,7'");
+  }
+  if (!cols("okr_periods").has("is_hidden")) {
+    db.exec("ALTER TABLE okr_periods ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!cols("okr_yearly_periods").has("is_hidden")) {
+    db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0");
+  }
+
+  // Remove can_edit_revenue column from roles (revenue is now per-period, not per-role)
+  if (cols("roles").has("can_edit_revenue")) {
+    console.log("[db] Migrating roles table: removing can_edit_revenue column...");
+    db.exec(`
+      CREATE TABLE roles_new (
+        id TEXT PRIMARY KEY,
+        key TEXT UNIQUE,
+        name TEXT NOT NULL,
+        description TEXT,
+        is_system INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL
+      );
+      INSERT INTO roles_new (id, key, name, description, is_system, created_at)
+      SELECT id, key, name, description, is_system, created_at FROM roles;
+      DROP TABLE roles;
+      ALTER TABLE roles_new RENAME TO roles;
+    `);
+  }
+
+  // Add mimetype column to pm_task_attachments
+  if (cols("pm_task_attachments") && !cols("pm_task_attachments").has("mimetype")) {
+    console.log("[db] Adding mimetype column to pm_task_attachments...");
+    db.exec("ALTER TABLE pm_task_attachments ADD COLUMN mimetype TEXT");
+  }
+
+  // Add comment_id column to pm_task_attachments for linking attachments to comments
+  if (cols("pm_task_attachments") && !cols("pm_task_attachments").has("comment_id")) {
+    console.log("[db] Adding comment_id column to pm_task_attachments...");
+    db.exec("ALTER TABLE pm_task_attachments ADD COLUMN comment_id TEXT");
+  }
+
+  // Create system_config table if not exists
+  const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t => t.name);
+  if (!tables.includes("system_config")) {
+    console.log("[db] Creating system_config table...");
+    db.exec(`
+      CREATE TABLE system_config (
+        id TEXT PRIMARY KEY,
+        category TEXT NOT NULL,
+        key TEXT NOT NULL,
+        value TEXT NOT NULL,
+        label TEXT NOT NULL,
+        description TEXT,
+        type TEXT NOT NULL DEFAULT 'text',
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        UNIQUE(category, key)
+      );
+      CREATE INDEX idx_system_config_category ON system_config(category);
+    `);
+  }
+
+  // Add capping_point to okr_key_results (stores cap type: "Cap 100%", "Cap 125%", etc)
+  if (cols("okr_key_results") && !cols("okr_key_results").has("capping_point")) {
+    console.log("[db] Adding capping_point column to okr_key_results...");
+    db.exec("ALTER TABLE okr_key_results ADD COLUMN capping_point TEXT DEFAULT 'unlimited'");
+  }
+
+  // Add capping_point to okr_yearly_key_results
+  if (cols("okr_yearly_key_results") && !cols("okr_yearly_key_results").has("capping_point")) {
+    console.log("[db] Adding capping_point column to okr_yearly_key_results...");
+    db.exec("ALTER TABLE okr_yearly_key_results ADD COLUMN capping_point TEXT DEFAULT 'unlimited'");
+  }
+
+  // Add restructure date range to okr_periods
+  if (cols("okr_periods") && !cols("okr_periods").has("restructure_start_date")) {
+    console.log("[db] Adding restructure date columns to okr_periods...");
+    db.exec("ALTER TABLE okr_periods ADD COLUMN restructure_start_date TEXT");
+    db.exec("ALTER TABLE okr_periods ADD COLUMN restructure_end_date TEXT");
+  }
+
+  // Standalone workspace tables
+  migrateStandaloneWorkspace();
+
+  // Activity log table
+  migrateActivityLog();
+}
+
+function migrateStandaloneWorkspace() {
+  const tables = new Set(
+    db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t => t.name)
+  );
+
+  // Check if we need to migrate
+  if (!tables.has("pm_workspaces")) {
+    console.log("[db] Creating standalone workspace tables...");
+
+    // Project Management Workspaces
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_workspaces (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        description TEXT,
+        color TEXT NOT NULL DEFAULT '#E8590C',
+        icon TEXT,
+        owner_id TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        is_private INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        FOREIGN KEY (owner_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Workspace members
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_workspace_members (
+        workspace_id TEXT NOT NULL,
+        member_id TEXT NOT NULL,
+        role TEXT NOT NULL DEFAULT 'member',
+        added_at INTEGER NOT NULL,
+        PRIMARY KEY (workspace_id, member_id),
+        FOREIGN KEY (workspace_id) REFERENCES pm_workspaces(id) ON DELETE CASCADE,
+        FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Categories
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_categories (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        color TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        collapsed INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (workspace_id) REFERENCES pm_workspaces(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Lists
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_lists (
+        id TEXT PRIMARY KEY,
+        workspace_id TEXT NOT NULL,
+        category_id TEXT,
+        name TEXT NOT NULL,
+        color TEXT,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (workspace_id) REFERENCES pm_workspaces(id) ON DELETE CASCADE,
+        FOREIGN KEY (category_id) REFERENCES pm_categories(id) ON DELETE SET NULL
+      )
+    `);
+
+    // Tasks
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_tasks (
+        id TEXT PRIMARY KEY,
+        list_id TEXT NOT NULL,
+        workspace_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        leader_id TEXT,
+        assignee_id TEXT,
+        status TEXT NOT NULL DEFAULT 'todo',
+        priority TEXT DEFAULT 'medium',
+        start_date TEXT,
+        due_date TEXT,
+        completed_at INTEGER,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER NOT NULL,
+        created_by TEXT NOT NULL,
+        FOREIGN KEY (list_id) REFERENCES pm_lists(id) ON DELETE CASCADE,
+        FOREIGN KEY (workspace_id) REFERENCES pm_workspaces(id) ON DELETE CASCADE,
+        FOREIGN KEY (leader_id) REFERENCES members(id) ON DELETE SET NULL,
+        FOREIGN KEY (assignee_id) REFERENCES members(id) ON DELETE SET NULL,
+        FOREIGN KEY (created_by) REFERENCES members(id) ON DELETE SET NULL
+      )
+    `);
+
+    // Comments
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_task_comments (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        author_id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        updated_at INTEGER,
+        FOREIGN KEY (task_id) REFERENCES pm_tasks(id) ON DELETE CASCADE,
+        FOREIGN KEY (author_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Attachments
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS pm_task_attachments (
+        id TEXT PRIMARY KEY,
+        task_id TEXT NOT NULL,
+        filename TEXT NOT NULL,
+        original_name TEXT NOT NULL,
+        file_size INTEGER,
+        uploaded_by TEXT NOT NULL,
+        uploaded_at INTEGER NOT NULL,
+        FOREIGN KEY (task_id) REFERENCES pm_tasks(id) ON DELETE CASCADE,
+        FOREIGN KEY (uploaded_by) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Direct Message Conversations
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS dm_conversations (
+        id TEXT PRIMARY KEY,
+        user1_id INTEGER NOT NULL,
+        user2_id INTEGER NOT NULL,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (user1_id) REFERENCES members(id) ON DELETE CASCADE,
+        FOREIGN KEY (user2_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Direct Messages
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS dm_messages (
+        id TEXT PRIMARY KEY,
+        conversation_id TEXT NOT NULL,
+        sender_id INTEGER NOT NULL,
+        message TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (conversation_id) REFERENCES dm_conversations(id) ON DELETE CASCADE,
+        FOREIGN KEY (sender_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Create indexes
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_pm_workspace_members ON pm_workspace_members(workspace_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_categories ON pm_categories(workspace_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_lists ON pm_lists(workspace_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_list_category ON pm_lists(category_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_tasks_list ON pm_tasks(list_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_tasks_workspace ON pm_tasks(workspace_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_tasks_assignee ON pm_tasks(assignee_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_task_comments ON pm_task_comments(task_id);
+      CREATE INDEX IF NOT EXISTS idx_pm_task_attachments ON pm_task_attachments(task_id);
+      CREATE INDEX IF NOT EXISTS idx_dm_conversations_user1 ON dm_conversations(user1_id);
+      CREATE INDEX IF NOT EXISTS idx_dm_conversations_user2 ON dm_conversations(user2_id);
+      CREATE INDEX IF NOT EXISTS idx_dm_messages_conversation ON dm_messages(conversation_id);
+      CREATE INDEX IF NOT EXISTS idx_dm_messages_sender ON dm_messages(sender_id);
+    `);
+
+    console.log("[db] Standalone workspace tables created");
+  }
+
+  // Add status and is_private columns if they don't exist
+  const columns = db.prepare("PRAGMA table_info(pm_workspaces)").all().map(c => c.name);
+
+  if (!columns.includes('status')) {
+    console.log("[db] Adding status column to pm_workspaces...");
+    db.exec("ALTER TABLE pm_workspaces ADD COLUMN status TEXT NOT NULL DEFAULT 'active'");
+  }
+
+  if (!columns.includes('is_private')) {
+    console.log("[db] Adding is_private column to pm_workspaces...");
+    db.exec("ALTER TABLE pm_workspaces ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0");
+  }
+}
+
+function migrateActivityLog() {
+  const tables = new Set(
+    db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(t => t.name)
+  );
+
+  if (!tables.has("activity_log")) {
+    console.log("[db] Creating activity_log table...");
+
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS activity_log (
+        id TEXT PRIMARY KEY,
+        actor_id TEXT NOT NULL,
+        action TEXT NOT NULL,
+        entity_type TEXT NOT NULL,
+        entity_id TEXT,
+        entity_name TEXT,
+        summary TEXT NOT NULL,
+        changes TEXT,
+        created_at INTEGER NOT NULL,
+        FOREIGN KEY (actor_id) REFERENCES members(id) ON DELETE CASCADE
+      )
+    `);
+
+    db.exec(`
+      CREATE INDEX IF NOT EXISTS idx_activity_log_created ON activity_log(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_activity_log_actor ON activity_log(actor_id);
+    `);
+
+    console.log("[db] activity_log table created");
+  }
+}
+
+// Idempotent migration: group OKR KR-lists into one folder per objective
+// (named after the goal), so the OKR Juli 2026 space reads as
+// Objective → KR-lists instead of 57 flat lists. Only touches lists that are
+// still direct children of the OKR space.
+function migrateOkrFolders() {
+  const okrSpace = db.prepare("SELECT id FROM spaces WHERE id = ?").get(OKR_SPACE_ID);
+  if (!okrSpace) return;
+  const goals = db.prepare("SELECT id, name, krs FROM goals").all();
+  if (!goals.length) return;
+
+  // Skip if every KR-list already has a folder (already migrated).
+  const orphanKrsLists = db.prepare(
+    "SELECT COUNT(*) n FROM lists WHERE space_id = ? AND folder_id IS NULL"
+  ).get(OKR_SPACE_ID).n;
+  if (orphanKrsLists === 0) return;
+
+  const fIns = db.prepare(
+    "INSERT OR IGNORE INTO folders (id, space_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)"
+  );
+  const fFind = db.prepare("SELECT id FROM folders WHERE space_id = ? AND name = ?");
+  const lUpd = db.prepare("UPDATE lists SET folder_id = ? WHERE id = ? AND folder_id IS NULL");
+
+  let migrated = 0;
+  let pos = db.prepare("SELECT COALESCE(MAX(position), -1) + 1 p FROM folders WHERE space_id = ?").get(OKR_SPACE_ID).p;
+  const tx = db.transaction(() => {
+    for (const g of goals) {
+      let krs;
+      try { krs = JSON.parse(g.krs || "[]"); } catch { krs = []; }
+      const listIds = krs.map((k) => k.listId).filter(Boolean);
+      if (!listIds.length) continue;
+      let folder = fFind.get(OKR_SPACE_ID, g.name);
+      if (!folder) {
+        const fid = `f_okr_${g.id}`;
+        fIns.run(fid, OKR_SPACE_ID, g.name, pos++, Date.now());
+        folder = { id: fid };
+      }
+      for (const lid of listIds) {
+        migrated += lUpd.run(folder.id, lid).changes;
+      }
+    }
+  });
+  tx();
+  if (migrated > 0) console.log(`[db] migrated ${migrated} KR list(s) into per-objective OKR folders`);
+}
