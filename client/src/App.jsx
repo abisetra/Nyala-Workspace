@@ -60,6 +60,19 @@ export default function App() {
     }
   }, [nav, selectedPMWorkspace]);
 
+  // Dukung tombol back/forward browser & URL yang dibuka langsung.
+  useEffect(() => {
+    function onHashChange() {
+      const hash = window.location.hash.slice(1);
+      const [navPart, wsId] = hash.split(":");
+      if (!navPart) return;
+      setNav(navPart);
+      setPendingWorkspaceId(wsId || null);
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
+
   useEffect(() => {
     checkSession();
   }, []);
@@ -348,7 +361,7 @@ export default function App() {
                 style={{ fontFamily: FONT_D, letterSpacing: "-.25px" }}>
                 Nyala Workspace
               </div>
-              <div className="mt-0.5 text-[10.5px] font-medium" style={{ color: "#75808F" }}>
+              <div className="mt-0.5 text-[10.5px] font-medium" style={{ color: "#8B95A7" }}>
                 Workspace bersama
               </div>
             </div>
@@ -361,7 +374,7 @@ export default function App() {
             {!sidebarCollapsed && (
               <div
                 className="px-2.5 pb-1.5 pt-3 text-[9.5px] font-bold uppercase"
-                style={{ color: "#4E586A", letterSpacing: ".1em" }}>
+                style={{ color: "#6B7688", letterSpacing: ".1em" }}>
                 Menu Utama
               </div>
             )}
@@ -413,7 +426,7 @@ export default function App() {
               <button
                 onClick={() => setWorkspacesExpanded(!workspacesExpanded)}
                 className="flex w-full items-center justify-between px-2.5 pb-1.5 text-[9.5px] font-bold uppercase transition-opacity hover:opacity-80"
-                style={{ color: "#4E586A", letterSpacing: ".08em" }}>
+                style={{ color: "#6B7688", letterSpacing: ".08em" }}>
                 <span>Active Workspaces</span>
                 {workspacesExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
@@ -422,7 +435,7 @@ export default function App() {
             {workspacesExpanded && (
               <div className="max-h-56 space-y-px overflow-y-auto">
                 {workspaces.length === 0 ? (
-                  <div className="px-2.5 py-2 text-[11px]" style={{ color: "#5A6376" }}>
+                  <div className="px-2.5 py-2 text-[11px]" style={{ color: "#8B95A7" }}>
                     Belum ada workspace aktif
                   </div>
                 ) : (
@@ -503,14 +516,14 @@ export default function App() {
                   <div className="truncate text-[11.5px] font-semibold text-white">
                     {currentUser.name}
                   </div>
-                  <div className="mt-0.5 text-[10px]" style={{ color: "#75808F" }}>
+                  <div className="mt-0.5 text-[10px]" style={{ color: "#8B95A7" }}>
                     {currentUser.level || `@${currentUser.short}`}
                   </div>
                 </div>
                 <button
                   onClick={handleLogout}
                   className="grid h-7 w-7 place-items-center rounded-lg transition-colors"
-                  style={{ color: "#75808F" }}
+                  style={{ color: "#8B95A7" }}
                   title={currentUser.impersonated_by ? "Leave Impersonate" : "Logout"}>
                   <LogOut size={14} />
                 </button>

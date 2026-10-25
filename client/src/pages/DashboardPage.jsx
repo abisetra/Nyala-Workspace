@@ -1,505 +1,991 @@
-import React, { useState, useEffect } from "react";
-import { Trophy, TrendingUp, PieChart, Target } from "lucide-react";
-import { C, FONT_B } from "../constants.js";
-import { Card, Avatar, Badge } from "../components/UI.jsx";
+import React, { useState, useEffect, useMemo } from "react";
+import {
+  Trophy, Target, TrendingUp, CircleDot, AlertCircle, Users,
+  ArrowUp, ArrowDown, ChevronDown, ChevronUp, Inbox,
+} from "lucide-react";
+import { C } from "../constants.js";
+import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+
+// ============================================================================
+// Dashboard OKR — mengikuti mockup design/mockups/5-clean-saas-v2.html
+// Perbedaan penting vs versi lama:
+//  - "0%" karena belum diisi TIDAK lagi divonis "Bad Performer"
+//  - angka rata kolom (tabular-nums), progress punya penanda target
+//  - filter divisi yang benar-benar bekerja
+// ============================================================================
+
+const STATUS_TONE = {
+  super: { fg: "#7C3AED", light: "#F5F0FF", dark: "rgba(167,139,250,.14)", label: "Super" },
+  high: { fg: "#059669", light: "#E9FBF3", dark: "rgba(52,211,153,.13)", label: "High" },
+  middle: { fg: "#2563EB", light: "#EEF0FF", dark: "rgba(139,139,255,.14)", label: "Middle" },
+  low: { fg: "#D97706", light: "#FFF7E6", dark: "rgba(251,191,36,.13)", label: "Low" },
+  bad: { fg: "#DC2626", light: "#FEF1F1", dark: "rgba(255,107,107,.13)", label: "Bad" },
+};
+
+function toneOf(statusLabel) {
+  const s = (statusLabel || "").toLowerCase();
+  if (s.includes("super")) return "super";
+  if (s.includes("high")) return "high";
+  if (s.includes("middle")) return "middle";
+  if (s.includes("low")) return "low";
+  if (s.includes("bad")) return "bad";
+  return null;
+}
+
+function isDarkTheme() {
+  return document.documentElement.getAttribute("data-theme") === "dark";
+}
+
+/* ------------------------------- komponen kecil ---------------------------- */
+
+function ProgressBar({ value, max = 100, color, showTarget = true, height = 6 }) {
+  const pct = Math.max(0, Math.min(100, (value / max) * 100));
+  const track = isDarkTheme() ? "rgba(255,255,255,.10)" : "#E9ECF2";
+  return (
+    <div
+      className="relative w-full overflow-visible rounded-full"
+      style={{ height, background: track }}>
+      <i
+        className="block h-full rounded-full transition-[width] duration-500"
+        style={{ width: `${pct}%`, background: color }}
+      />
+      {showTarget && (
+        <span
+          className="absolute -bottom-[3px] -top-[3px] w-[2px] rounded-sm"
+          style={{ left: "100%", background: C.mute, opacity: 0.65 }}
+        />
+      )}
+    </div>
+  );
+}
+
+function Sparkline({ points, color, width = 78, height = 26 }) {
+  if (!points || points.length < 2) return null;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const stepX = width / (points.length - 1);
+  const coords = points.map((v, i) => [i * stepX, height - ((v - min) / span) * (height - 4) - 2]);
+  const d = coords
+    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(" ");
+  const [lx, ly] = coords[coords.length - 1];
+  return (
+    <svg width={width} height={height} className="shrink-0 overflow-visible">
+      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={lx} cy={ly} r="2.6" fill={color} />
+    </svg>
+  );
+}
+
+function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer }) {
+  const tones = {
+    brand: { bg: C.flame + "18", fg: C.flame },
+    info: { bg: C.blue + "18", fg: C.blue },
+    ok: { bg: C.green + "18", fg: C.green },
+    warn: { bg: C.red + "18", fg: C.red },
+  };
+  const t = tones[tone];
+  return (
+    <div
+      className="ui-card relative overflow-hidden transition-transform duration-200 hover:-translate-y-px"
+      style={{ padding: "15px 16px 14px" }}>
+      <div className="mb-2.5 flex items-center justify-between">
+        <span
+          className="text-[10.5px] font-semibold uppercase tracking-wide"
+          style={{ color: C.mute }}>
+          {label}
+        </span>
+        <span
+          className="grid h-[27px] w-[27px] place-items-center rounded-lg"
+          style={{ background: t.bg, color: t.fg }}>
+          {icon}
+        </span>
+      </div>
+      <div className="flex items-baseline gap-1">
+        <b className="num text-[27px] font-extrabold leading-none tracking-tight" style={{ color: C.text }}>
+          {value}
+        </b>
+        {suffix && (
+          <i className="num text-[12.5px] font-bold not-italic" style={{ color: C.mute }}>
+            {suffix}
+          </i>
+        )}
+      </div>
+      <div className="mt-2.5 flex items-end justify-between gap-2">{children}</div>
+      {footer && (
+        <div
+          className="mt-2.5 border-t pt-2 text-[10px] font-medium"
+          style={{ borderColor: C.line, color: C.mute }}>
+          {footer}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* --------------------------------- halaman -------------------------------- */
 
 export function DashboardPage({ currentUser }) {
   const [activePeriod, setActivePeriod] = useState(null);
   const [performance, setPerformance] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [viewMode, setViewMode] = useState("all"); // "all" or "self"
   const [keyResults, setKeyResults] = useState([]);
-  const [sortBy, setSortBy] = useState("name"); // "name", "score", "progress"
-  const [sortOrder, setSortOrder] = useState("asc"); // "asc" or "desc"
   const [history, setHistory] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [viewMode, setViewMode] = useState("all"); // all | self
+  const [division, setDivision] = useState("all");
+  const [sortBy, setSortBy] = useState("score");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [detailOpen, setDetailOpen] = useState(false);
 
   useEffect(() => {
     loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [viewMode, currentUser]);
 
   async function loadData() {
     setLoading(true);
     try {
-      // Get active period from settings
       const period = await api.getActiveOKRPeriod();
-
       if (!period) {
         setActivePeriod(null);
         setLoading(false);
         return;
       }
-
       setActivePeriod(period);
 
-      if (period) {
-        const params = { period_id: period.id };
-        if (viewMode === "self" && currentUser) {
-          params.user_id = currentUser.id;
-        }
+      const params = { period_id: period.id };
+      if (viewMode === "self" && currentUser) params.user_id = currentUser.id;
 
-        const [perf, krs, hist] = await Promise.all([
-          api.getDashboardPerformance(params),
-          api.getKeyResults(params),
-          api.getHistory(viewMode === "self" && currentUser ? { user_id: currentUser.id } : {}),
-        ]);
+      const [perf, krs, hist] = await Promise.all([
+        api.getDashboardPerformance(params),
+        api.getKeyResults(params),
+        api.getHistory(viewMode === "self" && currentUser ? { user_id: currentUser.id } : {}),
+      ]);
 
-        setPerformance(perf);
-        setKeyResults(krs);
-        setHistory(hist);
-      }
+      setPerformance(perf);
+      setKeyResults(krs || []);
+      setHistory(hist || []);
     } catch (e) {
       console.error("Failed to load dashboard:", e);
     }
     setLoading(false);
   }
 
+  /* ------------------------------ turunan data ----------------------------- */
+
+  const rankings = performance?.rankings || [];
+  const average = Number(performance?.average || 0);
+  const statusDist = performance?.status_distribution || {};
+
+  // Siapa yang sudah mengisi angka — untuk membedakan "belum ada data" vs 0%.
+  const usersWithData = useMemo(() => {
+    const s = new Set();
+    keyResults.forEach((kr) => {
+      if (Number(kr.qty_result) > 0) s.add(kr.assignee_name);
+    });
+    return s;
+  }, [keyResults]);
+
+  const krStats = useMemo(() => {
+    const total = keyResults.length;
+    const filled = keyResults.filter((kr) => Number(kr.qty_result) > 0).length;
+    const achieved = keyResults.filter(
+      (kr) => Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)
+    ).length;
+    return { total, filled, achieved, empty: total - filled };
+  }, [keyResults]);
+
+  const objectiveStats = useMemo(() => {
+    const map = new Map();
+    keyResults.forEach((kr) => {
+      const key = kr.objective_name || "Tanpa Objective";
+      if (!map.has(key)) map.set(key, { name: key, total: 0, done: 0 });
+      const o = map.get(key);
+      o.total += 1;
+      if (Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)) o.done += 1;
+    });
+    const list = [...map.values()];
+    return {
+      total: list.length,
+      achieved: list.filter((o) => o.total > 0 && o.done === o.total).length,
+      list,
+    };
+  }, [keyResults]);
+
+  const divisions = useMemo(() => {
+    const names = new Set();
+    rankings.forEach((r) => r.division_name && names.add(r.division_name));
+    return [...names].sort();
+  }, [rankings]);
+
+  const visibleRankings = useMemo(() => {
+    let rows = [...rankings];
+    if (division !== "all") rows = rows.filter((r) => r.division_name === division);
+    rows.sort((a, b) => {
+      if (sortBy === "name") {
+        return sortOrder === "asc"
+          ? (a.user_name || "").localeCompare(b.user_name || "")
+          : (b.user_name || "").localeCompare(a.user_name || "");
+      }
+      const av = Number(a.performance_percent || 0);
+      const bv = Number(b.performance_percent || 0);
+      return sortOrder === "asc" ? av - bv : bv - av;
+    });
+    return rows;
+  }, [rankings, division, sortBy, sortOrder]);
+
+  const previousAverage = useMemo(() => {
+    const rows = (history || []).filter(
+      (h) => h.period_id !== activePeriod?.id && Number.isFinite(Number(h.average_percent))
+    );
+    if (!rows.length) return null;
+    return Number(rows[0].average_percent);
+  }, [history, activePeriod]);
+
+  const deltaAverage = previousAverage === null ? null : average - previousAverage;
+
+  const chartPoints = useMemo(() => {
+    const rows = (history || [])
+      .filter((h) => Number.isFinite(Number(h.average_percent)))
+      .slice(0, 6)
+      .reverse();
+    const mapped = rows.map((h) => ({
+      label: (h.period_name || "").trim().split(" ")[0].slice(0, 3) || "?",
+      value: Number(h.average_percent),
+    }));
+    if (!rows.some((h) => h.period_id === activePeriod?.id)) {
+      mapped.push({ label: (activePeriod?.month || "Kini").slice(0, 3), value: average });
+    }
+    return mapped;
+  }, [history, activePeriod, average]);
+
+  // User tanpa data tidak boleh divonis "Bad Performer".
+  function displayStatus(r) {
+    if (!usersWithData.has(r.user_name)) {
+      return { label: "Belum diisi", fg: C.mute, bg: C.paper };
+    }
+    const t = STATUS_TONE[toneOf(r.status_label)];
+    if (!t) return { label: r.status_label || "-", fg: r.status_color || C.mute, bg: C.paper };
+    return { label: t.label, fg: t.fg, bg: isDarkTheme() ? t.dark : t.light };
+  }
+
+  function handleSort(col) {
+    if (sortBy === col) setSortOrder(sortOrder === "asc" ? "desc" : "asc");
+    else {
+      setSortBy(col);
+      setSortOrder(col === "name" ? "asc" : "desc");
+    }
+  }
+
+  /* --------------------------------- states -------------------------------- */
+
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ color: C.mute }}>
-        Memuat dashboard...
+      <div className="h-full overflow-y-auto px-6 py-5">
+        <div className="mb-5 space-y-2">
+          <Skeleton h={26} w={260} />
+          <Skeleton h={12} w={340} />
+        </div>
+        <div className="mb-3 grid grid-cols-4 gap-3">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="ui-card" style={{ padding: 16, height: 122 }}>
+              <Skeleton h={10} w={90} />
+              <div className="mt-4">
+                <Skeleton h={26} w={80} />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-3">
+          <div className="ui-card col-span-2" style={{ padding: 16, height: 240 }}>
+            <Skeleton h={12} w={140} />
+          </div>
+          <div className="ui-card" style={{ padding: 16, height: 240 }}>
+            <Skeleton h={12} w={120} />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!activePeriod) {
     return (
-      <div className="flex h-screen items-center justify-center" style={{ color: C.mute }}>
-        Tidak ada periode OKR aktif. Hubungi admin untuk membuat periode baru.
+      <div className="grid h-full place-items-center p-6">
+        <div className="ui-card w-full max-w-md">
+          <EmptyState
+            icon={<Inbox size={20} />}
+            title="Belum ada periode OKR aktif"
+            description="Hubungi admin untuk membuat atau mengaktifkan periode OKR terlebih dahulu."
+          />
+        </div>
       </div>
     );
   }
 
-  const rankings = performance?.rankings || [];
-  const average = performance?.average || 0;
-  const statusDist = performance?.status_distribution || {};
-
-  // Sort key results
-  const sortedKeyResults = [...keyResults].sort((a, b) => {
-    let aVal, bVal;
-
-    if (sortBy === "name") {
-      aVal = a.assignee_name || "";
-      bVal = b.assignee_name || "";
-      return sortOrder === "asc" ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
-    } else if (sortBy === "score") {
-      const aPercent = a.qty_target > 0 ? (a.qty_result / a.qty_target) * 100 : 0;
-      const bPercent = b.qty_target > 0 ? (b.qty_result / b.qty_target) * 100 : 0;
-      let aFinal = aPercent;
-      let bFinal = bPercent;
-
-      // Apply capping based on capping_point field
-      if (a.capping_point === "Cap 100%" && aPercent > 100) aFinal = 100;
-      else if (a.capping_point === "Cap 125%" && aPercent > 125) aFinal = 125;
-      else if (a.capping_point === "Cap 150%" && aPercent > 150) aFinal = 150;
-      else if (a.capping_point === "Cap 200%" && aPercent > 200) aFinal = 200;
-      else if (a.tipe_okr === "1 Atau 0") aFinal = a.qty_result >= a.qty_target ? 100 : 0;
-
-      if (b.capping_point === "Cap 100%" && bPercent > 100) bFinal = 100;
-      else if (b.capping_point === "Cap 125%" && bPercent > 125) bFinal = 125;
-      else if (b.capping_point === "Cap 150%" && bPercent > 150) bFinal = 150;
-      else if (b.capping_point === "Cap 200%" && bPercent > 200) bFinal = 200;
-      else if (b.tipe_okr === "1 Atau 0") bFinal = b.qty_result >= b.qty_target ? 100 : 0;
-
-      const aScore = (Math.min(aPercent, aFinal) / 100) * a.bobot;
-      const bScore = (Math.min(bPercent, bFinal) / 100) * b.bobot;
-      return sortOrder === "asc" ? aScore - bScore : bScore - aScore;
-    } else if (sortBy === "progress") {
-      const aProgress = a.qty_target > 0 ? (a.qty_result / a.qty_target) * 100 : 0;
-      const bProgress = b.qty_target > 0 ? (b.qty_result / b.qty_target) * 100 : 0;
-      return sortOrder === "asc" ? aProgress - bProgress : bProgress - aProgress;
+  // Sebaran status dihitung ulang dari baris ranking agar konsisten dengan badge
+  // di tabel: yang belum mengisi dipisah, tidak dicampur ke "Bad Performer".
+  const buckets = new Map();
+  let unfilledCount = 0;
+  rankings.forEach((r) => {
+    if (!usersWithData.has(r.user_name)) {
+      unfilledCount += 1;
+      return;
     }
-    return 0;
+    const tone = toneOf(r.status_label) || "bad";
+    const t = STATUS_TONE[tone];
+    if (!t) return;
+    if (!buckets.has(tone)) buckets.set(tone, { key: tone, label: t.label, color: t.fg, count: 0 });
+    buckets.get(tone).count += 1;
   });
-
-  // Calculate total score for detail table
-  const totalScore = sortedKeyResults.reduce((sum, kr) => {
-    const percentResult = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) : 0;
-    let percentFinal = percentResult;
-
-    // Apply capping based on capping_point field
-    if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
-    else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
-    else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
-    else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
-    else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 1 : 0;
-
-    const totalSkor = Math.min(percentResult, percentFinal) * kr.bobot;
-    return sum + totalSkor;
-  }, 0);
-
-  function handleSort(column) {
-    if (sortBy === column) {
-      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
-    } else {
-      setSortBy(column);
-      setSortOrder("desc");
-    }
+  const statusRows = [...buckets.values()];
+  if (unfilledCount > 0) {
+    statusRows.push({ key: "empty", label: "Belum diisi", color: C.mute, count: unfilledCount });
   }
+  const statusTotal = statusRows.reduce((s, v) => s + v.count, 0);
+  const statusAssessed = statusTotal - unfilledCount;
 
   return (
-    <div className="flex-1 overflow-y-auto pb-10" style={{ background: C.paper, fontFamily: FONT_B }}>
-      {/* Header */}
-      <div className="sticky top-0 z-10 px-8 py-6" style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
-        <div className="flex items-center justify-between">
+    <div className="h-full overflow-y-auto bg-canvas">
+      <div className="px-6 py-5">
+        {/* ------------------------------ HEADER ------------------------------ */}
+        <div className="mb-5 flex items-start justify-between gap-4">
           <div>
-            <div className="text-xs font-semibold tracking-widest" style={{ color: C.mute }}>
-              DASHBOARD OKR
-            </div>
-            <h1 className="mt-1 text-2xl font-bold" style={{ color: C.text }}>
-              Leaderboard Performa {activePeriod.name}
+            <h1
+              className="text-[25px] font-extrabold leading-tight tracking-tight"
+              style={{ color: C.text }}>
+              Dashboard OKR
             </h1>
+            <p className="mt-1.5 text-[12.5px]" style={{ color: C.mute }}>
+              {viewMode === "self" ? "Performa Anda" : "Ringkasan performa organisasi"} ·{" "}
+              <b style={{ color: C.text }}>{activePeriod.name}</b> · penutupan{" "}
+              {activePeriod.due_date || "-"}
+            </p>
           </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setViewMode("all")}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-                viewMode === "all" ? "text-white" : ""
-              }`}
-              style={
-                viewMode === "all"
-                  ? { background: C.flame }
-                  : { background: C.card, border: `1px solid ${C.line}`, color: C.mute }
-              }>
-              Semua OKR
-            </button>
-            <button
-              onClick={() => setViewMode("self")}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition-colors ${
-                viewMode === "self" ? "text-white" : ""
-              }`}
-              style={
-                viewMode === "self"
-                  ? { background: C.flame }
-                  : { background: C.card, border: `1px solid ${C.line}`, color: C.mute }
-              }>
-              OKR Saya
-            </button>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <div
+              className="flex items-center rounded-ui border p-[2px]"
+              style={{ background: C.paper, borderColor: C.line }}>
+              {[
+                { id: "all", label: "Semua OKR" },
+                { id: "self", label: "OKR Saya" },
+              ].map((opt) => {
+                const on = viewMode === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    onClick={() => setViewMode(opt.id)}
+                    className="rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+                    style={
+                      on
+                        ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" }
+                        : { color: C.mute }
+                    }>
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div
+              className="flex items-center gap-1.5 rounded-ui border px-2.5 py-[7px] text-[11.5px] font-semibold"
+              style={{ borderColor: C.line, background: C.card, color: C.mute }}>
+              <span
+                className="inline-block h-1.5 w-1.5 rounded-full"
+                style={{ background: activePeriod.status === "active" ? C.green : C.mute }}
+              />
+              {activePeriod.status === "active" ? "Berlaku" : "Ditutup"}
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="px-8 py-6 space-y-6">
-        {/* Progress Performa Bulanan */}
-        <Card>
-          <div className="mb-4 text-sm font-semibold" style={{ color: C.mute }}>
-            Progress Performa Bulanan
-          </div>
-          <div className="grid grid-cols-4 gap-4">
-            <div>
-              <div className="text-xs" style={{ color: C.mute }}>Status</div>
-              <div className="mt-1 font-semibold" style={{ color: C.green }}>
-                {activePeriod.status === "active" ? "Berlaku" : "Ditutup"}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs" style={{ color: C.mute }}>Penutupan</div>
-              <div className="mt-1 font-semibold" style={{ color: C.text }}>
-                {activePeriod.due_date || "-"}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs" style={{ color: C.mute }}>Bulan</div>
-              <div className="mt-1 font-semibold" style={{ color: C.text }}>
-                {activePeriod.month}
-              </div>
-            </div>
-            <div>
-              <div className="text-xs" style={{ color: C.mute }}>Tahun</div>
-              <div className="mt-1 font-semibold" style={{ color: C.text }}>
-                {activePeriod.year}
-              </div>
+        {/* Penjelasan state data kosong — supaya 0% tidak disalahartikan sebagai gagal */}
+        {krStats.total > 0 && krStats.filled === 0 && (
+          <div
+            className="mb-3 flex items-start gap-2.5 rounded-ui border px-3.5 py-2.5"
+            style={{ background: C.blue + "12", borderColor: C.blue + "33" }}>
+            <AlertCircle size={14} style={{ color: C.blue, marginTop: 1, flexShrink: 0 }} />
+            <div className="text-[11.5px] leading-relaxed" style={{ color: C.text }}>
+              <b>Belum ada progress yang diisi</b> pada periode ini. Angka 0% di bawah berarti
+              datanya belum diisi, <b>bukan</b> penilaian gagal — status "Belum diisi" dipakai
+              untuk membedakannya.
             </div>
           </div>
-        </Card>
+        )}
 
-        {/* Rangking Performa */}
-        <Card>
-          <div className="mb-4 flex items-center gap-2">
-            <Trophy size={18} style={{ color: C.flame }} />
-            <div className="text-lg font-bold" style={{ color: C.text }}>
-              Rangking Performa
+        {/* -------------------------------- KPI ------------------------------ */}
+        <div className="mb-3 grid grid-cols-4 gap-3">
+          <KpiCard
+            label="Rerata Performa"
+            value={average.toFixed(1)}
+            suffix="%"
+            icon={<TrendingUp size={14} />}
+            tone="brand"
+            footer={
+              previousAverage !== null ? (
+                <>
+                  vs periode lalu <b style={{ color: C.text }}>{previousAverage.toFixed(1)}%</b>
+                </>
+              ) : (
+                "Belum ada pembanding periode lalu"
+              )
+            }>
+            {deltaAverage !== null ? (
+              <span
+                className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10.5px] font-bold"
+                style={{
+                  color: deltaAverage >= 0 ? C.green : C.red,
+                  background: (deltaAverage >= 0 ? C.green : C.red) + "16",
+                }}>
+                {deltaAverage >= 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
+                {Math.abs(deltaAverage).toFixed(1)}
+              </span>
+            ) : (
+              <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                —
+              </span>
+            )}
+            <Sparkline points={chartPoints.map((p) => p.value)} color={C.flame} />
+          </KpiCard>
+
+          <KpiCard
+            label="Objective Tercapai"
+            value={objectiveStats.achieved}
+            suffix={`/${objectiveStats.total}`}
+            icon={<Target size={14} />}
+            tone="info"
+            footer={`${objectiveStats.total - objectiveStats.achieved} objective masih berjalan`}>
+            <div className="w-full">
+              <ProgressBar
+                value={objectiveStats.total ? (objectiveStats.achieved / objectiveStats.total) * 100 : 0}
+                color={C.blue}
+                showTarget={false}
+              />
+              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                {objectiveStats.total
+                  ? Math.round((objectiveStats.achieved / objectiveStats.total) * 100)
+                  : 0}
+                % dari {objectiveStats.total} objective
+              </div>
             </div>
+          </KpiCard>
+
+          <KpiCard
+            label="Key Result Tercapai"
+            value={krStats.achieved}
+            suffix={`/${krStats.total}`}
+            icon={<CircleDot size={14} />}
+            tone="ok"
+            footer={`${krStats.filled} dari ${krStats.total} KR sudah ada progress`}>
+            <div className="w-full">
+              <ProgressBar
+                value={krStats.total ? (krStats.achieved / krStats.total) * 100 : 0}
+                color={C.green}
+                showTarget={false}
+              />
+              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                {krStats.total ? Math.round((krStats.achieved / krStats.total) * 100) : 0}% target
+                tercapai
+              </div>
+            </div>
+          </KpiCard>
+
+          <KpiCard
+            label="Belum Diisi"
+            value={krStats.empty}
+            suffix="KR"
+            icon={<AlertCircle size={14} />}
+            tone="warn"
+            footer={krStats.empty > 0 ? "Perlu diisi agar skor akurat" : "Semua KR sudah terisi"}>
+            <div className="w-full">
+              <ProgressBar
+                value={krStats.total ? (krStats.empty / krStats.total) * 100 : 0}
+                color={C.red}
+                showTarget={false}
+              />
+              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                {krStats.total ? Math.round((krStats.empty / krStats.total) * 100) : 0}% dari seluruh KR
+              </div>
+            </div>
+          </KpiCard>
+        </div>
+
+        {/* ------------------------------ GRAFIK ----------------------------- */}
+        <div className="mb-3 grid grid-cols-[1.6fr_1fr] gap-3">
+          <div className="ui-card" style={{ padding: "14px 16px 10px" }}>
+            <div className="flex items-start justify-between">
+              <div>
+                <div className="ui-card-title">Tren Rerata Performa</div>
+                <div className="ui-card-sub">per periode OKR</div>
+              </div>
+              <div className="flex items-center gap-3 text-[10px] font-semibold" style={{ color: C.mute }}>
+                <span>
+                  <i
+                    className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
+                    style={{ background: C.flame }}
+                  />
+                  Rerata
+                </span>
+                <span>
+                  <i
+                    className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
+                    style={{ background: C.mute }}
+                  />
+                  Target
+                </span>
+              </div>
+            </div>
+
+            {chartPoints.length >= 2 ? (
+              <AreaChart points={chartPoints} target={85} />
+            ) : (
+              <div className="grid h-[190px] place-items-center">
+                <div className="text-center">
+                  <div className="text-[12px] font-semibold" style={{ color: C.text }}>
+                    Grafik belum bisa digambar
+                  </div>
+                  <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                    Butuh minimal 2 periode yang berisi data.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
-              <thead>
-                <tr style={{ background: C.paper }}>
-                  <th className="px-4 py-3 text-left text-xs font-semibold" style={{ color: C.mute }}>
-                    #
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold" style={{ color: C.mute }}>
-                    Nama Lengkap
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-semibold" style={{ color: C.mute }}>
-                    Nilai (%)
-                  </th>
-                  <th className="px-4 py-3 text-left text-xs font-semibold" style={{ color: C.mute }}>
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rankings.map((r, idx) => (
-                  <tr key={r.user_id} style={{ borderTop: `1px solid ${C.line}` }}>
-                    <td className="px-4 py-3 text-sm font-semibold" style={{ color: C.text }}>
-                      {idx + 1}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <Avatar user={{ name: r.user_name, short: r.user_short, color: r.user_color, init: r.user_short?.slice(0, 2).toUpperCase() }} size={32} />
-                        <div>
-                          <div className="text-sm font-semibold" style={{ color: C.text }}>
-                            {r.user_name}
-                          </div>
-                          {r.division_name && (
-                            <div className="text-xs" style={{ color: C.mute }}>
-                              {r.division_name}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3 text-right text-sm font-bold" style={{ color: C.text }}>
-                      {r.performance_percent.toFixed(2)}%
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge color={r.status_color} small>
-                        {r.status_label}
-                      </Badge>
-                    </td>
-                  </tr>
+
+          <div className="ui-card" style={{ padding: "14px 16px 16px" }}>
+            <div className="ui-card-title">Sebaran Status</div>
+            <div className="ui-card-sub">
+              {statusAssessed} dinilai
+              {unfilledCount > 0 ? ` · ${unfilledCount} belum diisi` : ""}
+            </div>
+
+            <div className="mt-3 flex items-center gap-4">
+              <Donut
+                rows={statusRows}
+                total={statusTotal}
+                value={`${average.toFixed(1)}%`}
+                empty={statusTotal === 0}
+              />
+              <div className="flex-1 space-y-2">
+                {statusRows.length === 0 && (
+                  <div className="text-[11px]" style={{ color: C.mute }}>
+                    Belum ada data untuk dibagi.
+                  </div>
+                )}
+                {statusRows.map((row) => (
+                  <div key={row.key} className="flex items-center gap-2 text-[11px] font-medium">
+                    <span
+                      className="h-[7px] w-[7px] shrink-0 rounded-sm"
+                      style={{ background: row.color }}
+                    />
+                    <span className="shrink-0" style={{ color: C.text }}>
+                      {row.label}
+                    </span>
+                    {statusRows.length > 1 && (
+                      <span
+                        className="h-1 flex-1 overflow-hidden rounded-full"
+                        style={{ background: C.paper, minWidth: 16 }}>
+                        <i
+                          className="block h-full rounded-full"
+                          style={{
+                            width: `${(row.count / Math.max(1, statusTotal)) * 100}%`,
+                            background: row.color,
+                          }}
+                        />
+                      </span>
+                    )}
+                    <span
+                      className="num ml-auto shrink-0 text-[10.5px] font-semibold"
+                      style={{ color: C.mute }}>
+                      {Math.round((row.count / Math.max(1, statusTotal)) * 100)}%
+                    </span>
+                    <b
+                      className="num text-[11px] font-bold"
+                      style={{ color: C.text, minWidth: 16, textAlign: "right" }}>
+                      {row.count}
+                    </b>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            </div>
           </div>
-        </Card>
-
-        {/* Card Metrics */}
-        <div className="grid grid-cols-3 gap-4">
-          <Card>
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-12 w-12 items-center justify-center rounded-xl"
-                style={{ background: C.blue + "1A" }}>
-                <TrendingUp size={24} style={{ color: C.blue }} />
-              </div>
-              <div>
-                <div className="text-xs" style={{ color: C.mute }}>Rerata Performa</div>
-                <div className="text-2xl font-bold" style={{ color: C.text }}>
-                  {average.toFixed(2)}%
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div className="flex items-center gap-3">
-              <div
-                className="flex h-12 w-12 items-center justify-center rounded-xl"
-                style={{ background: C.green + "1A" }}>
-                <div className="text-xl font-bold" style={{ color: C.green }}>Rp</div>
-              </div>
-              <div>
-                <div className="text-xs" style={{ color: C.mute }}>Revenue Bulan Ini</div>
-                <div className="text-2xl font-bold" style={{ color: C.text }}>
-                  {activePeriod.revenue_target
-                    ? `${(activePeriod.revenue_target / 1000000).toLocaleString('id-ID', { maximumFractionDigits: 2 })} Jt`
-                    : '-'
-                  }
-                </div>
-              </div>
-            </div>
-          </Card>
-
-          <Card>
-            <div>
-              <div className="mb-3 flex items-center gap-2">
-                <PieChart size={16} style={{ color: C.mute }} />
-                <div className="text-xs font-semibold" style={{ color: C.mute }}>
-                  Sebaran Status
-                </div>
-              </div>
-
-              {/* Pie Chart SVG */}
-              <div className="flex items-center gap-4">
-                <svg width="120" height="120" viewBox="0 0 120 120" className="flex-shrink-0">
-                  {(() => {
-                    const total = Object.values(statusDist).reduce((sum, v) => sum + v.count, 0);
-                    if (total === 0) return <circle cx="60" cy="60" r="50" fill={C.line} />;
-
-                    let currentAngle = -90; // Start from top
-                    const radius = 50;
-                    const centerX = 60;
-                    const centerY = 60;
-
-                    return Object.entries(statusDist).map(([key, val]) => {
-                      if (val.count === 0) return null;
-
-                      const percentage = val.count / total;
-                      const angleSize = percentage * 360;
-                      const startAngle = currentAngle;
-                      const endAngle = currentAngle + angleSize;
-
-                      // Convert to radians
-                      const startRad = (startAngle * Math.PI) / 180;
-                      const endRad = (endAngle * Math.PI) / 180;
-
-                      // Calculate arc path
-                      const x1 = centerX + radius * Math.cos(startRad);
-                      const y1 = centerY + radius * Math.sin(startRad);
-                      const x2 = centerX + radius * Math.cos(endRad);
-                      const y2 = centerY + radius * Math.sin(endRad);
-
-                      const largeArc = angleSize > 180 ? 1 : 0;
-
-                      const pathData = [
-                        `M ${centerX} ${centerY}`,
-                        `L ${x1} ${y1}`,
-                        `A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2}`,
-                        'Z'
-                      ].join(' ');
-
-                      currentAngle = endAngle;
-
-                      return (
-                        <path
-                          key={key}
-                          d={pathData}
-                          fill={val.color}
-                          stroke="white"
-                          strokeWidth="2"
-                        />
-                      );
-                    });
-                  })()}
-                </svg>
-
-                {/* Legend */}
-                <div className="flex-1 space-y-1.5">
-                  {Object.entries(statusDist).map(([key, val]) => (
-                    <div key={key} className="flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <div
-                          className="h-3 w-3 rounded-sm"
-                          style={{ background: val.color }}
-                        />
-                        <span style={{ color: C.text }}>{val.label}</span>
-                      </div>
-                      <span className="font-bold" style={{ color: C.text }}>{val.count}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </Card>
         </div>
 
-        {/* Detail OKR Table */}
-        <Card>
-          <div className="mb-4 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Target size={18} style={{ color: C.flame }} />
-              <div className="text-lg font-bold" style={{ color: C.text }}>Detail OKR</div>
+        {/* ---------------------------- RANKING ----------------------------- */}
+        <div className="ui-card mb-3 overflow-hidden">
+          <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
+            <div>
+              <div className="ui-card-title flex items-center gap-1.5">
+                <Trophy size={13} style={{ color: C.flame }} />
+                Rangking Performa
+              </div>
+              <div className="ui-card-sub">
+                {visibleRankings.length} anggota
+                {division !== "all" ? ` · divisi ${division}` : ""}
+              </div>
             </div>
-            <div className="flex gap-2 text-xs">
-              <button
-                onClick={() => handleSort("name")}
-                className="rounded px-3 py-1.5 font-semibold transition-colors"
-                style={sortBy === "name" ? { background: C.flame, color: "#fff" } : { background: C.card, color: C.mute }}>
-                Sort: Nama {sortBy === "name" && (sortOrder === "asc" ? "↑" : "↓")}
-              </button>
-              <button
-                onClick={() => handleSort("progress")}
-                className="rounded px-3 py-1.5 font-semibold transition-colors"
-                style={sortBy === "progress" ? { background: C.flame, color: "#fff" } : { background: C.card, color: C.mute }}>
-                Sort: Progress {sortBy === "progress" && (sortOrder === "asc" ? "↑" : "↓")}
-              </button>
-              <button
-                onClick={() => handleSort("score")}
-                className="rounded px-3 py-1.5 font-semibold transition-colors"
-                style={sortBy === "score" ? { background: C.flame, color: "#fff" } : { background: C.card, color: C.mute }}>
-                Sort: Skor {sortBy === "score" && (sortOrder === "asc" ? "↑" : "↓")}
-              </button>
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: C.mute }}>
+              <i
+                className="inline-block h-[7px] w-[7px] rounded-[1px]"
+                style={{ background: C.mute, transform: "rotate(45deg)" }}
+              />
+              Target 100%
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs" style={{ borderCollapse: "separate", borderSpacing: 0 }}>
-              <thead>
-                <tr style={{ background: C.paper }}>
-                  <th className="px-3 py-2 text-left font-semibold" style={{ color: C.mute }}>Nama</th>
-                  <th className="px-3 py-2 text-left font-semibold" style={{ color: C.mute }}>Objective</th>
-                  <th className="px-3 py-2 text-left font-semibold" style={{ color: C.mute }}>Key Result</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>QTY Result</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Bobot</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>QTY Target</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>% Result</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>% Final</th>
-                  <th className="px-3 py-2 text-right font-semibold" style={{ color: C.mute }}>Total Skor (%)</th>
-                </tr>
-              </thead>
-              <tbody>
-                {sortedKeyResults.map((kr) => {
-                  const percentResult = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
-                  let percentFinal = percentResult;
 
-                  // Apply capping based on capping_point field
-                  if (kr.capping_point === "Cap 100%" && percentResult > 100) percentFinal = 100;
-                  else if (kr.capping_point === "Cap 125%" && percentResult > 125) percentFinal = 125;
-                  else if (kr.capping_point === "Cap 150%" && percentResult > 150) percentFinal = 150;
-                  else if (kr.capping_point === "Cap 200%" && percentResult > 200) percentFinal = 200;
-                  else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
-
-                  const totalSkor = (Math.min(percentResult, percentFinal) / 100) * kr.bobot;
-
-                  return (
-                    <tr key={kr.id} style={{ borderTop: `1px solid ${C.line}` }}>
-                      <td className="px-3 py-2" style={{ color: C.text }}>{kr.assignee_name || "-"}</td>
-                      <td className="px-3 py-2" style={{ color: C.text }}>{kr.objective_name || "-"}</td>
-                      <td className="px-3 py-2" style={{ color: C.text }}>{kr.name}</td>
-                      <td className="px-3 py-2 text-right font-semibold" style={{ color: C.text }}>{kr.qty_result}</td>
-                      <td className="px-3 py-2 text-right font-semibold" style={{ color: C.text }}>{kr.bobot}</td>
-                      <td className="px-3 py-2 text-right font-semibold" style={{ color: C.text }}>{kr.qty_target}</td>
-                      <td className="px-3 py-2 text-right font-semibold" style={{ color: C.text }}>{percentResult.toFixed(2)}%</td>
-                      <td className="px-3 py-2 text-right font-semibold" style={{ color: C.text }}>{percentFinal.toFixed(2)}%</td>
-                      <td className="px-3 py-2 text-right font-bold" style={{ color: C.flame }}>{totalSkor.toFixed(2)}%</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Grand Total */}
-          <div className="mt-4 pt-4" style={{ borderTop: `1px solid ${C.line}` }}>
-            <div className="text-right text-lg font-bold" style={{ color: C.text }}>
-              Grand Total: <span style={{ color: C.flame }}>{totalScore.toFixed(2)}%</span>
-            </div>
-          </div>
-        </Card>
-
-        {/* Performa 3 Bulan Terakhir */}
-        <Card>
-          <div className="mb-3 text-sm font-semibold" style={{ color: C.mute }}>
-            Performa 3 Bulan Terakhir
-          </div>
-          {history.length > 0 ? (
-            <div className="space-y-2 text-sm">
-              {history.map((h) => (
-                <div key={h.period_id} className="flex justify-between">
-                  <span style={{ color: C.text }}>{h.period_name}:</span>
-                  <span className="font-bold" style={{ color: C.text }}>
-                    {h.average_percent.toFixed(2)}%
-                  </span>
-                </div>
+          {divisions.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 overflow-x-auto border-b px-4 py-2.5"
+              style={{ borderColor: C.line }}>
+              <button
+                onClick={() => setDivision("all")}
+                className={`ui-chip shrink-0 ${division === "all" ? "ui-chip-active" : ""}`}>
+                Semua divisi
+              </button>
+              {divisions.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDivision(d)}
+                  className={`ui-chip shrink-0 ${division === d ? "ui-chip-active" : ""}`}>
+                  {d}
+                </button>
               ))}
             </div>
+          )}
+
+          {visibleRankings.length === 0 ? (
+            <EmptyState
+              icon={<Users size={20} />}
+              title="Belum ada data performa"
+              description="Angka muncul setelah Key Result diisi dan disetujui."
+            />
           ) : (
-            <div className="text-sm" style={{ color: C.mute }}>
-              Tidak ada data historis tersedia
+            <div className="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="ui-th" style={{ width: 46 }}>
+                      #
+                    </th>
+                    <th className="ui-th">
+                      <button
+                        onClick={() => handleSort("name")}
+                        className="inline-flex items-center gap-1"
+                        style={{ color: "inherit" }}>
+                        Nama &amp; Divisi
+                        {sortBy === "name" &&
+                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
+                      </button>
+                    </th>
+                    <th className="ui-th" style={{ width: 200 }}>
+                      <button
+                        onClick={() => handleSort("score")}
+                        className="inline-flex items-center gap-1"
+                        style={{ color: "inherit" }}>
+                        Progress
+                        {sortBy === "score" &&
+                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
+                      </button>
+                    </th>
+                    <th className="ui-th" style={{ width: 92, textAlign: "right" }}>
+                      Skor
+                    </th>
+                    <th className="ui-th" style={{ width: 118 }}>
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRankings.map((r, idx) => {
+                    const pct = Number(r.performance_percent || 0);
+                    const st = displayStatus(r);
+                    const medal =
+                      division === "all" && sortBy === "score" && sortOrder === "desc" ? idx + 1 : null;
+                    return (
+                      <tr key={r.user_id} className="ui-row">
+                        <td className="ui-td">
+                          <div
+                            className="grid h-[22px] w-[22px] place-items-center rounded-[7px] text-[10px] font-extrabold"
+                            style={
+                              medal === 1
+                                ? { background: "linear-gradient(135deg,#FDE68A,#F59E0B)", color: "#7C2D12" }
+                                : medal === 2
+                                ? { background: "linear-gradient(135deg,#E5E7EB,#9CA3AF)", color: "#1F2937" }
+                                : medal === 3
+                                ? { background: "linear-gradient(135deg,#FED7AA,#EA580C)", color: "#431407" }
+                                : { background: C.paper, color: C.mute }
+                            }>
+                            {medal ?? idx + 1}
+                          </div>
+                        </td>
+                        <td className="ui-td">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar
+                              user={{
+                                name: r.user_name,
+                                short: r.user_short,
+                                color: r.user_color,
+                                init: (r.user_short || "").slice(0, 2).toUpperCase(),
+                              }}
+                              size={30}
+                            />
+                            <div className="min-w-0">
+                              <div
+                                className="truncate text-[12px] font-semibold leading-tight"
+                                style={{ color: C.text }}>
+                                {r.user_name}
+                              </div>
+                              <div
+                                className="mt-1 text-[10.5px] leading-none"
+                                style={{ color: C.mute }}>
+                                {r.division_name || "Tanpa divisi"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="ui-td">
+                          <div className="flex items-center gap-2">
+                            <ProgressBar
+                              value={Math.min(pct, 100)}
+                              color={pct >= 100 ? C.green : pct > 0 ? C.flame : C.line}
+                              height={7}
+                            />
+                            <em
+                              className="num shrink-0 text-[10.5px] font-bold not-italic"
+                              style={{ color: C.text, minWidth: 38, textAlign: "right" }}>
+                              {pct.toFixed(1)}%
+                            </em>
+                          </div>
+                        </td>
+                        <td className="ui-td text-right">
+                          <b
+                            className="num text-[12.5px] font-bold"
+                            style={{ color: pct > 0 ? C.text : C.mute }}>
+                            {pct.toFixed(1)}
+                          </b>
+                        </td>
+                        <td className="ui-td">
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-bold"
+                            style={{
+                              color: st.fg,
+                              background: st.bg,
+                              boxShadow: `inset 0 0 0 1px ${st.fg}45`,
+                            }}>
+                            <span
+                              className="h-[5px] w-[5px] rounded-full"
+                              style={{ background: st.fg }}
+                            />
+                            {st.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
-        </Card>
+        </div>
+
+        {/* --------------------------- DETAIL OKR --------------------------- */}
+        <div className="ui-card overflow-hidden">
+          <button
+            onClick={() => setDetailOpen((v) => !v)}
+            className="flex w-full items-center justify-between gap-3 px-4 py-3"
+            style={{ borderBottom: detailOpen ? `1px solid ${C.line}` : "none" }}>
+            <div className="flex items-center gap-2">
+              <Target size={13} style={{ color: C.flame }} />
+              <span className="ui-card-title">Detail Key Result</span>
+              <span
+                className="rounded-full px-1.5 py-[1px] text-[9.5px] font-bold"
+                style={{ background: C.paper, color: C.mute }}>
+                {keyResults.length}
+              </span>
+            </div>
+            <span style={{ color: C.mute }}>
+              {detailOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+            </span>
+          </button>
+
+          {detailOpen && (
+            <div className="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="ui-th">Nama</th>
+                    <th className="ui-th">Objective</th>
+                    <th className="ui-th">Key Result</th>
+                    <th className="ui-th" style={{ textAlign: "right" }}>Result</th>
+                    <th className="ui-th" style={{ textAlign: "right" }}>Bobot</th>
+                    <th className="ui-th" style={{ textAlign: "right" }}>Target</th>
+                    <th className="ui-th" style={{ textAlign: "right" }}>% Result</th>
+                    <th className="ui-th" style={{ textAlign: "right" }}>Skor</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...keyResults]
+                    .sort((a, b) => (a.assignee_name || "").localeCompare(b.assignee_name || ""))
+                    .map((kr) => {
+                      const target = Number(kr.qty_target) || 0;
+                      const result = Number(kr.qty_result) || 0;
+                      const pct = target > 0 ? (result / target) * 100 : 0;
+                      let finalPct = pct;
+                      if (kr.capping_point === "Cap 100%" && pct > 100) finalPct = 100;
+                      else if (kr.capping_point === "Cap 125%" && pct > 125) finalPct = 125;
+                      else if (kr.capping_point === "Cap 150%" && pct > 150) finalPct = 150;
+                      else if (kr.capping_point === "Cap 200%" && pct > 200) finalPct = 200;
+                      else if (kr.tipe_okr === "1 Atau 0") finalPct = result >= target ? 100 : 0;
+                      const skor = (Math.min(pct, finalPct) / 100) * Number(kr.bobot || 0);
+                      const empty = result === 0;
+                      return (
+                        <tr key={kr.id} className="ui-row">
+                          <td className="ui-td" style={{ color: C.text }}>
+                            {kr.assignee_name || "-"}
+                          </td>
+                          <td className="ui-td">{kr.objective_name || "-"}</td>
+                          <td className="ui-td">{kr.name}</td>
+                          <td className="ui-td num text-right">{result}</td>
+                          <td className="ui-td num text-right">{kr.bobot}</td>
+                          <td className="ui-td num text-right">{target}</td>
+                          <td className="ui-td num text-right">
+                            {empty ? (
+                              <span style={{ color: C.mute }}>—</span>
+                            ) : (
+                              <b style={{ color: C.text }}>{pct.toFixed(1)}%</b>
+                            )}
+                          </td>
+                          <td className="ui-td num text-right">
+                            <b style={{ color: empty ? C.mute : C.flame }}>{skor.toFixed(2)}</b>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------- sub-komponen ------------------------------ */
+
+function AreaChart({ points, target = 85 }) {
+  const W = 600;
+  const H = 180;
+  const padX = 14;
+  const padY = 20;
+  const values = points.map((p) => p.value);
+  const maxV = Math.max(100, ...values, target);
+  const minV = Math.min(0, ...values);
+  const spanY = maxV - minV || 1;
+  const stepX = (W - padX * 2) / Math.max(1, points.length - 1);
+
+  const xy = points.map((p, i) => ({
+    x: padX + i * stepX,
+    y: H - padY - ((p.value - minV) / spanY) * (H - padY * 2),
+    ...p,
+  }));
+
+  let path = `M${xy[0].x},${xy[0].y}`;
+  for (let i = 0; i < xy.length - 1; i++) {
+    const a = xy[i];
+    const b = xy[i + 1];
+    const cx = (a.x + b.x) / 2;
+    path += ` C${cx},${a.y} ${cx},${b.y} ${b.x},${b.y}`;
+  }
+  const area = `${path} L${xy[xy.length - 1].x},${H - padY} L${xy[0].x},${H - padY} Z`;
+  const targetY = H - padY - ((target - minV) / spanY) * (H - padY * 2);
+
+  return (
+    <div className="mt-2">
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[172px] w-full">
+        <defs>
+          <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={C.flame} stopOpacity={isDarkTheme() ? 0.16 : 0.24} />
+            <stop offset="100%" stopColor={C.flame} stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        <line
+          x1="0"
+          y1={targetY}
+          x2={W}
+          y2={targetY}
+          stroke={C.mute}
+          strokeWidth="1.6"
+          strokeDasharray="7 5"
+          opacity="0.65"
+        />
+        <text x={W - 4} y={targetY - 6} textAnchor="end" fontSize="10.5" fontWeight="700" fill={C.mute}>
+          Target {target}%
+        </text>
+        <path d={area} fill="url(#dashFill)" />
+        <path d={path} fill="none" stroke={C.flame} strokeWidth="2.4" strokeLinecap="round" />
+        {xy.map((p, i) => (
+          <circle
+            key={i}
+            cx={p.x}
+            cy={p.y}
+            r={i === xy.length - 1 ? 4.4 : 3.2}
+            fill={i === xy.length - 1 ? C.flame : C.card}
+            stroke={C.flame}
+            strokeWidth="2.2"
+          />
+        ))}
+      </svg>
+      <div className="flex px-1 pb-1">
+        {points.map((p, i) => (
+          <span
+            key={i}
+            className="flex-1 text-center text-[10px] font-semibold"
+            style={{ color: i === points.length - 1 ? C.text : C.mute }}>
+            {p.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function Donut({ rows, total, value, empty }) {
+  if (empty || total === 0) {
+    return (
+      <div
+        className="grid h-[104px] w-[104px] shrink-0 place-items-center rounded-full"
+        style={{ background: C.paper }}>
+        <span className="text-[10px] font-bold" style={{ color: C.mute }}>
+          kosong
+        </span>
+      </div>
+    );
+  }
+  let acc = 0;
+  const stops = rows.map((r) => {
+    const from = (acc / total) * 100;
+    acc += r.count;
+    const to = (acc / total) * 100;
+    return `${r.color} ${from}% ${to}%`;
+  });
+  return (
+    <div
+      className="relative grid h-[104px] w-[104px] shrink-0 place-items-center rounded-full"
+      style={{ background: `conic-gradient(${stops.join(",")})` }}>
+      <div className="absolute inset-[14px] rounded-full" style={{ background: C.card }} />
+      <div className="relative text-center">
+        <div
+          className="num text-[16px] font-extrabold leading-none tracking-tight"
+          style={{ color: C.text }}>
+          {value}
+        </div>
+        <div
+          className="mt-1 text-[8px] font-bold uppercase"
+          style={{ color: C.mute, letterSpacing: ".1em" }}>
+          Rerata
+        </div>
       </div>
     </div>
   );
