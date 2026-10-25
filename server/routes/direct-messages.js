@@ -5,6 +5,42 @@ import { requireAuth, requirePermission } from "../middleware/auth.js";
 
 const router = Router();
 
+/* ---------------------------------------------------------------------------
+ * Status pesan (receipt)
+ *   delivered_at : pesan sudah sampai ke aplikasi penerima
+ *   read_at      : penerima membuka percakapan (pesan tampil)
+ * `is_read` lama tetap dipertahankan agar badge unread tidak berubah.
+ * ------------------------------------------------------------------------- */
+
+/** Tandai semua pesan untuk saya sebagai "delivered". */
+function markDelivered(userId, conversationId = null) {
+  const now = Date.now();
+  if (conversationId) {
+    db.prepare(
+      `UPDATE dm_messages SET delivered_at = ?
+       WHERE conversation_id = ? AND sender_id != ? AND delivered_at IS NULL`
+    ).run(now, conversationId, userId);
+    return;
+  }
+  db.prepare(
+    `UPDATE dm_messages SET delivered_at = ?
+     WHERE sender_id != ? AND delivered_at IS NULL
+       AND conversation_id IN (
+         SELECT id FROM dm_conversations WHERE user1_id = ? OR user2_id = ?
+       )`
+  ).run(now, userId, userId, userId);
+}
+
+/** Tandai pesan di satu percakapan sebagai delivered + dibaca. */
+function markRead(userId, conversationId) {
+  const now = Date.now();
+  db.prepare(
+    `UPDATE dm_messages
+     SET delivered_at = COALESCE(delivered_at, ?), read_at = ?, is_read = 1
+     WHERE conversation_id = ? AND sender_id != ? AND read_at IS NULL`
+  ).run(now, now, conversationId, userId);
+}
+
 // Get all conversations for current user
 router.get("/api/dm-conversations", requireAuth, requirePermission("direct_messages", "view"), (req, res) => {
   const conversations = db.prepare(`
@@ -49,6 +85,9 @@ router.get("/api/dm-conversations", requireAuth, requirePermission("direct_messa
     WHERE c.user1_id = ? OR c.user2_id = ?
     ORDER BY last_message_at DESC
   `).all(req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id, req.user.id);
+
+  // Aplikasi penerima sudah menerima daftar ini -> tandai delivered.
+  markDelivered(req.user.id);
 
   res.json(conversations);
 });
@@ -96,14 +135,9 @@ router.get("/api/dm-conversations/:id/messages", requireAuth, requirePermission(
     return res.status(403).json({ error: "Access denied" });
   }
 
-  // Mark all messages from other user as read
-  db.prepare(`
-    UPDATE dm_messages
-    SET is_read = 1
-    WHERE conversation_id = ?
-      AND sender_id != ?
-      AND is_read = 0
-  `).run(req.params.id, req.user.id);
+  // Pesan pada percakapan yang dibuka: delivered + read.
+  markDelivered(req.user.id, req.params.id);
+  markRead(req.user.id, req.params.id);
 
   const messages = db.prepare(`
     SELECT m.*,

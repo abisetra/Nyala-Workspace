@@ -475,6 +475,8 @@ CREATE TABLE IF NOT EXISTS direct_messages (
   message TEXT NOT NULL,
   read INTEGER NOT NULL DEFAULT 0,
   created_at INTEGER NOT NULL,
+  delivered_at INTEGER,            -- kapan sampai ke perangkat penerima
+  read_at INTEGER,                 -- kapan dibuka/dibaca penerima
   FOREIGN KEY (from_user_id) REFERENCES members(id) ON DELETE CASCADE,
   FOREIGN KEY (to_user_id) REFERENCES members(id) ON DELETE CASCADE
 );

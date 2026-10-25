@@ -101,6 +101,17 @@ function migrateColumns() {
       .run(induk.id, year);
   }
 
+  // --- Delivered & read receipt untuk Direct Messages ---
+  if (!cols("dm_messages").has("delivered_at")) {
+    console.log("[db] Menambah kolom delivered_at & read_at di dm_messages...");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN delivered_at INTEGER");
+    db.exec("ALTER TABLE dm_messages ADD COLUMN read_at INTEGER");
+    // Data lama yang sudah is_read=1 dianggap sudah delivered + dibaca.
+    db.exec(
+      "UPDATE dm_messages SET delivered_at = created_at, read_at = created_at WHERE is_read = 1"
+    );
+  }
+
   // --- Level tunggal: role & level disatukan, plus level superadmin ---
   // Daftar level resmi (urut dari tertinggi). Satu konsep untuk akses + jabatan.
   const LEVEL_SEED = [

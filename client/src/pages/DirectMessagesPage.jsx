@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import { showSuccess, showError, showConfirm } from "../utils/alert.js";
-import { Send, Search, Trash2, MessageSquare, Inbox, Plus } from "lucide-react";
+import { Send, Search, Trash2, MessageSquare, Inbox, Plus, Check, CheckCheck } from "lucide-react";
 import { C } from "../constants.js";
 import { api } from "../api.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
@@ -440,11 +440,31 @@ export function DirectMessagesPage({ currentUser }) {
                               }>
                               {msg.message}
                             </div>
-                            <span className="mt-1 px-1 text-[9.5px] font-medium" style={{ color: C.mute }}>
+                            <span
+                              className="mt-1 flex items-center gap-1 px-1 text-[9.5px] font-medium"
+                              style={{ color: C.mute }}>
                               {new Date(msg.created_at).toLocaleTimeString("id-ID", {
                                 hour: "2-digit",
                                 minute: "2-digit",
                               })}
+                              {isOwn && (
+                                <span
+                                  className="inline-flex items-center"
+                                  title={
+                                    msg.read_at
+                                      ? "Dibaca"
+                                      : msg.delivered_at
+                                      ? "Terkirim ke perangkat"
+                                      : "Terkirim"
+                                  }
+                                  style={{ color: msg.read_at ? C.blue : C.mute }}>
+                                  {msg.read_at || msg.delivered_at ? (
+                                    <CheckCheck size={12} strokeWidth={2.6} />
+                                  ) : (
+                                    <Check size={12} strokeWidth={2.6} />
+                                  )}
+                                </span>
+                              )}
                             </span>
                           </div>
                         </div>
