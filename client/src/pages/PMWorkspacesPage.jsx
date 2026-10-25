@@ -259,29 +259,24 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari workspace..."
-                className="w-full rounded-lg border py-2 pl-10 pr-4 text-sm outline-none transition-colors focus:border-opacity-100"
-                style={{
-                  background: C.paper,
-                  border: `1px solid ${C.line}`,
-                  color: C.text,
-                  fontFamily: FONT_B
-                }}
+                className="ui-input"
+                style={{ paddingLeft: 32, paddingTop: 7, paddingBottom: 7 }}
               />
             </div>
-            <div className="flex gap-1 rounded-lg p-1" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+            <div className="flex items-center gap-1 rounded-ui border p-[2px]" style={{ background: C.paper, borderColor: C.line }}>
               <button
                 onClick={() => setViewMode("grid")}
-                className="rounded p-1.5 transition-colors"
-                style={viewMode === "grid" ? { background: C.flame + "20", color: C.flame } : { color: C.mute }}
-                title="Grid View">
-                <Grid size={16} />
+                className="grid h-7 w-7 place-items-center rounded-[7px] transition-all"
+                style={viewMode === "grid" ? { background: C.card, color: C.flame, boxShadow: "var(--sd-1)" } : { color: C.mute }}
+                title="Tampilan kartu">
+                <Grid size={14} />
               </button>
               <button
                 onClick={() => setViewMode("list")}
-                className="rounded p-1.5 transition-colors"
-                style={viewMode === "list" ? { background: C.flame + "20", color: C.flame } : { color: C.mute }}
-                title="List View">
-                <ListIcon size={16} />
+                className="grid h-7 w-7 place-items-center rounded-[7px] transition-all"
+                style={viewMode === "list" ? { background: C.card, color: C.flame, boxShadow: "var(--sd-1)" } : { color: C.mute }}
+                title="Tampilan daftar">
+                <ListIcon size={14} />
               </button>
             </div>
           </div>
@@ -292,25 +287,25 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
       <div className="flex-1 overflow-y-auto">
         <div className="px-6 py-5">
           {filteredWorkspaces.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-20 text-center">
+            <div className="ui-card mx-auto flex max-w-md flex-col items-center justify-center px-6 py-12 text-center">
               <div
-                className="mb-4 flex h-20 w-20 items-center justify-center rounded-2xl"
-                style={{ background: C.mute + "15" }}>
-                <Folder size={40} style={{ color: C.mute }} />
+                className="mb-3 grid h-11 w-11 place-items-center rounded-xl"
+                style={{ background: C.paper, color: C.mute }}>
+                <Folder size={20} />
               </div>
-              <h3 className="text-lg font-semibold" style={{ color: C.text }}>
+              <h3 className="text-[13px] font-bold" style={{ color: C.text }}>
                 {searchQuery ? "Workspace tidak ditemukan" : "Belum ada workspace"}
               </h3>
-              <p className="mt-2 max-w-md text-sm" style={{ color: C.mute }}>
+              <p className="mt-1 max-w-xs text-[11.5px] leading-relaxed" style={{ color: C.mute }}>
                 {searchQuery
-                  ? "Coba kata kunci lain atau buat workspace baru"
-                  : "Buat workspace pertama Anda untuk mulai mengelola proyek dan kolaborasi tim"}
+                  ? "Coba kata kunci lain, atau buat workspace baru."
+                  : "Buat workspace pertama untuk mulai mengelola proyek dan kolaborasi tim."}
               </p>
               {!searchQuery && (
                 <button
                   onClick={() => setShowCreate(true)}
-                  className="mt-6 rounded-lg px-6 py-3 font-semibold text-white transition-opacity hover:opacity-90"
-                  style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
+                  className="ui-btn ui-btn-primary mt-4">
+                  <Plus size={14} />
                   Buat Workspace Pertama
                 </button>
               )}
@@ -321,18 +316,18 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                 <div
                   key={ws.id}
                   onClick={() => onSelectWorkspace(ws)}
-                  className="group rounded-xl p-6 cursor-pointer transition-all hover:shadow-lg"
-                  style={{ background: C.card, border: `1px solid ${C.line}` }}>
-                  <div className="flex items-start gap-4">
+                  className="ui-card group cursor-pointer transition-all hover:-translate-y-px"
+                  style={{ padding: 16 }}>
+                  <div className="flex items-start gap-3">
                     <div
-                      className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-2xl"
-                      style={{ background: ws.color + "20" }}>
+                      className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] text-xl"
+                      style={{ background: (ws.color || C.ember) + "22" }}>
                       {ws.icon || "📁"}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <h3 className="font-bold leading-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
+                          <h3 className="truncate text-[13px] font-bold leading-tight tracking-tight" style={{ color: C.text }}>
                             {ws.name}
                           </h3>
                           {ws.unread_count > 0 && (
@@ -351,7 +346,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                                   e.stopPropagation();
                                   setOpenMenuId(openMenuId === ws.id ? null : ws.id);
                                 }}
-                                className="rounded p-1 transition-colors hover:bg-gray-100"
+                                className="grid h-6 w-6 place-items-center rounded-md transition-colors"
                                 style={{ color: C.mute }}>
                                 <MoreVertical size={16} />
                               </button>
