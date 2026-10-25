@@ -1,0 +1,40 @@
+# Nyala Workspace — stack produksi (VPS)
+#
+#   docker compose -f docker-compose.prod.yml up -d --build
+#
+# Hanya mengikat 127.0.0.1:5373 supaya tidak terbuka langsung ke internet;
+# reverse proxy host (nginx aaPanel) yang meneruskan workspace.nyalanesia.id
+# ke port ini dan menangani TLS.
+
+name: nyala-workspace
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    image: nyala-workspace:prod
+    container_name: nyala-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      SERVE_CLIENT: "1"
+      PORT: "5170"
+      TZ: Asia/Jakarta
+      # Origin yang boleh memanggil API (browser hanya memakai domain ini)
+      ALLOWED_ORIGINS: "https://workspace.nyalanesia.id"
+      # Rantai proxy: Cloudflare -> nginx host -> (docker) -> app
+      TRUST_PROXY: "4"
+    ports:
+      - "127.0.0.1:5373:5170"
+    volumes:
+      # Database SQLite + backup tetap di host
+      - ./server/db:/app/server/db
+      # Lampiran task (PM) tetap di host
+      - ./uploads:/app/uploads
+    mem_limit: 420m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

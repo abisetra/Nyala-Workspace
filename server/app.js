@@ -2,6 +2,9 @@ import "node:process";
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import path from "node:path";
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { attachSession } from "./middleware/auth.js";
 import { initDb } from "./db/connection.js";
 import sessionRoutes from "./routes/session.js";
@@ -90,6 +93,19 @@ app.use(adminRoutes);
 app.use(roleRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
+// ---------------------------------------------------------------------------
+// Produksi: sajikan hasil build klien dari container yang sama (API + UI).
+// Di dev, Vite yang melayani UI sehingga blok ini tidak aktif.
+// ---------------------------------------------------------------------------
+const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../client/dist");
+if (process.env.SERVE_CLIENT === "1" && existsSync(clientDist)) {
+  app.use(express.static(clientDist, { index: false, maxAge: "1h" }));
+  app.get(/^(?!\/api).*/, (req, res) => {
+    res.sendFile(path.join(clientDist, "index.html"));
+  });
+  console.log("[nyalaos] UI disajikan dari", clientDist);
+}
+
 app.use((err, req, res, next) => {
   // Error dari multer / validasi upload: balas 400 dengan pesan yang bisa dibaca
   // pengguna, bukan 500 "internal error".
