@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import {
   LayoutDashboard, Target, Users, LogIn, Flame, Box, Settings,
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield,
@@ -7,15 +7,39 @@ import {
 import { C, FONT_D } from "./constants.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
 import { useTheme } from "./contexts/ThemeContext.jsx";
-import { DashboardPage } from "./pages/DashboardPage.jsx";
-import { ActivityLogPage } from "./pages/ActivityLogPage.jsx";
-import { SettingsPage } from "./pages/SettingsPage.jsx";
-import { OKRMonitoringPage } from "./pages/OKRMonitoringPage.jsx";
-import { PMWorkspacesPage } from "./pages/PMWorkspacesPage.jsx";
-import { PMWorkspaceDetailPage } from "./pages/PMWorkspaceDetailPage.jsx";
-import { DirectMessagesPage } from "./pages/DirectMessagesPage.jsx";
-import { RoleManagementPage } from "./pages/RoleManagementPage.jsx";
 import { api } from "./api.js";
+
+// Halaman dimuat sesuai kebutuhan (code splitting). Sebelumnya semua halaman
+// masuk satu bundel 913 kB sehingga halaman pertama ikut menunggu semuanya.
+const lazyPage = (loader, name) =>
+  lazy(() => loader().then((m) => ({ default: m[name] })));
+
+const DashboardPage = lazyPage(() => import("./pages/DashboardPage.jsx"), "DashboardPage");
+const ActivityLogPage = lazyPage(() => import("./pages/ActivityLogPage.jsx"), "ActivityLogPage");
+const SettingsPage = lazyPage(() => import("./pages/SettingsPage.jsx"), "SettingsPage");
+const OKRMonitoringPage = lazyPage(() => import("./pages/OKRMonitoringPage.jsx"), "OKRMonitoringPage");
+const PMWorkspacesPage = lazyPage(() => import("./pages/PMWorkspacesPage.jsx"), "PMWorkspacesPage");
+const PMWorkspaceDetailPage = lazyPage(
+  () => import("./pages/PMWorkspaceDetailPage.jsx"),
+  "PMWorkspaceDetailPage"
+);
+const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
+const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
+
+/* Fallback saat modul halaman sedang diunduh (biasanya < 100 ms). */
+function PageLoading() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3">
+      <div
+        className="h-8 w-8 animate-spin rounded-full border-2 border-t-transparent"
+        style={{ borderColor: C.line, borderTopColor: C.flame }}
+      />
+      <span className="text-[11.5px]" style={{ color: C.mute }}>
+        Memuat halaman…
+      </span>
+    </div>
+  );
+}
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -695,7 +719,8 @@ export default function App() {
 
         {/* Pages */}
         <div className="min-h-0 flex-1 overflow-hidden">
-          {nav === "dashboard" && <DashboardPage currentUser={currentUser} />}
+          <Suspense fallback={<PageLoading />}>
+            {nav === "dashboard" && <DashboardPage currentUser={currentUser} />}
           {nav === "okr-monitoring" && <OKRMonitoringPage currentUser={currentUser} />}
           {nav === "pm-workspaces" && (
             <PMWorkspacesPage
@@ -726,6 +751,7 @@ export default function App() {
             />
           )}
           {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
+          </Suspense>
         </div>
       </main>
 
