@@ -173,7 +173,7 @@ export function DirectMessagesPage({ currentUser }) {
       <div className="flex w-80 shrink-0 flex-col" style={{ background: C.card, borderRight: `1px solid ${C.line}` }}>
         {/* Header */}
         <div className="shrink-0 px-5 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-          <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+          <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
             Direct Messages
           </h2>
           <div className="relative mt-4">

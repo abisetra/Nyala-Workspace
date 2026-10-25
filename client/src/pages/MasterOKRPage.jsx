@@ -327,7 +327,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             <Card key={obj.id}>
               <div className="mb-4 flex items-start justify-between">
                 <div className="flex-1">
-                  <div className="text-lg font-bold" style={{ color: C.text }}>
+                  <div className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
                     {obj.name}
                   </div>
                   {obj.description && (

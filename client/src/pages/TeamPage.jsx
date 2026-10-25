@@ -226,7 +226,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       <div className="sticky top-0 z-10 px-8 py-6" style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold" style={{ color: C.text }}>
+            <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
               Anggota & Divisi
             </h1>
             <p className="mt-1 text-sm" style={{ color: C.mute }}>
@@ -250,7 +250,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Building2 size={20} style={{ color: C.flame }} />
-              <h2 className="text-xl font-bold" style={{ color: C.text }}>Divisi</h2>
+              <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Divisi</h2>
             </div>
             <div className="text-sm" style={{ color: C.mute }}>
               {divisions.length} divisi
@@ -308,7 +308,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Users size={20} style={{ color: C.flame }} />
-              <h2 className="text-xl font-bold" style={{ color: C.text }}>Anggota Tim</h2>
+              <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Anggota Tim</h2>
             </div>
             <div className="text-sm" style={{ color: C.mute }}>
               {filteredMembers.length} dari {members.length} anggota

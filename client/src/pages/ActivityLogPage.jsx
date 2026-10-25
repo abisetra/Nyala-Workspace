@@ -145,11 +145,11 @@ export function ActivityLogPage({ currentUser }) {
         </div>
       </div>
 
-      <div className="px-8 py-6">
+      <div className="px-6 py-5">
         <Card>
           <div className="mb-4 flex items-center gap-2">
             <Activity size={18} style={{ color: C.flame }} />
-            <div className="text-lg font-bold" style={{ color: C.text }}>
+            <div className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
               Log Aktivitas ({logs.length})
             </div>
           </div>

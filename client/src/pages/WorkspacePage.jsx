@@ -117,7 +117,7 @@ export function WorkspacePage({ currentUser, selectedWorkspace, onWorkspaceChang
       <div className="sticky top-0 z-10 px-8 py-6" style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold" style={{ color: C.text }}>
+            <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
               Workspace Management
             </h1>
             <p className="text-sm mt-1" style={{ color: C.mute }}>
@@ -136,7 +136,7 @@ export function WorkspacePage({ currentUser, selectedWorkspace, onWorkspaceChang
         </div>
       </div>
 
-      <div className="px-8 py-6">
+      <div className="px-6 py-5">
         {/* Form */}
         {showForm && (
           <Card className="mb-6">

@@ -442,7 +442,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
       {/* Header */}
       <div className="shrink-0" style={{ background: C.card, borderBottom: `1px solid ${C.line}` }}>
-        <div className="px-8 py-6">
+        <div className="px-6 py-5">
           <div className="flex items-center gap-4">
             <button
               onClick={onBack}
@@ -457,7 +457,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
             </div>
             <div className="flex-1">
               <div className="flex items-center gap-2">
-                <h1 className="text-2xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   {workspace.name}
                 </h1>
                 {unreadCount > 0 && (
@@ -583,7 +583,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                         className="h-3 w-3 rounded-full"
                         style={{ background: category.color }}
                       />
-                      <h2 className="flex-1 text-lg font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                      <h2 className="flex-1 text-lg font-bold" style={{ color: C.text, letterSpacing: "-.4px" }}>
                         {category.name}
                       </h2>
                       <span className="text-sm font-medium" style={{ color: C.mute }}>
@@ -818,7 +818,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   {editingCategory ? "Edit Category" : "Buat Category Baru"}
                 </h2>
               </div>
@@ -876,7 +876,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   {editingList ? "Edit List" : "Buat List Baru"}
                 </h2>
               </div>
@@ -938,7 +938,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-lg rounded-2xl shadow-2xl" style={{ background: C.card }}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   Buat Task Baru
                 </h2>
               </div>
@@ -1057,7 +1057,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
             <div className="w-full max-w-md rounded-2xl shadow-2xl" style={{ background: C.card }}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   Pilih Assignees
                 </h2>
               </div>
@@ -1132,7 +1132,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
             className="fixed right-4 top-20 z-50 w-96 rounded-xl shadow-2xl overflow-hidden"
             style={{ background: C.paper, border: `1px solid ${C.line}` }}>
             <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
-              <h3 className="text-lg font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+              <h3 className="text-[14px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                 Notifikasi Workspace
               </h3>
               <button
@@ -1205,7 +1205,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
               style={{ background: C.card, border: `1px solid ${C.line}` }}
               onClick={(e) => e.stopPropagation()}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-2xl font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   Pengaturan Workspace
                 </h2>
                 <p className="text-sm mt-1" style={{ color: C.mute }}>
@@ -1341,7 +1341,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                     </div>
                   ) : (
                     <div className="flex items-center gap-2 flex-1 group">
-                      <h2 className="text-xl font-bold" style={{ color: C.text }}>
+                      <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>
                         {selectedTask.name}
                       </h2>
                       <button
@@ -1881,7 +1881,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
             <div className="w-full max-w-md max-h-[80vh] overflow-hidden rounded-2xl shadow-2xl pointer-events-auto" style={{ background: C.card, fontFamily: FONT_B }}>
               {/* Header */}
               <div className="px-6 py-4 flex items-center justify-between" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h3 className="text-lg font-bold" style={{ color: C.text }}>Edit Assignees</h3>
+                <h3 className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>Edit Assignees</h3>
                 <button
                   onClick={() => setShowEditAssigneeModal(false)}
                   className="rounded-lg p-2 transition-colors hover:bg-gray-100"

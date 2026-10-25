@@ -1,4 +1,4 @@
-// API client for NyalaOS v2 OKR system
+// API client for Nyala Workspace
 
 const BASE = "";
 

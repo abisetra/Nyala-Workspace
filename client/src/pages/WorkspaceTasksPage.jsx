@@ -195,7 +195,7 @@ export function WorkspaceTasksPage({ currentUser, workspace }) {
       <div className="sticky top-0 z-10 px-8 py-6" style={{ background: C.paper, borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold" style={{ color: C.text }}>
+            <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
               Tasks: {workspace.name}
             </h1>
             <p className="text-sm mt-1" style={{ color: C.mute }}>
@@ -212,7 +212,7 @@ export function WorkspaceTasksPage({ currentUser, workspace }) {
         </div>
       </div>
 
-      <div className="px-8 py-6">
+      <div className="px-6 py-5">
         {/* Add Task Form */}
         {showAddTask && (
           <Card className="mb-6">
@@ -451,7 +451,7 @@ export function WorkspaceTasksPage({ currentUser, workspace }) {
                     {selectedTask.done ? <CheckSquare size={24} /> : <Square size={24} />}
                   </button>
                   <div className="flex-1">
-                    <h2 className="text-lg font-bold" style={{ color: C.text }}>
+                    <h2 className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
                       {selectedTask.text}
                     </h2>
                     {selectedTask.kr_name && (

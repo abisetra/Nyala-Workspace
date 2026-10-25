@@ -214,10 +214,10 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
       {/* Header */}
       <div className="shrink-0" style={{ background: C.card, borderBottom: `1px solid ${C.line}` }}>
-        <div className="px-8 py-6">
+        <div className="px-6 py-5">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-2xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+              <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                 Project Management
               </h1>
               <p className="mt-1 text-sm" style={{ color: C.mute }}>
@@ -226,9 +226,9 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
             </div>
             <button
               onClick={() => setShowCreate(true)}
-              className="flex items-center gap-2 rounded-lg px-4 py-2.5 font-semibold text-white transition-opacity hover:opacity-90"
-              style={{ background: `linear-gradient(135deg, ${C.ember}, ${C.amber})` }}>
-              <Plus size={18} />
+              className="ui-btn ui-btn-primary"
+              style={{ padding: "9px 14px" }}>
+              <Plus size={15} />
               Workspace Baru
             </button>
           </div>
@@ -237,21 +237,15 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
           <div className="mt-6 flex gap-2">
             <button
               onClick={() => setFilterStatus("active")}
-              className="rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
-              style={filterStatus === "active"
-                ? { background: C.flame + "20", color: C.flame, border: `1px solid ${C.flame}` }
-                : { background: C.paper, color: C.mute, border: `1px solid ${C.line}` }
-              }>
+              className={`ui-chip ${filterStatus === "active" ? "ui-chip-active" : ""}`}
+              style={{ padding: "6px 11px" }}>
               Active
             </button>
             <button
               onClick={() => setFilterStatus("archived")}
-              className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors"
-              style={filterStatus === "archived"
-                ? { background: C.flame + "20", color: C.flame, border: `1px solid ${C.flame}` }
-                : { background: C.paper, color: C.mute, border: `1px solid ${C.line}` }
-              }>
-              <Archive size={14} />
+              className={`ui-chip ${filterStatus === "archived" ? "ui-chip-active" : ""}`}
+              style={{ padding: "6px 11px" }}>
+              <Archive size={12} />
               Archived
             </button>
           </div>
@@ -296,7 +290,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
 
       {/* Content */}
       <div className="flex-1 overflow-y-auto">
-        <div className="px-8 py-6">
+        <div className="px-6 py-5">
           {filteredWorkspaces.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-20 text-center">
               <div
@@ -338,7 +332,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-2">
-                          <h3 className="font-bold leading-tight" style={{ color: C.text, fontFamily: FONT_D }}>
+                          <h3 className="font-bold leading-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                             {ws.name}
                           </h3>
                           {ws.unread_count > 0 && (
@@ -448,7 +442,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-3">
-                      <h3 className="font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                      <h3 className="font-bold" style={{ color: C.text, letterSpacing: "-.4px" }}>
                         {ws.name}
                       </h3>
                       {ws.unread_count > 0 && (
@@ -503,7 +497,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
               className="w-full max-w-lg rounded-2xl shadow-2xl"
               style={{ background: C.card }}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h2 className="text-xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   Buat Workspace Baru
                 </h2>
                 <p className="mt-1 text-sm" style={{ color: C.mute }}>
@@ -634,7 +628,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
               <div className="px-6 py-5 sticky top-0 z-10" style={{ background: C.card, borderBottom: `1px solid ${C.line}` }}>
                 <div className="flex items-center justify-between">
                   <div>
-                    <h2 className="text-2xl font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                    <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                       Pengaturan Workspace
                     </h2>
                     <p className="text-sm mt-1" style={{ color: C.mute }}>
@@ -653,7 +647,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
               <div className="px-6 py-6 space-y-6">
                 {/* Workspace Details */}
                 <div className="space-y-4">
-                  <h3 className="text-lg font-semibold" style={{ color: C.text, fontFamily: FONT_D }}>
+                  <h3 className="text-lg font-semibold" style={{ color: C.text, letterSpacing: "-.4px" }}>
                     Detail Workspace
                   </h3>
                   <div>
@@ -734,7 +728,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
                 {/* Members Section */}
                 <div className="space-y-4" style={{ borderTop: `1px solid ${C.line}`, paddingTop: '1.5rem' }}>
                   <div className="flex items-center justify-between">
-                    <h3 className="text-lg font-semibold" style={{ color: C.text, fontFamily: FONT_D }}>
+                    <h3 className="text-lg font-semibold" style={{ color: C.text, letterSpacing: "-.4px" }}>
                       Team Members
                     </h3>
                     <button
@@ -839,7 +833,7 @@ export function PMWorkspacesPage({ currentUser, onSelectWorkspace }) {
               style={{ background: C.card, border: `1px solid ${C.line}` }}
               onClick={(e) => e.stopPropagation()}>
               <div className="px-6 py-5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                <h3 className="text-xl font-bold" style={{ color: C.text, fontFamily: FONT_D }}>
+                <h3 className="text-[17px] font-bold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
                   Tambah Member
                 </h3>
                 <p className="text-sm mt-1" style={{ color: C.mute }}>

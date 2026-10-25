@@ -170,11 +170,11 @@ export function RoleManagementPage({ currentUser }) {
       <div className="shrink-0 px-8 py-6" style={{ borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold" style={{ fontFamily: FONT_D, color: C.text }}>
+            <h1 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text, letterSpacing: "-.4px" }}>
               Role & Permission Management
             </h1>
             <p className="mt-2 text-sm" style={{ color: C.mute }}>
-              Kelola role dan permission untuk sistem NyalaOS
+              Kelola role dan permission untuk Nyala Workspace
             </p>
           </div>
           <button
@@ -208,7 +208,7 @@ export function RoleManagementPage({ currentUser }) {
                   </div>
                   <div>
                     <div className="flex items-center gap-2">
-                      <h3 className="text-lg font-bold" style={{ color: C.text }}>
+                      <h3 className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
                         {role.name}
                       </h3>
                       {role.is_system === 1 && (
@@ -236,7 +236,8 @@ export function RoleManagementPage({ currentUser }) {
                     className="rounded-lg px-3 py-2 text-sm font-semibold transition-colors"
                     style={{ color: C.flame, border: `1px solid ${C.flame}30` }}
                     title="Edit Permissions">
-                    <Shield size={16} />
+                    <Edit2 size={13} />
+                    <span className="text-[11px] font-semibold">Kelola</span>
                   </button>
                   {role.is_system === 0 && (
                     <>
@@ -282,7 +283,7 @@ export function RoleManagementPage({ currentUser }) {
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl p-6" style={{ background: C.card }}>
-            <h2 className="text-xl font-bold" style={{ color: C.text }}>Buat Role Baru</h2>
+            <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Buat Role Baru</h2>
             <div className="mt-4 space-y-4">
               <div>
                 <label className="block text-sm font-semibold" style={{ color: C.text }}>
@@ -347,7 +348,7 @@ export function RoleManagementPage({ currentUser }) {
       {showEditModal && selectedRole && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl p-6" style={{ background: C.card }}>
-            <h2 className="text-xl font-bold" style={{ color: C.text }}>Edit Role</h2>
+            <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>Edit Role</h2>
             <div className="mt-4 space-y-4">
               <div>
                 <label className="block text-sm font-semibold" style={{ color: C.text }}>
@@ -411,7 +412,7 @@ export function RoleManagementPage({ currentUser }) {
       {showPermissionsModal && selectedRole && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-3xl rounded-2xl p-6" style={{ background: C.card, maxHeight: "90vh" }}>
-            <h2 className="text-xl font-bold" style={{ color: C.text }}>
+            <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>
               Permissions untuk: {selectedRole.name}
             </h2>
             <p className="mt-1 text-sm" style={{ color: C.mute }}>
