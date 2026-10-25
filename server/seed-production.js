@@ -227,7 +227,15 @@ console.log(`  - Intern: ${internPerms.length} permissions\n`);
 // Seed Default Admin User
 console.log("👤 Creating default admin user...");
 const adminId = "admin001";
-const adminPassword = "admin123"; // CHANGE THIS IN PRODUCTION!
+// Password TIDAK lagi hardcode: wajib dari environment, minimal 12 karakter.
+const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+if (!adminPassword || adminPassword.length < 12) {
+  console.error(
+    "SEED_ADMIN_PASSWORD wajib diisi (minimal 12 karakter). " +
+      "Contoh: SEED_ADMIN_PASSWORD='kata-sandi-panjang' node seed-production.js"
+  );
+  process.exit(1);
+}
 const passwordHash = bcrypt.hashSync(adminPassword, 10);
 
 db.prepare(`
@@ -236,7 +244,7 @@ db.prepare(`
 `).run(adminId, "Admin", "admin", "AD", "#FF5722", "admin@nyalanesia.id", passwordHash);
 
 console.log("  - Email: admin@nyalanesia.id");
-console.log("  - Password: admin123");
+console.log("  - Password: (sesuai SEED_ADMIN_PASSWORD)");
 console.log("  ⚠️  CHANGE PASSWORD AFTER FIRST LOGIN!\n");
 
 // Seed System Configuration

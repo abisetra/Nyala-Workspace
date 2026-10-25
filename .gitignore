@@ -54,3 +54,6 @@ desktop.ini
 *.orig
 client/src/App.jsx.bak
 client/src/pages/MasterOKRPage.jsx.bak
+
+# Hasil build klien (dibuat saat build image / dev)
+client/dist/

@@ -61,24 +61,6 @@ function ProgressBar({ value, max = 100, color, showTarget = true, height = 6 })
   );
 }
 
-function Sparkline({ points, color, width = 78, height = 26 }) {
-  if (!points || points.length < 2) return null;
-  const min = Math.min(...points);
-  const max = Math.max(...points);
-  const span = max - min || 1;
-  const stepX = width / (points.length - 1);
-  const coords = points.map((v, i) => [i * stepX, height - ((v - min) / span) * (height - 4) - 2]);
-  const d = coords
-    .map(([x, y], i) => `${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`)
-    .join(" ");
-  const [lx, ly] = coords[coords.length - 1];
-  return (
-    <svg width={width} height={height} className="shrink-0 overflow-visible">
-      <path d={d} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={lx} cy={ly} r="2.6" fill={color} />
-    </svg>
-  );
-}
 
 function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer, className = "" }) {
   const tones = {
@@ -669,65 +651,6 @@ export function DashboardPage({ currentUser }) {
           </KpiCard>
         </div>
 
-        {/* Baris 3 — Tren Rerata Performa */}
-        <div className="ui-card mb-3" style={{ padding: "14px 16px 12px" }}>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <div className="ui-card-title">Tren Rerata Performa</div>
-              <div className="ui-card-sub">per periode OKR</div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <div
-                  className="num text-[18px] font-extrabold leading-none tracking-tight"
-                  style={{ color: C.text }}>
-                  {average.toFixed(1)}
-                  <span className="text-[11px] font-bold">%</span>
-                </div>
-                <div className="mt-0.5 text-[9.5px]" style={{ color: C.mute }}>
-                  rerata periode ini
-                </div>
-              </div>
-              {deltaAverage !== null && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10.5px] font-bold"
-                  style={{
-                    color: deltaAverage >= 0 ? C.green : C.red,
-                    background: (deltaAverage >= 0 ? C.green : C.red) + "16",
-                  }}
-                  title={
-                    previousAverage !== null ? `Periode lalu ${previousAverage.toFixed(1)}%` : ""
-                  }>
-                  {deltaAverage >= 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
-                  {Math.abs(deltaAverage).toFixed(1)}
-                </span>
-              )}
-              <span className="flex items-center text-[10px] font-semibold" style={{ color: C.mute }}>
-                <i
-                  className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
-                  style={{ background: C.flame }}
-                />
-                Rerata
-              </span>
-            </div>
-          </div>
-
-          {chartPoints.length >= 2 ? (
-            <AreaChart points={chartPoints} />
-          ) : (
-            <div className="grid h-[150px] place-items-center">
-              <div className="text-center">
-                <div className="text-[12px] font-semibold" style={{ color: C.text }}>
-                  Grafik belum bisa digambar
-                </div>
-                <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
-                  Butuh minimal 2 periode yang berisi data.
-                </p>
-              </div>
-            </div>
-          )}
-        </div>
-
         {/* ---------------------------- RANKING ----------------------------- */}
         <div className="ui-card mb-3 overflow-hidden">
           <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
@@ -990,68 +913,6 @@ export function DashboardPage({ currentUser }) {
 
 /* ------------------------------- sub-komponen ------------------------------ */
 
-function AreaChart({ points }) {
-  const W = 600;
-  const H = 180;
-  const padX = 14;
-  const padY = 20;
-  const values = points.map((p) => p.value);
-  const maxV = Math.max(100, ...values);
-  const minV = Math.min(0, ...values);
-  const spanY = maxV - minV || 1;
-  const stepX = (W - padX * 2) / Math.max(1, points.length - 1);
-
-  const xy = points.map((p, i) => ({
-    x: padX + i * stepX,
-    y: H - padY - ((p.value - minV) / spanY) * (H - padY * 2),
-    ...p,
-  }));
-
-  let path = `M${xy[0].x},${xy[0].y}`;
-  for (let i = 0; i < xy.length - 1; i++) {
-    const a = xy[i];
-    const b = xy[i + 1];
-    const cx = (a.x + b.x) / 2;
-    path += ` C${cx},${a.y} ${cx},${b.y} ${b.x},${b.y}`;
-  }
-  const area = `${path} L${xy[xy.length - 1].x},${H - padY} L${xy[0].x},${H - padY} Z`;
-
-  return (
-    <div className="mt-2">
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[172px] w-full">
-        <defs>
-          <linearGradient id="dashFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={C.flame} stopOpacity={isDarkTheme() ? 0.16 : 0.24} />
-            <stop offset="100%" stopColor={C.flame} stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path d={area} fill="url(#dashFill)" />
-        <path d={path} fill="none" stroke={C.flame} strokeWidth="2.4" strokeLinecap="round" />
-        {xy.map((p, i) => (
-          <circle
-            key={i}
-            cx={p.x}
-            cy={p.y}
-            r={i === xy.length - 1 ? 4.4 : 3.2}
-            fill={i === xy.length - 1 ? C.flame : C.card}
-            stroke={C.flame}
-            strokeWidth="2.2"
-          />
-        ))}
-      </svg>
-      <div className="flex px-1 pb-1">
-        {points.map((p, i) => (
-          <span
-            key={i}
-            className="flex-1 text-center text-[10px] font-semibold"
-            style={{ color: i === points.length - 1 ? C.text : C.mute }}>
-            {p.label}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 function Donut({ rows, total, value, empty }) {
   if (empty || total === 0) {
