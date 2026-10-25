@@ -80,7 +80,7 @@ function Sparkline({ points, color, width = 78, height = 26 }) {
   );
 }
 
-function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer }) {
+function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer, className = "" }) {
   const tones = {
     brand: { bg: C.flame + "18", fg: C.flame },
     info: { bg: C.blue + "18", fg: C.blue },
@@ -90,7 +90,7 @@ function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer 
   const t = tones[tone];
   return (
     <div
-      className="ui-card relative col-span-2 overflow-hidden transition-transform duration-200 hover:-translate-y-px"
+      className={`ui-card relative overflow-hidden transition-transform duration-200 hover:-translate-y-px ${className}`}
       style={{ padding: "15px 16px 14px" }}>
       <div className="mb-2.5 flex items-center justify-between">
         <span
@@ -358,7 +358,7 @@ export function DashboardPage({ currentUser }) {
           <Skeleton h={26} w={260} />
           <Skeleton h={12} w={340} />
         </div>
-        <div className="mb-3 grid grid-cols-[repeat(9,minmax(0,1fr))] gap-3">
+        <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="ui-card" style={{ padding: 16, height: 122 }}>
               <Skeleton h={10} w={90} />
@@ -368,13 +368,8 @@ export function DashboardPage({ currentUser }) {
             </div>
           ))}
         </div>
-        <div className="grid grid-cols-3 gap-3">
-          <div className="ui-card col-span-2" style={{ padding: 16, height: 240 }}>
-            <Skeleton h={12} w={140} />
-          </div>
-          <div className="ui-card" style={{ padding: 16, height: 240 }}>
-            <Skeleton h={12} w={120} />
-          </div>
+        <div className="ui-card" style={{ padding: 16, height: 240 }}>
+          <Skeleton h={12} w={140} />
         </div>
       </div>
     );
@@ -509,18 +504,30 @@ export function DashboardPage({ currentUser }) {
         )}
 
         {/* -------------------------------- KPI ------------------------------ */}
-        <div className="mb-3 grid grid-cols-4 gap-3">
-          <div
-            className="ui-card col-span-1 flex flex-col justify-center"
-            style={{ padding: "12px 11px" }}>
-            <div
-              className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-wider"
-              style={{ color: C.mute }}>
-              <Wallet size={10} />
-              Revenue
+        {/* Baris 1 — Revenue + Sebaran Status */}
+        <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {/* Revenue */}
+          <div className="ui-card flex flex-col justify-between" style={{ padding: "16px 18px" }}>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span
+                  className="grid h-7 w-7 place-items-center rounded-lg"
+                  style={{ background: C.green + "18", color: C.green }}>
+                  <Wallet size={13} />
+                </span>
+                <span
+                  className="text-[10px] font-bold uppercase tracking-wider"
+                  style={{ color: C.mute }}>
+                  Revenue {okrMode === "yearly" ? "Tahunan" : "Bulanan"}
+                </span>
+              </div>
+              <span className="text-[9.5px] font-semibold" style={{ color: C.mute }}>
+                {Number(activePeriod?.revenue_target || 0) > 0 ? "target periode" : ""}
+              </span>
             </div>
+
             <div
-              className="num mt-1 text-[15px] font-extrabold leading-none tracking-tight"
+              className="num mt-3 text-[26px] font-extrabold leading-none tracking-tight"
               style={{ color: C.text }}>
               {(() => {
                 const nilai = Number(activePeriod?.revenue_target || 0);
@@ -528,158 +535,39 @@ export function DashboardPage({ currentUser }) {
                 const jt = nilai / 1_000_000;
                 if (jt >= 1000) {
                   const m = jt / 1000;
-                  return "Rp " + (Number.isInteger(m) ? m.toLocaleString("id-ID") : m.toFixed(1).replace(".", ",")) + " M";
+                  return (
+                    "Rp " +
+                    (Number.isInteger(m) ? m.toLocaleString("id-ID") : m.toFixed(1).replace(".", ",")) +
+                    " M"
+                  );
                 }
-                return "Rp " + (Number.isInteger(jt) ? jt.toLocaleString("id-ID") : jt.toFixed(1).replace(".", ",")) + " jt";
+                return (
+                  "Rp " +
+                  (Number.isInteger(jt) ? jt.toLocaleString("id-ID") : jt.toFixed(1).replace(".", ",")) +
+                  " jt"
+                );
               })()}
             </div>
-            <div className="mt-1 text-[9px]" style={{ color: C.mute }}>
-              {Number(activePeriod?.revenue_target || 0) > 0 ? "target periode" : "belum diatur"}
+
+            <div className="mt-2 text-[10.5px]" style={{ color: C.mute }}>
+              {Number(activePeriod?.revenue_target || 0) > 0
+                ? okrMode === "yearly"
+                  ? "Jumlah otomatis dari revenue bulanan"
+                  : "Target revenue periode ini"
+                : "Belum diatur — atur di Pengaturan → Periode OKR"}
             </div>
           </div>
 
-          <KpiCard
-            label="Rerata Performa"
-            value={average.toFixed(1)}
-            suffix="%"
-            icon={<TrendingUp size={14} />}
-            tone="brand"
-            footer={
-              previousAverage !== null ? (
-                <>
-                  vs periode lalu <b style={{ color: C.text }}>{previousAverage.toFixed(1)}%</b>
-                </>
-              ) : (
-                "Belum ada pembanding periode lalu"
-              )
-            }>
-            {deltaAverage !== null ? (
-              <span
-                className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10.5px] font-bold"
-                style={{
-                  color: deltaAverage >= 0 ? C.green : C.red,
-                  background: (deltaAverage >= 0 ? C.green : C.red) + "16",
-                }}>
-                {deltaAverage >= 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
-                {Math.abs(deltaAverage).toFixed(1)}
-              </span>
-            ) : (
-              <span className="text-[10.5px] font-semibold" style={{ color: C.mute }}>
-                —
-              </span>
-            )}
-            <Sparkline points={chartPoints.map((p) => p.value)} color={C.flame} />
-          </KpiCard>
-
-          <KpiCard
-            label="Objective Tercapai"
-            value={objectiveStats.achieved}
-            suffix={`/${objectiveStats.total}`}
-            icon={<Target size={14} />}
-            tone="info"
-            footer={`${objectiveStats.total - objectiveStats.achieved} objective masih berjalan`}>
-            <div className="w-full">
-              <ProgressBar
-                value={objectiveStats.total ? (objectiveStats.achieved / objectiveStats.total) * 100 : 0}
-                color={C.blue}
-                showTarget={false}
-              />
-              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
-                {objectiveStats.total
-                  ? Math.round((objectiveStats.achieved / objectiveStats.total) * 100)
-                  : 0}
-                % dari {objectiveStats.total} objective
-              </div>
-            </div>
-          </KpiCard>
-
-          <KpiCard
-            label="Key Result Tercapai"
-            value={krStats.achieved}
-            suffix={`/${krStats.total}`}
-            icon={<CircleDot size={14} />}
-            tone="ok"
-            footer={`${krStats.filled} dari ${krStats.total} KR sudah ada progress`}>
-            <div className="w-full">
-              <ProgressBar
-                value={krStats.total ? (krStats.achieved / krStats.total) * 100 : 0}
-                color={C.green}
-                showTarget={false}
-              />
-              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
-                {krStats.total ? Math.round((krStats.achieved / krStats.total) * 100) : 0}% target
-                tercapai
-              </div>
-            </div>
-          </KpiCard>
-
-          <KpiCard
-            label="Belum Diisi"
-            value={krStats.empty}
-            suffix="KR"
-            icon={<AlertCircle size={14} />}
-            tone="warn"
-            footer={krStats.empty > 0 ? "Perlu diisi agar skor akurat" : "Semua KR sudah terisi"}>
-            <div className="w-full">
-              <ProgressBar
-                value={krStats.total ? (krStats.empty / krStats.total) * 100 : 0}
-                color={C.red}
-                showTarget={false}
-              />
-              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
-                {krStats.total ? Math.round((krStats.empty / krStats.total) * 100) : 0}% dari seluruh KR
-              </div>
-            </div>
-          </KpiCard>
-        </div>
-
-        {/* ------------------------------ GRAFIK ----------------------------- */}
-        <div className="mb-3 grid grid-cols-[1.6fr_1fr] gap-3">
-          <div className="ui-card" style={{ padding: "14px 16px 10px" }}>
+          {/* Sebaran Status */}
+          <div className="ui-card" style={{ padding: "14px 16px 16px" }}>
             <div className="flex items-start justify-between">
               <div>
-                <div className="ui-card-title">Tren Rerata Performa</div>
-                <div className="ui-card-sub">per periode OKR</div>
-              </div>
-              <div className="flex items-center gap-3 text-[10px] font-semibold" style={{ color: C.mute }}>
-                <span>
-                  <i
-                    className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
-                    style={{ background: C.flame }}
-                  />
-                  Rerata
-                </span>
-                <span>
-                  <i
-                    className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
-                    style={{ background: C.mute }}
-                  />
-                  Target
-                </span>
-              </div>
-            </div>
-
-            {chartPoints.length >= 2 ? (
-              <AreaChart points={chartPoints} target={85} />
-            ) : (
-              <div className="grid h-[190px] place-items-center">
-                <div className="text-center">
-                  <div className="text-[12px] font-semibold" style={{ color: C.text }}>
-                    Grafik belum bisa digambar
-                  </div>
-                  <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
-                    Butuh minimal 2 periode yang berisi data.
-                  </p>
+                <div className="ui-card-title">Sebaran Status</div>
+                <div className="ui-card-sub">
+                  {statusAssessed} dinilai
+                  {unfilledCount > 0 ? ` · ${unfilledCount} belum diisi` : ""}
                 </div>
               </div>
-            )}
-          </div>
-
-          <div className="ui-card" style={{ padding: "14px 16px 16px" }}>
-            <div className="ui-card-title">Sebaran Status</div>
-            <div className="ui-card-sub">
-              {statusAssessed} dinilai
-              {unfilledCount > 0 ? ` · ${unfilledCount} belum diisi` : ""}
             </div>
 
             <div className="mt-3 flex items-center gap-4">
@@ -732,6 +620,112 @@ export function DashboardPage({ currentUser }) {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Baris 2 — Objective & Key Result */}
+        <div className="mb-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <KpiCard
+            label="Objective Tercapai"
+            value={objectiveStats.achieved}
+            suffix={`/${objectiveStats.total}`}
+            icon={<Target size={14} />}
+            tone="info"
+            footer={`${objectiveStats.total - objectiveStats.achieved} objective masih berjalan`}>
+            <div className="w-full">
+              <ProgressBar
+                value={objectiveStats.total ? (objectiveStats.achieved / objectiveStats.total) * 100 : 0}
+                color={C.blue}
+                showTarget={false}
+              />
+              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                {objectiveStats.total
+                  ? Math.round((objectiveStats.achieved / objectiveStats.total) * 100)
+                  : 0}
+                % dari {objectiveStats.total} objective
+              </div>
+            </div>
+          </KpiCard>
+
+          <KpiCard
+            label="Key Result Tercapai"
+            value={krStats.achieved}
+            suffix={`/${krStats.total}`}
+            icon={<CircleDot size={14} />}
+            tone="ok"
+            footer={`${krStats.filled} dari ${krStats.total} KR sudah ada progress${
+              krStats.empty > 0 ? ` · ${krStats.empty} belum diisi` : ""
+            }`}>
+            <div className="w-full">
+              <ProgressBar
+                value={krStats.total ? (krStats.achieved / krStats.total) * 100 : 0}
+                color={C.green}
+                showTarget={false}
+              />
+              <div className="mt-1.5 text-[10.5px] font-semibold" style={{ color: C.mute }}>
+                {krStats.total ? Math.round((krStats.achieved / krStats.total) * 100) : 0}% target
+                tercapai
+              </div>
+            </div>
+          </KpiCard>
+        </div>
+
+        {/* Baris 3 — Tren Rerata Performa */}
+        <div className="ui-card mb-3" style={{ padding: "14px 16px 12px" }}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <div className="ui-card-title">Tren Rerata Performa</div>
+              <div className="ui-card-sub">per periode OKR</div>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div
+                  className="num text-[18px] font-extrabold leading-none tracking-tight"
+                  style={{ color: C.text }}>
+                  {average.toFixed(1)}
+                  <span className="text-[11px] font-bold">%</span>
+                </div>
+                <div className="mt-0.5 text-[9.5px]" style={{ color: C.mute }}>
+                  rerata periode ini
+                </div>
+              </div>
+              {deltaAverage !== null && (
+                <span
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-[2px] text-[10.5px] font-bold"
+                  style={{
+                    color: deltaAverage >= 0 ? C.green : C.red,
+                    background: (deltaAverage >= 0 ? C.green : C.red) + "16",
+                  }}
+                  title={
+                    previousAverage !== null ? `Periode lalu ${previousAverage.toFixed(1)}%` : ""
+                  }>
+                  {deltaAverage >= 0 ? <ArrowUp size={9} /> : <ArrowDown size={9} />}
+                  {Math.abs(deltaAverage).toFixed(1)}
+                </span>
+              )}
+              <span className="flex items-center text-[10px] font-semibold" style={{ color: C.mute }}>
+                <i
+                  className="mr-1 inline-block h-[7px] w-[7px] rounded-sm align-[1px]"
+                  style={{ background: C.flame }}
+                />
+                Rerata
+              </span>
+            </div>
+          </div>
+
+          {chartPoints.length >= 2 ? (
+            <AreaChart points={chartPoints} />
+          ) : (
+            <div className="grid h-[150px] place-items-center">
+              <div className="text-center">
+                <div className="text-[12px] font-semibold" style={{ color: C.text }}>
+                  Grafik belum bisa digambar
+                </div>
+                <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                  Butuh minimal 2 periode yang berisi data.
+                </p>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* ---------------------------- RANKING ----------------------------- */}
@@ -996,13 +990,13 @@ export function DashboardPage({ currentUser }) {
 
 /* ------------------------------- sub-komponen ------------------------------ */
 
-function AreaChart({ points, target = 85 }) {
+function AreaChart({ points }) {
   const W = 600;
   const H = 180;
   const padX = 14;
   const padY = 20;
   const values = points.map((p) => p.value);
-  const maxV = Math.max(100, ...values, target);
+  const maxV = Math.max(100, ...values);
   const minV = Math.min(0, ...values);
   const spanY = maxV - minV || 1;
   const stepX = (W - padX * 2) / Math.max(1, points.length - 1);
@@ -1021,7 +1015,6 @@ function AreaChart({ points, target = 85 }) {
     path += ` C${cx},${a.y} ${cx},${b.y} ${b.x},${b.y}`;
   }
   const area = `${path} L${xy[xy.length - 1].x},${H - padY} L${xy[0].x},${H - padY} Z`;
-  const targetY = H - padY - ((target - minV) / spanY) * (H - padY * 2);
 
   return (
     <div className="mt-2">
@@ -1032,19 +1025,6 @@ function AreaChart({ points, target = 85 }) {
             <stop offset="100%" stopColor={C.flame} stopOpacity="0" />
           </linearGradient>
         </defs>
-        <line
-          x1="0"
-          y1={targetY}
-          x2={W}
-          y2={targetY}
-          stroke={C.mute}
-          strokeWidth="1.6"
-          strokeDasharray="7 5"
-          opacity="0.65"
-        />
-        <text x={W - 4} y={targetY - 6} textAnchor="end" fontSize="10.5" fontWeight="700" fill={C.mute}>
-          Target {target}%
-        </text>
         <path d={area} fill="url(#dashFill)" />
         <path d={path} fill="none" stroke={C.flame} strokeWidth="2.4" strokeLinecap="round" />
         {xy.map((p, i) => (
