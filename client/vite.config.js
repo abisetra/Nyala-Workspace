@@ -14,9 +14,18 @@ export default defineConfig({
     build: {
         rollupOptions: {
             output: {
-                entryFileNames: `assets/[name]-[hash]-${Date.now()}.js`,
-                chunkFileNames: `assets/[name]-[hash]-${Date.now()}.js`,
-                assetFileNames: `assets/[name]-[hash]-${Date.now()}.[ext]`
+                entryFileNames: `assets/[name]-[hash].js`,
+                chunkFileNames: `assets/[name]-[hash].js`,
+                assetFileNames: `assets/[name]-[hash].[ext]`,
+                // Tanpa ini, ikon lucide yang dipakai lintas halaman dipecah
+                // menjadi puluhan chunk 0,2 kB (satu request per ikon).
+                manualChunks(id) {
+                    if (!id.includes("node_modules")) return;
+                    if (id.includes("recharts") || id.includes("d3-")) return "vendor-charts";
+                    if (id.includes("lucide-react")) return "vendor-icons";
+                    if (id.includes("react") || id.includes("scheduler")) return "vendor-react";
+                    return "vendor";
+                },
             }
         }
     },
