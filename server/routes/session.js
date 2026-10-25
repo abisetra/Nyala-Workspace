@@ -14,11 +14,50 @@ router.get("/api/session", (req, res) => {
   res.json(req.user);
 });
 
+// ---------- Rate limit login (anti brute force) ----------
+// In-memory, tanpa dependensi. Cukup untuk single instance.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_PER_IP = 15;
+const LOGIN_MAX_PER_EMAIL = 6;
+const loginHits = new Map();
+
+function hitLimit(key, max) {
+  const now = Date.now();
+  const rec = loginHits.get(key);
+  if (!rec || rec.resetAt < now) {
+    loginHits.set(key, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
+    return { blocked: false, retryAfter: 0 };
+  }
+  rec.count += 1;
+  if (rec.count > max) {
+    return { blocked: true, retryAfter: Math.ceil((rec.resetAt - now) / 1000) };
+  }
+  return { blocked: false, retryAfter: 0 };
+}
+
+const loginCleanup = setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of loginHits) if (v.resetAt < now) loginHits.delete(k);
+}, 10 * 60 * 1000);
+loginCleanup.unref?.();
+
 // Login with email/password
 router.post("/api/session/login", async (req, res) => {
   const { email, password } = req.body || {};
   if (!email || !password) {
     return res.status(400).json({ error: "email and password required" });
+  }
+
+  const ipKey = "ip:" + (req.ip || "unknown");
+  const mailKey = "email:" + String(email).toLowerCase();
+  const ipRes = hitLimit(ipKey, LOGIN_MAX_PER_IP);
+  const mailRes = hitLimit(mailKey, LOGIN_MAX_PER_EMAIL);
+  if (ipRes.blocked || mailRes.blocked) {
+    const retry = Math.max(ipRes.retryAfter, mailRes.retryAfter);
+    res.set("Retry-After", String(retry));
+    return res.status(429).json({
+      error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${Math.max(1, Math.ceil(retry / 60))} menit.`,
+    });
   }
 
   const member = db.prepare("SELECT * FROM members WHERE email = ? AND is_bot = 0").get(email);
@@ -31,6 +70,7 @@ router.post("/api/session/login", async (req, res) => {
     return res.status(401).json({ error: "invalid credentials" });
   }
 
+  loginHits.delete(mailKey);
   const sid = createSession(member.id);
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
@@ -42,21 +82,11 @@ router.post("/api/session/login", async (req, res) => {
   res.json(getSession(sid));
 });
 
-// Legacy: Login with member picker (backward compatibility)
-router.post("/api/session", (req, res) => {
-  const { memberId } = req.body || {};
-  const m = memberId && db.prepare("SELECT id FROM members WHERE id=?").get(memberId);
-  if (!m) return res.status(400).json({ error: "invalid member" });
-  const sid = createSession(memberId);
-  res.cookie(SESSION_COOKIE, sid, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: SESSION_TTL,
-    path: "/",
-  });
-  res.json(getSession(sid));
-});
+// CATATAN KEAMANAN: endpoint lama `POST /api/session` (login lewat memberId
+// tanpa password) sudah DIHAPUS. Siapa pun yang mengenal id member bisa
+// membuat sesi sebagai user itu - termasuk admin. Impersonasi sekarang hanya
+// lewat `POST /api/session/impersonate` yang mensyaratkan sesi admin.
+
 
 router.delete("/api/session", (req, res) => {
   const sid = req.cookies?.[SESSION_COOKIE];

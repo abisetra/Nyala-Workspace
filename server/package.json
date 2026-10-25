@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch index.js",
     "dev:docker": "nodemon --legacy-watch --watch . --ext js,mjs,json --ignore db/ --ignore node_modules/ index.js",
-    "start": "node index.js"
+    "start": "node index.js",
+    "smoke": "node scripts/smoke-test.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -24,6 +24,11 @@ initDb();
 
 const app = express();
 
+// Di belakang reverse proxy (Vite dev / nginx), req.ip asli ada di
+// X-Forwarded-For. Tanpa ini rate limit login akan menghitung semua pengguna
+// sebagai satu IP proxy.
+app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
+
 // CORS: hanya origin yang dikenal. Sebelumnya `origin: true` mencerminkan origin
 // apa pun sambil mengirim cookie (credentials: true).
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ||
