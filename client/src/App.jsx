@@ -381,10 +381,12 @@ export default function App() {
   /* --------------------------------- SHELL --------------------------------- */
   return (
     <div className="flex h-screen w-full overflow-hidden bg-canvas text-txt">
-      {/* Overlay blur saat belum login */}
+      {/* Overlay blur saat belum login.
+          z-[45] sengaja di atas header (z-40) supaya header ikut ter-blur,
+          tapi tetap di bawah modal login (z-50). */}
       {!currentUser && (
         <div
-          className="fixed inset-0 z-40"
+          className="fixed inset-0 z-[45]"
           style={{ backdropFilter: "blur(10px) saturate(120%)", background: "rgba(11,14,20,.55)" }}
         />
       )}
