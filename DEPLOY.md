@@ -108,56 +108,59 @@ tar -xzf /tmp/nyala-src.tar.gz -C /opt/nyala-workspace
 
 ## 8. CI/CD — VPS ter-update otomatis
 
-Ada dua cara; pilih salah satu.
+**Status: aktif.** `git push` biasa langsung meng-update GitHub **dan** VPS.
 
-### A. Push-based (GitHub Actions) — rekomendasi
+Remote `origin` punya dua pushurl, jadi satu perintah mengirim ke keduanya:
 
-File: `.github/workflows/deploy.yml`. Setiap push ke `main`, GitHub SSH ke VPS,
-`git reset --hard origin/main`, lalu menjalankan `deploy/deploy-vps.sh`, dan
-terakhir memverifikasi `https://workspace.nyalanesia.id` dari luar.
-
-Tambahkan 3 secret di repo → **Settings → Secrets and variables → Actions**:
-
-| Secret | Isi |
-|---|---|
-| `VPS_HOST` | `43.159.59.72` |
-| `VPS_USER` | `root` |
-| `VPS_SSH_KEY` | isi lengkap file `~/.ssh/nyala_cicd` (private key) |
-
-Public key pasangannya sudah ditambahkan ke `/root/.ssh/authorized_keys` di VPS.
-
-Prasyarat: `/opt/nyala-workspace` harus berupa **git clone** (lihat bagian B
-langkah 1), bukan hasil ekstrak tar.
-
-### B. Pull-based (systemd timer) — tanpa secret
-
-Cocok kalau tidak mau menyimpan private key di GitHub. VPS mengecek
-`origin/main` tiap 2 menit; kalau ada commit baru, otomatis build & restart.
-
-```bash
-# 1) Ubah folder deploy jadi git clone tanpa kehilangan DB & uploads
-cd /opt/nyala-workspace
-git init -q
-git remote add origin git@github.com:USER/nyala-workspace.git
-git fetch --depth=1 origin main
-git reset --hard origin/main        # server/db & uploads tidak tersentuh
-
-# 2) Pasang timer
-chmod +x deploy/auto-update.sh
-cp deploy/nyala-autoupdate.service deploy/nyala-autoupdate.timer /etc/systemd/system/
-systemctl daemon-reload
-systemctl enable --now nyala-autoupdate.timer
-
-# 3) Cek
-systemctl list-timers nyala-autoupdate.timer
-tail -f /var/log/nyala-autoupdate.log
+```
+origin  git@github-nyala:abisetra/Nyala-Workspace.git  (GitHub, private)
+origin  vps-nyala:/opt/nyala-git.git                   (VPS, memicu deploy)
 ```
 
-VPS butuh akses baca ke repo: tambahkan public key VPS sebagai **Deploy Key**
-(read-only) di repo, atau pakai URL HTTPS untuk repo publik.
+### Cara kerja
+
+1. `git push` → objek dikirim ke GitHub dan ke bare repo `/opt/nyala-git.git` di VPS.
+2. Hook `post-receive` di bare repo menjalankan:
+   - `git checkout -f main` ke `/opt/nyala-workspace` (hanya file yang di-track —
+     `server/db/` dan `uploads/` tidak tersentuh karena di-`.gitignore`)
+   - `./deploy/deploy-vps.sh` → backup DB, build image, restart container, tunggu
+     healthy, lalu cek `UI=200` & `API=401`.
+3. Hasil verifikasi tampil di terminal push (lewat `remote:`), jadi kalau deploy
+   gagal langsung terlihat.
+
+Alias SSH yang dipakai (di `~/.ssh/config` mesin developer):
+
+```
+Host github-nyala      HostName github.com        IdentityFile ~/.ssh/id_ed25519_github
+Host vps-nyala         HostName 43.159.59.72      IdentityFile ~/.ssh/id_ed25519_tepatwaktu
+```
+
+### Opsional: tangkap push dari mesin lain
+
+Alur di atas hanya jalan untuk push yang dikirim dari mesin developer ini.
+Kalau ingin perubahan yang di-push dari tempat lain (atau lewat web GitHub)
+ikut ter-deploy, tambahkan Deploy Key lalu aktifkan timer:
+
+1. Repo → **Settings → Deploy keys → Add deploy key** → tempel public key VPS
+   (`/root/.ssh/nyala_github.pub` di VPS), biarkan read-only.
+2. Di VPS:
+
+```bash
+cd /opt/nyala-workspace
+git init -q && git remote add origin git@github.com:abisetra/Nyala-Workspace.git
+git fetch origin main && git reset --hard origin/main
+GIT_SSH_COMMAND="ssh -i /root/.ssh/nyala_github" git fetch origin   # uji akses
+chmod +x deploy/auto-update.sh
+cp deploy/nyala-autoupdate.{service,timer} /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now nyala-autoupdate.timer
+```
+
+Timer mengecek `origin/main` tiap 2 menit; build hanya kalau ada commit baru.
 
 ### Yang TIDAK pernah tertimpa saat update
 
-- `server/db/nyalaos.sqlite` (+ folder `backups/`) — di-`.gitignore`
-- `uploads/pm-attachments/` — di-`.gitignore`
-- Keduanya juga di-bind-mount, jadi tetap ada walau container dihapus.
+- `server/db/nyalaos.sqlite` + `server/db/backups/`
+- `uploads/pm-attachments/`
+
+Keduanya di-`.gitignore` **dan** di-bind-mount, jadi aman dari checkout maupun
+rebuild container.
