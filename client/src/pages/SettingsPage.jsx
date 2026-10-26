@@ -502,6 +502,16 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
     return true;
   });
 
+  // Tab dari URL (mis. #settings:okr_period) bisa tidak diizinkan untuk peran
+  // pengguna. Tanpa ini area konten tampak kosong karena tab aktif tidak
+  // dirender. Pindah ke tab pertama yang boleh dilihat.
+  useEffect(() => {
+    if (!visibleTabs.some((tab) => tab.id === activeTab)) {
+      setActiveTab(visibleTabs[0]?.id || "profile");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAdminOrHelpdesk, userRole]);
+
   return (
     <div className="flex h-full overflow-hidden" style={{ background: C.paper, fontFamily: FONT_B }}>
       {/* Sidebar Tabs */}

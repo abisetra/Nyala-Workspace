@@ -42,6 +42,19 @@ function PageLoading() {
   );
 }
 
+// Halaman yang dikenal. Hash di luar daftar ini (mis. #workspaces) jatuh ke
+// dashboard supaya area konten tidak pernah kosong.
+const NAV_IDS = new Set([
+  "dashboard",
+  "okr-monitoring",
+  "pm-workspaces",
+  "pm-workspace-detail",
+  "direct-messages",
+  "activity",
+  "settings",
+  "role-management",
+]);
+
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
@@ -50,7 +63,7 @@ export default function App() {
   const [nav, setNav] = useState(() => {
     const hash = window.location.hash.slice(1); // Remove #
     const [navPart] = hash.split(":");
-    return navPart || "dashboard";
+    return NAV_IDS.has(navPart) ? navPart : "dashboard";
   });
   const [pendingWorkspaceId, setPendingWorkspaceId] = useState(() => {
     const hash = window.location.hash.slice(1); // Remove #
@@ -77,6 +90,10 @@ export default function App() {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [selectedPMWorkspace, setSelectedPMWorkspace] = useState(null);
+  // true selama workspace dari URL sedang dimuat (agar area konten tidak kosong)
+  const [workspaceLoading, setWorkspaceLoading] = useState(() =>
+    window.location.hash.startsWith("#pm-workspace-detail:")
+  );
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [dmPopup, setDmPopup] = useState(null);
   const [pendingDMConversation, setPendingDMConversation] = useState(null);
@@ -90,9 +107,16 @@ export default function App() {
 
   // Update URL hash when nav or selected workspace changes
   useEffect(() => {
-    if (nav === "pm-workspace-detail" && selectedPMWorkspace) {
-      window.location.hash = `${nav}:${selectedPMWorkspace.id}`;
-    } else if (nav === "settings" && settingsTab) {
+    if (nav === "pm-workspace-detail") {
+      // Saat halaman detail dibuka ulang (refresh), hash masih memuat id
+      // workspace. Jangan timpa hash sebelum workspace selesai dipulihkan --
+      // kalau ditimpa, id hilang dan halaman jadi kosong.
+      if (selectedPMWorkspace) {
+        window.location.hash = `${nav}:${selectedPMWorkspace.id}`;
+      }
+      return;
+    }
+    if (nav === "settings" && settingsTab) {
       window.location.hash = `settings:${settingsTab}`;
     } else {
       window.location.hash = nav;
@@ -105,7 +129,14 @@ export default function App() {
       const hash = window.location.hash.slice(1);
       const [navPart, wsId] = hash.split(":");
       if (!navPart) return;
+      if (!NAV_IDS.has(navPart)) {
+        setNav("dashboard");
+        setPendingWorkspaceId(null);
+        setSettingsTab(null);
+        return;
+      }
       setNav(navPart);
+      if (navPart === "pm-workspace-detail" && wsId) setWorkspaceLoading(true);
       setPendingWorkspaceId(navPart === "pm-workspace-detail" ? wsId || null : null);
       setSettingsTab(navPart === "settings" ? wsId || null : null);
     }
@@ -156,12 +187,17 @@ export default function App() {
 
   // Restore selected PM workspace from URL hash after workspaces are loaded (e.g. on browser refresh)
   useEffect(() => {
-    if (!pendingWorkspaceId || selectedPMWorkspace) return;
+    if (selectedPMWorkspace) return;
+    if (!pendingWorkspaceId) {
+      setWorkspaceLoading(false);
+      return;
+    }
 
     const ws = workspaces.find(w => String(w.id) === String(pendingWorkspaceId));
     if (ws) {
       setSelectedPMWorkspace(ws);
       setPendingWorkspaceId(null);
+      setWorkspaceLoading(false);
       return;
     }
 
@@ -181,7 +217,8 @@ export default function App() {
         .catch(() => {
           setPendingWorkspaceId(null);
           setNav("pm-workspaces");
-        });
+        })
+        .finally(() => setWorkspaceLoading(false));
     }
   }, [pendingWorkspaceId, workspaces, selectedPMWorkspace]);
 
@@ -889,6 +926,36 @@ export default function App() {
                 setNav("pm-workspace-detail");
               }}
             />
+          )}
+          {nav === "pm-workspace-detail" && !selectedPMWorkspace && (
+            <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
+              {workspaceLoading ? (
+                <>
+                  <div
+                    className="h-6 w-6 animate-spin rounded-full border-2 border-t-transparent"
+                    style={{ borderColor: C.line, borderTopColor: C.flame }}
+                  />
+                  <p className="text-[12px]" style={{ color: C.mute }}>
+                    Memuat workspace…
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-[12.5px] font-semibold" style={{ color: C.text }}>
+                    Workspace tidak ditemukan
+                  </p>
+                  <p className="text-[11.5px]" style={{ color: C.mute }}>
+                    Workspace mungkin sudah dihapus atau Anda tidak punya akses.
+                  </p>
+                  <button
+                    onClick={() => setNav("pm-workspaces")}
+                    className="ui-btn ui-btn-primary"
+                    style={{ height: 34 }}>
+                    Kembali ke daftar Workspaces
+                  </button>
+                </>
+              )}
+            </div>
           )}
           {nav === "pm-workspace-detail" && selectedPMWorkspace && (
             <PMWorkspaceDetailPage
