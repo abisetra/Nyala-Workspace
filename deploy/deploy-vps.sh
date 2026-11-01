@@ -54,4 +54,8 @@ if command -v getent >/dev/null && getent hosts "$DOMAIN" >/dev/null; then
   curl -s -o /dev/null -w '%{http_code}\n' "https://$DOMAIN" || true
 fi
 
+# Peringatan dini: lampiran yang catatannya ada tetapi berkasnya hilang.
+echo "==> Cek kelengkapan berkas lampiran"
+docker exec -w /app/server nyala-api node scripts/check-missing-attachments.js 2>/dev/null ||   echo "    PERINGATAN: ada lampiran tanpa berkas fisik di server (lihat daftar di atas)."
+
 echo "==> Selesai. Log: docker logs -f nyala-api"

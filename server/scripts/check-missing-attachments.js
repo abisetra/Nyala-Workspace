@@ -9,9 +9,13 @@
 import Database from "better-sqlite3";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const dbPath = process.env.DB_PATH || "/app/server/db/nyalaos.sqlite";
-const root = process.cwd();
+// Skrip ini ada di <root>/server/scripts -> folder uploads ada di <root>/uploads.
+// (process.cwd() bisa berbeda tergantung cara menjalankan, mis. -w /app/server.)
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = process.env.UPLOAD_ROOT || path.resolve(here, "..", "..");
 
 const folder = {
   pm: path.join(root, "uploads", "pm-attachments"),
