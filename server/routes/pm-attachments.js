@@ -13,6 +13,33 @@ const uploadsDir = join(__dirname, "..", "..", "uploads", "pm-attachments");
 
 console.log("[pm-attachments] Upload directory:", uploadsDir);
 
+/**
+ * Halaman HTML sederhana untuk kegagalan unduhan. Tanpa ini, mengeklik tautan
+ * unduh menampilkan JSON mentah di browser (mis. {"error":"File not found"}),
+ * yang membingungkan pengguna.
+ */
+function kirimHalamanError(res, status, judul, pesan) {
+  res
+    .status(status)
+    .type("html")
+    .send(`<!doctype html><html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${judul}</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f7f7f8;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2937}
+  .box{max-width:420px;background:#fff;border:1px solid #e5e7eb;border-radius:14px;
+    padding:28px 26px;box-shadow:0 18px 40px -24px rgba(15,23,42,.35)}
+  h1{margin:0 0 8px;font-size:17px}
+  p{margin:0 0 6px;font-size:13px;line-height:1.6;color:#6b7280}
+  a{display:inline-block;margin-top:16px;padding:9px 14px;border-radius:9px;
+    background:#f97316;color:#fff;text-decoration:none;font-size:12.5px;font-weight:600}
+</style></head><body><div class="box">
+<h1>${judul}</h1><p>${pesan}</p>
+<a href="javascript:history.back()">Kembali</a>
+</div></body></html>`);
+}
+
 // Ensure uploads directory exists
 if (!existsSync(uploadsDir)) {
   mkdirSync(uploadsDir, { recursive: true });
@@ -118,7 +145,12 @@ router.get("/api/pm/attachments/:id/download", requireAuth, async (req, res) => 
   `).get(req.params.id);
 
   if (!attachment) {
-    return res.status(404).json({ error: "Attachment not found" });
+    return kirimHalamanError(
+      res,
+      404,
+      "Lampiran tidak ditemukan",
+      "Data lampiran ini sudah tidak ada di sistem (mungkin dihapus bersama task-nya)."
+    );
   }
 
   // Check workspace access
@@ -132,7 +164,15 @@ router.get("/api/pm/attachments/:id/download", requireAuth, async (req, res) => 
   const filePath = join(uploadsDir, attachment.filename);
 
   if (!existsSync(filePath)) {
-    return res.status(404).json({ error: "File not found" });
+    console.error("[pm-attachments] Berkas hilang di disk:", attachment.filename);
+    return kirimHalamanError(
+      res,
+      404,
+      "Berkas tidak tersedia di server",
+      "Catatan lampiran ada, tetapi berkas fisiknya tidak ditemukan. " +
+        "Hubungi Helpdesk dan sebutkan nama berkas: " +
+        (attachment.original_name || attachment.filename)
+    );
   }
 
   res.download(filePath, attachment.original_name);
