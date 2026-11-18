@@ -25,10 +25,7 @@ const PMWorkspaceDetailPage = lazyPage(
 );
 // Halaman workspace versi fresh (design system TKA sendiri) — dipilih lewat
 // ?design=fresh agar halaman lama tetap bisa dibandingkan.
-const PMWorkspaceFreshPage = lazyPage(
-  () => import("./pages/PMWorkspaceFreshPage.jsx"),
-  "PMWorkspaceFreshPage"
-);
+const TkaApp = lazyPage(() => import("./tka/TkaApp.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
 import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
@@ -468,19 +465,7 @@ export default function App() {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
         <FreshBoundary>
-        <PMWorkspaceFreshPage
-          currentUser={currentUser}
-          workspaces={workspaces}
-          workspace={selectedPMWorkspace}
-          onSelectWorkspace={(w) => {
-            setSelectedPMWorkspace(w);
-            setNav("pm-workspace-detail");
-          }}
-          onBack={() => {
-            setSelectedPMWorkspace(null);
-            setNav("pm-workspaces");
-          }}
-        />
+        <TkaApp currentUser={currentUser} workspaces={workspaces} />
         </FreshBoundary>
       </Suspense>
     );

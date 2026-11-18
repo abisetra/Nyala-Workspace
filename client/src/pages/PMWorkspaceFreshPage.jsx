@@ -47,7 +47,7 @@ const fmtDate = (v, opts = { day: "numeric", month: "short" }) =>
 const isLate = (task) =>
   task.status !== "done" && task.due_date && new Date(task.due_date).getTime() < Date.now();
 
-export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, onSelectWorkspace, onBack }) {
+export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, onSelectWorkspace, onBack, embedded = false }) {
   const [mode, setMode] = useState(modeAktif);
   const t = useMemo(() => tkaTheme(mode), [mode]);
 
@@ -436,11 +436,15 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
   }
 
   /* -------------------------------------------------------------- render */
-  const bungkus = (isi) => (
-    <TkaShell t={t} user={currentUser} workspaces={workspaces} activeId={workspace?.id} onSelect={onSelectWorkspace} onHome={onBack}>
-      {isi}
-    </TkaShell>
-  );
+  // `embedded` = dirender di dalam shell aplikasi (TkaApp), jadi tanpa chrome sendiri.
+  const bungkus = (isi) =>
+    embedded ? (
+      isi
+    ) : (
+      <TkaShell t={t} user={currentUser} workspaces={workspaces} activeId={workspace?.id} onSelect={onSelectWorkspace} page="workspaces" onNavigate={onBack}>
+        {isi}
+      </TkaShell>
+    );
 
   if (!workspace) {
     return bungkus(
