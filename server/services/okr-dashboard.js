@@ -49,7 +49,29 @@ export function persenKR(kr) {
   const target = Number(kr.qty_target) || 0;
   const hasil = Number(kr.qty_result) || 0;
   if (!target) return 0;
-  return Math.max(0, Math.min(100, (hasil / target) * 100));
+
+  let persen = (hasil / target) * 100;
+
+  // Capping mengikuti sistem asli: hanya berlaku bila capping_point diisi
+  // "Cap 100%/125%/150%/200%". Selain itu persen boleh melewati 100%.
+  const cap = String(kr.capping_point || "").toLowerCase();
+  const batas = ["200", "150", "125", "100"].find((angka) => cap.includes("cap") && cap.includes(angka));
+  if (batas) persen = Math.min(persen, Number(batas));
+
+  // Tipe "1 Atau 0": hanya 100% atau 0%.
+  if (String(kr.tipe_okr || "") === "1 Atau 0") persen = hasil >= target ? 100 : 0;
+
+  return Math.max(0, Math.round(persen));
+}
+
+
+/** Rata-rata progres satu periode: rata-rata persentase tiap objective. */
+export function rataRataPeriode(periodId) {
+  const objectives = ambilObjective(periodId);
+  if (!objectives.length) return 0;
+  const semua = ambilKR(periodId);
+  const nilai = objectives.map((o) => rataRataBerbobot(semua.filter((kr) => kr.objective_id === o.id)));
+  return Math.round(nilai.reduce((a, b) => a + b, 0) / nilai.length);
 }
 
 /** Status capaian dari persentase. */
@@ -83,7 +105,7 @@ function ambilKR(periodId) {
   return db
     .prepare(
       `SELECT kr.id, kr.objective_id, kr.name, kr.qty_target, kr.qty_result, kr.bobot,
-              kr.tipe_okr, kr.due_date, kr.monitoring
+              kr.tipe_okr, kr.capping_point, kr.due_date, kr.monitoring
          FROM okr_key_results kr
          JOIN okr_objectives o ON o.id = kr.objective_id
         WHERE o.period_id = ?`
@@ -101,7 +123,7 @@ function ambilObjective(periodId) {
 }
 
 /** Tren rata-rata progres beberapa periode terakhir (urut lama → baru). */
-function hitungTren(batas = 6) {
+export function buildTrend(batas = 6) {
   const periode = db
     .prepare(
       `SELECT id, month, year FROM okr_periods
@@ -120,7 +142,8 @@ function hitungTren(batas = 6) {
       if (!daftar.length || !adaCapaian) return null;
       return {
         label: `${String(p.month).slice(0, 3)} ${String(p.year).slice(2)}`,
-        value: rataRataBerbobot(daftar),
+        // Sama dengan kartu "Rata-rata progres": rata-rata persentase objective.
+        value: rataRataPeriode(p.id),
       };
     })
     .filter(Boolean)
@@ -199,7 +222,7 @@ export function buildDashboard(periodId) {
     keyResults: semuaKR.length,
     average,
     monitoring,
-    trend: hitungTren(),
+    trend: buildTrend(),
     revenue,
     rincian,
     deadline: jatuhTempo

@@ -6,6 +6,7 @@ import React from "react";
 import {
   LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
   Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound,
+  Undo2, ShieldAlert,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
@@ -610,13 +611,37 @@ export default function Shell({
                     borderTop: `1px solid ${t.border}`, cursor: "pointer", color: t.danger,
                     fontSize: 12.5, fontWeight: 600, fontFamily: t.font, textAlign: "left",
                   }}>
-                  <LogOut size={14} /> Keluar
+                  <LogOut size={14} /> {user?.impersonated_by ? "Kembali ke akun saya" : "Keluar"}
                 </button>
               </div>
             )}
           </div>
         </div>
       </header>
+
+      {/* Banner impersonasi: helpdesk sedang melihat sebagai pengguna lain */}
+      {user?.impersonated_by && (
+        <div style={{
+          flex: "none", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap",
+          padding: "7px 14px", background: "#F6B23B", color: "#1A1200",
+          borderBottom: "1px solid rgba(0,0,0,.12)", fontSize: 12, fontWeight: 600,
+        }}>
+          <ShieldAlert size={15} />
+          <span style={{ minWidth: 0 }}>
+            Mode impersonasi — Anda melihat sebagai <b>{user?.name}</b>
+          </span>
+          <button
+            onClick={() => onLogout?.()}
+            style={{
+              marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6,
+              height: 28, padding: "0 12px", borderRadius: 999, cursor: "pointer",
+              border: "1px solid rgba(0,0,0,.18)", background: "rgba(0,0,0,.10)",
+              color: "#1A1200", fontSize: 11.5, fontWeight: 700, fontFamily: t.font,
+            }}>
+            <Undo2 size={13} /> Kembali ke akun saya
+          </button>
+        </div>
+      )}
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         {/* sidebar */}

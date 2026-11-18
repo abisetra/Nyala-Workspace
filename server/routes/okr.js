@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireAdminOrHr, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
-import { resolveActivePeriod, buildActiveDashboard } from "../services/okr-dashboard.js";
+import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -135,6 +135,13 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
+  });
+
+  // Tren rata-rata progres — memakai service yang sama dengan landing publik
+  // supaya angka di dashboard internal dan halaman publik selalu identik.
+  router.get("/api/okr/trend", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
+    const batas = Math.min(12, Math.max(2, Number(req.query.batas) || 6));
+    res.json({ trend: buildTrend(batas) });
   });
 
   router.get("/api/okr/periods/active", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {

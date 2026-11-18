@@ -29,12 +29,12 @@ export function persenKr(kr) {
 
   let persen = (hasil / target) * 100;
 
+  // Aturan asli: capping hanya berlaku bila capping_point "Cap 100%/125%/...".
   const cap = String(kr?.capping_point || "").toLowerCase();
-  if (cap.includes("cap 100")) persen = Math.min(persen, 100);
-  else if (cap.includes("cap 125")) persen = Math.min(persen, 125);
-  else if (cap.includes("cap 150")) persen = Math.min(persen, 150);
-  else if (cap.includes("cap 200")) persen = Math.min(persen, 200);
+  const batas = ["200", "150", "125", "100"].find((angka) => cap.includes("cap") && cap.includes(angka));
+  if (batas) persen = Math.min(persen, Number(batas));
 
+  // Tipe "1 Atau 0": hanya 100% atau 0%.
   if (String(kr?.tipe_okr || "") === "1 Atau 0") persen = hasil >= target ? 100 : 0;
 
   return Math.max(0, Math.round(persen));

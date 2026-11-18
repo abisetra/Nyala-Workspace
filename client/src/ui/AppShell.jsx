@@ -192,7 +192,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             api.getObjectives({ period_id: p.id }).catch(() => []),
             api.getKeyResults({ period_id: p.id }).catch(() => []),
             api.getDashboardPerformance({ period_id: p.id }).catch(() => null),
-            api.getHistory({ period_id: p.id }).catch(() => []),
+            api.getOKRTrend(6).catch(() => null),
           ]);
           if (batal) return;
           setObjectives(objs || []);
@@ -205,7 +205,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               persen: r.total_bobot ? Math.round((r.total_skor / r.total_bobot) * 100) : 0,
             }))
           );
-          setHistory(Array.isArray(hist) ? hist : hist?.data || []);
+          setHistory(Array.isArray(hist) ? hist : hist?.trend || []);
         }
       } catch (e) {
         showError("Gagal memuat data OKR: " + e.message);
@@ -265,8 +265,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     const bulanUrut = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
     const tren = (Array.isArray(history) ? [...history] : [])
       .map((h) => ({
-        label: String(h.month || "").slice(0, 3) + " " + String(h.year || "").slice(2),
-        value: Number(h.average_percent) || 0,
+        // /api/okr/trend mengirim { label, value }; endpoint lama mengirim
+        // { month, year, average_percent } — keduanya didukung.
+        label: h.label || String(h.month || "").slice(0, 3) + " " + String(h.year || "").slice(2),
+        value: Number(h.value ?? h.average_percent) || 0,
         kunci: (Number(h.year) || 0) * 12 + Math.max(0, bulanUrut.indexOf(h.month)),
       }))
       .sort((a, b) => a.kunci - b.kunci);
@@ -326,7 +328,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
               <TrendingUp size={15} color={t.accent} />
               <span style={{ fontSize: 13, fontWeight: 700 }}>Tren rata-rata progres</span>
-              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>3 periode terakhir</span>
+              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{tren.length} periode terakhir</span>
             </div>
             <div style={{ padding: "8px 12px 12px" }}>
               <AreaChart t={t} data={tren} />

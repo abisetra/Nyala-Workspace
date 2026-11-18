@@ -150,6 +150,9 @@ export const api = {
     return fetchJson(`/api/okr/dashboard/performance${query ? "?" + query : ""}`);
   },
 
+  // Tren progres dari service yang sama dengan landing publik.
+  getOKRTrend: (batas = 6) => fetchJson(`/api/okr/trend?batas=${batas}`),
+
   getHistory: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return fetchJson(`/api/okr/dashboard/history${query ? "?" + query : ""}`);
