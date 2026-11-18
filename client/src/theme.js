@@ -1,9 +1,8 @@
 // ============================================================================
 // Tema Nyala Workspace — satu sumber kebenaran untuk warna.
 //
-// Dua VARIAN: "nyala" (flame, bawaan) dan "tka" (navy #11267d, dipinjam dari
-// tka-platform-nyalanesia — hanya warna/font/radius, bukan layout).
-// Varian dipilih via URL `?variant=tka` lalu tersimpan di localStorage.
+// Dua VARIAN warna: "nyala" (flame, bawaan) dan "navy" (#11267d).
+// Varian dipilih via URL `?variant=navy` lalu tersimpan di localStorage.
 //
 // PALETTES dipakai dua arah:
 //   1. applyTheme() menulis setiap token ke CSS variable (--c-*) di <html>,
@@ -64,10 +63,10 @@ export const PALETTES = {
 };
 
 /**
- * Palet TKA — nilai diambil langsung dari token platform TKA
+ * Palet navy — palet identitas utama aplikasi
  * (primary #11267d, rose #b04557, page #f3f5f9, border #e3e8f0).
  */
-export const PALETTES_TKA = {
+export const PALETTES_NAVY = {
   light: {
     paper: "#F3F5F9",
     ink: "#0A1648",
@@ -79,15 +78,15 @@ export const PALETTES_TKA = {
     mute: "#5F6A7F",
     line: "#E3E8F0",
 
-    flame: "#11267D", // primary TKA 600
-    ember: "#0D1D5E", // primary TKA 700
-    amber: "#3E5BD6", // primary TKA 400 - pasangan gradien tombol
+    flame: "#11267D", // primary 600
+    ember: "#0D1D5E", // primary 700
+    amber: "#3E5BD6", // primary 400 — pasangan gradien tombol
 
     blue: "#3E5BD6",
     green: "#2B8A57",
     red: "#D81B15",
     yellow: "#E9943C",
-    purple: "#B04557", // secondary rose TKA
+    purple: "#B04557", // secondary rose
     slate: "#7F8A9E",
   },
   dark: {
@@ -101,7 +100,7 @@ export const PALETTES_TKA = {
     mute: "#9AA6C2",
     line: "#212C52",
 
-    flame: "#96A6E8", // primary TKA 300 agar kontras di latar gelap
+    flame: "#96A6E8", // primary 300 agar kontras di latar gelap
     ember: "#C4CDF2",
     amber: "#3E5BD6",
 
@@ -114,7 +113,7 @@ export const PALETTES_TKA = {
   },
 };
 
-/** Dekorasi per varian: font & radius (TKA memakai Roboto + radius 12/16). */
+/** Dekorasi per varian: font & radius (varian navy memakai Roboto + radius 12/16). */
 const VARIANTS = {
   nyala: {
     palettes: PALETTES,
@@ -124,8 +123,8 @@ const VARIANTS = {
     },
     radius: { ui: "10px", card: "15px" },
   },
-  tka: {
-    palettes: PALETTES_TKA,
+  navy: {
+    palettes: PALETTES_NAVY,
     fonts: {
       d: "'Roboto', 'Inter', -apple-system, sans-serif",
       b: "'Roboto', 'Inter', -apple-system, sans-serif",
@@ -143,13 +142,13 @@ let activeVariant = "nyala";
 /** Varian awal: ?variant= di URL -> pilihan tersimpan -> "nyala". */
 function readVariant() {
   try {
-    const url = new URLSearchParams(window.location.search).get("variant");
-    if (url === "tka" || url === "nyala") {
+    let url = new URLSearchParams(window.location.search).get("variant");
+    if (url === "navy" || url === "nyala") {
       localStorage.setItem(VARIANT_KEY, url);
       return url;
     }
     const saved = localStorage.getItem(VARIANT_KEY);
-    if (saved === "tka" || saved === "nyala") return saved;
+    if (saved === "navy" || saved === "nyala") return saved;
   } catch {
     /* localStorage/URL bisa dibatasi */
   }
@@ -202,9 +201,9 @@ export function applyTheme(name) {
   return next;
 }
 
-/** Ganti varian tema (nyala/tka). Muat ulang halaman agar FONT_* ikut. */
+/** Ganti varian tema (nyala/navy). Muat ulang halaman agar FONT_* ikut. */
 export function setVariant(name) {
-  activeVariant = name === "tka" ? "tka" : "nyala";
+  activeVariant = name === "navy" ? "navy" : "nyala";
   try {
     localStorage.setItem(VARIANT_KEY, activeVariant);
   } catch {

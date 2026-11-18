@@ -1,0 +1,205 @@
+/**
+ * Sumber tunggal data dashboard OKR.
+ *
+ * Dipakai bersama oleh endpoint internal (`/api/okr/periods/active`) dan
+ * endpoint publik untuk landing page (`/api/public/okr-summary`), supaya angka
+ * di halaman publik selalu sama dengan yang dilihat pengguna setelah login.
+ */
+import { db } from "../db/connection.js";
+import { getActiveOKRPeriod } from "../db/settings.js";
+
+const NAMA_BULAN = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember",
+];
+
+/** Periode OKR yang sedang aktif (dipakai di seluruh aplikasi). */
+export function resolveActivePeriod() {
+  // Sumber utama: periode yang dipilih admin sebagai "OKR aktif"
+  // (system_settings.active_okr_period) — sama dengan yang dipakai dashboard.
+  const dipilih = getActiveOKRPeriod();
+  if (dipilih) return dipilih;
+
+  const aktif = db
+    .prepare(
+      `SELECT * FROM okr_periods
+        WHERE status = 'active'
+        ORDER BY year DESC, date(start_date) DESC
+        LIMIT 1`
+    )
+    .get();
+  if (aktif) return aktif;
+
+  // Tidak ada yang berstatus aktif: pakai periode yang mencakup hari ini.
+  const hariIni = new Date().toISOString().slice(0, 10);
+  return (
+    db
+      .prepare(
+        `SELECT * FROM okr_periods
+          WHERE date(start_date) <= date(?) AND date(due_date) >= date(?)
+          ORDER BY date(start_date) DESC
+          LIMIT 1`
+      )
+      .get(hariIni, hariIni) || null
+  );
+}
+
+/** Persentase capaian satu key result (0–100, dibatasi). */
+export function persenKR(kr) {
+  const target = Number(kr.qty_target) || 0;
+  const hasil = Number(kr.qty_result) || 0;
+  if (!target) return 0;
+  return Math.max(0, Math.min(100, (hasil / target) * 100));
+}
+
+/** Status capaian dari persentase. */
+export function statusDariPersen(persen) {
+  if (persen >= 100) return "tercapai";
+  if (persen >= 85) return "sehat";
+  if (persen >= 60) return "perlu";
+  return "berisiko";
+}
+
+/** Rata-rata berbobot sekumpulan key result. */
+export function rataRataBerbobot(daftar) {
+  const bobot = daftar.reduce((jumlah, kr) => jumlah + (Number(kr.bobot) || 1), 0);
+  if (!bobot) return 0;
+  const skor = daftar.reduce(
+    (jumlah, kr) => jumlah + Math.round(persenKR(kr)) * (Number(kr.bobot) || 1),
+    0
+  );
+  return Math.round(skor / bobot);
+}
+
+function ambilKR(periodId) {
+  return db
+    .prepare(
+      `SELECT kr.id, kr.objective_id, kr.name, kr.qty_target, kr.qty_result, kr.bobot,
+              kr.tipe_okr, kr.due_date, kr.monitoring
+         FROM okr_key_results kr
+         JOIN okr_objectives o ON o.id = kr.objective_id
+        WHERE o.period_id = ?`
+    )
+    .all(periodId);
+}
+
+function ambilObjective(periodId) {
+  return db
+    .prepare(
+      `SELECT id, name, description FROM okr_objectives
+        WHERE period_id = ? ORDER BY created_at`
+    )
+    .all(periodId);
+}
+
+/** Tren rata-rata progres beberapa periode terakhir (urut lama → baru). */
+function hitungTren(batas = 6) {
+  const periode = db
+    .prepare(
+      `SELECT id, month, year FROM okr_periods
+        WHERE status IN ('active', 'closed') AND COALESCE(is_hidden, 0) = 0
+        ORDER BY date(start_date) DESC
+        LIMIT ?`
+    )
+    .all(batas);
+
+  return periode
+    .map((p) => {
+      const daftar = ambilKR(p.id);
+      return {
+        label: `${String(p.month).slice(0, 3)} ${String(p.year).slice(2)}`,
+        value: daftar.length ? rataRataBerbobot(daftar) : 0,
+      };
+    })
+    .reverse();
+}
+
+/**
+ * Ringkasan lengkap satu periode.
+ * Hanya berisi angka agregat: tanpa nama anggota, email, atau nilai per orang,
+ * sehingga aman dipakai halaman publik maupun internal.
+ */
+export function buildDashboard(periodId) {
+  const period =
+    db
+      .prepare(
+        `SELECT id, name, month, year, start_date, due_date, revenue_target
+           FROM okr_periods WHERE id = ?`
+      )
+      .get(periodId) || null;
+
+  if (!period) {
+    return {
+      period: null,
+      objectives: 0,
+      keyResults: 0,
+      average: 0,
+      distribution: { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 },
+      trend: [],
+      rincian: [],
+      deadline: null,
+    };
+  }
+
+  const objectives = ambilObjective(periodId);
+  const semuaKR = ambilKR(periodId);
+
+  const distribution = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
+  semuaKR.forEach((kr) => {
+    if (!Number(kr.qty_target)) {
+      distribution.kosong += 1;
+      return;
+    }
+    distribution[statusDariPersen(persenKR(kr))] += 1;
+  });
+
+  const rincian = objectives.map((o) => {
+    const daftar = semuaKR.filter((kr) => kr.objective_id === o.id);
+    return {
+      id: o.id,
+      name: o.name,
+      description: o.description || "",
+      percent: rataRataBerbobot(daftar),
+      keyResults: daftar.map((kr) => ({
+        name: kr.name,
+        percent: Math.round(persenKR(kr)),
+        hasil: Number(kr.qty_result) || 0,
+        target: Number(kr.qty_target) || 0,
+        tipe: kr.tipe_okr || "",
+        status: Number(kr.qty_target) ? statusDariPersen(persenKR(kr)) : "kosong",
+        due_date: kr.due_date || null,
+      })),
+    };
+  });
+
+  // Rata-rata keseluruhan = rata-rata persentase tiap objective, sama persis
+  // dengan perhitungan di dashboard internal.
+  const average = rincian.length
+    ? Math.round(rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length)
+    : 0;
+
+  const jatuhTempo = period.due_date ? new Date(period.due_date) : null;
+
+  return {
+    period,
+    objectives: objectives.length,
+    keyResults: semuaKR.length,
+    average,
+    distribution,
+    trend: hitungTren(),
+    rincian,
+    deadline: jatuhTempo
+      ? {
+          due_date: period.due_date,
+          days_left: Math.ceil((jatuhTempo.getTime() - Date.now()) / 86400000),
+        }
+      : null,
+  };
+}
+
+/** Ringkasan untuk periode aktif (dipakai landing page). */
+export function buildActiveDashboard() {
+  const period = resolveActivePeriod();
+  if (!period) return buildDashboard(null);
+  return buildDashboard(period.id);
+}

@@ -1,5 +1,5 @@
 /**
- * Direct Messages versi design system TKA (fresh).
+ * Direct Messages versi design system internal (fresh).
  * Dua panel: daftar percakapan + thread pesan, dengan lampiran dan polling.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -13,7 +13,7 @@ const jam = (v) => (v ? new Date(v).toLocaleTimeString("id-ID", { hour: "2-digit
 const tgl = (v) =>
   v ? new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
 
-export default function DmFresh({ t, currentUser }) {
+export default function MessagesPage({ t, currentUser }) {
   const [convs, setConvs] = useState([]);
   const [aktif, setAktif] = useState(null);
   const [messages, setMessages] = useState([]);

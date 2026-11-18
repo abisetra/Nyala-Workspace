@@ -1,7 +1,7 @@
 /**
- * Halaman Workspace — versi "fresh TKA" (lengkap).
+ * Halaman Workspace — versi baru (lengkap).
  *
- * Dibangun ulang dari nol memakai design system sendiri (src/tka): token,
+ * Dibangun ulang dari nol memakai design system sendiri (src/ui): token,
  * komponen, dan shell tidak memakai milik Nyala. Semua data dari API yang sama.
  *
  * Dipakai saat URL memuat `?design=fresh`.
@@ -16,12 +16,12 @@ import {
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
-import { tkaTheme } from "../tka/tokens.js";
+import { themeTokens } from "../ui/tokens.js";
 import {
   TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarStack,
   TProgress, TDrawer, TModal, TInput, TTextarea, TSelect, TEmpty,
-} from "../tka/kit.jsx";
-import TkaShell from "../tka/TkaShell.jsx";
+} from "../ui/kit.jsx";
+import Shell from "../ui/Shell.jsx";
 
 const STATUS = {
   todo: { label: "To Do", tone: "neutral" },
@@ -47,9 +47,9 @@ const fmtDate = (v, opts = { day: "numeric", month: "short" }) =>
 const isLate = (task) =>
   task.status !== "done" && task.due_date && new Date(task.due_date).getTime() < Date.now();
 
-export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, onSelectWorkspace, onBack, embedded = false }) {
+export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelectWorkspace, onBack, embedded = false }) {
   const [mode, setMode] = useState(modeAktif);
-  const t = useMemo(() => tkaTheme(mode), [mode]);
+  const t = useMemo(() => themeTokens(mode), [mode]);
 
   const [categories, setCategories] = useState([]);
   const [lists, setLists] = useState([]);
@@ -436,14 +436,14 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
   }
 
   /* -------------------------------------------------------------- render */
-  // `embedded` = dirender di dalam shell aplikasi (TkaApp), jadi tanpa chrome sendiri.
+  // `embedded` = dirender di dalam shell aplikasi (AppShell), jadi tanpa chrome sendiri.
   const bungkus = (isi) =>
     embedded ? (
       isi
     ) : (
-      <TkaShell t={t} user={currentUser} workspaces={workspaces} activeId={workspace?.id} onSelect={onSelectWorkspace} page="workspaces" onNavigate={onBack}>
+      <Shell t={t} user={currentUser} workspaces={workspaces} activeId={workspace?.id} onSelect={onSelectWorkspace} page="workspaces" onNavigate={onBack}>
         {isi}
-      </TkaShell>
+      </Shell>
     );
 
   if (!workspace) {
@@ -451,7 +451,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
       <div style={{ padding: 28, overflowY: "auto" }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>Pilih workspace</h1>
         <p style={{ margin: "6px 0 18px", fontSize: 13, color: t.textSecondary }}>
-          Pratinjau design system TKA — pilih workspace untuk melihat detailnya.
+          Pratinjau design system internal — pilih workspace untuk melihat detailnya.
         </p>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px,1fr))", gap: 14 }}>
           {workspaces.map((w) => (
@@ -679,7 +679,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                             const st = STATUS[task.status] || STATUS.todo;
                             const lateTask = isLate(task);
                             return (
-                              <div key={task.id} className="tka-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", borderTop: `1px solid ${t.border}` }}>
+                              <div key={task.id} className="ui-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", borderTop: `1px solid ${t.border}` }}>
                                 <button
                                   onClick={() => toggleDone(task)}
                                   title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
@@ -1258,7 +1258,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
         </div>
       </TModal>
 
-      <style>{`.tka-row:hover{background:${t.subtle}}`}</style>
+      <style>{`.ui-row:hover{background:${t.subtle}}`}</style>
     </div>
   );
 }

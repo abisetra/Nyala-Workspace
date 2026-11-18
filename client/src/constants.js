@@ -25,7 +25,7 @@ export const C = new Proxy(
   }
 );
 
-// Font mengikuti varian tema aktif (nyala: DM Sans/Inter, tka: Roboto).
+// Font mengikuti varian tema aktif (nyala: DM Sans/Inter, navy: Roboto).
 // Dievaluasi saat modul dimuat; ganti varian lewat ?variant= lalu halaman
 // dimuat ulang sehingga nilai ini ikut berganti.
 export const FONT_D = getFonts().d;

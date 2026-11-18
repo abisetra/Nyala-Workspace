@@ -9,9 +9,9 @@ import {
   Clock, ArrowUpRight, ListChecks,
 } from "lucide-react";
 import { api } from "../api.js";
-import { tkaTheme } from "./tokens.js";
+import { themeTokens } from "./tokens.js";
 import { TButton, TCard, TStatCard, TTag, TProgress } from "./kit.jsx";
-import { TkaAreaChart, TkaDonut } from "./charts.jsx";
+import { AreaChart, DonutChart } from "./charts.jsx";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
 
@@ -20,8 +20,8 @@ const tone = (t, pct) =>
 const labelStatus = (pct) =>
   pct >= 100 ? "Tercapai" : pct >= 85 ? "Sehat" : pct >= 60 ? "Perlu perhatian" : "Berisiko";
 
-export default function TkaLanding() {
-  const t = useMemo(() => tkaTheme("light"), []);
+export default function PublicDashboard() {
+  const t = useMemo(() => themeTokens("light"), []);
   const [ringkas, setRingkas] = useState(null);
   const [gagal, setGagal] = useState(false);
 
@@ -120,7 +120,7 @@ export default function TkaLanding() {
             </div>
             <div style={{ padding: 14 }}>
               {trend.length ? (
-                <TkaAreaChart t={t} data={trend} height={200} width={640} />
+                <AreaChart t={t} data={trend} height={200} width={640} />
               ) : (
                 <div style={{ fontSize: 12, color: t.textMuted, padding: 10 }}>Data tren belum tersedia.</div>
               )}
@@ -133,7 +133,7 @@ export default function TkaLanding() {
             </div>
             <div style={{ padding: 16 }}>
               {donut.length ? (
-                <TkaDonut t={t} segments={donut} centerValue={ringkas?.keyResults ?? 0} centerLabel="Key Result" />
+                <DonutChart t={t} segments={donut} centerValue={ringkas?.keyResults ?? 0} centerLabel="Key Result" />
               ) : (
                 <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada key result.</div>
               )}
@@ -274,7 +274,7 @@ export default function TkaLanding() {
       <footer style={{ borderTop: `1px solid ${t.border}`, background: t.card }}>
         <div style={{ ...wrap, padding: "14px 24px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: t.textMuted }}>
           <span>© {new Date().getFullYear()} Nyalanesia — Nyala Workspace</span>
-          <span>Design system TKA</span>
+          <span>Design system internal</span>
         </div>
       </footer>
     </div>

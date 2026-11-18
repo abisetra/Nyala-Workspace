@@ -2,6 +2,7 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
+import { resolveActivePeriod, buildActiveDashboard } from "../services/okr-dashboard.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -124,199 +125,20 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   /**
   /**
    * GET /api/public/okr-summary
-   * Ringkasan agregat untuk halaman landing (tanpa login, tanpa data pribadi:
-   * tidak ada nama anggota, email, maupun nilai individual per orang).
+   * Ringkasan dashboard untuk halaman publik (tanpa login). Memakai service
+   * yang sama dengan dashboard internal, jadi angkanya selalu identik dengan
+   * periode OKR yang sedang aktif.
    */
-  const hitungProgres = (list) => {
-    const bobot = list.reduce((sum, k) => sum + (Number(k.bobot) || 1), 0);
-    const skor = list.reduce((sum, k) => {
-      const target = Number(k.qty_target) || 0;
-      const hasil = Number(k.qty_result) || 0;
-      if (!target) return sum;
-      const pct = Math.max(0, Math.min(100, (hasil / target) * 100));
-      return sum + pct * (Number(k.bobot) || 1);
-    }, 0);
-    return bobot ? Math.round(skor / bobot) : 0;
-  };
-
-  const statusKR = (k) => {
-    const target = Number(k.qty_target) || 0;
-    const hasil = Number(k.qty_result) || 0;
-    if (!target) return "kosong";
-    const pct = (hasil / target) * 100;
-    if (pct >= 100) return "tercapai";
-    if (pct >= 85) return "sehat";
-    if (pct >= 60) return "perlu";
-    return "berisiko";
-  };
-
   router.get("/api/public/okr-summary", (req, res) => {
     try {
-      // Utamakan periode yang mencakup tanggal hari ini; jika tidak ada,
-      // pakai periode berstatus aktif terbaru.
-      const hariIni = new Date().toISOString().slice(0, 10);
-      const period =
-        db
-          .prepare(`
-            SELECT id, name, month, year, start_date, due_date, revenue_target
-              FROM okr_periods
-             WHERE date(start_date) <= date(?) AND date(due_date) >= date(?)
-             ORDER BY year DESC, month DESC
-             LIMIT 1
-          `)
-          .get(hariIni, hariIni) ||
-        // Periode terakhir yang sudah punya capaian (agar dashboard publik
-        // tidak tampil kosong), lalu periode terbaru apa pun.
-        db
-          .prepare(`
-            SELECT p.id, p.name, p.month, p.year, p.start_date, p.due_date, p.revenue_target
-              FROM okr_periods p
-             WHERE COALESCE(p.is_hidden, 0) = 0
-               AND EXISTS (
-                 SELECT 1 FROM okr_key_results kr
-                   JOIN okr_objectives o ON o.id = kr.objective_id
-                  WHERE o.period_id = p.id AND COALESCE(kr.qty_result, 0) > 0
-               )
-             ORDER BY date(p.due_date) DESC
-             LIMIT 1
-          `)
-          .get() ||
-        db
-          .prepare(`
-            SELECT id, name, month, year, start_date, due_date, revenue_target
-              FROM okr_periods
-             WHERE COALESCE(is_hidden, 0) = 0
-             ORDER BY date(due_date) DESC
-             LIMIT 1
-          `)
-          .get();
-
-      if (!period) {
-        return res.json({
-          period: null,
-          objectives: 0,
-          keyResults: 0,
-          average: 0,
-          distribution: { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 },
-          trend: [],
-          rincian: [],
-          deadline: null,
-        });
-      }
-
-      const objectives = db.prepare(
-        "SELECT id, name, description FROM okr_objectives WHERE period_id = ? ORDER BY created_at"
-      ).all(period.id);
-
-      const krs = db.prepare(`
-        SELECT kr.id, kr.objective_id, kr.name, kr.qty_target, kr.qty_result, kr.bobot,
-               kr.tipe_okr, kr.due_date, kr.monitoring
-          FROM okr_key_results kr
-          JOIN okr_objectives o ON o.id = kr.objective_id
-         WHERE o.period_id = ?
-      `).all(period.id);
-
-      const dist = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
-      krs.forEach((kr) => {
-        dist[statusKR(kr)] += 1;
-      });
-
-      const rincian = objectives.map((o) => {
-        const list = krs.filter((k) => k.objective_id === o.id);
-        return {
-          id: o.id,
-          name: o.name,
-          description: o.description || "",
-          percent: hitungProgres(list),
-          keyResults: list.map((k) => {
-            const target = Number(k.qty_target) || 0;
-            const hasil = Number(k.qty_result) || 0;
-            const pct = target ? Math.round(Math.max(0, Math.min(100, (hasil / target) * 100))) : 0;
-            return {
-              name: k.name,
-              percent: pct,
-              hasil,
-              target,
-              tipe: k.tipe_okr || "",
-              status: statusKR(k),
-              due_date: k.due_date || null,
-            };
-          }),
-        };
-      });
-
-      const average = rincian.length
-        ? Math.round(rincian.reduce((sum, o) => sum + o.percent, 0) / rincian.length)
-        : 0;
-
-      // Tren rata-rata progres 6 periode terakhir (termasuk periode aktif).
-      const periodeLalu = db.prepare(`
-        SELECT id, month, year FROM okr_periods
-         WHERE status IN ('active', 'closed')
-         ORDER BY year DESC, CASE month
-           WHEN 'Januari' THEN 1 WHEN 'Februari' THEN 2 WHEN 'Maret' THEN 3
-           WHEN 'April' THEN 4 WHEN 'Mei' THEN 5 WHEN 'Juni' THEN 6
-           WHEN 'Juli' THEN 7 WHEN 'Agustus' THEN 8 WHEN 'September' THEN 9
-           WHEN 'Oktober' THEN 10 WHEN 'November' THEN 11 WHEN 'Desember' THEN 12
-         END DESC
-         LIMIT 6
-      `).all();
-
-      const trend = periodeLalu
-        .map((pp) => {
-          const obj = db.prepare("SELECT id FROM okr_objectives WHERE period_id = ?").all(pp.id);
-          if (!obj.length) return { label: pp.month.slice(0, 3) + " " + String(pp.year).slice(2), value: 0 };
-          const list = db.prepare(`
-            SELECT kr.qty_target, kr.qty_result, kr.bobot
-              FROM okr_key_results kr
-              JOIN okr_objectives o ON o.id = kr.objective_id
-             WHERE o.period_id = ?
-          `).all(pp.id);
-          return {
-            label: pp.month.slice(0, 3) + " " + String(pp.year).slice(2),
-            value: hitungProgres(list),
-          };
-        })
-        .reverse();
-
-      const due = period.due_date ? new Date(period.due_date) : null;
-      const deadline = due
-        ? {
-            due_date: period.due_date,
-            days_left: Math.ceil((due.getTime() - Date.now()) / 86400000),
-          }
-        : null;
-
-      res.json({
-        period: {
-          name: period.name,
-          month: period.month,
-          year: period.year,
-          start_date: period.start_date,
-          due_date: period.due_date,
-          revenue_target: period.revenue_target,
-        },
-        objectives: objectives.length,
-        keyResults: krs.length,
-        average,
-        distribution: dist,
-        trend,
-        rincian,
-        deadline,
-      });
+      res.json(buildActiveDashboard());
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
   });
 
   router.get("/api/okr/periods/active", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
-    const period = db.prepare(`
-      SELECT * FROM okr_periods
-      WHERE status = 'active'
-      ORDER BY year DESC, month DESC
-      LIMIT 1
-    `).get();
-    res.json(period || null);
+    res.json(resolveActivePeriod() || null);
   });
 
   // Check if currently in restructure period

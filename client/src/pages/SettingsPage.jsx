@@ -580,8 +580,8 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
                       swatch: ["#E8590C", "#F59E0B"],
                     },
                     {
-                      id: "tka",
-                      name: "TKA (Navy)",
+                      id: "navy",
+                      name: "Navy",
                       desc: "Navy #11267D · Roboto",
                       swatch: ["#11267D", "#3E5BD6"],
                     },

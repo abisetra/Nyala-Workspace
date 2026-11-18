@@ -1,12 +1,11 @@
 /**
- * Token desain "fresh TKA" — dipakai halaman workspace versi baru.
+ * Token desain untuk tampilan baru (shell + halaman).
  *
- * Nilainya disalin dari tka-platform-nyalanesia (frontend/src/styles/tokens.ts),
- * bukan diturunkan dari tema Nyala. Jadi halaman ini tidak terikat pada
- * style lama: font, warna, radius, dan shadow-nya milik TKA.
+ * Skala font, warna, radius, dan shadow punya definisi sendiri di sini —
+ * tidak diturunkan dari tema lama — sehingga halaman baru punya acuan tetap.
  */
 
-export const TKA_COLORS = {
+export const COLORS = {
   primary50: "#f2f4fc",
   primary100: "#e2e6f9",
   primary200: "#c4cdf2",
@@ -47,17 +46,17 @@ export const TKA_COLORS = {
   gray900: "#121a33",
 };
 
-export const TKA_FONT = "'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
+export const FONT_FAMILY = "'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-export const TKA_RADIUS = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
+export const RADIUS = { sm: 8, md: 12, lg: 16, xl: 24, pill: 999 };
 
-export const TKA_SHADOW = {
+export const SHADOW = {
   card: "0 1px 2px rgba(18,26,51,.04), 0 4px 16px rgba(18,26,51,.04)",
   pop: "0 8px 32px rgba(18,26,51,.12)",
 };
 
 /** Palet avatar (kontras >= 4.5:1 terhadap teks putih). */
-export const TKA_AVATARS = [
+export const AVATAR_COLORS = [
   { bg: "#11267d", fg: "#ffffff" },
   { bg: "#3e5bd6", fg: "#ffffff" },
   { bg: "#b04557", fg: "#ffffff" },
@@ -70,7 +69,7 @@ export const TKA_AVATARS = [
 ];
 
 const LIGHT = {
-  ...TKA_COLORS,
+  ...COLORS,
   page: "#f3f5f9",
   card: "#ffffff",
   subtle: "#f6f8fb",
@@ -85,7 +84,7 @@ const LIGHT = {
 };
 
 const DARK = {
-  ...TKA_COLORS,
+  ...COLORS,
   page: "#070b1c",
   card: "#0f1733",
   subtle: "#141c3a",
@@ -108,14 +107,14 @@ const DARK = {
   gray300: "#2b3765",
 };
 
-/** Tema TKA untuk mode terang/gelap. */
-export function tkaTheme(mode = "light") {
+/** Token tema (terang/gelap) untuk tampilan baru. */
+export function themeTokens(mode = "light") {
   return {
     ...(mode === "dark" ? DARK : LIGHT),
     mode,
-    font: TKA_FONT,
-    radius: TKA_RADIUS,
-    shadow: TKA_SHADOW,
+    font: FONT_FAMILY,
+    radius: RADIUS,
+    shadow: SHADOW,
   };
 }
 
@@ -131,5 +130,5 @@ export function initials(name = "") {
 export function avatarColor(name = "") {
   let sum = 0;
   for (let i = 0; i < name.length; i += 1) sum += name.charCodeAt(i);
-  return TKA_AVATARS[sum % TKA_AVATARS.length];
+  return AVATAR_COLORS[sum % AVATAR_COLORS.length];
 }

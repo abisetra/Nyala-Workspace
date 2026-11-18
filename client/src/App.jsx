@@ -24,18 +24,18 @@ const PMWorkspaceDetailPage = lazyPage(
   () => import("./pages/PMWorkspaceDetailPage.jsx"),
   "PMWorkspaceDetailPage"
 );
-// Halaman workspace versi fresh (design system TKA sendiri) — dipilih lewat
+// Halaman workspace versi fresh (design system internal sendiri) — dipilih lewat
 // ?design=fresh agar halaman lama tetap bisa dibandingkan.
-const TkaApp = lazyPage(() => import("./tka/TkaApp.jsx"), "default");
-const ThemeDesignPanel = lazyPage(
-  () => import("./tka/ThemeDesignPanel.jsx"),
+const AppShell = lazyPage(() => import("./ui/AppShell.jsx"), "default");
+const ThemePanel = lazyPage(
+  () => import("./ui/ThemePanel.jsx"),
   "default"
 );
-const TkaLanding = lazyPage(() => import("./tka/TkaLanding.jsx"), "default");
-const TkaLogin = lazyPage(() => import("./tka/TkaLogin.jsx"), "default");
+const PublicDashboard = lazyPage(() => import("./ui/PublicDashboard.jsx"), "default");
+const LoginPage = lazyPage(() => import("./ui/LoginPage.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
-import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
+import { ErrorBoundary as FreshBoundary } from "./ui/kit.jsx";
 const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
 
 /* Fallback saat modul halaman sedang diunduh (biasanya < 100 ms). */
@@ -113,7 +113,7 @@ export default function App() {
     window.location.hash.startsWith("#pm-workspace-detail:")
   );
   // Tema & desain global (diatur admin di menu Tema & Desain).
-  const [uiConfig, setUiConfig] = useState({ design: "fresh", variant: "tka" });
+  const [uiConfig, setUiConfig] = useState({ design: "fresh", variant: "navy" });
   // Normalisasi hash untuk mode fresh: #dashboard, #okr, #workspaces, #dm, #settings, #theme-design
 
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
@@ -129,7 +129,7 @@ export default function App() {
 
   // Update URL hash when nav or selected workspace changes
   useEffect(() => {
-    if (freshMode) return; // mode fresh punya routing sendiri (TkaApp)
+    if (freshMode) return; // mode fresh punya routing sendiri (AppShell)
     if (nav === "pm-workspace-detail") {
       // Saat halaman detail dibuka ulang (refresh), hash masih memuat id
       // workspace. Jangan timpa hash sebelum workspace selesai dipulihkan --
@@ -149,7 +149,7 @@ export default function App() {
   // Dukung tombol back/forward browser & URL yang dibuka langsung.
   useEffect(() => {
     function onHashChange() {
-      if (freshMode) return; // ditangani TkaApp
+      if (freshMode) return; // ditangani AppShell
       const hash = window.location.hash.slice(1);
       const [navPart, wsId] = hash.split(":");
       if (!navPart) return;
@@ -195,7 +195,7 @@ export default function App() {
         if (batal || !cfg) return;
         setUiConfig({
           design: cfg.design === "fresh" ? "fresh" : "classic",
-          variant: cfg.variant === "tka" ? "tka" : "nyala",
+          variant: cfg.variant === "navy" ? "navy" : "nyala",
         });
         if (cfg.variant && cfg.variant !== getVariant()) {
           const kunci = `nyala-variant-sync-${cfg.variant}`;
@@ -511,11 +511,11 @@ export default function App() {
   const pageTitle = activeItem?.label || "Dashboard";
 
   /* --------------------------------- SHELL --------------------------------- */
-  // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
+  // Tampilan baru: memakai shell sendiri, chrome lama dilewati.
   const _jalur = String(window.location.pathname);
   const diHalamanLogin = _jalur === "/login" || _jalur === "/login/";
 
-  // Halaman login terpisah (gaya TKA). Pengguna yang sudah masuk diarahkan ke dashboard.
+  // Halaman login terpisah (gaya baru). Pengguna yang sudah masuk diarahkan ke dashboard.
   if (freshMode && diHalamanLogin) {
     if (currentUser) {
       window.location.replace("/");
@@ -523,7 +523,7 @@ export default function App() {
     }
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
-        <TkaLogin onLoggedIn={() => window.location.replace("/")} />
+        <LoginPage onLoggedIn={() => window.location.replace("/")} />
       </Suspense>
     );
   }
@@ -532,7 +532,7 @@ export default function App() {
   if (freshMode && !currentUser) {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
-        <TkaLanding />
+        <PublicDashboard />
       </Suspense>
     );
   }
@@ -541,7 +541,7 @@ export default function App() {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
         <FreshBoundary>
-        <TkaApp currentUser={currentUser} workspaces={workspaces} />
+        <AppShell currentUser={currentUser} workspaces={workspaces} />
         </FreshBoundary>
       </Suspense>
     );
@@ -1086,7 +1086,7 @@ export default function App() {
             />
           )}
           {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
-          {nav === "theme-design" && <ThemeDesignPanel currentUser={currentUser} />}
+          {nav === "theme-design" && <ThemePanel currentUser={currentUser} />}
           </Suspense>
         </div>
       </main>

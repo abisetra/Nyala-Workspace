@@ -234,7 +234,7 @@ router.get('/ui-design', requireAuth, (req, res) => {
 
     res.json({
       design: s.ui_design || 'fresh',
-      variant: s.ui_variant || 'tka',
+      variant: s.ui_variant || 'navy',
       updated_at: row?.updated_at || null,
       updated_by_name: row?.updated_by_name || null,
     });
@@ -263,15 +263,15 @@ router.patch('/ui-design', requireAuth, (req, res) => {
   if (design !== undefined && !['classic', 'fresh'].includes(design)) {
     return res.status(400).json({ error: 'design harus classic atau fresh' });
   }
-  if (variant !== undefined && !['nyala', 'tka'].includes(variant)) {
-    return res.status(400).json({ error: 'variant harus nyala atau tka' });
+  if (variant !== undefined && !['nyala', 'navy'].includes(variant)) {
+    return res.status(400).json({ error: 'variant harus nyala atau navy' });
   }
 
   try {
     if (design !== undefined) setSetting('ui_design', design, user.id);
     if (variant !== undefined) setSetting('ui_variant', variant, user.id);
     const s = getAllSettings();
-    res.json({ ok: true, design: s.ui_design || 'fresh', variant: s.ui_variant || 'tka' });
+    res.json({ ok: true, design: s.ui_design || 'fresh', variant: s.ui_variant || 'navy' });
   } catch (e) {
     res.status(500).json({ error: e.message });
   }

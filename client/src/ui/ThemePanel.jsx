@@ -2,8 +2,8 @@
  * Panel "Tema & Desain" — hanya untuk admin/helpdesk.
  *
  * Mengubah desain aplikasi untuk SEMUA pengguna:
- *   - design  : "classic" (tampilan lama) | "fresh" (design system TKA)
- *   - variant : "nyala" (oranye) | "tka" (navy)
+ *   - design  : "classic" (tampilan lama) | "fresh" (design system internal)
+ *   - variant : "nyala" (oranye) | "navy" (biru tua)
  *
  * Nilainya disimpan di system_settings lewat /api/settings/ui-design.
  */
@@ -11,7 +11,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Palette, LayoutGrid, Check, RefreshCw, ShieldAlert } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess } from "../utils/alert.js";
-import { tkaTheme } from "./tokens.js";
+import { themeTokens } from "./tokens.js";
 import { TButton, TCard, TTag } from "./kit.jsx";
 
 const DESIGNS = [
@@ -23,20 +23,20 @@ const DESIGNS = [
   },
   {
     id: "fresh",
-    nama: "Fresh (TKA)",
-    ket: "Design system TKA: sidebar putih, navy #11267d, font Roboto.",
+    nama: "Modern",
+    ket: "Design system internal: sidebar putih, navy #11267d, font Roboto.",
     swatch: ["#FFFFFF", "#11267d", "#3e5bd6"],
   },
 ];
 
 const VARIANTS = [
   { id: "nyala", nama: "Flame (oranye)", swatch: ["#E8590C", "#F59E0B"], ket: "Identitas bawaan Nyala" },
-  { id: "tka", nama: "Navy (TKA)", swatch: ["#11267d", "#3e5bd6"], ket: "Identitas platform TKA" },
+  { id: "navy", nama: "Navy", swatch: ["#11267d", "#3e5bd6"], ket: "Identitas utama aplikasi" },
 ];
 
-export default function ThemeDesignPanel({ currentUser }) {
+export default function ThemePanel({ currentUser }) {
   const [t, setT] = useState(() =>
-    tkaTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light")
+    themeTokens(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light")
   );
   const [design, setDesign] = useState("classic");
   const [variant, setVariant] = useState("nyala");
@@ -49,7 +49,7 @@ export default function ThemeDesignPanel({ currentUser }) {
 
   useEffect(() => {
     const m = new MutationObserver(() =>
-      setT(tkaTheme(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"))
+      setT(themeTokens(document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"))
     );
     m.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => m.disconnect();
@@ -114,7 +114,7 @@ export default function ThemeDesignPanel({ currentUser }) {
           <LayoutGrid size={15} color={tema.accent} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>Design system</span>
           <span style={{ marginLeft: "auto" }}>
-            {loading ? null : <TTag t={tema} tone="brand">{design === "fresh" ? "Fresh TKA" : "Klasik"}</TTag>}
+            {loading ? null : <TTag t={tema} tone="brand">{design === "fresh" ? "Modern" : "Klasik"}</TTag>}
           </span>
         </div>
         <div style={{ padding: 16, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
@@ -157,7 +157,7 @@ export default function ThemeDesignPanel({ currentUser }) {
           <Palette size={15} color={tema.accent} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>Palet warna</span>
           <span style={{ marginLeft: "auto", fontSize: 11, color: tema.textMuted }}>
-            dipakai oleh design Klasik maupun Fresh
+            dipakai oleh desain Klasik maupun Modern
           </span>
         </div>
         <div style={{ padding: 16, display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>

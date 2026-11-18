@@ -1,15 +1,15 @@
 /**
  * Halaman /login — satu kartu melayang di tengah layar, terbagi dua panel
- * (kiri navy: brand + ringkasan fitur, kanan putih: form) mengikuti gaya TKA.
+ * (kiri navy: brand + ringkasan fitur, kanan putih: form) mengikuti gaya baru.
  */
 import React, { useMemo, useState } from "react";
 import { LogIn, Mail, Lock, Eye, EyeOff, Check } from "lucide-react";
 import { api } from "../api.js";
-import { tkaTheme } from "./tokens.js";
+import { themeTokens } from "./tokens.js";
 import { TButton } from "./kit.jsx";
 
-export default function TkaLogin({ onLoggedIn }) {
-  const t = useMemo(() => tkaTheme("light"), []);
+export default function LoginPage({ onLoggedIn }) {
+  const t = useMemo(() => themeTokens("light"), []);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -70,12 +70,12 @@ export default function TkaLogin({ onLoggedIn }) {
     }}>
       <style>{`
         @media (max-width: 820px) {
-          .tka-login-card { grid-template-columns: 1fr !important; max-width: 440px !important; }
-          .tka-login-brand { display: none !important; }
+          .login-card { grid-template-columns: 1fr !important; max-width: 440px !important; }
+          .login-brand { display: none !important; }
         }
       `}</style>
       <div
-        className="tka-login-card"
+        className="login-card"
         style={{
           width: "100%",
           maxWidth: 960,
@@ -88,7 +88,7 @@ export default function TkaLogin({ onLoggedIn }) {
           border: "1px solid rgba(17,38,125,.06)",
         }}>
         {/* panel kiri */}
-        <div className="tka-login-brand" style={{
+        <div className="login-brand" style={{
           position: "relative",
           padding: "36px 34px",
           background: "linear-gradient(150deg, #11267d 0%, #1d3aa0 55%, #3e5bd6 100%)",

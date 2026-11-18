@@ -1,8 +1,8 @@
 /**
- * Pengaturan lengkap versi design system TKA.
+ * Pengaturan lengkap versi design system internal.
  *
  * Tab ringan (Profil, Tampilan, Notifikasi, Threshold) dibuat ulang dengan
- * komponen TKA. Tab berat (Periode OKR, Konfigurasi Sistem, Master OKR, Tim)
+ * komponen kit. Tab berat (Periode OKR, Konfigurasi Sistem, Master OKR, Tim)
  * memakai komponen yang sudah ada agar seluruh fungsi tetap tersedia di dalam
  * shell baru — komponen itu memakai token tema, jadi warnanya ikut palet global.
  */
@@ -47,7 +47,7 @@ const JENIS = [
 
 const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, helpdesk: 5 };
 
-export default function SettingsFresh({ t, currentUser, mode, onModeChange, bolehTema }) {
+export default function SettingsView({ t, currentUser, mode, onModeChange, bolehTema }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
   const role = currentUser?.role || "staff";
   const level = ROLE_LEVEL[role] || 0;
@@ -241,7 +241,7 @@ function TampilanTab({ t, mode, onModeChange, bolehTema }) {
               </div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
                 {[
-                  { id: "tka", nama: "TKA (Navy)", swatch: ["#11267d", "#3e5bd6"] },
+                  { id: "navy", nama: "Navy", swatch: ["#11267d", "#3e5bd6"] },
                   { id: "nyala", nama: "Nyala (Flame)", swatch: ["#E8590C", "#F59E0B"] },
                 ].map((o) => {
                   const on = variant === o.id;

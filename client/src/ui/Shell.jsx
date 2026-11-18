@@ -1,5 +1,5 @@
 /**
- * Shell "fresh TKA": topbar 64px + sidebar 248px putih bergaya menu Ant Design.
+ * Shell "tampilan baru": topbar 64px + sidebar 248px putih bergaya menu Ant Design.
  * Dipakai seluruh aplikasi versi baru (?design=fresh) — bukan hanya workspace.
  */
 import React from "react";
@@ -19,7 +19,7 @@ const MENU = [
 
 const MENU_ADMIN = [{ id: "theme-design", label: "Tema & Desain", icon: Palette }];
 
-export default function TkaShell({
+export default function Shell({
   t,
   user,
   page,

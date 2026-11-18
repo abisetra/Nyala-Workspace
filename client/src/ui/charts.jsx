@@ -1,11 +1,11 @@
 /**
- * Grafik ringan untuk design system TKA (SVG murni, tanpa pustaka chart).
- * Palet mengikuti token TKA: primary #11267d, coral #e9943c, rose #b04557.
+ * Grafik ringan untuk design system internal (SVG murni, tanpa pustaka chart).
+ * Palet mengikuti token tema: primary #11267d, coral #e9943c, rose #b04557.
  */
 import React from "react";
 
 /** Area/line chart sederhana dengan gridline dan label bulan. */
-export function TkaAreaChart({ t, data = [], height = 210, width = 640 }) {
+export function AreaChart({ t, data = [], height = 210, width = 640 }) {
   const pad = { top: 16, right: 12, bottom: 26, left: 34 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -33,7 +33,7 @@ export function TkaAreaChart({ t, data = [], height = 210, width = 640 }) {
   return (
     <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Tren progres">
       <defs>
-        <linearGradient id="tkaArea" x1="0" y1="0" x2="0" y2="1">
+        <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={t.accent} stopOpacity="0.22" />
           <stop offset="100%" stopColor={t.accent} stopOpacity="0.02" />
         </linearGradient>
@@ -51,7 +51,7 @@ export function TkaAreaChart({ t, data = [], height = 210, width = 640 }) {
         );
       })}
 
-      <path d={area} fill="url(#tkaArea)" />
+      <path d={area} fill="url(#areaFill)" />
       <path d={line} fill="none" stroke={t.accent} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
 
       {points.map((p, i) => (
@@ -67,7 +67,7 @@ export function TkaAreaChart({ t, data = [], height = 210, width = 640 }) {
 }
 
 /** Donut chart dengan legend di samping. */
-export function TkaDonut({ t, segments = [], size = 148, thickness = 18, centerLabel, centerValue }) {
+export function DonutChart({ t, segments = [], size = 148, thickness = 18, centerLabel, centerValue }) {
   const total = segments.reduce((s, x) => s + x.value, 0);
   const r = (size - thickness) / 2;
   const c = 2 * Math.PI * r;
@@ -130,7 +130,7 @@ export function TkaDonut({ t, segments = [], size = 148, thickness = 18, centerL
 }
 
 /** Bar horizontal untuk perbandingan (mis. progres per divisi). */
-export function TkaBars({ t, items = [], max: maxProp }) {
+export function BarList({ t, items = [], max: maxProp }) {
   const max = maxProp || Math.max(100, ...items.map((i) => i.value));
   if (!items.length) {
     return <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data</div>;

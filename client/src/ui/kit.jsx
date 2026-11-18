@@ -1,6 +1,6 @@
 /**
- * Komponen dasar "fresh TKA" — dibangun dari nol (bukan memakai komponen
- * Nyala yang ada), mengikuti rasa Ant Design 5 yang dipakai platform TKA:
+ * Komponen dasar "tampilan baru" — dibangun dari nol (bukan memakai komponen
+ * Nyala yang ada), mengikuti rasa Ant Design 5:
  * kontrol 40px, radius 12, border #e3e8f0, font Roboto, shadow lembut.
  */
 import React from "react";
@@ -105,7 +105,7 @@ export function TCard({ t, children, style, padding = 0 }) {
   );
 }
 
-/** Kartu statistik dengan lingkaran dekoratif khas TKA. */
+/** Kartu statistik dengan lingkaran dekoratif khas design system ini. */
 export function TStatCard({ t, label, value, suffix, foot, icon }) {
   return (
     <div
@@ -354,7 +354,7 @@ export function TDrawer({ t, open, onClose, title, subtitle, children, footer, w
           display: "flex",
           flexDirection: "column",
           fontFamily: t.font,
-          animation: "tka-slide .2s ease-out",
+          animation: "slide-in .2s ease-out",
         }}>
         <header
           style={{
@@ -381,7 +381,7 @@ export function TDrawer({ t, open, onClose, title, subtitle, children, footer, w
           <div style={{ borderTop: `1px solid ${t.border}`, padding: "12px 18px" }}>{footer}</div>
         )}
       </aside>
-      <style>{`@keyframes tka-slide{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}`}</style>
+      <style>{`@keyframes slide-in{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}`}</style>
     </div>
   );
 }
@@ -490,7 +490,7 @@ export function TEmpty({ t, title, hint }) {
 }
 
 /* ----------------------------------------------------------- error boundary */
-export class TkaErrorBoundary extends React.Component {
+export class ErrorBoundary extends React.Component {
   constructor(props) {
     super(props);
     this.state = { error: null };
@@ -499,7 +499,7 @@ export class TkaErrorBoundary extends React.Component {
     return { error };
   }
   componentDidCatch(error, info) {
-    console.error("[tka] render error:", error, info);
+    console.error("[ui] render error:", error, info);
   }
   render() {
     if (this.state.error) {

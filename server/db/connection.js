@@ -110,6 +110,16 @@ function migrateColumns() {
     db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_size INTEGER");
   }
 
+  // --- Normalisasi nilai tema: varian warna hanya 'navy' atau 'nyala' ---
+  try {
+    const baris = db
+      .prepare("UPDATE system_settings SET value = 'navy' WHERE key = 'ui_variant' AND value NOT IN ('navy', 'nyala')")
+      .run();
+    if (baris.changes) console.log("[db] nilai varian tema dinormalkan ke navy");
+  } catch {
+    /* tabel belum ada pada instalasi baru */
+  }
+
   // --- Delivered & read receipt untuk Direct Messages ---
   if (!cols("dm_messages").has("delivered_at")) {
     console.log("[db] Menambah kolom delivered_at & read_at di dm_messages...");

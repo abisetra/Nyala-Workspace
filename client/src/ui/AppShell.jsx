@@ -1,5 +1,5 @@
 /**
- * Aplikasi versi "fresh TKA": seluruh menu utama memakai design system TKA
+ * Aplikasi versi baru: seluruh menu utama memakai design system internal
  * (bukan hanya halaman workspace). Aktif lewat URL `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
@@ -11,16 +11,16 @@ import {
 import { api } from "../api.js";
 import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess } from "../utils/alert.js";
-import { tkaTheme } from "./tokens.js";
+import { themeTokens } from "./tokens.js";
 import {
   TButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty,
 } from "./kit.jsx";
-import TkaShell from "./TkaShell.jsx";
-import { TkaAreaChart, TkaDonut, TkaBars } from "./charts.jsx";
-import ThemeDesignPanel from "./ThemeDesignPanel.jsx";
-import DmFresh from "./DmFresh.jsx";
-import SettingsFresh from "./SettingsFresh.jsx";
-import { PMWorkspaceFreshPage } from "../pages/PMWorkspaceFreshPage.jsx";
+import Shell from "./Shell.jsx";
+import { AreaChart, DonutChart, BarList } from "./charts.jsx";
+import ThemePanel from "./ThemePanel.jsx";
+import MessagesPage from "./MessagesPage.jsx";
+import SettingsView from "./SettingsView.jsx";
+import { WorkspacePage } from "./WorkspacePage.jsx";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -49,11 +49,11 @@ const statusOkr = (pct) => {
   return { label: "Berisiko", tone: "danger" };
 };
 
-export default function TkaApp({ currentUser, workspaces = [] }) {
+export default function AppShell({ currentUser, workspaces = [] }) {
   const [mode, setMode] = useState(() =>
     document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light"
   );
-  const t = useMemo(() => tkaTheme(mode), [mode]);
+  const t = useMemo(() => themeTokens(mode), [mode]);
 
   const HALAMAN = ["dashboard", "okr", "workspaces", "dm", "settings", "theme-design"];
 
@@ -169,7 +169,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
 
   if (page === "workspaces" && workspace) {
     isi = (
-      <PMWorkspaceFreshPage
+      <WorkspacePage
         embedded
         currentUser={currentUser}
         workspaces={workspaces}
@@ -249,7 +249,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
               <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>3 periode terakhir</span>
             </div>
             <div style={{ padding: "8px 12px 12px" }}>
-              <TkaAreaChart t={t} data={tren} />
+              <AreaChart t={t} data={tren} />
             </div>
           </TCard>
 
@@ -259,7 +259,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
               <span style={{ fontSize: 13, fontWeight: 700 }}>Sebaran status KR</span>
             </div>
             <div style={{ padding: 16 }}>
-              <TkaDonut t={t} segments={donut} centerValue={krs.length} centerLabel="Key Result" />
+              <DonutChart t={t} segments={donut} centerValue={krs.length} centerLabel="Key Result" />
             </div>
           </TCard>
         </div>
@@ -350,7 +350,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
               <p style={{ margin: "0 0 12px", fontSize: 11, lineHeight: 1.5, color: t.textMuted }}>
                 Rata-rata skor KR anggota per divisi (skor = progres KR berbobot bobot KR).
               </p>
-              <TkaBars t={t} items={perDivisi} max={100} />
+              <BarList t={t} items={perDivisi} max={100} />
               <p style={{ margin: "12px 0 0", fontSize: 10.5, color: t.textMuted }}>
                 {performance.length === 0
                   ? "Belum ada anggota dengan skor KR pada periode ini."
@@ -415,12 +415,12 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
       </div>
     );
   } else if (page === "dm") {
-    isi = <DmFresh t={t} currentUser={currentUser} />;
+    isi = <MessagesPage t={t} currentUser={currentUser} />;
   } else if (page === "theme-design") {
-    isi = <ThemeDesignPanel currentUser={currentUser} />;
+    isi = <ThemePanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
-      <SettingsFresh
+      <SettingsView
         t={t}
         currentUser={currentUser}
         bolehTema={bolehTema}
@@ -435,7 +435,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
   }
 
   return (
-    <TkaShell
+    <Shell
       t={t}
       user={currentUser}
       page={page}
@@ -460,13 +460,13 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
         setPage("workspaces");
         setWorkspace(w);
       }}>
-      {page === "okr" ? <OkrFresh t={t} objectives={objectives} krsByObjective={krsByObjective} objectivePct={objectivePct} period={period} /> : isi}
-    </TkaShell>
+      {page === "okr" ? <OkrOverview t={t} objectives={objectives} krsByObjective={krsByObjective} objectivePct={objectivePct} period={period} /> : isi}
+    </Shell>
   );
 }
 
 /* --------------------------------------------------------------- halaman OKR */
-function OkrFresh({ t, objectives, krsByObjective, objectivePct, period }) {
+function OkrOverview({ t, objectives, krsByObjective, objectivePct, period }) {
   const [tab, setTab] = useState("semua");
   const [buka, setBuka] = useState({});
 
