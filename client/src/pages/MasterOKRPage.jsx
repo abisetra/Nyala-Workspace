@@ -793,12 +793,18 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY)
+                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
               </label>
               <NumberInput
-               
+                min={0}
+                max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={newKR.qty_target}
-                onChange={(v) => setNewKR({ ...newKR, qty_target: v })}
+                onChange={(v) =>
+                  setNewKR({
+                    ...newKR,
+                    qty_target: newKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
+                  })
+                }
               />
             </div>
             <div>
@@ -1005,22 +1011,34 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY)
+                Target (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
               </label>
               <NumberInput
-               
+                min={0}
+                max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={editingKR.qty_target}
-                onChange={(v) => setEditingKR({ ...editingKR, qty_target: v })}
+                onChange={(v) =>
+                  setEditingKR({
+                    ...editingKR,
+                    qty_target: editingKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
+                  })
+                }
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Result (QTY)
+                Result (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}
               </label>
               <NumberInput
-               
+                min={0}
+                max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={editingKR.qty_result || 0}
-                onChange={(v) => setEditingKR({ ...editingKR, qty_result: v })}
+                onChange={(v) =>
+                  setEditingKR({
+                    ...editingKR,
+                    qty_result: editingKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
+                  })
+                }
               />
             </div>
             <div>

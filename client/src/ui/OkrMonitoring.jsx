@@ -527,8 +527,13 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
             {/* 1 Atau 0: target hanya 1 atau 0 (sudah / belum) */}
             {tipeNormal(form.tipe_okr) === "1 Atau 0" && (
               <div>
-                <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-                  Status capaian (target 1 atau 0)
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+                    Status capaian
+                  </span>
+                  <span style={{ fontSize: 11, color: t.textMuted }}>
+                    target selalu 1 (maksimal 1), hasil 0 atau 1
+                  </span>
                 </div>
                 <div style={{ display: "inline-flex", padding: 3, gap: 2, borderRadius: 999, background: t.subtle, border: `1px solid ${t.border}` }}>
                   {[

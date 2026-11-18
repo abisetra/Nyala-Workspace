@@ -334,9 +334,18 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
 });
 
 router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res) => {
+  // Ambil data terkini untuk validasi tipe (dipakai walau tipe tidak diubah).
+  const kini = db.prepare("SELECT * FROM okr_yearly_key_results WHERE id = ?").get(req.params.id) || {};
+  const tipeKini = String(kini.tipe_okr || "").toLowerCase();
+
+  // Tipe 1 Atau 0: target maksimal 1 dan hasil hanya 0/1.
+  if (req.body.tipe_okr === undefined && (tipeKini === "1 atau 0" || tipeKini === "biner")) {
+    if (req.body.qty_target !== undefined) req.body.qty_target = 1;
+    if (req.body.qty_result !== undefined) req.body.qty_result = Number(req.body.qty_result) >= 1 ? 1 : 0;
+  }
+
   // Bila tipe ikut diubah, normalisasi target/hasil/capping sesuai tipe.
   if (req.body.tipe_okr !== undefined) {
-    const kini = db.prepare("SELECT * FROM okr_yearly_key_results WHERE id = ?").get(req.params.id) || {};
     const gabungan = normalisasiKR({ ...kini, ...req.body });
     req.body.tipe_okr = gabungan.tipe_okr;
     req.body.capping_point = gabungan.capping_point;
