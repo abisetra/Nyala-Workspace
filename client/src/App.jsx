@@ -32,6 +32,7 @@ const ThemeDesignPanel = lazyPage(
   "default"
 );
 const TkaLanding = lazyPage(() => import("./tka/TkaLanding.jsx"), "default");
+const TkaLogin = lazyPage(() => import("./tka/TkaLogin.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
 import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
@@ -511,11 +512,27 @@ export default function App() {
 
   /* --------------------------------- SHELL --------------------------------- */
   // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
-  // Belum login + mode fresh -> landing page berisi pratinjau dashboard OKR.
+  const _jalur = String(window.location.pathname);
+  const diHalamanLogin = _jalur === "/login" || _jalur === "/login/";
+
+  // Halaman login terpisah (gaya TKA). Pengguna yang sudah masuk diarahkan ke dashboard.
+  if (freshMode && diHalamanLogin) {
+    if (currentUser) {
+      window.location.replace("/");
+      return null;
+    }
+    return (
+      <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
+        <TkaLogin onLoggedIn={() => window.location.replace("/")} />
+      </Suspense>
+    );
+  }
+
+  // Belum login + mode fresh -> landing page berisi dashboard OKR publik.
   if (freshMode && !currentUser) {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
-        <TkaLanding onLoggedIn={() => window.location.reload()} />
+        <TkaLanding />
       </Suspense>
     );
   }

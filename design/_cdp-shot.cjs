@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const CHROME = "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
-const PORT = 9333;
+const PORT = 9300 + Math.floor(Math.random() * 400);
 const OUT = process.argv[2] || "shot.png";
 const URL_ = process.argv[3];
 const SCRIPT = process.argv[4] || "";
