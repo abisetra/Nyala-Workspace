@@ -295,28 +295,30 @@ function TampilanTab({ t, mode, onModeChange, bolehTema }) {
 
 /* ---------------------------------------------------------------- notifikasi */
 function NotifikasiTab({ t, currentUser }) {
+  // Server menyimpan preferensi sebagai daftar hari (comma separated).
   const awal = (() => {
-    try {
-      return typeof currentUser?.notification_settings === "string"
-        ? JSON.parse(currentUser.notification_settings)
-        : currentUser?.notification_settings || {};
-    } catch {
-      return {};
+    const mentah = currentUser?.notif_deadline_days;
+    if (typeof mentah === "string" && mentah.trim()) {
+      return mentah
+        .split(",")
+        .map((x) => parseInt(x, 10))
+        .filter((n) => Number.isFinite(n) && n > 0)
+        .sort((a, b) => a - b);
     }
+    return [1, 3, 7];
   })();
 
-  const [pref, setPref] = useState({
-    okr_reminder: awal?.okr_reminder !== false,
-    task_assigned: awal?.task_assigned !== false,
-    dm_new: awal?.dm_new !== false,
-    weekly_summary: awal?.weekly_summary === true,
-  });
+  const PILIHAN = [1, 2, 3, 5, 7, 14];
+  const [hari, setHari] = useState(awal);
   const [busy, setBusy] = useState(false);
+
+  const alih = (d) =>
+    setHari((p) => (p.includes(d) ? p.filter((x) => x !== d) : [...p, d].sort((a, b) => a - b)));
 
   async function simpan() {
     try {
       setBusy(true);
-      await api.updateNotificationSettings(pref);
+      await api.updateNotificationSettings({ deadline_days: hari });
       showSuccess("Preferensi notifikasi disimpan");
     } catch (e) {
       showError("Gagal menyimpan: " + e.message);
@@ -325,13 +327,6 @@ function NotifikasiTab({ t, currentUser }) {
     }
   }
 
-  const item = [
-    { key: "okr_reminder", label: "Pengingat pengisian OKR", hint: "Ingatkan menjelang penutupan periode" },
-    { key: "task_assigned", label: "Task baru untuk saya", hint: "Saat ada task yang di-assign" },
-    { key: "dm_new", label: "Pesan langsung baru", hint: "Saat ada DM masuk" },
-    { key: "weekly_summary", label: "Ringkasan mingguan", hint: "Rekap progres setiap Senin" },
-  ];
-
   return (
     <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
       <TCard t={t}>
@@ -339,35 +334,60 @@ function NotifikasiTab({ t, currentUser }) {
           <Bell size={15} color={t.accent} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>Notifikasi</span>
         </div>
-        <div style={{ padding: 16, display: "grid", gap: 10 }}>
-          {item.map((it) => {
-            const on = !!pref[it.key];
-            return (
-              <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 0" }}>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>{it.label}</div>
-                  <div style={{ fontSize: 11, color: t.textMuted }}>{it.hint}</div>
-                </div>
+
+        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>Pengingat tenggat task</div>
+            <div style={{ marginTop: 3, fontSize: 11.5, color: t.textMuted, lineHeight: 1.5 }}>
+              Kirim notifikasi sekian hari sebelum tenggat. Pilih lebih dari satu bila perlu.
+            </div>
+          </div>
+
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+            {PILIHAN.map((d) => {
+              const on = hari.includes(d);
+              return (
                 <button
-                  onClick={() => setPref({ ...pref, [it.key]: !on })}
+                  key={d}
+                  onClick={() => alih(d)}
                   style={{
-                    width: 42, height: 24, borderRadius: 999, border: 0, cursor: "pointer",
-                    background: on ? t.accent : t.gray200, position: "relative", transition: "background .15s",
-                  }}
-                  title={on ? "Aktif" : "Nonaktif"}>
-                  <span style={{
-                    position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18,
-                    borderRadius: "50%", background: "#fff", transition: "left .15s",
-                  }} />
+                    height: 32, padding: "0 12px", borderRadius: 999, cursor: "pointer",
+                    fontFamily: t.font, fontSize: 12, fontWeight: 600,
+                    border: `1px solid ${on ? t.accent : t.border}`,
+                    background: on ? t.accentSoft : t.card,
+                    color: on ? t.accent : t.textSecondary,
+                  }}>
+                  H-{d}
                 </button>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
+
+          <div style={{
+            padding: "9px 11px", borderRadius: t.radius.sm, background: t.subtle,
+            border: `1px solid ${t.border}`, fontSize: 11.5, color: t.textSecondary,
+          }}>
+            {hari.length
+              ? `Pengingat dikirim pada ${hari.map((d) => `H-${d}`).join(", ")} sebelum tenggat.`
+              : "Tidak ada pengingat yang dipilih — notifikasi tenggat tidak akan dikirim."}
+          </div>
+
           <div>
             <TButton t={t} variant="primary" icon={<Save size={14} />} onClick={simpan} disabled={busy}>
-              Simpan
+              {busy ? "Menyimpan…" : "Simpan"}
             </TButton>
           </div>
+        </div>
+      </TCard>
+
+      <TCard t={t}>
+        <div style={{ padding: 16, display: "grid", gap: 8 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Notifikasi otomatis</div>
+          <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: t.textSecondary }}>
+            Notifikasi task yang di-assign ke Anda, penugasan Key Result, pesan langsung, dan
+            pengingat periode OKR dikirim otomatis oleh sistem — tidak perlu diatur di sini.
+            Riwayatnya bisa dilihat pada ikon lonceng di header.
+          </p>
         </div>
       </TCard>
     </div>
