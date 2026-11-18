@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Panduan Pengguna — Nyala Workspace</title>
+<style>
+  :root {
+    --merah: #c0392b;
+    --merah-tua: #96271c;
+    --tinta: #1b2430;
+    --tinta-2: #43505f;
+    --tinta-3: #6b7887;
+    --garis: #e3e7ec;
+    --kertas: #ffffff;
+    --lembut: #f6f7f9;
+    --hijau: #2b8a57;
+    --kuning: #e9943c;
+  }
+
+  * { box-sizing: border-box; }
+
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+    color: var(--tinta);
+    font-size: 10.5pt;
+    line-height: 1.62;
+    background: var(--kertas);
+  }
+
+  h1, h2, h3, h4 { line-height: 1.25; margin: 0; }
+  p { margin: 0 0 9pt; }
+  ul, ol { margin: 0 0 10pt; padding-left: 16pt; }
+  li { margin-bottom: 3.5pt; }
+  b, strong { color: var(--tinta); }
+  code {
+    font-family: "Consolas", "SF Mono", monospace;
+    font-size: 9pt;
+    background: #f1f3f6;
+    border: 1px solid var(--garis);
+    border-radius: 3px;
+    padding: 0.5pt 3pt;
+    color: var(--merah-tua);
+  }
+
+  /* ---------------- sampul ---------------- */
+  .sampul {
+    height: 245mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 0;
+    page-break-after: always;
+  }
+  .sampul-atas {
+    border-top: 6px solid var(--merah);
+    padding-top: 26mm;
+  }
+  .sampul img { width: 74px; height: 74px; object-fit: contain; display: block; }
+  .sampul h1 {
+    font-size: 34pt;
+    letter-spacing: -0.9pt;
+    margin: 16mm 0 4mm;
+    line-height: 1.1;
+  }
+  .sampul h1 span { color: var(--merah); }
+  .sampul .tagline {
+    font-size: 13pt;
+    color: var(--tinta-2);
+    max-width: 130mm;
+    line-height: 1.55;
+  }
+  .sampul-meta {
+    border-top: 1px solid var(--garis);
+    padding-top: 6mm;
+    display: flex;
+    gap: 16mm;
+    font-size: 9.5pt;
+    color: var(--tinta-3);
+  }
+  .sampul-meta b { display: block; color: var(--tinta); font-size: 10.5pt; margin-top: 1mm; }
+  .sampul-kaki {
+    background: var(--lembut);
+    border-left: 4px solid var(--merah);
+    padding: 6mm 7mm;
+    font-size: 9.5pt;
+    color: var(--tinta-2);
+  }
+
+  /* ---------------- daftar isi ---------------- */
+  .dafis { page-break-after: always; }
+  .dafis ol { list-style: none; padding: 0; counter-reset: bab; }
+  .dafis > ol > li {
+    counter-increment: bab;
+    border-bottom: 1px dotted var(--garis);
+    padding: 5.5pt 0;
+    font-size: 11pt;
+    font-weight: 600;
+    color: var(--tinta);
+  }
+  .dafis > ol > li::before {
+    content: counter(bab) ".";
+    color: var(--merah);
+    font-weight: 800;
+    display: inline-block;
+    width: 9mm;
+  }
+  .dafis .sub { font-weight: 400; font-size: 9.5pt; color: var(--tinta-3); padding-left: 9mm; }
+
+  /* ---------------- bab ---------------- */
+  section.bab { page-break-before: always; }
+  section.bab > h2 {
+    font-size: 19pt;
+    letter-spacing: -0.4pt;
+    padding-bottom: 4mm;
+    border-bottom: 2px solid var(--merah);
+    margin-bottom: 6mm;
+  }
+  section.bab > h2 .nomor {
+    color: var(--merah);
+    margin-right: 4mm;
+  }
+  h3 {
+    font-size: 12.5pt;
+    margin: 7mm 0 3mm;
+    color: var(--tinta);
+  }
+  h4 {
+    font-size: 10.5pt;
+    margin: 5mm 0 2mm;
+    color: var(--merah-tua);
+    text-transform: uppercase;
+    letter-spacing: 0.4pt;
+  }
+  .pembuka {
+    font-size: 11pt;
+    color: var(--tinta-2);
+    border-left: 3px solid var(--garis);
+    padding-left: 5mm;
+    margin-bottom: 7mm;
+  }
+
+  /* ---------------- komponen ---------------- */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 3mm 0 6mm;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  th {
+    background: var(--lembut);
+    text-align: left;
+    padding: 2.6mm 3mm;
+    border-bottom: 1.5px solid var(--garis);
+    font-size: 9pt;
+    text-transform: uppercase;
+    letter-spacing: 0.3pt;
+    color: var(--tinta-2);
+  }
+  td {
+    padding: 2.6mm 3mm;
+    border-bottom: 1px solid var(--garis);
+    vertical-align: top;
+  }
+  tbody tr:nth-child(even) td { background: #fbfcfd; }
+
+  .kotak {
+    border: 1px solid var(--garis);
+    border-left: 3px solid var(--merah);
+    background: var(--lembut);
+    padding: 4mm 5mm;
+    margin: 4mm 0 6mm;
+    font-size: 9.5pt;
+    page-break-inside: avoid;
+  }
+  .kotak b { color: var(--merah-tua); }
+  .kotak.info { border-left-color: #3e5bd6; }
+  .kotak.info b { color: #2c41a0; }
+  .kotak.hati { border-left-color: var(--kuning); }
+  .kotak.hati b { color: #a8631a; }
+
+  .langkah { counter-reset: langkah; list-style: none; padding: 0; }
+  .langkah li {
+    counter-increment: langkah;
+    position: relative;
+    padding-left: 10mm;
+    margin-bottom: 4mm;
+  }
+  .langkah li::before {
+    content: counter(langkah);
+    position: absolute;
+    left: 0;
+    top: 0.2mm;
+    width: 6.5mm;
+    height: 6.5mm;
+    border-radius: 50%;
+    background: var(--merah);
+    color: #fff;
+    font-size: 8.5pt;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  figure { margin: 4mm 0 6mm; page-break-inside: avoid; }
+  figure img {
+    width: 100%;
+    max-height: 96mm;
+    object-fit: contain;
+    object-position: top center;
+    border: 1px solid var(--garis);
+    border-radius: 3px;
+    display: block;
+    background: #fff;
+  }
+  figcaption {
+    font-size: 8.5pt;
+    color: var(--tinta-3);
+    margin-top: 2mm;
+    font-style: italic;
+  }
+  figure.sempit img { width: 62%; margin: 0 auto; }
+  figure.mobile img { width: 34%; margin: 0 auto; }
+
+  .dua-kolom { display: flex; gap: 6mm; page-break-inside: avoid; }
+  .dua-kolom > div { flex: 1; }
+
+  .chip {
+    display: inline-block;
+    font-size: 8.5pt;
+    font-weight: 700;
+    padding: 0.8mm 2.5mm;
+    border-radius: 999px;
+    border: 1px solid var(--garis);
+    background: #fff;
+    color: var(--tinta-2);
+  }
+  .chip.merah { color: var(--merah); border-color: #f0c4bd; background: #fdf3f1; }
+  .chip.hijau { color: var(--hijau); border-color: #c4e3d3; background: #f1f9f4; }
+  .chip.kuning { color: #a8631a; border-color: #f3ddc2; background: #fdf7ef; }
+
+  .kunci { color: var(--tinta-3); font-family: "Consolas", monospace; font-size: 9pt; }
+
+  footer.penutup {
+    page-break-before: always;
+    padding-top: 40mm;
+    text-align: center;
+    color: var(--tinta-3);
+    font-size: 9.5pt;
+  }
+  footer.penutup img { width: 52px; height: 52px; object-fit: contain; margin-bottom: 6mm; }
+</style>
+</head>
+<body>
+
+<!-- ============================ SAMPUL ============================ -->
+<div class="sampul">
+  <div class="sampul-atas">
+    <img src="../design/_icon/icon-192.png" alt="Nyala Workspace" />
+    <h1>Panduan Pengguna<br /><span>Nyala Workspace</span></h1>
+    <p class="tagline">
+      Objective &amp; Key Results, workspace, task, dan komunikasi tim dalam satu
+      platform — dari dashboard publik sampai pengaturan tingkat lanjut.
+    </p>
+  </div>
+
+  <div class="sampul-kaki">
+    <b>Untuk siapa panduan ini?</b><br />
+    Seluruh pengguna Nyala Workspace: staff, manager, VP, direksi, HR, dan helpdesk.
+    Bab 11 menjelaskan perbedaan hak akses antarperan, termasuk flag <b>HR</b> dan
+    posisi <b>leader key result</b>.
+  </div>
+
+  <div class="sampul-meta">
+    <div>Nama produk<b>Nyala Workspace</b></div>
+    <div>Versi dokumen<b>1.0</b></div>
+    <div>Tanggal<b>19 November 2026</b></div>
+    <div>Penyelenggara<b>Nyalanesia</b></div>
+  </div>
+</div>
+
+<!-- ============================ DAFTAR ISI ============================ -->
+<div class="dafis">
+  <h2 style="font-size:19pt;border-bottom:2px solid var(--merah);padding-bottom:4mm;margin-bottom:7mm;">Daftar Isi</h2>
+  <ol>
+    <li>Mengenal Nyala Workspace</li>
+    <li>Masuk, keluar, dan lupa password</li>
+    <li>Dashboard OKR</li>
+    <li>Halaman publik (tanpa login)</li>
+    <li>OKR Monitoring</li>
+    <li>Workspace dan task</li>
+    <li>Direct Messages</li>
+    <li>Pencarian global dan notifikasi</li>
+    <li>Pengaturan</li>
+    <li>Tampilan: mode gelap dan tema</li>
+    <li>Peran dan hak akses</li>
+    <li>Tampilan di ponsel dan tablet</li>
+    <li>Pemecahan masalah</li>
+    <li>Lampiran: istilah dan aturan perhitungan</li>
+  </ol>
+</div>
+
+<!-- ============================ BAB 1 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">1.</span>Mengenal Nyala Workspace</h2>
+
+  <p class="pembuka">
+    Nyala Workspace adalah aplikasi OKR (Objectives &amp; Key Results) sekaligus
+    manajemen proyek. Satu akun dipakai untuk melihat capaian, mengelola task
+    harian, dan berkomunikasi dengan tim.
+  </p>
+
+  <h3>1.1 Konsep dasar</h3>
+  <table>
+    <thead>
+      <tr><th style="width:32%">Istilah</th><th>Penjelasan</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>Periode OKR</b></td><td>Rentang waktu berjalan, umumnya satu bulan atau satu tahun. Hanya satu periode yang aktif pada satu waktu.</td></tr>
+      <tr><td><b>Objective</b></td><td>Tujuan yang ingin dicapai pada periode berjalan, misalnya “Meningkatkan Revenue Perusahaan”.</td></tr>
+      <tr><td><b>Key Result (KR)</b></td><td>Ukuran keberhasilan dari sebuah objective. Satu objective berisi beberapa KR.</td></tr>
+      <tr><td><b>Bobot</b></td><td>Tingkat kepentingan KR terhadap objective. Nilai progres objective dihitung dari rata-rata berbobot seluruh KR.</td></tr>
+      <tr><td><b>Leader KR</b></td><td>Penanggung jawab KR. Satu-satunya anggota (selain HR dan helpdesk) yang boleh mengubah hasil KR tersebut.</td></tr>
+      <tr><td><b>Assignee</b></td><td>Pelaksana KR. Bisa melihat dan melaporkan, tetapi tidak dapat mengubah data KR.</td></tr>
+      <tr><td><b>Monitoring</b></td><td>Status kualitatif KR yang diisi leader: <span class="chip">Kick off</span> <span class="chip hijau">On track</span> <span class="chip kuning">Problem</span> <span class="chip merah">Tertinggal</span>.</td></tr>
+      <tr><td><b>Workspace</b></td><td>Ruang kerja berisi daftar task untuk satu proyek atau tim.</td></tr>
+      <tr><td><b>Task</b></td><td>Pekerjaan di dalam workspace, punya status, prioritas, assignee, deadline, dan lampiran.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>1.2 Struktur menu</h3>
+  <p>Setelah masuk, layar terbagi menjadi tiga bagian tetap:</p>
+  <ul>
+    <li><b>Sidebar kiri</b> — menu utama: Dashboard, OKR Monitoring, Workspaces, Direct Messages, Pengaturan. Untuk helpdesk/admin ada tambahan menu <b>Tema &amp; Desain</b>. Di bawah sidebar terdapat tombol mode gelap dan daftar workspace aktif.</li>
+    <li><b>Header atas</b> — kolom pencarian, lonceng notifikasi, dan profil (klik untuk membuka menu profil, mode tampilan, dan keluar).</li>
+    <li><b>Area konten</b> — isi halaman yang sedang dibuka.</li>
+  </ul>
+
+  <figure>
+    <img src="../design/_brand-dash.png" alt="Tampilan dashboard" />
+    <figcaption>Gambar 1.1 — Dashboard OKR dengan sidebar menu, pencarian, notifikasi, dan profil di header.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================ BAB 2 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">2.</span>Masuk, keluar, dan lupa password</h2>
+
+  <p class="pembuka">
+    Halaman masuk berada di alamat <code>/login</code> dan terpisah dari halaman
+    publik. Akun diberikan oleh helpdesk Nyalanesia — tidak ada pendaftaran mandiri.
+  </p>
+
+  <h3>2.1 Cara masuk</h3>
+  <ol class="langkah">
+    <li>Buka <code>https://workspace.nyalanesia.id/login</code>.</li>
+    <li>Isi <b>Email</b> dan <b>Password</b>. Gunakan ikon mata untuk menampilkan password bila perlu.</li>
+    <li>Klik <b>Masuk</b>, atau cukup tekan <b>Enter</b> dari kolom password.</li>
+    <li>Bila data benar, Anda langsung dibawa ke Dashboard OKR.</li>
+  </ol>
+
+  <div class="kotak info">
+    <b>Catatan keamanan.</b> Setelah beberapa kali percobaan gagal, sistem membatasi
+    percobaan berikutnya (pesan “terlalu banyak percobaan”). Tunggu beberapa menit
+    sebelum mencoba lagi.
+  </div>
+
+  <figure class="sempit">
+    <img src="../design/_brand-login.png" alt="Halaman login" />
+    <figcaption>Gambar 2.1 — Halaman masuk dengan kartu mengambang di tengah.</figcaption>
+  </figure>
+
+  <h3>2.2 Lupa password</h3>
+  <p>
+    Klik tautan <b>Lupa password?</b> pada kartu masuk. Sistem akan menampilkan
+    petunjuk untuk menghubungi Helpdesk Nyalanesia. Penggantian password dilakukan
+    oleh helpdesk melalui menu <b>Pengaturan → Anggota &amp; Tim</b>.
+  </p>
+
+  <h3>2.3 Keluar</h3>
+  <p>
+    Klik avatar/nama di kanan atas, lalu pilih <b>Keluar</b>. Sesi berakhir dan Anda
+    kembali ke halaman masuk. Selalu keluar bila memakai perangkat bersama.
+  </p>
+</section>
+
+<!-- ============================ BAB 3 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">3.</span>Dashboard OKR</h2>
+
+  <p class="pembuka">
+    Dashboard merangkum capaian periode yang sedang aktif: berapa objective dan key
+    result, seberapa jauh progresnya, bagaimana sebaran status, dan apa saja tenggat
+    terdekat.
+  </p>
+
+  <h3>3.1 Kartu ringkasan</h3>
+  <table>
+    <thead><tr><th style="width:30%">Kartu</th><th>Isi</th></tr></thead>
+    <tbody>
+      <tr><td><b>Objective</b></td><td>Jumlah objective pada periode aktif.</td></tr>
+      <tr><td><b>Key Result</b></td><td>Jumlah KR dari seluruh objective.</td></tr>
+      <tr><td><b>Rata-rata progres</b></td><td>Rata-rata persentase capaian seluruh objective pada periode aktif.</td></tr>
+      <tr><td><b>Revenue periode</b></td><td>Total revenue yang tercatat pada periode aktif.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 Grafik tren dan sebaran monitoring</h3>
+  <ul>
+    <li><b>Tren progres</b> memperlihatkan rata-rata capaian pada beberapa periode terakhir sehingga terlihat naik-turunnya.</li>
+    <li><b>Sebaran monitoring KR</b> menghitung jumlah KR untuk setiap status monitoring: Kick off, On track, Problem, dan Tertinggal. Angka ini berasal dari kolom monitoring yang diisi leader, bukan hasil hitungan persentase.</li>
+  </ul>
+
+  <figure>
+    <img src="../design/_status-dash.png" alt="Dashboard OKR" />
+    <figcaption>Gambar 3.1 — Kartu ringkasan, grafik tren, dan sebaran monitoring KR.</figcaption>
+  </figure>
+
+  <h3>3.3 Rincian per objective</h3>
+  <p>Setiap objective ditampilkan beserta daftar KR di bawahnya. Untuk setiap KR terlihat:</p>
+  <ul>
+    <li>nama KR dan status monitoring (berwarna sesuai status),</li>
+    <li><b>assignee</b> — pelaksana, ditampilkan sebagai avatar; klik kumpulan avatar untuk melihat daftar lengkap,</li>
+    <li><b>leader</b> — penanggung jawab KR,</li>
+    <li><b>bobot</b>, <b>qty target</b>, <b>qty result</b>, dan</li>
+    <li>bar progres beserta persentase capaian.</li>
+  </ul>
+
+  <div class="kotak">
+    <b>Cara membaca progres.</b> Persentase KR dihitung dari <code>qty result ÷ qty target</code>.
+    Persentase objective adalah rata-rata berbobot dari KR-KR di dalamnya. Status
+    (On track/Problem dan sejenisnya) <b>tidak</b> diturunkan dari angka tersebut —
+    status diisi manual oleh leader KR.
+  </div>
+
+  <h3>3.4 Rata-rata progres divisi</h3>
+  <p>
+    Panel kanan menampilkan rata-rata progres per divisi. Bagian ini membantu manager
+    melihat divisi mana yang perlu perhatian pada periode berjalan.
+  </p>
+</section>
+
+<!-- ============================ BAB 4 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">4.</span>Halaman publik (tanpa login)</h2>
+
+  <p class="pembuka">
+    Alamat utama <code>https://workspace.nyalanesia.id</code> menampilkan dashboard
+    OKR terbuka. Halaman ini bisa dibagikan ke siapa pun tanpa perlu akun.
+  </p>
+
+  <h3>4.1 Apa yang ditampilkan</h3>
+  <ul>
+    <li>Kartu ringkasan: jumlah objective, jumlah key result, rata-rata progres, dan revenue periode.</li>
+    <li>Grafik tren progres beberapa periode terakhir.</li>
+    <li>Sebaran monitoring KR.</li>
+    <li>Capaian per objective beserta rincian KR (nama, qty target, qty hasil, persentase).</li>
+    <li>Tenggat terdekat dan tanggal penutupan periode.</li>
+    <li>Tombol <b>Masuk</b> untuk menuju halaman login.</li>
+  </ul>
+
+  <div class="kotak info">
+    <b>Privasi data.</b> Halaman publik hanya menampilkan agregat dan nama
+    objective/KR. Nama anggota, nilai individual, dan data pribadi tidak ditampilkan.
+  </div>
+
+  <figure>
+    <img src="../design/_status-landing.png" alt="Halaman publik" />
+    <figcaption>Gambar 4.1 — Dashboard OKR publik. Angkanya identik dengan dashboard internal karena memakai sumber data yang sama.</figcaption>
+  </figure>
+</section>
+
+<!-- ============================ BAB 5 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">5.</span>OKR Monitoring</h2>
+
+  <p class="pembuka">
+    Halaman kerja untuk mengisi dan memperbarui objective, key result, target, hasil,
+    serta status monitoring pada periode aktif.
+  </p>
+
+  <h3>5.1 Membaca halaman</h3>
+  <p>
+    Bagian atas menampilkan periode berjalan, jumlah objective dan KR, serta
+    ringkasan empat status monitoring. Di bawahnya, setiap objective dapat dibuka
+    untuk melihat KR dan detailnya: assignee, leader, bobot, target, hasil, status,
+    dan tenggat.
+  </p>
+
+  <figure>
+    <img src="../design/_status-okr.png" alt="OKR Monitoring" />
+    <figcaption>Gambar 5.1 — Daftar objective dengan rincian KR dan status monitoring.</figcaption>
+  </figure>
+
+  <h3>5.2 Mengubah data KR</h3>
+  <ol class="langkah">
+    <li>Arahkan kursor ke KR yang ingin diubah, lalu klik tombol <b>Edit</b>.</li>
+    <li>Panel akan terbuka dari <b>sisi kanan</b> (bukan jendela di tengah layar) berisi formulir KR.</li>
+    <li>Perbarui qty hasil, qty target, bobot, status monitoring, atau tenggat sesuai kebutuhan.</li>
+    <li>Klik <b>Simpan</b>. Angka pada dashboard langsung menyesuaikan.</li>
+  </ol>
+
+  <div class="kotak hati">
+    <b>Siapa yang boleh mengubah?</b> Hanya <b>leader KR</b> tersebut, anggota dengan
+    flag <b>HR</b>, serta manager/VP/Direksi/Helpdesk. Assignee yang bukan leader akan
+    ditolak sistem dengan pesan “Hanya leader key result (atau HR) yang boleh mengubah
+    data ini.” Tombol Edit/Hapus memang tidak muncul untuk mereka.
+  </div>
+
+  <h3>5.3 Status monitoring</h3>
+  <table>
+    <thead><tr><th style="width:22%">Status</th><th>Kapan dipakai</th></tr></thead>
+    <tbody>
+      <tr><td><span class="chip">Kick off</span></td><td>KR baru dimulai, pekerjaan belum berjalan signifikan.</td></tr>
+      <tr><td><span class="chip hijau">On track</span></td><td>Progres berjalan sesuai rencana.</td></tr>
+      <tr><td><span class="chip kuning">Problem</span></td><td>Ada hambatan yang berpotensi menurunkan capaian.</td></tr>
+      <tr><td><span class="chip merah">Tertinggal</span></td><td>Progres jauh di belakang rencana dan perlu tindakan segera.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>5.4 Menambah dan menghapus</h3>
+  <p>
+    Objective dan KR baru ditambahkan melalui formulir yang sama. Penghapusan KR
+    tersedia bagi leader, HR, dan helpdesk. Bila restrukturisasi OKR sedang
+    <b>dikunci</b> pada Pengaturan, penambahan dan penghapusan objective dibatasi
+    sampai kunci dibuka oleh helpdesk.
+  </p>
+</section>
+
+<!-- ============================ BAB 6 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">6.</span>Workspace dan task</h2>
+
+  <p class="pembuka">
+    Workspace adalah tempat pekerjaan harian: daftar task, papan kanban, timeline,
+    dan tampilan kotak. Semua data task tersimpan per workspace.
+  </p>
+
+  <h3>6.1 Membuat dan mengelola workspace</h3>
+  <ol class="langkah">
+    <li>Buka menu <b>Workspaces</b>.</li>
+    <li>Klik tombol <b>+ Workspace</b>, isi nama dan deskripsi, lalu simpan.</li>
+    <li>Gunakan filter <b>Aktif / Arsip</b> untuk berpindah daftar.</li>
+    <li>Ikon <b>arsip</b> pada kartu workspace memindahkannya ke tab Arsip; di tab Arsip tersedia <b>Pulihkan</b> dan <b>Hapus permanen</b>.</li>
+  </ol>
+
+  <div class="kotak">
+    <b>Batas hak.</b> Arsip, pulihkan, dan hapus permanen hanya tersedia untuk pemilik
+    workspace dan helpdesk. Anggota lain tetap dapat bekerja di dalam workspace.
+  </div>
+
+  <h3>6.2 Empat mode tampilan</h3>
+  <table>
+    <thead><tr><th style="width:22%">Mode</th><th>Kegunaan</th></tr></thead>
+    <tbody>
+      <tr><td><b>List</b></td><td>Daftar task berurutan dengan status, prioritas, assignee, dan deadline. Paling tepat untuk input data cepat.</td></tr>
+      <tr><td><b>Board</b></td><td>Papan kanban per status. Kartu dapat digeser untuk mengubah status.</td></tr>
+      <tr><td><b>Timeline</b></td><td>Garis waktu 30 hari dengan penanda tanggal. Task yang tenggatnya di luar rentang dihitung terpisah.</td></tr>
+      <tr><td><b>Kotak</b></td><td>Tampilan kartu per kategori, berguna untuk melihat sebaran pekerjaan sekilas.</td></tr>
+    </tbody>
+  </table>
+  <p>Pilihan mode berada pada toolbar di atas daftar task, bukan di baris tab.</p>
+
+  <figure>
+    <img src="../design/_resp-ws-1280.png" alt="Workspace" />
+    <figcaption>Gambar 6.1 — Workspace dengan toolbar mode tampilan, daftar task, dan panel ringkasan di kanan.</figcaption>
+  </figure>
+
+  <h3>6.3 Menggeser kartu di Board</h3>
+  <ol class="langkah">
+    <li>Pilih mode <b>Board</b>.</li>
+    <li>Tekan dan tahan kartu task, lalu geser ke kolom status tujuan.</li>
+    <li>Lepaskan. Status task langsung tersimpan — tidak perlu menekan tombol simpan.</li>
+  </ol>
+
+  <h3>6.4 Membuat dan mengubah task</h3>
+  <ul>
+    <li>Klik tombol tambah task, isi nama, lalu tentukan status, prioritas, assignee, dan <b>Deadline</b> (opsional).</li>
+    <li>Klik sebuah task untuk membuka detail: deskripsi, lampiran, komentar, dan riwayat.</li>
+    <li>Lampiran bisa diunggah dari detail task. Jenis berkas yang tidak diizinkan akan ditolak dengan peringatan.</li>
+    <li>Task yang melewati deadline ditandai pada daftar dan dihitung di panel ringkasan.</li>
+  </ul>
+</section>
+
+<!-- ============================ BAB 7 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">7.</span>Direct Messages</h2>
+
+  <p class="pembuka">
+    Percakapan pribadi dengan anggota lain, lengkap dengan lampiran dan tanda pesan
+    sudah dibaca.
+  </p>
+
+  <h3>7.1 Mengirim pesan</h3>
+  <ol class="langkah">
+    <li>Buka menu <b>Direct Messages</b>.</li>
+    <li>Pilih anggota pada daftar percakapan, atau mulai percakapan baru.</li>
+    <li>Tulis pesan di kolom bawah, klik ikon lampiran bila perlu mengirim berkas.</li>
+    <li>Tekan <b>Enter</b> untuk mengirim, <b>Shift + Enter</b> untuk baris baru.</li>
+  </ol>
+
+  <h3>7.2 Tanda pesan</h3>
+  <table>
+    <thead><tr><th style="width:26%">Tanda</th><th>Arti</th></tr></thead>
+    <tbody>
+      <tr><td><b>✓</b></td><td>Pesan terkirim ke server.</td></tr>
+      <tr><td><b>✓✓ abu-abu</b></td><td>Pesan sudah diterima perangkat penerima, belum dibaca.</td></tr>
+      <tr><td><b>✓✓ berwarna</b></td><td>Pesan sudah dibaca penerima.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>7.3 Mencari percakapan</h3>
+  <p>
+    Gunakan kolom pencarian di panel kiri untuk menyaring daftar percakapan
+    berdasarkan nama anggota.
+  </p>
+</section>
+
+<!-- ============================ BAB 8 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">8.</span>Pencarian global dan notifikasi</h2>
+
+  <h3>8.1 Pencarian</h3>
+  <p>
+    Kolom pencarian di header mencari sekaligus ke <b>task</b>, <b>workspace</b>,
+    <b>anggota</b>, dan <b>objective</b>. Ketik minimal dua karakter; hasil muncul
+    sebagai daftar dan dapat diklik untuk langsung membuka halaman terkait.
+    Di layar kecil kolom ini menyusut dan tetap dapat dipakai.
+  </p>
+
+  <h3>8.2 Notifikasi</h3>
+  <p>
+    Ikon lonceng menampilkan notifikasi terbaru: task yang di-assign, penugasan key
+    result, pesan langsung, dan pengingat tenggat. Angka pada ikon menunjukkan
+    jumlah notifikasi yang belum dibaca.
+  </p>
+  <ul>
+    <li>Klik lonceng untuk membuka panel notifikasi.</li>
+    <li>Klik sebuah notifikasi untuk menuju halaman terkait.</li>
+    <li>Gunakan <b>tandai semua dibaca</b> untuk membersihkan penghitung.</li>
+  </ul>
+</section>
+
+<!-- ============================ BAB 9 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">9.</span>Pengaturan</h2>
+
+  <p class="pembuka">
+    Pengaturan berisi preferensi pribadi dan konfigurasi sistem. Jumlah bagian yang
+    terlihat bergantung pada peran Anda — staff hanya melihat bagian pribadi,
+    sedangkan HR dan helpdesk melihat seluruhnya.
+  </p>
+
+  <h3>9.1 Profil</h3>
+  <p>Ubah nama, nama panggilan, dan warna avatar. Email dan password hanya dapat diubah oleh helpdesk.</p>
+
+  <h3>9.2 Notifikasi</h3>
+  <p>
+    Pilih berapa hari sebelum tenggat pengingat dikirim — tersedia pilihan
+    <b>H-1, H-2, H-3, H-5, H-7, dan H-14</b>; boleh lebih dari satu. Ringkasan di
+    bawah pilihan menunjukkan aturan yang sedang berlaku, misalnya
+    “Pengingat dikirim pada H-1, H-3, H-7 sebelum tenggat”. Bila tidak ada hari yang
+    dipilih, pengingat tenggat tidak dikirim.
+  </p>
+  <p>Notifikasi penugasan task/KR, pesan langsung, dan pengingat periode dikirim otomatis oleh sistem.</p>
+
+  <figure class="sempit">
+    <img src="../design/_notif.png" alt="Pengaturan notifikasi" />
+    <figcaption>Gambar 9.1 — Pengaturan pengingat tenggat pada tab Notifikasi.</figcaption>
+  </figure>
+
+  <h3>9.3 Periode OKR <span class="chip merah">HR &amp; helpdesk</span></h3>
+  <ul>
+    <li>Menampilkan periode berjalan beserta tanggal mulai dan berakhir.</li>
+    <li>Membuat periode baru, mengatur periode aktif, dan melihat riwayat periode.</li>
+    <li>Restrukturisasi OKR dapat dikunci agar objective tidak ditambah/dihapus selama periode berjalan.</li>
+    <li>Periode yang sudah lewat terkunci otomatis; membukanya kembali hanya dapat dilakukan helpdesk.</li>
+  </ul>
+
+  <h3>9.4 Konfigurasi sistem <span class="chip merah">HR &amp; helpdesk</span></h3>
+  <p>Mengatur parameter umum aplikasi, termasuk pengaturan yang memengaruhi perhitungan dan tampilan periode.</p>
+
+  <h3>9.5 Master OKR tahunan dan bulanan <span class="chip merah">HR &amp; helpdesk</span></h3>
+  <p>
+    Master tahunan memuat target tahunan yang menjadi acuan, sedangkan master
+    bulanan memecahnya per bulan. Nilai revenue tahunan merupakan penjumlahan dua
+    belas revenue bulanan.
+  </p>
+
+  <h3>9.6 Anggota &amp; Tim</h3>
+  <p>
+    Menampilkan daftar divisi dan anggota. Helpdesk/HR dapat menambah anggota,
+    mengubah data, mengatur divisi dan level, serta menandai seseorang sebagai
+    <b>HR</b>. Formulir edit terbuka sebagai panel dari kanan.
+  </p>
+  <ul>
+    <li><b>Flag HR</b> memberi hak mengedit periode OKR, Master OKR tahunan, Master OKR bulanan, dan data pada OKR Monitoring.</li>
+    <li>Divisi dapat diubah nama dan warnanya.</li>
+  </ul>
+
+  <figure>
+    <img src="../design/_tim-drawer-anggota.png" alt="Edit anggota" />
+    <figcaption>Gambar 9.2 — Formulir edit anggota terbuka sebagai panel dari kanan.</figcaption>
+  </figure>
+
+  <h3>9.7 Threshold performa <span class="chip merah">HR &amp; helpdesk</span></h3>
+  <p>
+    Tabel ambang performa <b>anggota</b> — berisi label, nilai minimum, nilai
+    maksimum, dan warna (mis. Bad Performer, Low, Middle, High, Super Performer).
+    Ambang ini dipakai untuk mengukur dan memeringkat performa anggota, dan
+    <b>tidak</b> dipakai untuk menentukan status key result.
+  </p>
+
+  <h3>9.8 Data &amp; Privasi</h3>
+  <p>Berisi tautan ke tampilan data, termasuk pencadangan dan unduhan data pada tampilan klasik.</p>
+</section>
+
+<!-- ============================ BAB 10 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">10.</span>Tampilan: mode gelap dan tema</h2>
+
+  <h3>10.1 Mode gelap dan terang</h3>
+  <p>
+    Tombol mode berada di <b>paling bawah sidebar</b> (ikon bulan/matahari). Pilihan
+    ini bersifat pribadi — hanya memengaruhi akun Anda, tidak mengubah tampilan
+    pengguna lain. Pengaturan tersimpan di peramban sehingga tetap berlaku saat
+    Anda membuka aplikasi kembali.
+  </p>
+
+  <h3>10.2 Tema dan desain <span class="chip merah">Helpdesk</span></h3>
+  <p>
+    Menu <b>Tema &amp; Desain</b> hanya muncul untuk helpdesk/admin. Dari situ tampilan
+    global dapat diganti (Modern atau Klasik) beserta pilihan palet warna. Perubahan
+    di sini berlaku untuk seluruh pengguna, sedangkan staff tidak dapat mengubahnya.
+  </p>
+
+  <h3>10.3 Profil di header</h3>
+  <p>
+    Klik avatar di kanan atas untuk membuka menu berisi profil, pilihan mode tampilan,
+    dan tombol keluar.
+  </p>
+</section>
+
+<!-- ============================ BAB 11 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">11.</span>Peran dan hak akses</h2>
+
+  <p class="pembuka">
+    Hak akses ditentukan oleh tiga hal: level jabatan, flag HR, dan posisi leader pada
+    sebuah key result.
+  </p>
+
+  <h3>11.1 Tabel hak akses</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:26%">Kegiatan</th>
+        <th>Staff / Assignee</th>
+        <th>Leader KR</th>
+        <th>Manager / VP / Direksi</th>
+        <th>HR &amp; Helpdesk</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Melihat dashboard &amp; OKR</td><td>Ya</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+      <tr><td>Mengubah hasil KR</td><td>Tidak</td><td>Ya (KR sendiri)</td><td>Ya</td><td>Ya</td></tr>
+      <tr><td>Mengubah status monitoring</td><td>Tidak</td><td>Ya (KR sendiri)</td><td>Ya</td><td>Ya</td></tr>
+      <tr><td>Periode OKR</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+      <tr><td>Master OKR tahunan/bulanan</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+      <tr><td>Anggota &amp; Tim</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+      <tr><td>Threshold performa</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya</td></tr>
+      <tr><td>Mengganti tema global</td><td>Tidak</td><td>Tidak</td><td>Tidak</td><td>Ya (helpdesk)</td></tr>
+      <tr><td>Mode gelap/terang</td><td>Ya</td><td>Ya</td><td>Ya</td><td>Ya</td></tr>
+      <tr><td>Arsip/hapus workspace</td><td>Pemilik workspace</td><td>Pemilik workspace</td><td>Pemilik workspace</td><td>Ya</td></tr>
+    </tbody>
+  </table>
+
+  <h3>11.2 Flag HR</h3>
+  <p>
+    Flag HR diberikan pada <b>Pengaturan → Anggota &amp; Tim</b>. Anggota dengan flag
+    ini memperoleh hak mengedit data OKR sebagaimana leader, tanpa harus menjadi
+    leader KR. Flag ini juga membuka periode OKR, Master OKR tahunan, dan Master OKR
+    bulanan.
+  </p>
+
+  <h3>11.3 Leader KR</h3>
+  <p>
+    Leader adalah penanggung jawab satu KR. Jadi, seorang staff bisa menjadi leader
+    pada satu KR dan assignee pada KR lain — ia hanya dapat mengubah KR yang ia
+    pimpin. Hal ini menjaga agar angka capaian tidak diubah oleh pihak yang dinilai.
+  </p>
+
+  <div class="kotak hati">
+    <b>Penting.</b> Status key result (Kick off, On track, Problem, Tertinggal) diisi
+    oleh leader. Sistem tidak menghitung status dari persentase, dan threshold
+    performa anggota tidak dipakai untuk status KR.
+  </div>
+</section>
+
+<!-- ============================ BAB 12 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">12.</span>Tampilan di ponsel dan tablet</h2>
+
+  <p class="pembuka">
+    Seluruh halaman dapat dipakai dari ponsel. Tata letak menyesuaikan ukuran layar
+    tanpa perlu memasang aplikasi tambahan.
+  </p>
+
+  <div class="dua-kolom">
+    <div>
+      <h3>12.1 Navigasi</h3>
+      <ul>
+        <li>Di layar sempit, sidebar berubah menjadi menu geser. Ketuk ikon <b>garis tiga</b> di kiri atas untuk membukanya.</li>
+        <li>Ketuk area gelap di luar menu atau pilih salah satu menu untuk menutupnya.</li>
+        <li>Nama profil di header disembunyikan agar kolom pencarian tetap lega.</li>
+      </ul>
+
+      <h3>12.2 Halaman yang menyesuaikan</h3>
+      <ul>
+        <li><b>Dashboard</b> — kartu ringkasan menjadi satu kolom.</li>
+        <li><b>OKR Monitoring</b> — nama KR turun baris, bukan terpotong.</li>
+        <li><b>Workspace</b> — judul dan tombol aksi bertumpuk; tab dapat digeser; mode Board digeser mendatar.</li>
+        <li><b>Direct Messages</b> — tampil satu panel: daftar percakapan lebih dulu, lalu percakapan penuh dengan tombol kembali.</li>
+        <li><b>Pengaturan</b> — daftar bagian berada di atas isi.</li>
+      </ul>
+    </div>
+    <div>
+      <figure class="mobile" style="margin-top:0">
+        <img src="../design/_resp-menu-390.png" alt="Menu di ponsel" />
+        <figcaption>Menu geser di ponsel.</figcaption>
+      </figure>
+    </div>
+  </div>
+
+  <div class="kotak info">
+    <b>Tips.</b> Untuk mengisi data dalam jumlah banyak (misalnya input hasil KR),
+    gunakan komputer. Di ponsel, gunakan mode List pada workspace — paling nyaman
+    untuk menggulir dan memperbarui status.
+  </div>
+</section>
+
+<!-- ============================ BAB 13 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">13.</span>Pemecahan masalah</h2>
+
+  <table>
+    <thead><tr><th style="width:34%">Gejala</th><th>Penyebab dan solusi</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>Tombol Edit tidak muncul pada KR</td>
+        <td>Anda bukan leader KR tersebut dan tidak memiliki flag HR. Hubungi leader atau HR untuk memperbarui.</td>
+      </tr>
+      <tr>
+        <td>Muncul pesan “Hanya leader key result (atau HR) yang boleh mengubah data ini.”</td>
+        <td>Sistem menolak perubahan karena hak tidak mencukupi. Minta leader/HR memperbarui, atau minta helpdesk menambahkan flag HR bila memang tugas Anda.</td>
+      </tr>
+      <tr>
+        <td>Angka di dashboard publik berbeda dengan yang Anda harapkan</td>
+        <td>Halaman publik memakai periode yang dipilih admin sebagai periode aktif. Periksa <b>Pengaturan → Periode OKR</b>.</td>
+      </tr>
+      <tr>
+        <td>Gagal menyimpan preferensi notifikasi</td>
+        <td>Pastikan minimal satu pilihan hari terpilih, lalu simpan ulang. Bila masih gagal, muat ulang halaman.</td>
+      </tr>
+      <tr>
+        <td>Lampiran task tidak dapat dibuka</td>
+        <td>Berkas mungkin sudah dipindahkan atau dihapus dari server. Unggah ulang melalui detail task.</td>
+      </tr>
+      <tr>
+        <td>Tidak bisa menambah objective</td>
+        <td>Restrukturisasi OKR sedang dikunci. Hanya helpdesk yang dapat membuka kunci.</td>
+      </tr>
+      <tr>
+        <td>Sulit menekan tombol di ponsel</td>
+        <td>Putar layar ke posisi mendatar atau gunakan mode List. Pastikan peramban sudah diperbarui.</td>
+      </tr>
+      <tr>
+        <td>Lupa password</td>
+        <td>Hubungi Helpdesk Nyalanesia. Password diganti melalui Pengaturan → Anggota &amp; Tim.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>13.1 Sebelum menghubungi helpdesk</h3>
+  <ul>
+    <li>Muat ulang halaman (Ctrl/Cmd + R).</li>
+    <li>Pastikan Anda masuk dengan akun yang benar.</li>
+    <li>Catat pesan galat yang muncul, halaman tempat kejadian, dan waktu kejadian.</li>
+  </ul>
+</section>
+
+<!-- ============================ BAB 14 ============================ -->
+<section class="bab">
+  <h2><span class="nomor">14.</span>Lampiran: istilah dan aturan perhitungan</h2>
+
+  <h3>14.1 Aturan perhitungan</h3>
+  <table>
+    <thead><tr><th style="width:34%">Ukuran</th><th>Rumus</th></tr></thead>
+    <tbody>
+      <tr><td>Persentase KR</td><td><code>qty result ÷ qty target × 100</code>, dibatasi sesuai jenis capping yang dipilih (Cap 100%, 125%, 150%, 200%).</td></tr>
+      <tr><td>Tipe “1 Atau 0”</td><td>Bernilai 100% bila target tercapai, 0% bila belum — tanpa angka antara.</td></tr>
+      <tr><td>Persentase objective</td><td>Rata-rata berbobot dari persentase seluruh KR di dalam objective tersebut.</td></tr>
+      <tr><td>Rata-rata progres</td><td>Rata-rata persentase objective pada periode aktif.</td></tr>
+      <tr><td>Revenue tahunan</td><td>Penjumlahan dua belas revenue bulanan.</td></tr>
+      <tr><td>Status KR</td><td>Diisi manual oleh leader (Kick off / On track / Problem / Tertinggal) — bukan hasil perhitungan.</td></tr>
+      <tr><td>Threshold performa</td><td>Ambang untuk menilai performa <b>anggota</b>; tidak memengaruhi status KR.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>14.2 Daftar istilah</h3>
+  <table>
+    <thead><tr><th style="width:26%">Istilah</th><th>Arti</th></tr></thead>
+    <tbody>
+      <tr><td>Assignee</td><td>Pelaksana KR atau task.</td></tr>
+      <tr><td>Bobot</td><td>Nilai kepentingan KR dalam perhitungan objective.</td></tr>
+      <tr><td>Capping</td><td>Batas maksimum persentase capaian KR.</td></tr>
+      <tr><td>Deadline</td><td>Tenggat waktu penyelesaian task.</td></tr>
+      <tr><td>Drawer</td><td>Panel yang terbuka dari sisi kanan layar untuk mengisi formulir.</td></tr>
+      <tr><td>Helpdesk</td><td>Peran tertinggi yang mengelola akun, tema, dan konfigurasi sistem.</td></tr>
+      <tr><td>HR</td><td>Flag khusus yang memberi hak mengedit data OKR.</td></tr>
+      <tr><td>Monitoring</td><td>Status kualitatif KR yang diisi leader.</td></tr>
+      <tr><td>Objective</td><td>Tujuan yang ingin dicapai dalam satu periode.</td></tr>
+      <tr><td>Periode</td><td>Rentang waktu berlakunya satu set OKR.</td></tr>
+      <tr><td>Workspace</td><td>Ruang kerja berisi daftar task.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<footer class="penutup">
+  <img src="../design/_icon/icon-192.png" alt="Nyala" />
+  <p style="font-size:11pt;font-weight:700;color:var(--tinta);margin-bottom:2mm;">Nyala Workspace</p>
+  <p>Panduan Pengguna · Versi 1.0 · November 2026</p>
+  <p>Dikelola oleh Nyalanesia · workspace.nyalanesia.id</p>
+</footer>
+
+</body>
+</html>

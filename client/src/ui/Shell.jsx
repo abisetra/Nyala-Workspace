@@ -274,13 +274,13 @@ export default function Shell({
               <Menu size={19} />
             </button>
           )}
-          <span style={{
-            width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center",
-            background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`,
-            color: t.onAccent, fontWeight: 900, fontSize: 15,
-          }}>
-            N
-          </span>
+          <img
+            src="/favicon-48.png"
+            alt="Nyala Workspace"
+            width={34}
+            height={34}
+            style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
+          />
           {!kecil && (
             <span style={{ lineHeight: 1.1 }}>
               <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>

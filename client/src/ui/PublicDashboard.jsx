@@ -59,13 +59,13 @@ export default function PublicDashboard() {
         height: 64, display: "flex", alignItems: "center", gap: 12, padding: "0 24px",
         background: t.card, borderBottom: `1px solid ${t.border}`, position: "sticky", top: 0, zIndex: 20,
       }}>
-        <span style={{
-          width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center",
-          background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`, color: t.onAccent,
-          fontWeight: 900, fontSize: 15,
-        }}>
-          N
-        </span>
+        <img
+          src="/favicon-48.png"
+          alt="Nyala Workspace"
+          width={34}
+          height={34}
+          style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
+        />
         <span style={{ lineHeight: 1.1 }}>
           <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em" }}>Nyala</span>
           <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
@@ -292,9 +292,15 @@ export default function PublicDashboard() {
             <span style={{
               width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center",
               background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`,
-              color: t.onAccent, fontSize: 12, fontWeight: 900,
+              background: "#fff",
             }}>
-              N
+              <img
+                src="/favicon-48.png"
+                alt="Nyala Workspace"
+                width={26}
+                height={26}
+                style={{ width: 26, height: 26, objectFit: "contain", display: "block" }}
+              />
             </span>
             <span style={{ lineHeight: 1.15 }}>
               <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>Nyala Workspace</span>

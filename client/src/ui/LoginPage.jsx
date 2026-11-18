@@ -111,9 +111,15 @@ export default function LoginPage({ onLoggedIn }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10, position: "relative" }}>
             <span style={{
               width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
-              background: "rgba(255,255,255,.16)", color: "#fff", fontWeight: 900, fontSize: 17,
+              background: "#fff",
             }}>
-              N
+              <img
+                src="/favicon-48.png"
+                alt="Nyala Workspace"
+                width={30}
+                height={30}
+                style={{ width: 30, height: 30, objectFit: "contain", display: "block" }}
+              />
             </span>
             <span style={{ fontSize: 16, fontWeight: 700, letterSpacing: "-.01em" }}>Nyala Workspace</span>
           </div>
