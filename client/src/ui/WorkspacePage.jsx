@@ -22,6 +22,7 @@ import {
   TProgress, TDrawer, TModal, TInput, TTextarea, TSelect, TEmpty,
 } from "../ui/kit.jsx";
 import Shell from "../ui/Shell.jsx";
+import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 
 const STATUS = {
   todo: { label: "To Do", tone: "neutral" },
@@ -60,6 +61,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
   const [loading, setLoading] = useState(true);
 
   const [tab, setTab] = useState("active");
+  const [view, setView] = useState("list"); // list | board | timeline | box
   const [expanded, setExpanded] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -149,6 +151,13 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
   const late = tasks.filter(isLate);
   const pct = total ? Math.round((done / total) * 100) : 0;
   const notifUnread = notifications.filter((n) => !n.is_read).length;
+
+  const namaKategori = (task) => {
+    const list = lists.find((l) => l.id === task.list_id);
+    if (!list) return "";
+    const cat = categories.find((c) => c.id === list.category_id);
+    return cat ? cat.name : list.name;
+  };
 
   const mine = (task) =>
     task.status !== "done" &&
@@ -547,18 +556,23 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           </div>
         </div>
 
-        <div style={{ padding: "10px 24px 0" }}>
-          <TTabs
-            t={t}
-            value={tab}
-            onChange={setTab}
-            items={[
-              { id: "active", label: "Aktif", count: tasks.filter((x) => x.status !== "done").length },
-              { id: "my", label: "My Tasks", count: tasks.filter(mine).length },
-              { id: "completed", label: "Selesai", count: done },
-              { id: "all", label: "Semua", count: total },
-            ]}
-          />
+        <div style={{ padding: "10px 24px 0", display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: 260 }}>
+            <TTabs
+              t={t}
+              value={tab}
+              onChange={setTab}
+              items={[
+                { id: "active", label: "Aktif", count: tasks.filter((x) => x.status !== "done").length },
+                { id: "my", label: "My Tasks", count: tasks.filter(mine).length },
+                { id: "completed", label: "Selesai", count: done },
+                { id: "all", label: "Semua", count: total },
+              ]}
+            />
+          </div>
+          <div style={{ paddingBottom: 6 }}>
+            <ViewSwitcher t={t} value={view} onChange={setView} />
+          </div>
         </div>
       </div>
 
@@ -587,6 +601,47 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
           {/* daftar task */}
+          {view !== "list" ? (
+            <div>
+              {view === "board" && (
+                <TaskBoard
+                  t={t}
+                  tasks={tasks.filter(visible)}
+                  STATUS={STATUS}
+                  fmtDate={fmtDate}
+                  isLate={isLate}
+                  onOpen={openDetail}
+                  onToggle={toggleDone}
+                  namaKategori={namaKategori}
+                />
+              )}
+              {view === "timeline" && (
+                <TaskTimeline
+                  t={t}
+                  tasks={tasks.filter(visible)}
+                  STATUS={STATUS}
+                  fmtDate={fmtDate}
+                  isLate={isLate}
+                  onOpen={openDetail}
+                  namaKategori={namaKategori}
+                />
+              )}
+              {view === "box" && (
+                <TaskKotak
+                  t={t}
+                  tasks={tasks.filter(visible)}
+                  STATUS={STATUS}
+                  fmtDate={fmtDate}
+                  isLate={isLate}
+                  onOpen={openDetail}
+                  onToggle={toggleDone}
+                  onHapus={hapusTask}
+                  namaKategori={namaKategori}
+                  kategoriList={categories}
+                />
+              )}
+            </div>
+          ) : (
           <div style={{ display: "grid", gap: 14 }}>
             {categories.length === 0 && (
               <TCard t={t} padding={26}>
@@ -731,6 +786,8 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               );
             })}
           </div>
+
+          )}
 
           {/* rail kanan */}
           <div style={{ display: "grid", gap: 14 }}>

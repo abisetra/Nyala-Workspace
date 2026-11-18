@@ -21,7 +21,7 @@ import ThemePanel from "./ThemePanel.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
 import { WorkspacePage } from "./WorkspacePage.jsx";
-import { OkrViews } from "./OkrViews.jsx";
+import { OkrMonitoring } from "./OkrMonitoring.jsx";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -506,7 +506,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         setWorkspace(w);
       }}>
       {page === "okr" ? (
-        <OkrViews
+        <OkrMonitoring
           t={t}
           objectives={objectives}
           krsByObjective={krsByObjective}

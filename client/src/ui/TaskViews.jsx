@@ -1,0 +1,303 @@
+/**
+ * Mode tampilan untuk daftar task di sebuah workspace: Board, Timeline, dan
+ * Kotak (selain mode daftar bawaan). Semua memakai data & aksi yang sama
+ * dengan daftar task, jadi tidak ada logika baru yang menduplikasi penyimpanan.
+ */
+import React from "react";
+import {
+  LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2,
+} from "lucide-react";
+import { TCard, TTag, TAvatarStack, TEmpty, TIconButton } from "./kit.jsx";
+
+export const MODE_TAMPILAN = [
+  { id: "list", label: "List", icon: List },
+  { id: "board", label: "Board", icon: KanbanSquare },
+  { id: "timeline", label: "Timeline", icon: CalendarRange },
+  { id: "box", label: "Kotak", icon: LayoutGrid },
+];
+
+/** Pemilih mode tampilan (segmented control). */
+export function ViewSwitcher({ t, value, onChange }) {
+  return (
+    <div style={{
+      display: "inline-flex", gap: 2, padding: 3, borderRadius: t.radius.md,
+      background: t.subtle, border: `1px solid ${t.border}`,
+    }}>
+      {MODE_TAMPILAN.map((m) => {
+        const Icon = m.icon;
+        const aktif = value === m.id;
+        return (
+          <button
+            key={m.id}
+            onClick={() => onChange(m.id)}
+            title={m.label}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 6, height: 28, padding: "0 10px",
+              borderRadius: t.radius.sm, border: 0, cursor: "pointer", fontFamily: t.font,
+              fontSize: 11.5, fontWeight: 600,
+              background: aktif ? t.card : "transparent",
+              color: aktif ? t.accent : t.textSecondary,
+              boxShadow: aktif ? t.shadow.card : "none",
+            }}>
+            <Icon size={13} /> {m.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Satu kartu task yang dipakai di Board dan Kotak. */
+function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategori }) {
+  const st = STATUS[task.status] || STATUS.todo;
+  const names = task.assignee_names ? task.assignee_names.split(",").filter(Boolean) : [];
+  const late = isLate(task);
+  return (
+    <div style={{
+      background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.sm,
+      padding: 10, boxShadow: t.shadow.card,
+    }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 7 }}>
+        <button
+          onClick={() => onToggle(task)}
+          title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
+          style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex", marginTop: 1 }}>
+          {task.status === "done"
+            ? <CheckCircle2 size={15} color={t.success} />
+            : <Circle size={15} color={t.gray400} />}
+        </button>
+        <button
+          onClick={() => onOpen(task)}
+          style={{
+            flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0,
+            padding: 0, cursor: "pointer", fontFamily: t.font,
+          }}>
+          <div style={{
+            fontSize: 12, fontWeight: 600, lineHeight: 1.45,
+            color: task.status === "done" ? t.textMuted : t.text,
+            textDecoration: task.status === "done" ? "line-through" : "none",
+          }}>
+            {task.name}
+          </div>
+        </button>
+      </div>
+
+      {kategori && (
+        <div style={{ marginTop: 5, marginLeft: 22, fontSize: 10, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          {kategori}
+        </div>
+      )}
+
+      <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
+        <TTag t={t} tone={st.tone}>{st.label}</TTag>
+        {late && <TTag t={t} tone="danger">Terlambat</TTag>}
+        <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
+          {task.due_date && (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: late ? t.danger : t.textMuted }}>
+              <Calendar size={10} />{fmtDate(task.due_date)}
+            </span>
+          )}
+          {names.length > 0 && <TAvatarStack t={t} names={names} size={18} />}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------- board */
+export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle, namaKategori }) {
+  const kolom = Object.keys(STATUS).map((id) => ({ id, ...STATUS[id] }));
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: `repeat(${kolom.length}, minmax(200px,1fr))`, gap: 12, alignItems: "start" }}>
+      {kolom.map((k) => {
+        const list = tasks.filter((x) => (x.status || "todo") === k.id);
+        return (
+          <div key={k.id} style={{
+            background: t.subtle, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+            display: "flex", flexDirection: "column", minHeight: 120,
+          }}>
+            <div style={{
+              display: "flex", alignItems: "center", gap: 7, padding: "9px 12px",
+              borderBottom: `1px solid ${t.border}`,
+            }}>
+              <TTag t={t} tone={k.tone}>{k.label}</TTag>
+              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{list.length}</span>
+            </div>
+            <div style={{ padding: 9, display: "grid", gap: 8 }}>
+              {list.length === 0 && <div style={{ fontSize: 10.5, color: t.textMuted, padding: "4px 2px" }}>Tidak ada task</div>}
+              {list.map((task) => (
+                <KartuTask
+                  key={task.id}
+                  t={t}
+                  task={task}
+                  STATUS={STATUS}
+                  fmtDate={fmtDate}
+                  isLate={isLate}
+                  onOpen={onOpen}
+                  onToggle={onToggle}
+                  kategori={namaKategori(task)}
+                />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- timeline */
+export function TaskTimeline({ t, tasks, STATUS, fmtDate, isLate, onOpen, namaKategori }) {
+  const berTenggat = tasks.filter((x) => x.due_date);
+  const tanpaTenggat = tasks.filter((x) => !x.due_date);
+
+  const tanggal = berTenggat
+    .flatMap((x) => [new Date(x.created_at || Date.now()), new Date(x.due_date)])
+    .filter((d) => !Number.isNaN(d.getTime()));
+
+  if (!tanggal.length) {
+    return <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada task bertenggat" hint="Isi due date pada task untuk melihat timeline." /></TCard>;
+  }
+
+  const mulai = new Date(Math.min(...tanggal.map((d) => d.getTime())));
+  const akhir = new Date(Math.max(...tanggal.map((d) => d.getTime())));
+  const totalHari = Math.max(1, Math.round((akhir - mulai) / 86400000) + 1);
+  const hariIni = new Date();
+
+  const posisi = (nilai) => {
+    const d = new Date(nilai);
+    if (Number.isNaN(d.getTime())) return null;
+    const selisih = Math.round((d - mulai) / 86400000);
+    return Math.max(0, Math.min(totalHari, selisih)) / totalHari;
+  };
+
+  const penanda = [];
+  const langkah = Math.max(1, Math.round(totalHari / 8));
+  for (let i = 0; i <= totalHari; i += langkah) {
+    const d = new Date(mulai.getTime() + i * 86400000);
+    penanda.push({ left: `${(i / totalHari) * 100}%`, label: d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) });
+  }
+
+  const posHariIni = posisi(hariIni.toISOString().slice(0, 10));
+
+  return (
+    <TCard t={t}>
+      <div style={{ position: "relative", height: 32, borderBottom: `1px solid ${t.border}`, background: t.subtle }}>
+        {penanda.map((p) => (
+          <span key={p.label} style={{ position: "absolute", left: p.left, top: 8, transform: "translateX(-50%)", fontSize: 10, color: t.textMuted, whiteSpace: "nowrap" }}>
+            {p.label}
+          </span>
+        ))}
+      </div>
+
+      <div style={{ padding: "10px 16px" }}>
+        {berTenggat.map((task) => {
+          const kiri = posisi(task.created_at || Date.now()) ?? 0;
+          const kanan = posisi(task.due_date) ?? 1;
+          const awal = Math.min(kiri, kanan);
+          const lebar = Math.max(0.015, Math.abs(kanan - kiri));
+          const st = STATUS[task.status] || STATUS.todo;
+          const late = isLate(task);
+          const selesai = task.status === "done";
+          const warna = selesai ? t.success : late ? t.danger : t.accent;
+          return (
+            <div key={task.id} style={{ display: "grid", gridTemplateColumns: "minmax(160px,240px) minmax(0,1fr)", gap: 12, alignItems: "center", marginBottom: 8 }}>
+              <div style={{ minWidth: 0 }}>
+                <button
+                  onClick={() => onOpen(task)}
+                  style={{
+                    display: "block", width: "100%", textAlign: "left", background: "transparent", border: 0,
+                    padding: 0, cursor: "pointer", fontFamily: t.font, fontSize: 11.5, fontWeight: 600,
+                    color: selesai ? t.textMuted : t.text,
+                    textDecoration: selesai ? "line-through" : "none",
+                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                  }}>
+                  {task.name}
+                </button>
+                <div style={{ fontSize: 10, color: late ? t.danger : t.textMuted }}>
+                  {fmtDate(task.due_date)} · {st.label}{namaKategori(task) ? ` · ${namaKategori(task)}` : ""}
+                </div>
+              </div>
+              <div style={{ position: "relative", height: 24, background: t.subtle, borderRadius: 6, border: `1px solid ${t.border}` }}>
+                <div style={{
+                  position: "absolute", left: `${awal * 100}%`, width: `${lebar * 100}%`, top: 4, bottom: 4,
+                  borderRadius: 4, background: `color-mix(in srgb, ${warna} 22%, transparent)`,
+                  border: `1px solid ${warna}`,
+                }} />
+                {posHariIni !== null && (
+                  <span style={{ position: "absolute", left: `${posHariIni * 100}%`, top: -3, bottom: -3, width: 2, background: t.accent, borderRadius: 2 }} />
+                )}
+              </div>
+            </div>
+          );
+        })}
+
+        {tanpaTenggat.length > 0 && (
+          <div style={{ marginTop: 10, fontSize: 10.5, color: t.textMuted }}>
+            {tanpaTenggat.length} task tanpa due date tidak ditampilkan di timeline.
+          </div>
+        )}
+      </div>
+    </TCard>
+  );
+}
+
+/* ------------------------------------------------------------------- kotak */
+export function TaskKotak({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle, namaKategori, kategoriList = [], onHapus }) {
+  const grup = {};
+  tasks.forEach((task) => {
+    const nama = namaKategori(task) || "Tanpa category";
+    grup[nama] = grup[nama] || [];
+    grup[nama].push(task);
+  });
+
+  const urutan = [
+    ...kategoriList.map((k) => k.name).filter((n) => grup[n]),
+    ...Object.keys(grup).filter((n) => !kategoriList.some((k) => k.name === n)),
+  ];
+
+  if (urutan.length === 0) {
+    return <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada task" /></TCard>;
+  }
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px,1fr))", gap: 14 }}>
+      {urutan.map((nama) => {
+        const list = grup[nama];
+        const selesai = list.filter((x) => x.status === "done").length;
+        return (
+          <TCard key={nama} t={t}>
+            <div style={{ padding: "11px 14px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ fontSize: 12.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {nama}
+              </span>
+              <span style={{ fontSize: 10.5, color: t.textMuted }}>{selesai}/{list.length} selesai</span>
+            </div>
+            <div style={{ padding: 10, display: "grid", gap: 8 }}>
+              {list.map((task) => (
+                <div key={task.id} style={{ position: "relative" }}>
+                  <KartuTask
+                    t={t}
+                    task={task}
+                    STATUS={STATUS}
+                    fmtDate={fmtDate}
+                    isLate={isLate}
+                    onOpen={onOpen}
+                    onToggle={onToggle}
+                  />
+                  {onHapus && (
+                    <span style={{ position: "absolute", top: 8, right: 8 }}>
+                      <TIconButton t={t} title="Hapus task" onClick={() => onHapus(task)} style={{ width: 22, height: 22, color: t.danger }}>
+                        <Trash2 size={11} />
+                      </TIconButton>
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </TCard>
+        );
+      })}
+    </div>
+  );
+}
