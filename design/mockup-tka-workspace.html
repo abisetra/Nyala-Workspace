@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nyala Workspace — mockup gaya TKA Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* =============================================================================
+   Token diambil persis dari tka-platform-nyalanesia/frontend/src/styles/tokens.ts
+   ============================================================================= */
+:root{
+  --primary-50:#f2f4fc; --primary-100:#e2e6f9; --primary-200:#c4cdf2;
+  --primary-300:#96a6e8; --primary-400:#3e5bd6; --primary-500:#263d9c;
+  --primary-600:#11267d; --primary-700:#0d1d5e; --primary-800:#0a1648; --primary-900:#070f31;
+
+  --secondary-50:#faf4f5; --secondary-100:#f4e5e7; --secondary-500:#bc6170;
+  --secondary-600:#b04557; --secondary-700:#903947;
+
+  --accent-green:#3aaa6e; --accent-coral:#e9943c; --accent-amber:#f1c84c;
+
+  --success:#2b8a57; --success-soft:#eef8f2;
+  --warning:#e9943c; --danger:#d81b15; --danger-soft:#fdf1f1;
+  --info:#11267d; --banner:#2772e6;
+
+  --gray-50:#f6f8fb; --gray-100:#eff2f7; --gray-200:#e3e8f0; --gray-300:#d0d7e3;
+  --gray-400:#a9b3c4; --gray-500:#7f8a9e; --gray-600:#5f6a7f; --gray-700:#434d61;
+  --gray-800:#283044; --gray-900:#121a33;
+
+  --bg-page:#f3f5f9; --bg-card:#ffffff; --bg-subtle:#f6f8fb;
+  --border:#e3e8f0;
+
+  --text-primary:#121a33; --text-secondary:#5f6a7f; --text-muted:#7f8a9e;
+
+  --radius-sm:8px; --radius-md:12px; --radius-lg:16px; --radius-xl:24px; --radius-pill:999px;
+
+  --shadow-card:0 1px 2px rgba(18,26,51,.04), 0 4px 16px rgba(18,26,51,.04);
+  --shadow-pop:0 8px 32px rgba(18,26,51,.12);
+
+  --sidebar:248px; --topbar:64px; --gutter:20px;
+
+  --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px;
+  --fs-2xl:28px; --fs-3xl:34px;
+
+  --font:'Roboto', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:var(--font); font-size:var(--fs-md); color:var(--text-primary);
+  background:var(--bg-page); -webkit-font-smoothing:antialiased;
+}
+button{font-family:inherit}
+a{color:inherit;text-decoration:none}
+
+/* ── Topbar ─────────────────────────────────────────────────────────────── */
+.topbar{
+  position:sticky; top:0; z-index:30; height:var(--topbar);
+  display:flex; align-items:center; gap:12px; padding-right:var(--gutter);
+  background:var(--bg-card); border-bottom:1px solid var(--border);
+}
+.brand{
+  flex:none; width:var(--sidebar); height:100%; display:flex; align-items:center; gap:12px;
+  padding:0 20px; border-right:1px solid var(--border);
+}
+.logo{
+  width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+  background:linear-gradient(140deg,var(--primary-600),var(--primary-400));
+  color:#fff; font-weight:900; font-size:15px; letter-spacing:-.02em;
+  box-shadow:0 4px 10px -4px rgba(17,38,125,.55);
+}
+.brand-text{font-size:var(--fs-lg); font-weight:700; letter-spacing:-.01em; line-height:1.1}
+.brand-text small{display:block; font-size:10.5px; font-weight:500; color:var(--text-muted); letter-spacing:.02em; text-transform:uppercase}
+
+.search{
+  flex:1; max-width:420px; display:flex; align-items:center; gap:9px; height:40px;
+  padding:0 12px; border-radius:var(--radius-md); background:var(--bg-subtle);
+  border:1px solid var(--border); color:var(--text-muted); font-size:var(--fs-md);
+}
+.search kbd{
+  margin-left:auto; font-family:inherit; font-size:11px; color:var(--text-muted);
+  background:#fff; border:1px solid var(--border); border-radius:6px; padding:1px 6px;
+}
+.topbar-right{margin-left:auto; display:flex; align-items:center; gap:6px}
+.icon-btn{
+  width:40px; height:40px; display:grid; place-items:center; border:0; background:transparent;
+  border-radius:var(--radius-md); color:var(--text-secondary); cursor:pointer; position:relative;
+}
+.icon-btn:hover{background:var(--gray-100); color:var(--text-primary)}
+.dot{position:absolute; top:9px; right:10px; width:7px; height:7px; border-radius:50%; background:var(--danger); border:2px solid #fff}
+.divider-y{width:1px; height:24px; background:var(--border); margin:0 6px}
+.user{display:flex; align-items:center; gap:9px; padding:4px 8px 4px 4px; border-radius:var(--radius-pill); cursor:pointer}
+.user:hover{background:var(--gray-100)}
+.user-meta{line-height:1.15}
+.user-meta b{display:block; font-size:12.5px; font-weight:700}
+.user-meta span{font-size:11px; color:var(--text-muted)}
+
+/* ── Shell ──────────────────────────────────────────────────────────────── */
+.shell{display:flex; align-items:flex-start; min-height:calc(100vh - var(--topbar))}
+.sidebar{
+  position:sticky; top:var(--topbar); flex:none; width:var(--sidebar);
+  height:calc(100vh - var(--topbar)); overflow-y:auto; padding:12px;
+  background:var(--bg-card); border-right:1px solid var(--border);
+}
+.group-title{
+  padding:14px 12px 6px; font-size:var(--fs-xs); font-weight:700; letter-spacing:.04em;
+  text-transform:uppercase; color:var(--text-muted);
+}
+.menu-item{
+  display:flex; align-items:center; gap:10px; height:40px; padding:0 12px; margin:2px 0;
+  border-radius:var(--radius-md); color:var(--text-secondary); font-weight:500; font-size:var(--fs-md);
+  cursor:pointer; transition:background .15s,color .15s;
+}
+.menu-item svg{flex:none; color:var(--gray-500)}
+.menu-item:hover{background:var(--gray-100)}
+.menu-item.active{background:var(--primary-100); color:var(--primary-700); font-weight:700}
+.menu-item.active svg{color:var(--primary-600)}
+.menu-item .badge{
+  margin-left:auto; min-width:20px; height:20px; padding:0 6px; border-radius:var(--radius-pill);
+  display:grid; place-items:center; font-size:11px; font-weight:700;
+  background:var(--danger); color:#fff;
+}
+.menu-item .count{margin-left:auto; font-size:11px; font-weight:700; color:var(--text-muted)}
+.sub-item{padding-left:34px; font-weight:500; font-size:var(--fs-sm)}
+.sub-item .swatch{width:8px; height:8px; border-radius:3px; background:var(--primary-400); flex:none}
+.sub-item.active{background:var(--bg-subtle); color:var(--primary-700)}
+.side-foot{margin-top:18px; padding:14px 12px; border-radius:var(--radius-lg); background:var(--primary-50); border:1px solid var(--primary-100)}
+.side-foot b{font-size:12.5px; color:var(--primary-700)}
+.side-foot p{margin:4px 0 10px; font-size:11.5px; line-height:1.5; color:var(--text-secondary)}
+.side-foot button{
+  width:100%; height:34px; border-radius:var(--radius-sm); border:0; cursor:pointer;
+  background:var(--primary-600); color:#fff; font-weight:700; font-size:12px;
+}
+
+/* ── Content ────────────────────────────────────────────────────────────── */
+.content{flex:1; min-width:0; padding:var(--gutter)}
+.crumbs{display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--text-muted); margin-bottom:10px}
+.crumbs b{color:var(--text-secondary); font-weight:500}
+.crumbs .sep{color:var(--gray-300)}
+
+.page-head{display:flex; align-items:flex-start; gap:16px; margin-bottom:16px}
+.page-head h1{
+  margin:0; font-size:var(--fs-2xl); font-weight:700; letter-spacing:-.02em; line-height:1.15;
+  display:flex; align-items:center; gap:10px;
+}
+.page-head p{margin:6px 0 0; font-size:var(--fs-sm); color:var(--text-secondary)}
+.head-avatar{
+  width:44px; height:44px; border-radius:var(--radius-md); display:grid; place-items:center;
+  background:var(--primary-100); color:var(--primary-700); border:1px solid var(--primary-200);
+}
+.head-actions{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+.btn{
+  height:40px; padding:0 16px; border-radius:var(--radius-md); border:1px solid var(--border);
+  background:#fff; color:var(--text-primary); font-weight:600; font-size:var(--fs-md);
+  display:inline-flex; align-items:center; gap:8px; cursor:pointer; transition:.15s;
+}
+.btn:hover{border-color:var(--primary-300); color:var(--primary-700)}
+.btn.primary{background:var(--primary-600); border-color:var(--primary-600); color:#fff; box-shadow:0 6px 16px -8px rgba(17,38,125,.7)}
+.btn.primary:hover{background:var(--primary-700); border-color:var(--primary-700); color:#fff}
+.btn.ghost{background:transparent}
+
+/* Banner tipis (bannerBg dari token TKA) */
+.banner{
+  display:flex; align-items:center; gap:10px; padding:11px 14px; margin-bottom:16px;
+  border-radius:var(--radius-md); background:#eaf2ff; border:1px solid #cfe0fb; color:#123a77;
+  font-size:12.5px;
+}
+.banner b{font-weight:700}
+.banner .pill{
+  margin-left:auto; background:#fff; border:1px solid #cfe0fb; border-radius:var(--radius-pill);
+  padding:3px 10px; font-weight:700; font-size:11.5px; color:#123a77;
+}
+
+/* ── Stat cards ─────────────────────────────────────────────────────────── */
+.stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin-bottom:16px}
+.stat{
+  position:relative; overflow:hidden; min-height:140px; padding:20px 20px 0;
+  background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-lg);
+  box-shadow:var(--shadow-card); display:flex; flex-direction:column;
+}
+.stat .media{
+  position:absolute; top:-16px; right:-16px; width:112px; height:112px; border-radius:50%;
+  background:var(--primary-100); display:grid; place-items:center; color:var(--primary-600);
+}
+.stat .media::after{content:""; position:absolute; inset:-8px; border-radius:50%; border:1px solid var(--primary-200)}
+.stat .top{min-height:92px; padding:0 96px 18px 0}
+.stat .label{color:var(--text-secondary); font-size:var(--fs-md)}
+.stat .value{margin-top:6px; font-size:var(--fs-3xl); font-weight:700; letter-spacing:-.02em; line-height:1.1}
+.stat .value span{font-size:var(--fs-xl); font-weight:600; margin-left:2px; color:var(--text-secondary)}
+.stat .foot{
+  display:flex; align-items:center; gap:8px; padding:12px 0 14px; margin-top:auto;
+  border-top:1px solid var(--border); font-size:12.5px; color:var(--text-secondary);
+}
+.delta{display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:var(--radius-pill); font-weight:700; font-size:11.5px}
+.delta.up{background:var(--success-soft); color:var(--success)}
+.delta.down{background:var(--danger-soft); color:var(--danger)}
+.delta.flat{background:var(--primary-50); color:var(--primary-700)}
+
+/* ── Card & tabs ────────────────────────────────────────────────────────── */
+.cols{display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start}
+.card{background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow-card)}
+.card-head{display:flex; align-items:center; gap:10px; padding:16px 18px 0}
+.card-head .ico{
+  width:34px; height:34px; display:grid; place-items:center; border-radius:var(--radius-sm);
+  border:1px solid var(--border); color:var(--primary-600);
+}
+.card-head h2{margin:0; font-size:var(--fs-lg); font-weight:700; letter-spacing:-.01em}
+.card-head .right{margin-left:auto; display:flex; gap:8px; align-items:center}
+
+.tabs{display:flex; gap:4px; padding:14px 18px 0; border-bottom:1px solid var(--border); margin-top:6px}
+.tab{
+  padding:8px 12px 12px; font-size:var(--fs-md); font-weight:500; color:var(--text-secondary);
+  border-bottom:2px solid transparent; cursor:pointer; display:flex; align-items:center; gap:6px;
+}
+.tab:hover{color:var(--primary-700)}
+.tab.active{color:var(--primary-700); font-weight:700; border-bottom-color:var(--primary-600)}
+.tab .n{font-size:11px; font-weight:700; background:var(--gray-100); color:var(--text-secondary); border-radius:var(--radius-pill); padding:1px 7px}
+.tab.active .n{background:var(--primary-100); color:var(--primary-700)}
+
+/* ── Daftar task ────────────────────────────────────────────────────────── */
+.group-row{
+  display:flex; align-items:center; gap:10px; padding:12px 18px; background:var(--bg-subtle);
+  border-bottom:1px solid var(--border); border-top:1px solid var(--border);
+}
+.group-row:first-of-type{border-top:0}
+.group-row .chev{color:var(--text-muted)}
+.group-row b{font-size:13.5px; font-weight:700}
+.group-row .count{font-size:11.5px; color:var(--text-muted); font-weight:600}
+.group-row .progress{width:90px; height:6px; border-radius:var(--radius-pill); background:var(--gray-200); overflow:hidden; margin-left:auto}
+.group-row .progress i{display:block; height:100%; background:var(--primary-400)}
+
+.task{
+  display:flex; align-items:center; gap:12px; padding:13px 18px; border-bottom:1px solid var(--border);
+  transition:background .12s; cursor:pointer;
+}
+.task:hover{background:var(--bg-subtle)}
+.check{width:18px; height:18px; border-radius:50%; border:1.5px solid var(--gray-300); flex:none; display:grid; place-items:center}
+.check.done{background:var(--success); border-color:var(--success); color:#fff}
+.task-main{min-width:0; flex:1}
+.task-title{font-size:13.5px; font-weight:600; color:var(--text-primary); display:flex; align-items:center; gap:8px}
+.task.done .task-title{color:var(--text-muted); text-decoration:line-through}
+.task-meta{display:flex; align-items:center; gap:10px; margin-top:4px; font-size:11.5px; color:var(--text-muted)}
+.tag{display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:var(--radius-pill); font-size:11px; font-weight:700}
+.tag.list{background:var(--primary-50); color:var(--primary-700)}
+.tag.p-high{background:var(--danger-soft); color:var(--danger)}
+.tag.p-med{background:#fff6e9; color:#a8620d}
+.tag.p-low{background:var(--success-soft); color:var(--success)}
+.tag.over{background:var(--danger-soft); color:var(--danger)}
+.avatars{display:flex}
+.av{
+  width:26px; height:26px; border-radius:50%; display:grid; place-items:center; font-size:10.5px;
+  font-weight:700; color:#fff; border:2px solid #fff; margin-left:-7px;
+}
+.av:first-child{margin-left:0}
+.av.n1{background:var(--primary-600)} .av.n2{background:var(--primary-400)}
+.av.n3{background:var(--secondary-600)} .av.n4{background:var(--accent-green)}
+.av.n5{background:var(--accent-amber); color:var(--gray-900)} .av.n6{background:var(--secondary-500)}
+.av.more{background:var(--gray-100); color:var(--text-secondary)}
+
+/* ── Rail kanan ─────────────────────────────────────────────────────────── */
+.rail{display:flex; flex-direction:column; gap:16px}
+.rail .card-body{padding:14px 18px 20px}
+.member{display:flex; align-items:center; gap:10px; padding:7px 0}
+.member b{font-size:13px; font-weight:600; display:block; line-height:1.2}
+.member span{font-size:11.5px; color:var(--text-muted)}
+.member .role{
+  margin-left:auto; font-size:10.5px; font-weight:700; padding:2px 8px; border-radius:var(--radius-pill);
+  background:var(--primary-50); color:var(--primary-700);
+}
+.timeline{position:relative; padding-left:18px}
+.timeline::before{content:""; position:absolute; left:4px; top:6px; bottom:6px; width:1px; background:var(--border)}
+.tl-item{position:relative; padding:0 0 14px}
+.tl-item:last-child{padding-bottom:2px}
+.tl-item::before{
+  content:""; position:absolute; left:-18px; top:4px; width:9px; height:9px; border-radius:50%;
+  background:#fff; border:2px solid var(--primary-400);
+}
+.tl-item.warn::before{border-color:var(--accent-coral)}
+.tl-item.ok::before{border-color:var(--success)}
+.tl-item p{margin:0; font-size:12.5px; line-height:1.45}
+.tl-item time{font-size:11px; color:var(--text-muted)}
+.tl-item b{font-weight:700}
+
+.deadline{display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px dashed var(--border)}
+.deadline:last-child{border-bottom:0; padding-bottom:0}
+.deadline .date{
+  width:40px; height:40px; border-radius:var(--radius-sm); background:var(--bg-subtle); border:1px solid var(--border);
+  display:grid; place-items:center; line-height:1; font-weight:700; font-size:13px;
+}
+.deadline .date small{display:block; font-size:9px; font-weight:600; color:var(--text-muted); text-transform:uppercase; letter-spacing:.04em}
+.deadline .txt{min-width:0}
+.deadline .txt b{display:block; font-size:12.5px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px}
+.deadline .txt span{font-size:11px; color:var(--text-muted)}
+.deadline .warn{color:var(--danger); font-weight:700; font-size:11px; margin-left:auto}
+
+/* ── Catatan gaya ───────────────────────────────────────────────────────── */
+.notes{
+  margin-top:18px; padding:14px 16px; border-radius:var(--radius-lg); background:#fff;
+  border:1px dashed var(--gray-300); color:var(--text-secondary); font-size:12px; line-height:1.7;
+}
+.notes b{color:var(--text-primary)}
+.notes code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px; background:var(--bg-subtle); padding:1px 5px; border-radius:5px; border:1px solid var(--border)}
+
+@media (max-width:1180px){
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cols{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:900px){
+  .sidebar{display:none}
+  .brand{width:auto; border-right:0}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════ TOPBAR ══════════════════════════ -->
+<div class="topbar">
+  <div class="brand">
+    <div class="logo">N</div>
+    <div class="brand-text">Nyala<small>Workspace</small></div>
+  </div>
+
+  <div class="search">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    Cari task, workspace, atau anggota…
+    <kbd>⌘K</kbd>
+  </div>
+
+  <div class="topbar-right">
+    <button class="icon-btn" title="Notifikasi">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>
+      <span class="dot"></span>
+    </button>
+    <button class="icon-btn" title="Pesan">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+    </button>
+    <div class="divider-y"></div>
+    <div class="user">
+      <div class="av n1" style="width:32px;height:32px;font-size:12px;border:0">AS</div>
+      <div class="user-meta"><b>Abiyyu Setrayana</b><span>Staff</span></div>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#7f8a9e" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+    </div>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- ══════════════════════════ SIDEBAR ══════════════════════════ -->
+  <aside class="sidebar">
+    <div class="group-title">Menu utama</div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+      Dashboard
+    </div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/></svg>
+      OKR Monitoring
+    </div>
+    <div class="menu-item active">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 8h20l-3-4H5z"/></svg>
+      Workspaces <span class="count">6</span>
+    </div>
+    <div class="menu-item sub-item">
+      <span class="swatch" style="background:#11267d"></span> Platform TKA
+      <span class="count">24</span>
+    </div>
+    <div class="menu-item sub-item">
+      <span class="swatch" style="background:#b04557"></span> Prodev &amp; Tech
+      <span class="count">12</span>
+    </div>
+    <div class="menu-item sub-item">
+      <span class="swatch" style="background:#3aaa6e"></span> Marketing
+      <span class="count">8</span>
+    </div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Direct Messages <span class="badge">3</span>
+    </div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+      Pengaturan
+    </div>
+
+    <div class="group-title" style="margin-top:8px">Workspace aktif</div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h4l2 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+      Platform TKA
+      <span class="count">24</span>
+    </div>
+    <div class="menu-item">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h4l2 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+      Prodev &amp; Tech
+      <span class="count">12</span>
+    </div>
+
+    <div class="side-foot">
+      <b>Deadline tryout 8 Des 2026</b>
+      <p>32 hari lagi. 7 task berisiko terlambat.</p>
+      <button>Lihat rencana</button>
+    </div>
+  </aside>
+
+  <!-- ══════════════════════════ CONTENT ══════════════════════════ -->
+  <main class="content">
+
+    <div class="crumbs">
+      Workspace <span class="sep">/</span> <b>Platform TKA</b>
+    </div>
+
+    <div class="page-head">
+      <div class="head-avatar">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V6a2 2 0 0 1 2-2h4l2 3h6a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+      </div>
+      <div>
+        <h1>Platform TKA
+          <span class="tag" style="background:var(--success-soft);color:var(--success)">Aktif</span>
+          <span class="tag" style="background:var(--primary-50);color:var(--primary-700)">Public</span>
+        </h1>
+        <p>Kelola kategori, list, dan task workspace ini · 9 anggota · diperbarui 12 menit lalu</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+          Bagikan
+        </button>
+        <button class="btn">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></svg>
+          Atur
+        </button>
+        <button class="btn primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg>
+          Task Baru
+        </button>
+      </div>
+    </div>
+
+    <div class="banner">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+      <span><b>7 task</b> melewati tenggat dan <b>3 task</b> belum punya PIC di kategori Tryout.</span>
+      <span class="pill">Tinjau sekarang</span>
+    </div>
+
+    <!-- Stat cards -->
+    <section class="stats">
+      <article class="stat">
+        <div class="media">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>
+        </div>
+        <div class="top">
+          <div class="label">Total task</div>
+          <div class="value">112</div>
+        </div>
+        <div class="foot"><span class="delta up">+14</span> dibanding minggu lalu</div>
+      </article>
+
+      <article class="stat">
+        <div class="media">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 6 9 17l-5-5"/></svg>
+        </div>
+        <div class="top">
+          <div class="label">Selesai</div>
+          <div class="value">68 <span>/ 112</span></div>
+        </div>
+        <div class="foot"><span class="delta up">61%</span> tingkat penyelesaian</div>
+      </article>
+
+      <article class="stat">
+        <div class="media">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        </div>
+        <div class="top">
+          <div class="label">Terlambat</div>
+          <div class="value">7</div>
+        </div>
+        <div class="foot"><span class="delta down">+2</span> perlu perhatian</div>
+      </article>
+
+      <article class="stat">
+        <div class="media">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/></svg>
+        </div>
+        <div class="top">
+          <div class="label">Anggota</div>
+          <div class="value">9</div>
+        </div>
+        <div class="foot"><span class="delta flat">3 online</span> rata-rata 4 task/anggota</div>
+      </article>
+    </section>
+
+    <div class="cols">
+      <!-- Kolom utama -->
+      <section class="card">
+        <div class="card-head">
+          <div class="ico">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+          </div>
+          <h2>Daftar task</h2>
+          <div class="right">
+            <button class="btn ghost" style="height:34px;padding:0 12px;font-size:12.5px">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M7 12h10M11 18h2"/></svg>
+              Filter
+            </button>
+          </div>
+        </div>
+
+        <div class="tabs">
+          <div class="tab active">Semua <span class="n">112</span></div>
+          <div class="tab">My Tasks <span class="n">8</span></div>
+          <div class="tab">Selesai <span class="n">68</span></div>
+          <div class="tab">Terlambat <span class="n">7</span></div>
+        </div>
+
+        <div class="group-row">
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          <b>Tryout &amp; Ujian</b>
+          <span class="count">4 list · 24 task</span>
+          <span class="progress"><i style="width:62%"></i></span>
+        </div>
+
+        <div class="task">
+          <span class="check"></span>
+          <div class="task-main">
+            <div class="task-title">Susun kisi-kisi tryout Matematika kelas 9</div>
+            <div class="task-meta">
+              <span class="tag list">Kisi-kisi</span>
+              <span class="tag p-high">Tinggi</span>
+              <span>·</span><span>Jatuh tempo 4 Des</span>
+            </div>
+          </div>
+          <div class="avatars"><span class="av n1">AS</span><span class="av n2">SL</span></div>
+        </div>
+
+        <div class="task">
+          <span class="check done">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div class="task-main">
+            <div class="task-title">Validasi soal Bahasa Indonesia tahap 1</div>
+            <div class="task-meta">
+              <span class="tag list">Bank Soal</span>
+              <span class="tag p-med">Sedang</span>
+              <span>·</span><span>Selesai 12 Nov</span>
+            </div>
+          </div>
+          <div class="avatars"><span class="av n3">MR</span></div>
+        </div>
+
+        <div class="task">
+          <span class="check"></span>
+          <div class="task-main">
+            <div class="task-title">Integrasi penilaian otomatis dengan API pusat</div>
+            <div class="task-meta">
+              <span class="tag list">Integrasi</span>
+              <span class="tag p-high">Tinggi</span>
+              <span class="tag over">Terlambat 3 hari</span>
+            </div>
+          </div>
+          <div class="avatars"><span class="av n4">KB</span><span class="av n5">LM</span><span class="av more">+2</span></div>
+        </div>
+
+        <div class="group-row">
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+          <b>Operasional Sekolah</b>
+          <span class="count">3 list · 18 task</span>
+          <span class="progress"><i style="width:38%"></i></span>
+        </div>
+
+        <div class="task">
+          <span class="check"></span>
+          <div class="task-main">
+            <div class="task-title">Rekap data 300 sekolah Kutai Timur</div>
+            <div class="task-meta">
+              <span class="tag list">Data</span>
+              <span class="tag p-med">Sedang</span>
+              <span>·</span><span>Jatuh tempo 20 Nov</span>
+            </div>
+          </div>
+          <div class="avatars"><span class="av n6">SH</span></div>
+        </div>
+
+        <div class="task">
+          <span class="check done">
+            <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M20 6 9 17l-5-5"/></svg>
+          </span>
+          <div class="task-main">
+            <div class="task-title">Kirim surat edaran jadwal tryout ke dinas</div>
+            <div class="task-meta">
+              <span class="tag list">Administrasi</span>
+              <span class="tag p-low">Rendah</span>
+              <span>·</span><span>Selesai 8 Nov</span>
+            </div>
+          </div>
+          <div class="avatars"><span class="av n1">AS</span></div>
+        </div>
+
+        <div class="task" style="justify-content:center;color:var(--primary-700);font-weight:700;font-size:12.5px;border-bottom:0">
+          + Tambah task ke kategori
+        </div>
+      </section>
+
+      <!-- Rail kanan -->
+      <aside class="rail">
+        <section class="card">
+          <div class="card-head">
+            <div class="ico">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>
+            </div>
+            <h2>Anggota tim</h2>
+          </div>
+          <div class="card-body">
+            <div class="member"><span class="av n1" style="width:30px;height:30px;font-size:11px">AS</span><span><b>Abiyyu Setrayana</b><span>Workspace owner</span></span><span class="role">Owner</span></div>
+            <div class="member"><span class="av n3" style="width:30px;height:30px;font-size:11px">MR</span><span><b>Madiaz Roby</b><span>Koordinator tryout</span></span><span class="role">Manager</span></div>
+            <div class="member"><span class="av n4" style="width:30px;height:30px;font-size:11px">KB</span><span><b>Khabib Bima</b><span>Backend engineer</span></span><span class="role">Staff</span></div>
+            <div class="member"><span class="av n2" style="width:30px;height:30px;font-size:11px">SL</span><span><b>Shafa Larasati</b><span>Content reviewer</span></span><span class="role">Staff</span></div>
+            <div class="member"><span class="av more" style="width:30px;height:30px;font-size:11px">+5</span><span><b>5 anggota lain</b><span>Lihat semua</span></span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="ico">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>
+            </div>
+            <h2>Tenggat terdekat</h2>
+          </div>
+          <div class="card-body">
+            <div class="deadline"><div class="date">04<small>Des</small></div><div class="txt"><b>Kisi-kisi Matematika</b><span>2 hari lagi</span></div></div>
+            <div class="deadline"><div class="date">08<small>Des</small></div><div class="txt"><b>Tryout perdana</b><span>6 hari lagi</span></div></div>
+            <div class="deadline"><div class="date">12<small>Nov</small></div><div class="txt"><b>Validasi soal B. Indonesia</b><span>sudah lewat</span></div><span class="warn">Telat</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <div class="ico">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M3 17l5-5 4 4 7-7"/><path d="M14 9h6v6"/></svg>
+            </div>
+            <h2>Aktivitas</h2>
+          </div>
+          <div class="card-body">
+            <div class="timeline">
+              <div class="tl-item ok">
+                <p><b>Shafa</b> menyelesaikan <b>Validasi soal B. Indonesia</b></p>
+                <time>18 menit lalu</time>
+              </div>
+              <div class="tl-item">
+                <p><b>Madiaz</b> memindahkan 3 task ke list <b>Bank Soal</b></p>
+                <time>1 jam lalu</time>
+              </div>
+              <div class="tl-item warn">
+                <p><b>Sistem</b> menandai <b>Integrasi penilaian</b> terlambat</p>
+                <time>3 jam lalu</time>
+              </div>
+              <div class="tl-item">
+                <p><b>Khabib</b> mengunggah <b>Rancangan API.pdf</b></p>
+                <time>kemarin</time>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="notes">
+      <b>Catatan gaya (dari repo TKA):</b>
+      primary navy <code>#11267d</code> · rose <code>#b04557</code> · page <code>#f3f5f9</code> ·
+      border <code>#e3e8f0</code> · radius <code>8/12/16/24</code> · font <b>Roboto</b> ·
+      topbar <code>64px</code> · sidebar <code>248px</code> · kartu shadow
+      <code>0 1px 2px + 0 4px 16px rgba(18,26,51,.04)</code>.
+      Komponen mengikuti pola Ant Design 5 (stat card dengan lingkaran dekoratif, tab underline, tag soft).
+    </div>
+  </main>
+</div>
+</body>
+</html>

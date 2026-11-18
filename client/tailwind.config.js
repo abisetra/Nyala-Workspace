@@ -28,17 +28,19 @@ export default {
         slate2: "var(--c-slate)",
       },
       fontFamily: {
-        sans: ["Inter", "system-ui", "-apple-system", "sans-serif"],
-        display: ["DM Sans", "Inter", "sans-serif"],
+        // Mengikuti varian tema (lihat src/theme.js): nyala = Inter/DM Sans,
+        // tka = Roboto. Nilainya di-set sebagai CSS variable saat applyTheme.
+        sans: ["var(--font-b, Inter)", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-d, DM Sans)", "Inter", "sans-serif"],
       },
       borderRadius: {
-        ui: "10px",
-        card: "15px",
+        ui: "var(--radius-ui, 10px)",
+        card: "var(--radius-card, 15px)",
       },
       boxShadow: {
         card: "var(--sd-2)",
         pop: "var(--sd-pop)",
-        btn: "0 6px 16px -6px rgba(232,89,12,.7)",
+        btn: "0 6px 16px -6px color-mix(in srgb, var(--c-flame) 70%, transparent)",
       },
       keyframes: {
         "fade-in": { from: { opacity: 0 }, to: { opacity: 1 } },

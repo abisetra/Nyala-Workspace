@@ -1,5 +1,5 @@
 // Design tokens & constants for Nyala Workspace
-import { getPalette } from "./theme.js";
+import { getPalette, getFonts } from "./theme.js";
 
 // `C` adalah Proxy: setiap pembacaan (C.text, C.line, ...) mengambil nilai dari
 // palet tema yang sedang aktif. Ini membuat ribuan inline style lama otomatis
@@ -25,8 +25,11 @@ export const C = new Proxy(
   }
 );
 
-export const FONT_D = "'DM Sans', -apple-system, sans-serif";
-export const FONT_B = "'Inter', -apple-system, sans-serif";
+// Font mengikuti varian tema aktif (nyala: DM Sans/Inter, tka: Roboto).
+// Dievaluasi saat modul dimuat; ganti varian lewat ?variant= lalu halaman
+// dimuat ulang sehingga nilai ini ikut berganti.
+export const FONT_D = getFonts().d;
+export const FONT_B = getFonts().b;
 
 // Performance status thresholds (default - can be customized via settings)
 export const PERFORMER_STATUS = {
