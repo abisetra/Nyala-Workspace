@@ -193,6 +193,29 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     }
   }
 
+  /** Ubah status task lewat drag antar kolom board. */
+  async function ubahStatusBoard(task, status) {
+    if (!status || task.status === status) return;
+    // Optimistis: kartu langsung pindah kolom.
+    setTasks((prev) =>
+      prev.map((x) =>
+        x.id === task.id
+          ? { ...x, status, completed_at: status === "done" ? Date.now() : null }
+          : x
+      )
+    );
+    try {
+      await api.updatePMTask(task.id, {
+        status,
+        completed_at: status === "done" ? Date.now() : null,
+      });
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal mengubah status: " + e.message);
+      await loadWorkspaceData();
+    }
+  }
+
   async function openDetail(task) {
     setOpenTask(task);
     setCommentText("");
@@ -644,6 +667,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                   isLate={isLate}
                   onOpen={openDetail}
                   onToggle={toggleDone}
+                  onStatusChange={ubahStatusBoard}
                   namaKategori={namaKategori}
                 />
               )}

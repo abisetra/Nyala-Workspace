@@ -3,7 +3,7 @@
  * Kotak (selain mode daftar bawaan). Semua memakai data & aksi yang sama
  * dengan daftar task, jadi tidak ada logika baru yang menduplikasi penyimpanan.
  */
-import React from "react";
+import React, { useState } from "react";
 import {
   LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2,
 } from "lucide-react";
@@ -105,43 +105,133 @@ function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategor
 }
 
 /* ------------------------------------------------------------------- board */
-export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle, namaKategori }) {
+export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle, onStatusChange, namaKategori }) {
   const kolom = Object.keys(STATUS).map((id) => ({ id, ...STATUS[id] }));
+  const [seret, setSeret] = React.useState(null); // { task, x, y }
+  const [hover, setHover] = React.useState(null); // status kolom tujuan
+
+  /** Cari kolom di bawah kursor. */
+  const kolomDi = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    const kolomEl = el && el.closest("[data-kolom-status]");
+    return kolomEl ? kolomEl.getAttribute("data-kolom-status") : null;
+  };
+
+  React.useEffect(() => {
+    if (!seret) return undefined;
+
+    const gerak = (e) => {
+      e.preventDefault();
+      setSeret((p) => (p ? { ...p, x: e.clientX, y: e.clientY } : p));
+      setHover(kolomDi(e.clientX, e.clientY));
+    };
+
+    const lepas = (e) => {
+      const tujuan = kolomDi(e.clientX, e.clientY) || hover;
+      const task = seret.task;
+      setSeret(null);
+      setHover(null);
+      if (tujuan && task && task.status !== tujuan && onStatusChange) {
+        onStatusChange(task, tujuan);
+      }
+    };
+
+    const batal = () => { setSeret(null); setHover(null); };
+
+    window.addEventListener("mousemove", gerak);
+    window.addEventListener("mouseup", lepas);
+    window.addEventListener("keydown", (e) => { if (e.key === "Escape") batal(); });
+    return () => {
+      window.removeEventListener("mousemove", gerak);
+      window.removeEventListener("mouseup", lepas);
+    };
+  }, [seret, hover, onStatusChange]);
+
+  const mulaiSeret = (e, task) => {
+    if (e.button !== 0) return;
+    setSeret({ task, x: e.clientX, y: e.clientY });
+  };
+
   return (
-    <div style={{ display: "grid", gridTemplateColumns: `repeat(${kolom.length}, minmax(200px,1fr))`, gap: 12, alignItems: "start" }}>
-      {kolom.map((k) => {
-        const list = tasks.filter((x) => (x.status || "todo") === k.id);
-        return (
-          <div key={k.id} style={{
-            background: t.subtle, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
-            display: "flex", flexDirection: "column", minHeight: 120,
-          }}>
-            <div style={{
-              display: "flex", alignItems: "center", gap: 7, padding: "9px 12px",
-              borderBottom: `1px solid ${t.border}`,
-            }}>
-              <TTag t={t} tone={k.tone}>{k.label}</TTag>
-              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{list.length}</span>
+    <div>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8, fontSize: 10.5, color: t.textMuted }}>
+        <KanbanSquare size={12} /> Geser kartu ke kolom lain untuk mengubah status.
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${kolom.length}, minmax(200px,1fr))`, gap: 12, alignItems: "start" }}>
+        {kolom.map((k) => {
+          const list = tasks.filter((x) => (x.status || "todo") === k.id);
+          const aktif = hover === k.id;
+          return (
+            <div
+              key={k.id}
+              data-kolom-status={k.id}
+              style={{
+                background: aktif ? t.accentSoft : t.subtle,
+                border: `1px ${aktif ? "dashed" : "solid"} ${aktif ? t.accent : t.border}`,
+                borderRadius: t.radius.md, display: "flex", flexDirection: "column", minHeight: 120,
+                transition: "background .12s, border-color .12s",
+              }}>
+              <div style={{
+                display: "flex", alignItems: "center", gap: 7, padding: "9px 12px",
+                borderBottom: `1px solid ${t.border}`,
+              }}>
+                <TTag t={t} tone={k.tone}>{k.label}</TTag>
+                <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{list.length}</span>
+              </div>
+              <div style={{ padding: 9, display: "grid", gap: 8, minHeight: 60 }}>
+                {list.length === 0 && (
+                  <div style={{ fontSize: 10.5, color: aktif ? t.accent : t.textMuted, padding: "4px 2px" }}>
+                    {aktif ? "Lepas di sini" : "Tidak ada task"}
+                  </div>
+                )}
+                {list.map((task) => (
+                  <div
+                    key={task.id}
+                    onMouseDown={(e) => mulaiSeret(e, task)}
+                    style={{
+                      cursor: "grab",
+                      opacity: seret?.task?.id === task.id ? 0.4 : 1,
+                      userSelect: "none",
+                      borderRadius: t.radius.sm,
+                    }}>
+                    <KartuTask
+                      t={t}
+                      task={task}
+                      STATUS={STATUS}
+                      fmtDate={fmtDate}
+                      isLate={isLate}
+                      onOpen={onOpen}
+                      onToggle={onToggle}
+                      kategori={namaKategori(task)}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
-            <div style={{ padding: 9, display: "grid", gap: 8 }}>
-              {list.length === 0 && <div style={{ fontSize: 10.5, color: t.textMuted, padding: "4px 2px" }}>Tidak ada task</div>}
-              {list.map((task) => (
-                <KartuTask
-                  key={task.id}
-                  t={t}
-                  task={task}
-                  STATUS={STATUS}
-                  fmtDate={fmtDate}
-                  isLate={isLate}
-                  onOpen={onOpen}
-                  onToggle={onToggle}
-                  kategori={namaKategori(task)}
-                />
-              ))}
-            </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+
+      {/* kartu mengikuti kursor */}
+      {seret && (
+        <div style={{
+          position: "fixed", left: seret.x + 12, top: seret.y + 8, zIndex: 999,
+          pointerEvents: "none", width: 220, transform: "rotate(-1.5deg)",
+          boxShadow: t.shadow.pop, borderRadius: t.radius.sm,
+        }}>
+          <KartuTask
+            t={t}
+            task={seret.task}
+            STATUS={STATUS}
+            fmtDate={fmtDate}
+            isLate={isLate}
+            onOpen={() => {}}
+            onToggle={() => {}}
+            kategori={namaKategori(seret.task)}
+          />
+        </div>
+      )}
     </div>
   );
 }
