@@ -151,18 +151,39 @@ export function TaskTimeline({ t, tasks, STATUS, fmtDate, isLate, onOpen, namaKa
   const berTenggat = tasks.filter((x) => x.due_date);
   const tanpaTenggat = tasks.filter((x) => !x.due_date);
 
-  const tanggal = berTenggat
-    .flatMap((x) => [new Date(x.created_at || Date.now()), new Date(x.due_date)])
-    .filter((d) => !Number.isNaN(d.getTime()));
-
-  if (!tanggal.length) {
+  if (berTenggat.length === 0) {
     return <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada task bertenggat" hint="Isi due date pada task untuk melihat timeline." /></TCard>;
   }
 
-  const mulai = new Date(Math.min(...tanggal.map((d) => d.getTime())));
-  const akhir = new Date(Math.max(...tanggal.map((d) => d.getTime())));
-  const totalHari = Math.max(1, Math.round((akhir - mulai) / 86400000) + 1);
+  // Jendela tetap 30 hari. Default: 1 minggu ke belakang + 3 minggu ke depan.
+  // Bila mayoritas tenggat berada di luar jendela itu, jendela digeser agar
+  // task tetap terlihat (tetap 30 hari, jadi tampilan konsisten).
+  const HARI = 30;
   const hariIni = new Date();
+  hariIni.setHours(0, 0, 0, 0);
+
+  const semuaTenggat = berTenggat
+    .map((x) => new Date(x.due_date))
+    .filter((d) => !Number.isNaN(d.getTime()))
+    .sort((a, b) => a - b);
+  const median = semuaTenggat.length
+    ? semuaTenggat[Math.floor(semuaTenggat.length / 2)]
+    : hariIni;
+
+  const defaultMulai = new Date(hariIni);
+  defaultMulai.setDate(defaultMulai.getDate() - 7);
+  const defaultAkhir = new Date(defaultMulai);
+  defaultAkhir.setDate(defaultAkhir.getDate() + HARI - 1);
+
+  const mulai = new Date(median < defaultMulai || median > defaultAkhir ? median : defaultMulai);
+  if (mulai.getTime() !== defaultMulai.getTime()) {
+    mulai.setDate(mulai.getDate() - 15); // pusatkan median di tengah jendela
+    mulai.setHours(0, 0, 0, 0);
+  }
+  const akhir = new Date(mulai);
+  akhir.setDate(akhir.getDate() + HARI - 1);
+
+  const totalHari = HARI;
 
   const posisi = (nilai) => {
     const d = new Date(nilai);
@@ -171,17 +192,43 @@ export function TaskTimeline({ t, tasks, STATUS, fmtDate, isLate, onOpen, namaKa
     return Math.max(0, Math.min(totalHari, selisih)) / totalHari;
   };
 
+  // Di luar rentang 30 hari: tetap ditampilkan tapi menempel di tepi.
+  const diLuar = berTenggat.filter((x) => {
+    const d = new Date(x.due_date);
+    return d < mulai || d > akhir;
+  });
+
   const penanda = [];
-  const langkah = Math.max(1, Math.round(totalHari / 8));
-  for (let i = 0; i <= totalHari; i += langkah) {
+  for (let i = 0; i < totalHari; i += 5) {
     const d = new Date(mulai.getTime() + i * 86400000);
-    penanda.push({ left: `${(i / totalHari) * 100}%`, label: d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }) });
+    penanda.push({
+      left: `${(i / totalHari) * 100}%`,
+      label: d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
+    });
   }
+  penanda.push({
+    left: "100%",
+    label: akhir.toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
+  });
 
   const posHariIni = posisi(hariIni.toISOString().slice(0, 10));
 
   return (
     <TCard t={t}>
+      <div style={{
+        display: "flex", alignItems: "center", gap: 8, padding: "9px 14px",
+        borderBottom: `1px solid ${t.border}`,
+      }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: t.text }}>Rentang 30 hari</span>
+        <span style={{ fontSize: 11, color: t.textMuted }}>
+          {mulai.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – {akhir.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
+        </span>
+        {diLuar.length > 0 && (
+          <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>
+            {diLuar.length} task di luar rentang (menempel di tepi)
+          </span>
+        )}
+      </div>
       <div style={{ position: "relative", height: 32, borderBottom: `1px solid ${t.border}`, background: t.subtle }}>
         {penanda.map((p) => (
           <span key={p.label} style={{ position: "absolute", left: p.left, top: 8, transform: "translateX(-50%)", fontSize: 10, color: t.textMuted, whiteSpace: "nowrap" }}>

@@ -113,6 +113,19 @@ function isManager(req) {
   return !!(req.user?.is_admin || MANAGER_ROLES.includes(req.user?.role || "staff"));
 }
 
+/** Apakah user adalah LEADER dari KR (bukan sekadar assignee). */
+function isKRLeader(userId, krId) {
+  if (!krId) return false;
+  const monthly = db
+    .prepare("SELECT leader_id FROM okr_key_results WHERE id = ?")
+    .get(krId);
+  if (monthly) return String(monthly.leader_id || "") === String(userId);
+  const yearly = db
+    .prepare("SELECT leader_id FROM okr_yearly_key_results WHERE id = ?")
+    .get(krId);
+  return String(yearly?.leader_id || "") === String(userId);
+}
+
 /** Apakah user adalah leader/assignee dari KR pada req.params.id. */
 function isKROwner(userId, krId) {
   if (!krId) return false;
@@ -190,9 +203,10 @@ export function requireOKRManage(req, res, next) {
 export function requireOKRResultEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
   if (isManager(req) || isHr(req.user)) return next();
-  if (isKROwner(req.user.id, req.params.id)) return next();
+  // Hanya LEADER key result yang boleh mengubah; assignee tidak.
+  if (isKRLeader(req.user.id, req.params.id)) return next();
   return res.status(403).json({
-    error: "Anda hanya bisa mengubah Key Result yang menjadi tanggung jawab Anda.",
+    error: "Hanya leader key result (atau HR) yang boleh mengubah data ini.",
   });
 }
 

@@ -66,12 +66,9 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
   /** HR/helpdesk boleh mengedit semua; selain itu hanya leader/assignee KR. */
   const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
   const bolehEditKr = (kr) => {
-    if (isHr) return true;
-    if (String(kr.leader_id || "") === String(currentUser?.id || "")) return true;
-    const assignee = Array.isArray(kr.assignee_ids)
-      ? kr.assignee_ids
-      : String(kr.assignee_ids || "").split(",");
-    return assignee.map(String).includes(String(currentUser?.id || ""));
+    if (isHr) return true; // admin/helpdesk/HR
+    // Hanya leader KR yang boleh mengubah (assignee tidak).
+    return String(kr.leader_id || "") === String(currentUser?.id || "");
   };
 
   const hitung = (id) => semuaKr.filter((kr) => {
