@@ -1,12 +1,12 @@
 /**
- * Landing publik = Dashboard OKR sedetail versi dalam aplikasi, tetapi hanya
- * memakai data agregat (tanpa nama anggota / nilai individual).
- * Login dipisah ke halaman /login.
+ * Landing publik = dashboard OKR ringkas dari data agregat.
+ * Susunan: kartu statistik → tren + sebaran status → capaian per objective →
+ * strip info periode. Tanpa ajakan login di tengah konten (tombol Masuk ada di
+ * header), tanpa duplikasi informasi.
  */
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Target, TrendingUp, CheckCircle2, Wallet, LogIn,
-  Clock, ArrowUpRight, ListChecks,
+  Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange,
 } from "lucide-react";
 import { api } from "../api.js";
 import { themeTokens } from "./tokens.js";
@@ -46,6 +46,14 @@ export default function PublicDashboard() {
   const tenggat = ringkas?.deadline;
   const revenue = ringkas?.period?.revenue_target;
 
+  const kartu = {
+    background: t.card,
+    border: `1px solid ${t.border}`,
+    borderRadius: t.radius.lg,
+    boxShadow: t.shadow.card,
+    padding: 16,
+  };
+
   return (
     <div style={{ minHeight: "100vh", background: t.page, fontFamily: t.font, color: t.text }}>
       {/* bar atas */}
@@ -74,16 +82,24 @@ export default function PublicDashboard() {
         </span>
       </header>
 
-      <main style={{ ...wrap, paddingTop: 22, paddingBottom: 40 }}>
-        {/* judul halaman */}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
-          <div>
-            <div style={{ fontSize: 22, fontWeight: 700, letterSpacing: "-.02em" }}>Dashboard OKR</div>
-            <div style={{ marginTop: 3, fontSize: 12.5, color: t.textSecondary }}>
+      <main style={{ ...wrap, paddingTop: 24, paddingBottom: 36 }}>
+        {/* judul + periode */}
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-.02em" }}>Dashboard OKR</h1>
+            <p style={{ margin: "5px 0 0", fontSize: 13, color: t.textSecondary }}>
               Ringkasan capaian objective &amp; key result perusahaan
-              {ringkas?.period ? ` — periode ${ringkas.period.month} ${ringkas.period.year}` : ""}.
-            </div>
+              {ringkas?.period ? ` · periode ${ringkas.period.month} ${ringkas.period.year}` : ""}.
+            </p>
           </div>
+          {ringkas?.period && (
+            <span style={{
+              display: "inline-flex", alignItems: "center", gap: 7, height: 32, padding: "0 12px",
+              borderRadius: 999, background: t.accentSoft, color: t.accent, fontSize: 12, fontWeight: 700,
+            }}>
+              <CalendarRange size={14} /> {ringkas.period.month} {ringkas.period.year}
+            </span>
+          )}
         </div>
 
         {/* kartu statistik */}
@@ -96,172 +112,195 @@ export default function PublicDashboard() {
             label={revenue ? "Target revenue" : "KR tercapai"}
             value={revenue ? `Rp ${Math.round(revenue / 1_000_000)} jt` : (dist.tercapai ?? 0)}
             foot={revenue ? "periode aktif" : `dari ${ringkas?.keyResults ?? 0} key result`}
-            icon={revenue ? <Wallet size={30} strokeWidth={1.6} /> : <CheckCircle2 size={30} strokeWidth={1.6} />}
+            icon={<Wallet size={30} strokeWidth={1.6} />}
           />
         </div>
 
-        {/* tren + donut */}
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, marginTop: 16 }}>
-          <TCard t={t}>
-            <div style={{ padding: "13px 16px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 8 }}>
+        {/* tren + sebaran status */}
+        <div style={{
+          display: "grid", gridTemplateColumns: "minmax(0,1.7fr) minmax(0,1fr)",
+          gap: 14, marginTop: 14, alignItems: "stretch",
+        }}>
+          <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{
+              display: "flex", alignItems: "center", gap: 8, padding: "12px 16px",
+              borderBottom: `1px solid ${t.border}`,
+            }}>
+              <TrendingUp size={15} color={t.accent} />
               <span style={{ fontSize: 13, fontWeight: 700 }}>Tren rata-rata progres</span>
               <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>6 periode terakhir</span>
             </div>
-            <div style={{ padding: 14 }}>
-              {trend.length ? (
-                <AreaChart t={t} data={trend} height={200} width={640} />
-              ) : (
-                <div style={{ fontSize: 12, color: t.textMuted, padding: 10 }}>Data tren belum tersedia.</div>
-              )}
+            <div style={{ padding: "12px 14px 8px", flex: 1, display: "flex", alignItems: "center" }}>
+              {trend.length
+                ? <AreaChart t={t} data={trend} height={210} width={680} />
+                : <div style={{ fontSize: 12, color: t.textMuted, padding: 10 }}>Data tren belum tersedia.</div>}
             </div>
           </TCard>
 
-          <TCard t={t}>
-            <div style={{ padding: "13px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
+          <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
               Sebaran status key result
             </div>
-            <div style={{ padding: 16 }}>
-              {donut.length ? (
-                <DonutChart t={t} segments={donut} centerValue={ringkas?.keyResults ?? 0} centerLabel="Key Result" />
-              ) : (
-                <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada key result.</div>
-              )}
+            <div style={{ padding: 16, flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              {donut.length
+                ? <DonutChart t={t} segments={donut} centerValue={ringkas?.keyResults ?? 0} centerLabel="Key Result" />
+                : <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada key result.</div>}
             </div>
           </TCard>
         </div>
 
-        {/* capaian per objective + rail kanan */}
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, marginTop: 16 }}>
-          <TCard t={t}>
-            <div style={{ padding: "13px 16px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 8 }}>
-              <ListChecks size={15} color={t.accent} />
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Capaian per objective</span>
-              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{rincian.length} objective</span>
-            </div>
+        {/* capaian per objective */}
+        <div style={{ marginTop: 14 }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 8, marginBottom: 10,
+          }}>
+            <Target size={15} color={t.accent} />
+            <span style={{ fontSize: 13.5, fontWeight: 700 }}>Capaian per objective</span>
+            <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{rincian.length} objective</span>
+          </div>
 
-            <div style={{ padding: 16, display: "grid", gap: 18 }}>
-              {!ringkas && !gagal && <div style={{ fontSize: 12, color: t.textMuted }}>Memuat data…</div>}
-              {gagal && <div style={{ fontSize: 12, color: t.textMuted }}>Data belum tersedia.</div>}
-              {ringkas && rincian.length === 0 && (
-                <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada objective pada periode ini.</div>
-              )}
+          {!ringkas && !gagal && (
+            <TCard t={t} padding={22}><div style={{ fontSize: 12, color: t.textMuted }}>Memuat data…</div></TCard>
+          )}
+          {gagal && (
+            <TCard t={t} padding={22}><div style={{ fontSize: 12, color: t.textMuted }}>Data belum tersedia.</div></TCard>
+          )}
+          {ringkas && rincian.length === 0 && (
+            <TCard t={t} padding={22}><div style={{ fontSize: 12, color: t.textMuted }}>Belum ada objective pada periode ini.</div></TCard>
+          )}
 
-              {rincian.map((o) => {
-                const warna = tone(t, o.percent);
-                return (
-                  <div key={o.id} style={{ border: `1px solid ${t.border}`, borderRadius: t.radius.md, padding: 14 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                      <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1 }}>{o.name}</span>
-                      <span style={{
-                        fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 999,
-                        background: `color-mix(in srgb, ${warna} 14%, transparent)`, color: warna,
-                      }}>
-                        {labelStatus(o.percent)}
-                      </span>
-                      <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 40, textAlign: "right" }}>
-                        {o.percent}%
-                      </span>
-                    </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px,1fr))", gap: 14 }}>
+            {rincian.map((o) => {
+              const warna = tone(t, o.percent);
+              return (
+                <div key={o.id} style={kartu}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {o.name}
+                    </span>
+                    <TTag t={t} tone={o.percent >= 85 ? "success" : o.percent >= 60 ? "warning" : "danger"}>
+                      {labelStatus(o.percent)}
+                    </TTag>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: warna, minWidth: 40, textAlign: "right" }}>
+                      {o.percent}%
+                    </span>
+                  </div>
+
+                  <div style={{ marginTop: 8 }}>
                     <TProgress t={t} value={o.percent} width="100%" height={8} color={warna} />
+                  </div>
 
-                    {o.keyResults?.length > 0 && (
-                      <div style={{ marginTop: 12, display: "grid", gap: 9 }}>
-                        {o.keyResults.map((kr, idx) => {
-                          const w2 = tone(t, kr.percent);
-                          return (
-                            <div key={idx}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                                <span style={{ color: t.textSecondary, flex: 1 }}>{kr.name}</span>
-                                {kr.tipe && <span style={{ fontSize: 10, color: t.textMuted }}>{kr.tipe}</span>}
-                                <span style={{ color: t.textMuted }}>
-                                  {kr.hasil}/{kr.target || "—"}
-                                </span>
-                                <b style={{ color: w2, minWidth: 34, textAlign: "right" }}>{kr.percent}%</b>
-                              </div>
+                  {o.keyResults?.length > 0 && (
+                    <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
+                      {o.keyResults.map((kr, idx) => {
+                        const w2 = tone(t, kr.percent);
+                        return (
+                          <div key={idx}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5 }}>
+                              <span style={{ color: t.textSecondary, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {kr.name}
+                              </span>
+                              <span style={{ color: t.textMuted, whiteSpace: "nowrap" }}>
+                                {kr.hasil}/{kr.target || "—"}
+                              </span>
+                              <b style={{ color: w2, minWidth: 34, textAlign: "right" }}>{kr.percent}%</b>
+                            </div>
+                            <div style={{ marginTop: 4 }}>
                               <TProgress t={t} value={kr.percent} width="100%" height={5} color={w2} />
                             </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </TCard>
-
-          <div style={{ display: "grid", gap: 16, alignContent: "start" }}>
-            <TCard t={t}>
-              <div style={{ padding: "13px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
-                Tenggat periode
-              </div>
-              <div style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
-                <span style={{
-                  width: 42, height: 42, borderRadius: 12, display: "grid", placeItems: "center",
-                  background: t.accentSoft, color: t.accent,
-                }}>
-                  <Clock size={19} />
-                </span>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700 }}>
-                    {tenggat?.due_date
-                      ? new Date(tenggat.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
-                      : "Belum ditetapkan"}
-                  </div>
-                  <div style={{ fontSize: 11.5, color: t.textMuted }}>
-                    {tenggat
-                      ? tenggat.days_left >= 0
-                        ? `${tenggat.days_left} hari lagi`
-                        : `periode telah berakhir ${Math.abs(tenggat.days_left)} hari lalu`
-                      : "—"}
-                  </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-            </TCard>
-
-            <TCard t={t}>
-              <div style={{ padding: "13px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
-                Sebaran status
-              </div>
-              <div style={{ padding: 16, display: "grid", gap: 9 }}>
-                {[
-                  { k: "tercapai", label: "Tercapai", color: t.success },
-                  { k: "sehat", label: "Sehat (≥85%)", color: t.primary400 },
-                  { k: "perlu", label: "Perlu perhatian", color: t.coral },
-                  { k: "berisiko", label: "Berisiko (<60%)", color: t.danger },
-                ].map((s) => (
-                  <div key={s.k} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-                    <span style={{ width: 8, height: 8, borderRadius: 3, background: s.color }} />
-                    <span style={{ color: t.textSecondary, flex: 1 }}>{s.label}</span>
-                    <b style={{ color: t.text }}>{dist[s.k]}</b>
-                  </div>
-                ))}
-              </div>
-            </TCard>
-
-            <TCard t={t} style={{ background: t.accentSoft, border: `1px solid ${t.primary200}` }}>
-              <div style={{ padding: 16 }}>
-                <div style={{ fontSize: 13, fontWeight: 700, color: t.accent }}>Butuh detail lengkap?</div>
-                <p style={{ margin: "6px 0 12px", fontSize: 12, lineHeight: 1.6, color: t.textSecondary }}>
-                  Masuk untuk melihat penanggung jawab, monitoring, lampiran, workspace, dan pesan tim.
-                </p>
-                <TButton t={t} variant="primary" icon={<LogIn size={14} />} onClick={() => { window.location.href = "/login"; }}>
-                  Masuk ke workspace
-                </TButton>
-              </div>
-            </TCard>
+              );
+            })}
           </div>
         </div>
 
-        <p style={{ margin: "16px 0 0", fontSize: 11.5, color: t.textMuted, display: "flex", alignItems: "center", gap: 6 }}>
-          <ArrowUpRight size={12} />
-          Halaman publik hanya menampilkan agregat: jumlah objective &amp; key result, progres, sebaran status,
-          dan target — tanpa nama anggota atau nilai individual.
+        {/* strip info periode */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14, marginTop: 14 }}>
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <Clock size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Tenggat periode
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {tenggat?.due_date
+                  ? new Date(tenggat.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
+                  : "Belum ditetapkan"}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>
+                {tenggat
+                  ? tenggat.days_left >= 0
+                    ? `${tenggat.days_left} hari lagi`
+                    : `berakhir ${Math.abs(tenggat.days_left)} hari lalu`
+                  : "—"}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <CalendarRange size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Rentang periode
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {ringkas?.period?.start_date
+                  ? new Date(ringkas.period.start_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })
+                  : "—"}
+                {" – "}
+                {ringkas?.period?.due_date
+                  ? new Date(ringkas.period.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+                  : "—"}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>periode aktif</div>
+            </div>
+          </div>
+
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <Target size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Objective tercapai
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {rincian.filter((o) => o.percent >= 100).length} / {rincian.length}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>objective dengan progres 100%</div>
+            </div>
+          </div>
+        </div>
+
+        <p style={{ margin: "14px 0 0", fontSize: 11.5, color: t.textMuted }}>
+          Halaman publik hanya menampilkan agregat: jumlah objective &amp; key result, progres,
+          sebaran status, dan target — tanpa nama anggota atau nilai individual.
         </p>
       </main>
 
       <footer style={{ borderTop: `1px solid ${t.border}`, background: t.card }}>
-        <div style={{ ...wrap, padding: "14px 24px", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, fontSize: 11.5, color: t.textMuted }}>
+        <div style={{
+          ...wrap, padding: "14px 24px", display: "flex", justifyContent: "space-between",
+          flexWrap: "wrap", gap: 8, fontSize: 11.5, color: t.textMuted,
+        }}>
           <span>© {new Date().getFullYear()} Nyalanesia — Nyala Workspace</span>
           <span>Design system internal</span>
         </div>

@@ -6,7 +6,7 @@ import React from "react";
 
 /** Area/line chart sederhana dengan gridline dan label bulan. */
 export function AreaChart({ t, data = [], height = 210, width = 640 }) {
-  const pad = { top: 16, right: 12, bottom: 26, left: 34 };
+  const pad = { top: 16, right: 34, bottom: 26, left: 34 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
   const max = 100;

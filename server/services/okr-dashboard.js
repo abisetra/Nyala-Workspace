@@ -106,11 +106,16 @@ function hitungTren(batas = 6) {
   return periode
     .map((p) => {
       const daftar = ambilKR(p.id);
+      // Periode tanpa key result / belum ada capaian tidak ikut tren supaya
+      // grafik tidak jatuh ke 0% tanpa alasan yang jelas.
+      const adaCapaian = daftar.some((kr) => (Number(kr.qty_result) || 0) > 0);
+      if (!daftar.length || !adaCapaian) return null;
       return {
         label: `${String(p.month).slice(0, 3)} ${String(p.year).slice(2)}`,
-        value: daftar.length ? rataRataBerbobot(daftar) : 0,
+        value: rataRataBerbobot(daftar),
       };
     })
+    .filter(Boolean)
     .reverse();
 }
 
