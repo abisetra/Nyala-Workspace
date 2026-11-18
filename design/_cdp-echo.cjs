@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await send("Page.enable");
   await sleep(8000);
   const r = await send("Runtime.evaluate", {
-    expression: "JSON.stringify({path: location.pathname, hash: location.hash, head: document.body.innerText.slice(0,120)})",
+    expression: "JSON.stringify({path: location.pathname, hash: location.hash, head: document.body.innerText.slice(0,900)})",
     returnByValue: true,
   });
   console.log(r.result.value);

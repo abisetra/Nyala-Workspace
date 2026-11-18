@@ -6,14 +6,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   LayoutGrid, Target, Box, Settings as SettingsIcon, Bell, ChevronRight,
   CheckCircle2, Circle, AlertTriangle, TrendingUp, Wallet, Users, Palette,
-  Moon, Sun, ExternalLink, FolderOpen,
+  Moon, Sun, ExternalLink, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, X,
 } from "lucide-react";
 import { api } from "../api.js";
 import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
-import { showError, showSuccess } from "../utils/alert.js";
+import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
 import {
-  TButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty,
+  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty, TModal,
 } from "./kit.jsx";
 import Shell from "./Shell.jsx";
 import { AreaChart, DonutChart, BarList } from "./charts.jsx";
@@ -63,6 +63,95 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     const h = String(window.location.hash || "").replace("#", "").split(":")[0];
     return HALAMAN.includes(h) ? h : "dashboard";
   });
+
+  /* ------------------------------------------------- pengelolaan workspace */
+  const [daftarWs, setDaftarWs] = useState(workspaces);
+  const [tampilArsip, setTampilArsip] = useState(false);
+  const [modalWs, setModalWs] = useState(null); // { name, description }
+  const [busyWs, setBusyWs] = useState(false);
+
+  useEffect(() => {
+    setDaftarWs(workspaces);
+  }, [workspaces]);
+
+  async function muatWorkspace(status) {
+    try {
+      const data = await api.getPMWorkspaces(status);
+      setDaftarWs(Array.isArray(data) ? data : []);
+    } catch (e) {
+      showError("Gagal memuat workspace: " + e.message);
+    }
+  }
+
+  async function arsipkanWorkspace(w) {
+    const ok = await showConfirm(`Arsipkan workspace "${w.name}"? Workspace akan disembunyikan dari daftar aktif.`);
+    if (!ok.isConfirmed) return;
+    try {
+      await api.updatePMWorkspace(w.id, { status: "archived" });
+      await muatWorkspace(tampilArsip ? "archived" : "active");
+      showSuccess("Workspace diarsipkan");
+    } catch (e) {
+      showError("Gagal mengarsipkan workspace: " + e.message);
+    }
+  }
+
+  async function pulihkanWorkspace(w) {
+    const ok = await showConfirm(`Pulihkan workspace "${w.name}" ke daftar aktif?`);
+    if (!ok.isConfirmed) return;
+    try {
+      await api.updatePMWorkspace(w.id, { status: "active" });
+      await muatWorkspace(tampilArsip ? "archived" : "active");
+      showSuccess("Workspace dipulihkan");
+    } catch (e) {
+      showError("Gagal memulihkan workspace: " + e.message);
+    }
+  }
+
+  async function hapusWorkspace(w) {
+    const ok = await showConfirm(`Hapus permanen workspace "${w.name}" beserta category, list, dan task di dalamnya?`);
+    if (!ok.isConfirmed) return;
+    try {
+      await api.deletePMWorkspace(w.id);
+      await muatWorkspace(tampilArsip ? "archived" : "active");
+      showSuccess("Workspace dihapus");
+    } catch (e) {
+      showError("Gagal menghapus workspace: " + e.message);
+    }
+  }
+
+  async function buatWorkspace() {
+    if (!modalWs?.name?.trim()) return;
+    try {
+      setBusyWs(true);
+      await api.createPMWorkspace({
+        name: modalWs.name.trim(),
+        description: modalWs.description || "",
+        color: "#11267d",
+        icon: "📁",
+        is_private: false,
+      });
+      setModalWs(null);
+      await muatWorkspace("active");
+      setTampilArsip(false);
+      showSuccess("Workspace dibuat");
+    } catch (e) {
+      showError("Gagal membuat workspace: " + e.message);
+    } finally {
+      setBusyWs(false);
+    }
+  }
+
+  /** Hanya owner workspace (atau helpdesk) yang boleh arsip/hapus. */
+  const bolehKelolaWs = (w) => {
+    const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
+    return admin || w.my_role === "owner" || String(w.owner_id) === String(currentUser?.id);
+  };
+
+  function gantiTampilArsip(nilai) {
+    setTampilArsip(nilai);
+    muatWorkspace(nilai ? "archived" : "active");
+  }
+
   const [workspace, setWorkspace] = useState(null);
 
   useEffect(() => {
@@ -410,26 +499,83 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   } else if (page === "workspaces") {
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
-          Workspaces
-        </h1>
-        <p style={{ margin: "6px 0 16px", fontSize: 13, color: t.textSecondary }}>
-          Kelola proyek, task, dan kolaborasi tim Anda
-        </p>
-        {workspaces.length === 0 ? (
+        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
+              Workspaces
+            </h1>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
+              Kelola proyek, task, dan kolaborasi tim Anda
+            </p>
+          </div>
+          <div style={{ display: "inline-flex", gap: 2, padding: 3, borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}` }}>
+            {[
+              { id: false, label: "Aktif" },
+              { id: true, label: "Arsip" },
+            ].map((f) => (
+              <button
+                key={String(f.id)}
+                onClick={() => gantiTampilArsip(f.id)}
+                style={{
+                  height: 28, padding: "0 12px", borderRadius: t.radius.sm, border: 0, cursor: "pointer",
+                  fontFamily: t.font, fontSize: 11.5, fontWeight: 600,
+                  background: tampilArsip === f.id ? t.card : "transparent",
+                  color: tampilArsip === f.id ? t.accent : t.textSecondary,
+                  boxShadow: tampilArsip === f.id ? t.shadow.card : "none",
+                }}>
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={() => setModalWs({ name: "", description: "" })}>
+            Workspace
+          </TButton>
+        </div>
+        <div style={{ height: 16 }} />
+
+        {daftarWs.length === 0 ? (
           <TCard t={t} padding={26}>
-            <TEmpty t={t} title="Belum ada workspace" hint="Buat workspace dari tampilan lama terlebih dahulu." />
+            <TEmpty
+              t={t}
+              title={tampilArsip ? "Tidak ada workspace diarsipkan" : "Belum ada workspace"}
+              hint={tampilArsip ? "Workspace yang diarsipkan akan muncul di sini." : "Buat workspace pertama lewat tombol Workspace di atas."}
+            />
           </TCard>
         ) : (
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px,1fr))", gap: 14 }}>
-            {workspaces.map((w) => (
-              <button
+            {daftarWs.map((w) => (
+              <div
                 key={w.id}
                 onClick={() => setWorkspace(w)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === "Enter") setWorkspace(w); }}
                 style={{
-                  textAlign: "left", cursor: "pointer", background: t.card, border: `1px solid ${t.border}`,
-                  borderRadius: t.radius.lg, boxShadow: t.shadow.card, padding: 16, fontFamily: t.font,
+                  position: "relative", textAlign: "left", cursor: "pointer", background: t.card,
+                  border: `1px solid ${t.border}`, borderRadius: t.radius.lg, boxShadow: t.shadow.card,
+                  padding: 16, fontFamily: t.font,
                 }}>
+                <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 2 }}>
+                  {!bolehKelolaWs(w) ? null : w.status === "archived" ? (
+                    <>
+                      <TIconButton t={t} title="Pulihkan workspace" onClick={(e) => { e.stopPropagation(); pulihkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
+                        <ArchiveRestore size={13} />
+                      </TIconButton>
+                      <TIconButton t={t} title="Hapus permanen" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
+                        <Trash2 size={13} />
+                      </TIconButton>
+                    </>
+                  ) : (
+                    <>
+                      <TIconButton t={t} title="Arsipkan workspace" onClick={(e) => { e.stopPropagation(); arsipkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
+                        <Archive size={13} />
+                      </TIconButton>
+                      <TIconButton t={t} title="Hapus workspace" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
+                        <Trash2 size={13} />
+                      </TIconButton>
+                    </>
+                  )}
+                </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span style={{
                     width: 40, height: 40, borderRadius: t.radius.sm, display: "grid", placeItems: "center",
@@ -453,7 +599,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   </TTag>
                   <TTag t={t} tone="brand">{w.visibility === "private" ? "Private" : "Public"}</TTag>
                 </div>
-              </button>
+              </div>
             ))}
           </div>
         )}
@@ -505,6 +651,38 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         setPage("workspaces");
         setWorkspace(w);
       }}>
+      <TModal
+        t={t}
+        open={!!modalWs}
+        onClose={() => setModalWs(null)}
+        title="Workspace baru"
+        footer={(
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <TButton t={t} onClick={() => setModalWs(null)}>Batal</TButton>
+            <TButton t={t} variant="primary" disabled={busyWs || !modalWs?.name?.trim()} onClick={buatWorkspace}>
+              {busyWs ? "Menyimpan…" : "Buat"}
+            </TButton>
+          </div>
+        )}>
+        <div style={{ display: "grid", gap: 12 }}>
+          <TInput
+            t={t}
+            label="Nama workspace"
+            value={modalWs?.name || ""}
+            onChange={(e) => setModalWs((p) => ({ ...p, name: e.target.value }))}
+            placeholder="Contoh: Marketing 2027"
+            autoFocus
+          />
+          <TInput
+            t={t}
+            label="Deskripsi (opsional)"
+            value={modalWs?.description || ""}
+            onChange={(e) => setModalWs((p) => ({ ...p, description: e.target.value }))}
+            placeholder="Tujuan singkat workspace"
+          />
+        </div>
+      </TModal>
+
       {page === "okr" ? (
         <OkrMonitoring
           t={t}
