@@ -37,6 +37,13 @@ export default function Shell({
   const [menuUser, setMenuUser] = React.useState(false);
   const [kecil, setKecil] = React.useState(() => (typeof window !== "undefined" ? window.innerWidth < 1024 : false));
   const [menuMobil, setMenuMobil] = React.useState(false);
+  const [bukaWs, setBukaWs] = React.useState(() => {
+    try {
+      return localStorage.getItem("nyala-sidebar-ws") !== "tutup";
+    } catch {
+      return true;
+    }
+  });
 
   React.useEffect(() => {
     const onResize = () => {
@@ -643,11 +650,43 @@ export default function Shell({
             );
           })}
 
-          <div style={{ padding: "14px 12px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted }}>
+          <button
+            onClick={() => {
+              const berikut = !bukaWs;
+              setBukaWs(berikut);
+              try {
+                localStorage.setItem("nyala-sidebar-ws", berikut ? "buka" : "tutup");
+              } catch {
+                /* localStorage tidak tersedia */
+              }
+            }}
+            aria-expanded={bukaWs}
+            title={bukaWs ? "Sembunyikan workspace aktif" : "Tampilkan workspace aktif"}
+            style={{
+              width: "100%", display: "flex", alignItems: "center", gap: 6,
+              padding: "14px 12px 6px", background: "transparent", border: 0,
+              cursor: "pointer", fontFamily: t.font, textAlign: "left",
+              fontSize: 12, fontWeight: 700, letterSpacing: ".04em",
+              textTransform: "uppercase", color: t.textMuted,
+            }}>
             Workspace aktif
-          </div>
+            <span style={{
+              marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 4,
+              fontSize: 10.5, fontWeight: 700, letterSpacing: 0, textTransform: "none",
+              color: t.textMuted,
+            }}>
+              {workspaces.length}
+              <ChevronDown
+                size={14}
+                style={{
+                  transform: bukaWs ? "rotate(0deg)" : "rotate(-90deg)",
+                  transition: "transform .18s ease",
+                }}
+              />
+            </span>
+          </button>
 
-          {workspaces.map((w) => {
+          {bukaWs && workspaces.map((w) => {
             const active = w.id === activeId;
             return (
               <button
@@ -663,6 +702,12 @@ export default function Shell({
               </button>
             );
           })}
+
+          {!bukaWs && workspaces.length > 0 && (
+            <div style={{ padding: "0 12px 6px", fontSize: 11, color: t.textMuted }}>
+              {workspaces.find((w) => w.id === activeId)?.name || `${workspaces.length} workspace disembunyikan`}
+            </div>
+          )}
 
           </div>
 
