@@ -7,10 +7,11 @@ import {
   ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target,
 } from "lucide-react";
 import {
-  TCard, TTag, TTabs, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer,
+  TCard, TTag, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer,
   TInput, TTextarea, TSelect,
 } from "./kit.jsx";
 import { api } from "../api.js";
+import { monitoringMeta, persenKr, URUTAN_MONITORING } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 const labelPeriode = (p) => {
@@ -19,25 +20,12 @@ const labelPeriode = (p) => {
   return nama.includes(String(p.year)) ? nama : `${nama} ${p.year || ""}`.trim();
 };
 
-const krPct = (kr) => {
-  const target = Number(kr.qty_target) || 0;
-  const hasil = Number(kr.qty_result) || 0;
-  if (!target) return 0;
-  return Math.max(0, Math.min(100, Math.round((hasil / target) * 100)));
-};
+const krPct = (kr) => persenKr(kr);
 
-const statusOkr = (pct) => {
-  if (pct >= 100) return { label: "Tercapai", tone: "success" };
-  if (pct >= 85) return { label: "Sehat", tone: "success" };
-  if (pct >= 60) return { label: "Perlu perhatian", tone: "warning" };
-  return { label: "Berisiko", tone: "danger" };
-};
-
-const MONITORING = ["on track", "at risk", "off track", "selesai"];
+const MONITORING = ["kick off", "on track", "problem", "tertinggal"];
 const TIPE = ["Kuantitas", "Cap 100%", "Kualitas", "Biner"];
 
 export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, period, currentUser, onReload }) {
-  const [tab, setTab] = useState("semua");
   const [buka, setBuka] = useState({});
   const [members, setMembers] = useState([]);
 
@@ -78,13 +66,6 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     if (id === "selesai") return p >= 100;
     return true;
   }).length;
-
-  const cocok = (pct) => {
-    if (tab === "sehat") return pct >= 85 && pct < 100;
-    if (tab === "risiko") return pct < 60;
-    if (tab === "selesai") return pct >= 100;
-    return true;
-  };
 
   /* ------------------------------------------------------------------ aksi */
   function bukaKR(kr) {
@@ -179,35 +160,24 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
             {`Periode ${labelPeriode(period)}`} · {objectives.length} objective · {semuaKr.length} key result
           </p>
         </div>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {[
-            { id: "sehat", label: "Sehat" },
-            { id: "risiko", label: "Berisiko" },
-            { id: "selesai", label: "Tercapai" },
-          ].map((s) => (
-            <span key={s.id} style={{
-              display: "inline-flex", alignItems: "center", gap: 5, height: 26, padding: "0 9px",
+
+      </div>
+
+      <div style={{ margin: "12px 0 14px", display: "flex", gap: 6, flexWrap: "wrap" }}>
+        {URUTAN_MONITORING.map((m) => {
+          const meta = monitoringMeta(m);
+          const jumlah = semuaKr.filter((kr) => String(kr.monitoring || "kick off").toLowerCase() === m).length;
+          return (
+            <span key={m} style={{
+              display: "inline-flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px",
               borderRadius: 999, background: t.card, border: `1px solid ${t.border}`,
               fontSize: 11, color: t.textSecondary,
             }}>
-              {s.label} <b style={{ color: t.text }}>{hitung(s.id)}</b>
+              <span style={{ width: 7, height: 7, borderRadius: 3, background: meta.warna }} />
+              {meta.label} <b style={{ color: t.text }}>{jumlah}</b>
             </span>
-          ))}
-        </div>
-      </div>
-
-      <div style={{ margin: "14px 0" }}>
-        <TTabs
-          t={t}
-          value={tab}
-          onChange={setTab}
-          items={[
-            { id: "semua", label: "Semua", count: objectives.length },
-            { id: "sehat", label: "Sehat" },
-            { id: "risiko", label: "Berisiko" },
-            { id: "selesai", label: "Tercapai" },
-          ]}
-        />
+          );
+        })}
       </div>
 
       {objectives.length === 0 && (
@@ -215,9 +185,8 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
       )}
 
       <div style={{ display: "grid", gap: 12 }}>
-        {objectives.filter((o) => cocok(objectivePct(o.id))).map((o) => {
+        {objectives.map((o) => {
           const pct = objectivePct(o.id);
-          const st = statusOkr(pct);
           const list = krsByObjective[o.id] || [];
           const terbuka = buka[o.id] !== false; // default terbuka agar mudah dipindai
 
@@ -251,7 +220,6 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                     {list.length} key result
                   </span>
                 </button>
-                <TTag t={t} tone={st.tone}>{st.label}</TTag>
                 <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} height={6} /></span>
                 <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
                 {isHr && (
@@ -268,7 +236,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                   )}
                   {list.map((kr) => {
                     const p = krPct(kr);
-                    const stKr = statusOkr(p);
+                    const monMeta = monitoringMeta(kr.monitoring);
                     const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                     return (
                       <div
@@ -301,7 +269,13 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                           </span>
                         </button>
 
-                        <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
+                        <span style={{
+                          fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 999,
+                          background: `color-mix(in srgb, ${monMeta.warna} 14%, transparent)`,
+                          color: monMeta.warna, whiteSpace: "nowrap",
+                        }}>
+                          {monMeta.label}
+                        </span>
                         <span className="hidden sm:block" style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
                         {bolehEditKr(kr) && (

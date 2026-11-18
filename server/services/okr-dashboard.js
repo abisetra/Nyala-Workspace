@@ -53,6 +53,14 @@ export function persenKR(kr) {
 }
 
 /** Status capaian dari persentase. */
+const NILAI_MONITORING = ["kick off", "on track", "problem", "tertinggal"];
+
+/** Nilai monitoring apa adanya, dengan fallback "kick off". */
+export function normalMonitoring(nilai) {
+  const kunci = String(nilai || "kick off").toLowerCase().trim();
+  return NILAI_MONITORING.includes(kunci) ? kunci : "kick off";
+}
+
 export function statusDariPersen(persen) {
   if (persen >= 100) return "tercapai";
   if (persen >= 85) return "sehat";
@@ -139,7 +147,7 @@ export function buildDashboard(periodId) {
       objectives: 0,
       keyResults: 0,
       average: 0,
-      distribution: { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 },
+      monitoring: { "kick off": 0, "on track": 0, problem: 0, tertinggal: 0 },
       trend: [],
       rincian: [],
       deadline: null,
@@ -149,13 +157,10 @@ export function buildDashboard(periodId) {
   const objectives = ambilObjective(periodId);
   const semuaKR = ambilKR(periodId);
 
-  const distribution = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
+  // Sebaran memakai kolom `monitoring` (diisi leader) — sesuai sistem asli.
+  const monitoring = { "kick off": 0, "on track": 0, problem: 0, tertinggal: 0 };
   semuaKR.forEach((kr) => {
-    if (!Number(kr.qty_target)) {
-      distribution.kosong += 1;
-      return;
-    }
-    distribution[statusDariPersen(persenKR(kr))] += 1;
+    monitoring[normalMonitoring(kr.monitoring)] += 1;
   });
 
   const rincian = objectives.map((o) => {
@@ -171,7 +176,7 @@ export function buildDashboard(periodId) {
         hasil: Number(kr.qty_result) || 0,
         target: Number(kr.qty_target) || 0,
         tipe: kr.tipe_okr || "",
-        status: Number(kr.qty_target) ? statusDariPersen(persenKR(kr)) : "kosong",
+        status: normalMonitoring(kr.monitoring),
         due_date: kr.due_date || null,
       })),
     };
@@ -193,7 +198,7 @@ export function buildDashboard(periodId) {
     objectives: objectives.length,
     keyResults: semuaKR.length,
     average,
-    distribution,
+    monitoring,
     trend: hitungTren(),
     revenue,
     rincian,

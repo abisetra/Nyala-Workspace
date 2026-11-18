@@ -22,6 +22,7 @@ import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
 import { WorkspacePage } from "./WorkspacePage.jsx";
 import { OkrMonitoring } from "./OkrMonitoring.jsx";
+import { monitoringMeta, persenKr, URUTAN_MONITORING } from "./monitoring.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -37,18 +38,7 @@ const rupiahJuta = (n) => {
   return `Rp ${jt.toFixed(jt % 1 ? 1 : 0).replace(".", ",")} jt`;
 };
 
-const krPct = (kr) => {
-  const target = Number(kr.qty_target) || 0;
-  const hasil = Number(kr.qty_result) || 0;
-  if (!target) return 0;
-  return Math.max(0, Math.min(100, Math.round((hasil / target) * 100)));
-};
-
-const statusOkr = (pct) => {
-  if (pct >= 85) return { label: "Sehat", tone: "success" };
-  if (pct >= 60) return { label: "Perlu perhatian", tone: "warning" };
-  return { label: "Berisiko", tone: "danger" };
-};
+const krPct = (kr) => persenKr(kr);
 
 export default function AppShell({ currentUser, workspaces = [] }) {
   const [mode, setMode] = useState(() =>
@@ -282,25 +272,17 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       .sort((a, b) => a.kunci - b.kunci);
 
     const kelompok = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
-    krs.forEach((kr) => {
-      if (!Number(kr.qty_target)) {
-        kelompok.kosong += 1;
-        return;
-      }
-      const pctKr = krPct(kr);
-      if (pctKr >= 100) kelompok.tercapai += 1;
-      else if (pctKr >= 85) kelompok.sehat += 1;
-      else if (pctKr >= 60) kelompok.perlu += 1;
-      else kelompok.berisiko += 1;
-    });
+    // Sebaran dihitung dari kolom monitoring (status yang diisi leader).
+    const kelompokMonitoring = URUTAN_MONITORING.reduce((acc, m) => {
+      acc[m] = krs.filter((kr) => String(kr.monitoring || "kick off").toLowerCase() === m).length;
+      return acc;
+    }, {});
 
-    const donut = [
-      { label: "Tercapai", value: kelompok.tercapai, color: t.success },
-      { label: "Sehat (>=85%)", value: kelompok.sehat, color: t.primary400 },
-      { label: "Perlu perhatian", value: kelompok.perlu, color: t.coral },
-      { label: "Berisiko (<60%)", value: kelompok.berisiko, color: t.danger },
-      { label: "Belum diisi", value: kelompok.kosong, color: t.gray300 },
-    ].filter((x) => x.value > 0);
+    const donut = URUTAN_MONITORING.map((m) => ({
+      label: monitoringMeta(m).label,
+      value: kelompokMonitoring[m],
+      color: monitoringMeta(m).warna,
+    })).filter((x) => x.value > 0);
 
     const perDivisi = Object.values(
       performance.reduce((acc, perfItem) => {
@@ -328,7 +310,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={objectives.length} foot={`${selesai} tercapai`} icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot={statusOkr(rataRata).label} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot={`${krs.length} key result`} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -354,7 +336,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           <TCard t={t}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
               <Target size={15} color={t.accent} />
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Sebaran status KR</span>
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Sebaran monitoring KR</span>
             </div>
             <div style={{ padding: 16 }}>
               <DonutChart t={t} segments={donut} centerValue={krs.length} centerLabel="Key Result" />
@@ -376,7 +358,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                 ) : (
                   objectives.map((o) => {
                     const pct = objectivePct(o.id);
-                    const st = statusOkr(pct);
                     const daftar = krsByObjective[o.id] || [];
                     return (
                       <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${t.border}` }}>
@@ -384,7 +365,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                           <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {o.name}
                           </span>
-                          <TTag t={t} tone={st.tone}>{st.label}</TTag>
                           <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
@@ -397,9 +377,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
                             {daftar.map((kr) => {
                               const pKr = krPct(kr);
-                              const stKr = statusOkr(pKr);
+                              const monMeta = monitoringMeta(kr.monitoring);
                               const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
-                              const warnaBar = pKr >= 85 ? t.success : pKr >= 60 ? t.coral : t.danger;
+                              const warnaBar = monMeta.warna;
                               const chip = {
                                 display: "inline-flex", alignItems: "center", gap: 5,
                                 padding: "3px 8px", borderRadius: 999, background: t.card,
@@ -421,9 +401,15 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                                     }}>
                                       {kr.name}
                                     </span>
-                                    <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
                                     <span style={{
-                                      fontSize: 12, fontWeight: 700, color: warnaBar,
+                                      fontSize: 10.5, fontWeight: 700, padding: "2px 8px", borderRadius: 999,
+                                      background: `color-mix(in srgb, ${monMeta.warna} 14%, transparent)`,
+                                      color: monMeta.warna, whiteSpace: "nowrap",
+                                    }}>
+                                      {monMeta.label}
+                                    </span>
+                                    <span style={{
+                                      fontSize: 12, fontWeight: 700, color: t.accent,
                                       width: 36, textAlign: "right",
                                     }}>
                                       {pKr}%

@@ -9,19 +9,18 @@ import {
   Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange,
 } from "lucide-react";
 import { api } from "../api.js";
+import { monitoringMeta, URUTAN_MONITORING } from "./monitoring.js";
 import { themeTokens } from "./tokens.js";
 import { TButton, TCard, TStatCard, TTag, TProgress } from "./kit.jsx";
 import { AreaChart, DonutChart } from "./charts.jsx";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
 
-const tone = (t, pct) =>
-  pct >= 100 ? t.success : pct >= 85 ? t.primary400 : pct >= 60 ? t.coral : t.danger;
-const labelStatus = (pct) =>
-  pct >= 100 ? "Tercapai" : pct >= 85 ? "Sehat" : pct >= 60 ? "Perlu perhatian" : "Berisiko";
 
 export default function PublicDashboard() {
   const t = useMemo(() => themeTokens("light"), []);
+  const warnaProgres = (pct) =>
+    pct >= 100 ? t.success : pct >= 85 ? t.primary400 : pct >= 60 ? t.coral : t.danger;
   const [ringkas, setRingkas] = useState(null);
   const [gagal, setGagal] = useState(false);
 
@@ -32,14 +31,13 @@ export default function PublicDashboard() {
       .catch(() => setGagal(true));
   }, []);
 
-  const dist = ringkas?.distribution || { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
-  const donut = [
-    { label: "Tercapai", value: dist.tercapai, color: t.success },
-    { label: "Sehat (≥85%)", value: dist.sehat, color: t.primary400 },
-    { label: "Perlu perhatian", value: dist.perlu, color: t.coral },
-    { label: "Berisiko (<60%)", value: dist.berisiko, color: t.danger },
-    { label: "Belum diisi", value: dist.kosong, color: t.gray300 },
-  ].filter((x) => x.value > 0);
+  const dist = ringkas?.monitoring || { "kick off": 0, "on track": 0, problem: 0, tertinggal: 0 };
+  const sebaran = URUTAN_MONITORING.map((m) => ({
+    label: monitoringMeta(m).label,
+    value: dist[m] || 0,
+    color: monitoringMeta(m).warna,
+  })).filter((x) => x.value > 0);
+  const donut = sebaran;
 
   const rincian = ringkas?.rincian || [];
   const trend = ringkas?.trend || [];
@@ -136,7 +134,7 @@ export default function PublicDashboard() {
 
           <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
-              Sebaran status key result
+              Sebaran monitoring key result
             </div>
             <div style={{ padding: 16, flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
               {donut.length
@@ -168,29 +166,25 @@ export default function PublicDashboard() {
 
           <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
             {rincian.map((o) => {
-              const warna = tone(t, o.percent);
               return (
                 <div key={o.id} style={kartu}>
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {o.name}
                     </span>
-                    <TTag t={t} tone={o.percent >= 85 ? "success" : o.percent >= 60 ? "warning" : "danger"}>
-                      {labelStatus(o.percent)}
-                    </TTag>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: warna, minWidth: 40, textAlign: "right" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 40, textAlign: "right" }}>
                       {o.percent}%
                     </span>
                   </div>
 
                   <div style={{ marginTop: 8 }}>
-                    <TProgress t={t} value={o.percent} width="100%" height={8} color={warna} />
+                    <TProgress t={t} value={o.percent} width="100%" height={8} color={warnaProgres(o.percent)} />
                   </div>
 
                   {o.keyResults?.length > 0 && (
                     <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
                       {o.keyResults.map((kr, idx) => {
-                        const w2 = tone(t, kr.percent);
+                        const w2 = warnaProgres(kr.percent);
                         return (
                           <div key={idx}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5 }}>
