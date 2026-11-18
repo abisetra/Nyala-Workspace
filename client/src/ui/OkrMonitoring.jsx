@@ -29,6 +29,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
   const [buka, setBuka] = useState({});
   const [members, setMembers] = useState([]);
 
+  const [lingkup, setLingkup] = useState("semua"); // "semua" | "saya"
   const [drawer, setDrawer] = useState(null);
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState(false);
@@ -51,6 +52,49 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     [objectives, krsByObjective]
   );
 
+  /** KR yang melibatkan pengguna: sebagai leader atau assignee. */
+  const krMilikSaya = (kr) => {
+    const uid = String(currentUser?.id || "");
+    if (!uid) return false;
+    if (String(kr.leader_id || "") === uid) return true;
+    const ids = String(kr.assignee_ids || kr.assignee_id || "")
+      .split(",")
+      .map((x) => x.trim())
+      .filter(Boolean);
+    return ids.includes(uid);
+  };
+
+  const krsTampil = useMemo(() => {
+    if (lingkup === "semua") return krsByObjective;
+    const hasil = {};
+    Object.entries(krsByObjective).forEach(([oid, daftar]) => {
+      const milik = (daftar || []).filter(krMilikSaya);
+      if (milik.length) hasil[oid] = milik;
+    });
+    return hasil;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [krsByObjective, lingkup, currentUser?.id]);
+
+  const objectivesTampil = useMemo(
+    () => objectives.filter((o) => (krsTampil[o.id] || []).length > 0),
+    [objectives, krsTampil]
+  );
+
+  const semuaKrTampil = useMemo(
+    () => objectivesTampil.flatMap((o) => krsTampil[o.id] || []),
+    [objectivesTampil, krsTampil]
+  );
+
+  /** Progres objective: seluruh KR, atau hanya KR milik pengguna. */
+  const persenObjective = (o) => {
+    if (lingkup === "semua") return objectivePct(o.id);
+    const daftar = krsTampil[o.id] || [];
+    if (!daftar.length) return 0;
+    const bobot = daftar.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
+    const skor = daftar.reduce((n, kr) => n + krPct(kr) * (Number(kr.bobot) || 1), 0);
+    return bobot ? Math.round(skor / bobot) : 0;
+  };
+
   /** HR/helpdesk boleh mengedit semua; selain itu hanya leader/assignee KR. */
   const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
   const bolehEditKr = (kr) => {
@@ -58,14 +102,6 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     // Hanya leader KR yang boleh mengubah (assignee tidak).
     return String(kr.leader_id || "") === String(currentUser?.id || "");
   };
-
-  const hitung = (id) => semuaKr.filter((kr) => {
-    const p = krPct(kr);
-    if (id === "sehat") return p >= 85 && p < 100;
-    if (id === "risiko") return p < 60;
-    if (id === "selesai") return p >= 100;
-    return true;
-  }).length;
 
   /* ------------------------------------------------------------------ aksi */
   function bukaKR(kr) {
@@ -157,16 +193,44 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
             OKR Monitoring
           </h1>
           <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
-            {`Periode ${labelPeriode(period)}`} · {objectives.length} objective · {semuaKr.length} key result
+            {`Periode ${labelPeriode(period)}`} · {objectivesTampil.length} objective · {semuaKrTampil.length} key result
           </p>
         </div>
 
+        {/* switch lingkup: OKR saya / semua OKR */}
+        <div style={{
+          display: "inline-flex", padding: 3, gap: 2, borderRadius: 999,
+          background: t.subtle, border: `1px solid ${t.border}`, flex: "none",
+        }}>
+          {[
+            { id: "saya", label: "OKR saya" },
+            { id: "semua", label: "Semua OKR" },
+          ].map((opsi) => {
+            const aktif = lingkup === opsi.id;
+            return (
+              <button
+                key={opsi.id}
+                onClick={() => setLingkup(opsi.id)}
+                aria-pressed={aktif}
+                style={{
+                  height: 30, padding: "0 14px", borderRadius: 999, cursor: "pointer",
+                  border: 0, fontFamily: t.font, fontSize: 12, fontWeight: 700,
+                  background: aktif ? t.card : "transparent",
+                  color: aktif ? t.accent : t.textSecondary,
+                  boxShadow: aktif ? "0 1px 2px rgba(16,24,40,.10)" : "none",
+                  transition: "background .15s ease, color .15s ease",
+                }}>
+                {opsi.label}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div style={{ margin: "12px 0 14px", display: "flex", gap: 6, flexWrap: "wrap" }}>
         {URUTAN_MONITORING.map((m) => {
           const meta = monitoringMeta(m);
-          const jumlah = semuaKr.filter((kr) => String(kr.monitoring || "kick off").toLowerCase() === m).length;
+          const jumlah = semuaKrTampil.filter((kr) => String(kr.monitoring || "kick off").toLowerCase() === m).length;
           return (
             <span key={m} style={{
               display: "inline-flex", alignItems: "center", gap: 6, height: 26, padding: "0 10px",
@@ -184,10 +248,20 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
         <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada objective" /></TCard>
       )}
 
+      {objectives.length > 0 && objectivesTampil.length === 0 && (
+        <TCard t={t} padding={26}>
+          <TEmpty
+            t={t}
+            title="Belum ada OKR untuk Anda"
+            hint="Pada periode ini Anda belum tercatat sebagai leader maupun assignee key result. Pilih “Semua OKR” untuk melihat keseluruhan."
+          />
+        </TCard>
+      )}
+
       <div style={{ display: "grid", gap: 12 }}>
-        {objectives.map((o) => {
-          const pct = objectivePct(o.id);
-          const list = krsByObjective[o.id] || [];
+        {objectivesTampil.map((o) => {
+          const pct = persenObjective(o);
+          const list = krsTampil[o.id] || [];
           const terbuka = buka[o.id] !== false; // default terbuka agar mudah dipindai
 
           return (
