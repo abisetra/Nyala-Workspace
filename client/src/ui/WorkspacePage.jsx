@@ -573,22 +573,26 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
 
       {/* content */}
       <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-        <div style={{
-          display: "flex", alignItems: "center", flexWrap: "wrap", gap: 18,
-          padding: "10px 14px", marginBottom: 12, background: t.card,
-          border: `1px solid ${t.border}`, borderRadius: t.radius.md,
-        }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 10, marginBottom: 12 }}>
           {[
             { label: "Total task", nilai: total, sub: `${categories.length} category · ${lists.length} list` },
             { label: "Selesai", nilai: `${done}/${total}`, sub: `${pct}% penyelesaian` },
             { label: "Terlambat", nilai: late.length, sub: late.length ? "perlu tindakan" : "sesuai jadwal", warna: late.length ? t.danger : t.text },
             { label: "Anggota", nilai: members.length, sub: "punya akses" },
-          ].map((item, i, arr) => (
-            <div key={item.label} style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
-              <span style={{ fontSize: 11, color: t.textMuted }}>{item.label}</span>
-              <span style={{ fontSize: 16, fontWeight: 700, color: item.warna || t.text, lineHeight: 1 }}>{item.nilai}</span>
-              <span style={{ fontSize: 10.5, color: t.textMuted }}>{item.sub}</span>
-              {i < arr.length - 1 && <span style={{ width: 1, height: 18, background: t.border, marginLeft: 10 }} />}
+          ].map((item) => (
+            <div key={item.label} style={{
+              padding: "10px 12px", background: t.card, border: `1px solid ${t.border}`,
+              borderRadius: t.radius.md, minWidth: 0,
+            }}>
+              <div style={{ fontSize: 10.5, fontWeight: 600, letterSpacing: ".03em", textTransform: "uppercase", color: t.textMuted }}>
+                {item.label}
+              </div>
+              <div style={{ marginTop: 4, fontSize: 19, fontWeight: 700, color: item.warna || t.text, lineHeight: 1.1 }}>
+                {item.nilai}
+              </div>
+              <div style={{ marginTop: 3, fontSize: 10.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {item.sub}
+              </div>
             </div>
           ))}
         </div>
