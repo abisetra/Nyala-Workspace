@@ -527,8 +527,8 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: t.page }}>
       {/* header */}
       <div style={{ background: t.card, borderBottom: `1px solid ${t.border}`, flex: "none" }}>
-        <div style={{ padding: "14px 24px 0" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+        <div className="px-3.5 pt-3 sm:px-6 sm:pt-3.5">
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
             <TIconButton t={t} onClick={onBack} title="Kembali"><ArrowLeft size={16} /></TIconButton>
 
             <div style={{
@@ -538,7 +538,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               {workspace.icon || "📁"}
             </div>
 
-            <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ minWidth: 0, flex: "1 1 200px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                 <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
                   {workspace.name}
@@ -552,7 +552,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               </p>
             </div>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, marginLeft: "auto", flexWrap: "wrap" }}>
               <div style={{ position: "relative" }}>
                 <TIconButton t={t} title="Notifikasi" active={notifOpen} onClick={() => setNotifOpen(true)}>
                   <Bell size={16} />
@@ -579,7 +579,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           </div>
         </div>
 
-        <div style={{ padding: "10px 24px 0" }}>
+        <div className="overflow-x-auto px-3.5 pt-2.5 sm:px-6">
           <TTabs
             t={t}
             value={tab}
@@ -595,8 +595,8 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
       </div>
 
       {/* content */}
-      <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 10, marginBottom: 12 }}>
+      <div className="flex-1 overflow-y-auto p-3.5 sm:p-5">
+        <div className="mb-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {[
             { label: "Total task", nilai: total, sub: `${categories.length} category · ${lists.length} list` },
             { label: "Selesai", nilai: `${done}/${total}`, sub: `${pct}% penyelesaian` },
@@ -620,7 +620,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           ))}
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
           {/* daftar task */}
           <div style={{ display: "grid", gap: 12 }}>
           <div style={{

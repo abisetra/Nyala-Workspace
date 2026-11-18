@@ -3,7 +3,7 @@
  * Dua panel: daftar percakapan + thread pesan, dengan lampiran dan polling.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check } from "lucide-react";
+import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check, ArrowLeft } from "lucide-react";
 import { api } from "../api.js";
 import { showError } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
@@ -18,6 +18,13 @@ export default function MessagesPage({ t, currentUser }) {
   const [aktif, setAktif] = useState(null);
   const [messages, setMessages] = useState([]);
   const [teks, setTeks] = useState("");
+  const [kecil, setKecil] = useState(() => (typeof window !== "undefined" ? window.innerWidth < 900 : false));
+
+  useEffect(() => {
+    const onResize = () => setKecil(window.innerWidth < 900);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const [cari, setCari] = useState("");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -28,7 +35,8 @@ export default function MessagesPage({ t, currentUser }) {
     try {
       const data = await api.getDMConversations();
       setConvs(data || []);
-      setAktif((prev) => prev || (data && data[0]) || null);
+      // Di layar kecil mulai dari daftar percakapan, bukan langsung membuka thread.
+      setAktif((prev) => prev || (typeof window !== "undefined" && window.innerWidth < 900 ? null : (data && data[0]) || null));
     } catch (e) {
       showError("Gagal memuat percakapan: " + e.message);
     } finally {
@@ -107,9 +115,12 @@ export default function MessagesPage({ t, currentUser }) {
   }
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "300px minmax(0,1fr)", height: "100%", minHeight: 0 }}>
+    <div style={{ display: "grid", gridTemplateColumns: kecil ? "1fr" : "300px minmax(0,1fr)", height: "100%", minHeight: 0 }}>
       {/* daftar percakapan */}
-      <div style={{ borderRight: `1px solid ${t.border}`, background: t.card, display: "flex", flexDirection: "column", minHeight: 0 }}>
+      <div style={{
+        borderRight: kecil ? "none" : `1px solid ${t.border}`, background: t.card,
+        display: kecil && aktif ? "none" : "flex", flexDirection: "column", minHeight: 0,
+      }}>
         <div style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}>
           <div style={{ fontSize: 15, fontWeight: 700, color: t.text, marginBottom: 10 }}>Direct Messages</div>
           <div style={{
@@ -172,7 +183,10 @@ export default function MessagesPage({ t, currentUser }) {
       </div>
 
       {/* thread */}
-      <div style={{ display: "flex", flexDirection: "column", minHeight: 0, background: t.page }}>
+      <div style={{
+        display: kecil && !aktif ? "none" : "flex", flexDirection: "column",
+        minHeight: 0, background: t.page,
+      }}>
         {!aktif ? (
           <div style={{ flex: 1, display: "grid", placeItems: "center" }}>
             <TEmpty t={t} title="Pilih percakapan" hint="Pesan akan tampil di sini." />
@@ -183,6 +197,17 @@ export default function MessagesPage({ t, currentUser }) {
               display: "flex", alignItems: "center", gap: 10, padding: "12px 18px",
               background: t.card, borderBottom: `1px solid ${t.border}`,
             }}>
+              {kecil && (
+                <button
+                  onClick={() => setAktif(null)}
+                  title="Kembali"
+                  style={{
+                    width: 34, height: 34, display: "grid", placeItems: "center",
+                    background: "transparent", border: 0, cursor: "pointer", color: t.textSecondary,
+                  }}>
+                  <ArrowLeft size={18} />
+                </button>
+              )}
               <TAvatar t={t} name={aktif.participant_name || "?"} size={32} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>{aktif.participant_name}</div>

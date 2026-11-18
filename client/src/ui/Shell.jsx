@@ -5,7 +5,7 @@
 import React from "react";
 import {
   LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
-  Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, User as UserRound,
+  Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
@@ -35,6 +35,18 @@ export default function Shell({
   children,
 }) {
   const [menuUser, setMenuUser] = React.useState(false);
+  const [kecil, setKecil] = React.useState(() => (typeof window !== "undefined" ? window.innerWidth < 1024 : false));
+  const [menuMobil, setMenuMobil] = React.useState(false);
+
+  React.useEffect(() => {
+    const onResize = () => {
+      const sempit = window.innerWidth < 1024;
+      setKecil(sempit);
+      if (!sempit) setMenuMobil(false);
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
   const menuRef = React.useRef(null);
 
   /* ------------------------------------------------------------ pencarian */
@@ -246,9 +258,22 @@ export default function Shell({
         }}>
         <div
           style={{
-            width: 248, height: "100%", flex: "none", display: "flex", alignItems: "center",
-            gap: 11, padding: "0 20px", borderRight: `1px solid ${t.border}`,
+            width: kecil ? "auto" : 248, height: "100%", flex: "none", display: "flex",
+            alignItems: "center", gap: 10, padding: kecil ? "0 4px 0 8px" : "0 20px",
+            borderRight: kecil ? "none" : `1px solid ${t.border}`,
           }}>
+          {kecil && (
+            <button
+              onClick={() => setMenuMobil((v) => !v)}
+              title="Menu"
+              style={{
+                width: 38, height: 38, display: "grid", placeItems: "center",
+                background: "transparent", border: 0, borderRadius: t.radius.md,
+                color: t.textSecondary, cursor: "pointer",
+              }}>
+              <Menu size={19} />
+            </button>
+          )}
           <span style={{
             width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center",
             background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`,
@@ -256,15 +281,17 @@ export default function Shell({
           }}>
             N
           </span>
-          <span style={{ lineHeight: 1.1 }}>
-            <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>
-            <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
-              Workspace
+          {!kecil && (
+            <span style={{ lineHeight: 1.1 }}>
+              <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>
+              <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
+                Workspace
+              </span>
             </span>
-          </span>
+          )}
         </div>
 
-        <div ref={cariRef} style={{ position: "relative", flex: 1, maxWidth: 420 }}>
+        <div ref={cariRef} style={{ position: "relative", flex: 1, minWidth: 0, maxWidth: 420 }}>
           <div style={{
             display: "flex", alignItems: "center", gap: 9, height: 40,
             padding: "0 12px", borderRadius: t.radius.md, background: t.subtle,
@@ -275,7 +302,7 @@ export default function Shell({
               ref={inputCariRef}
               value={cari}
               onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari task, workspace, atau anggota…"
+              placeholder={kecil ? "Cari…" : "Cari task, workspace, atau anggota…"}
               style={{
                 flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent",
                 color: t.text, fontSize: 13.5, fontFamily: t.font,
@@ -289,12 +316,14 @@ export default function Shell({
                 <X size={14} />
               </button>
             ) : (
-              <span style={{
-                fontSize: 11, color: t.textMuted, background: t.card,
-                border: `1px solid ${t.border}`, borderRadius: 6, padding: "1px 6px",
-              }}>
-                ⌘K
-              </span>
+              !kecil && (
+                <span style={{
+                  fontSize: 11, color: t.textMuted, background: t.card,
+                  border: `1px solid ${t.border}`, borderRadius: 6, padding: "1px 6px",
+                }}>
+                  ⌘K
+                </span>
+              )
             )}
           </div>
 
@@ -504,10 +533,12 @@ export default function Shell({
                 borderRadius: t.radius.pill,
               }}>
               <TAvatar t={t} name={user?.name || "?"} size={30} />
-              <span style={{ lineHeight: 1.15, textAlign: "left" }}>
-                <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>{user?.name}</span>
-                <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>{user?.level || user?.role || "Staff"}</span>
-              </span>
+              {!kecil && (
+                <span style={{ lineHeight: 1.15, textAlign: "left" }}>
+                  <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>{user?.name}</span>
+                  <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>{user?.level || user?.role || "Staff"}</span>
+                </span>
+              )}
               <ChevronDown
                 size={15}
                 color={t.textMuted}
@@ -582,9 +613,19 @@ export default function Shell({
 
       <div style={{ flex: 1, display: "flex", minHeight: 0 }}>
         {/* sidebar */}
+        {kecil && menuMobil && (
+          <div
+            onClick={() => setMenuMobil(false)}
+            style={{ position: "fixed", inset: 0, background: "rgba(10,17,48,.42)", zIndex: 70 }}
+          />
+        )}
+        {(!kecil || menuMobil) && (
         <aside style={{
           width: 248, flex: "none", background: t.card, borderRight: `1px solid ${t.border}`,
           padding: 12, display: "flex", flexDirection: "column", minHeight: 0,
+          ...(kecil
+            ? { position: "fixed", top: 64, bottom: 0, left: 0, zIndex: 80, boxShadow: t.shadow.pop }
+            : {}),
         }}>
           <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
           <div style={{ padding: "14px 12px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted }}>
@@ -595,7 +636,7 @@ export default function Shell({
             const Icon = item.icon;
             const active = page === item.id;
             return (
-              <button key={item.id} onClick={() => onNavigate?.(item.id)} style={itemStyle(active)}>
+              <button key={item.id} onClick={() => { onNavigate?.(item.id); setMenuMobil(false); }} style={itemStyle(active)}>
                 <Icon size={18} style={{ color: active ? t.accent : t.gray500 }} />
                 {item.label}
               </button>
@@ -643,6 +684,7 @@ export default function Shell({
             </button>
           </div>
         </aside>
+        )}
 
         <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           {children}

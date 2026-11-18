@@ -325,7 +325,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           {period?.due_date ? ` · penutupan ${new Date(period.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "long" })}` : ""}
         </p>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14, marginBottom: 16 }}>
+        <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={objectives.length} foot={`${selesai} tercapai`} icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot={statusOkr(rataRata).label} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
@@ -339,7 +339,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         </div>
 
         {/* baris grafik */}
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, marginBottom: 16 }}>
+        <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
           <TCard t={t}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
               <TrendingUp size={15} color={t.accent} />
@@ -363,7 +363,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         </div>
 
         {/* baris detail: kiri = objective + performa anggota, kanan = divisi */}
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
+        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
           <div style={{ display: "grid", gap: 16 }}>
             <TCard t={t}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
@@ -565,7 +565,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             />
           </TCard>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px,1fr))", gap: 14 }}>
+          <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(min(100%, 280px), 1fr))" }}>
             {daftarWs.map((w) => (
               <div
                 key={w.id}

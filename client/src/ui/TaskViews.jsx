@@ -158,7 +158,7 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
         <KanbanSquare size={12} /> Geser kartu ke kolom lain untuk mengubah status.
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: `repeat(${kolom.length}, minmax(200px,1fr))`, gap: 12, alignItems: "start" }}>
+      <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(210px, 1fr)", gap: 12, alignItems: "start", overflowX: "auto", paddingBottom: 6 }}>
         {kolom.map((k) => {
           const list = tasks.filter((x) => (x.status || "todo") === k.id);
           const aktif = hover === k.id;
@@ -338,7 +338,7 @@ export function TaskTimeline({ t, tasks, STATUS, fmtDate, isLate, onOpen, namaKa
           const selesai = task.status === "done";
           const warna = selesai ? t.success : late ? t.danger : t.accent;
           return (
-            <div key={task.id} style={{ display: "grid", gridTemplateColumns: "minmax(160px,240px) minmax(0,1fr)", gap: 12, alignItems: "center", marginBottom: 8 }}>
+            <div key={task.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(160px,240px)_minmax(0,1fr)] sm:gap-3" style={{ marginBottom: 8 }}>
               <div style={{ minWidth: 0 }}>
                 <button
                   onClick={() => onOpen(task)}

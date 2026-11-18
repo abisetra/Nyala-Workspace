@@ -77,7 +77,7 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
   }, [tab]);
 
   return (
-    <div style={{ display: "grid", gridTemplateColumns: "220px minmax(0,1fr)", height: "100%", minHeight: 0 }}>
+    <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)]">
       {/* sub-navigasi */}
       <div style={{
         borderRight: `1px solid ${t.border}`, background: t.card, padding: 12, overflowY: "auto",

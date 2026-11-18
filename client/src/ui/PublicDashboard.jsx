@@ -75,7 +75,7 @@ export default function PublicDashboard() {
           </span>
         </span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-          <TTag t={t} tone="neutral">Pratinjau publik</TTag>
+          <span className="hidden sm:inline-flex"><TTag t={t} tone="neutral">Pratinjau publik</TTag></span>
           <TButton t={t} variant="primary" icon={<LogIn size={14} />} onClick={() => { window.location.href = "/login"; }}>
             Masuk
           </TButton>
@@ -84,7 +84,7 @@ export default function PublicDashboard() {
 
       <main style={{ ...wrap, paddingTop: 24, paddingBottom: 36, flex: 1, width: "100%" }}>
         {/* judul + periode */}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
+        <div className="mb-4 flex flex-wrap items-end gap-3">
           <div style={{ flex: 1, minWidth: 220 }}>
             <h1 style={{ margin: 0, fontSize: 24, fontWeight: 700, letterSpacing: "-.02em" }}>Dashboard OKR</h1>
             <p style={{ margin: "5px 0 0", fontSize: 13, color: t.textSecondary }}>
@@ -103,7 +103,7 @@ export default function PublicDashboard() {
         </div>
 
         {/* kartu statistik */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14 }}>
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={ringkas?.objectives ?? "—"} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={ringkas?.keyResults ?? "—"} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average ?? "—"} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
@@ -117,10 +117,7 @@ export default function PublicDashboard() {
         </div>
 
         {/* tren + sebaran status */}
-        <div style={{
-          display: "grid", gridTemplateColumns: "minmax(0,1.7fr) minmax(0,1fr)",
-          gap: 14, marginTop: 14, alignItems: "stretch",
-        }}>
+        <div className="mt-3.5 grid grid-cols-1 items-stretch gap-3.5 xl:grid-cols-[1.7fr_1fr]">
           <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
             <div style={{
               display: "flex", alignItems: "center", gap: 8, padding: "12px 16px",
@@ -169,7 +166,7 @@ export default function PublicDashboard() {
             <TCard t={t} padding={22}><div style={{ fontSize: 12, color: t.textMuted }}>Belum ada objective pada periode ini.</div></TCard>
           )}
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(360px,1fr))", gap: 14 }}>
+          <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
             {rincian.map((o) => {
               const warna = tone(t, o.percent);
               return (
@@ -220,7 +217,7 @@ export default function PublicDashboard() {
         </div>
 
         {/* strip info periode */}
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 14, marginTop: 14 }}>
+        <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
           <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
             <span style={{
               width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",

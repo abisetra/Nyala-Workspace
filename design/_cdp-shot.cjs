@@ -84,6 +84,15 @@ async function getTargets() {
 
   await send("Page.enable");
   await send("Runtime.enable");
+
+  // Ukuran viewport bisa diatur lewat env W/H (untuk uji responsif).
+  const W = Number(process.env.W || 0);
+  const H = Number(process.env.H || 0);
+  if (W && H) {
+    await send("Emulation.setDeviceMetricsOverride", {
+      width: W, height: H, deviceScaleFactor: 1, mobile: W < 700,
+    });
+  }
   await sleep(9000); // tunggu aplikasi siap
 
   if (SCRIPT) {

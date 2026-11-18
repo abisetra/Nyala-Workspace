@@ -244,7 +244,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                     flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0,
                     cursor: "pointer", padding: 0, fontFamily: t.font,
                   }}>
-                  <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  <span className="teks-lentur" style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: t.text }}>
                     {o.name}
                   </span>
                   <span style={{ display: "block", fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
@@ -275,7 +275,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                         key={kr.id}
                         style={{
                           display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
-                          borderTop: `1px solid ${t.border}`,
+                          borderTop: `1px solid ${t.border}`, flexWrap: "wrap", rowGap: 6,
                         }}>
                         {p >= 100
                           ? <CheckCircle2 size={15} color={t.success} />
@@ -288,7 +288,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                             background: "transparent",
                             border: 0, cursor: "pointer", padding: 0, fontFamily: t.font,
                           }}>
-                          <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          <span className="teks-lentur" style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: t.text }}>
                             {kr.name}
                           </span>
                           <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, fontSize: 10.5, color: t.textMuted, flexWrap: "wrap" }}>
@@ -302,7 +302,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                         </button>
 
                         <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
-                        <span style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
+                        <span className="hidden sm:block" style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
                         {bolehEditKr(kr) && (
                           <TIconButton t={t} title="Edit key result" onClick={() => bukaKR(kr)} style={{ width: 28, height: 28 }}>

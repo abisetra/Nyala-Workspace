@@ -306,3 +306,19 @@ html[data-theme="dark"] {
     transition-duration: 0.001ms !important;
   }
 }
+
+
+/* Teks panjang: satu baris di layar besar, boleh turun baris di layar kecil. */
+.teks-lentur {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 640px) {
+  .teks-lentur {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.35;
+  }
+}

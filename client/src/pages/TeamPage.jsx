@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { Plus, Trash2, Pencil, Users, Building2, Save, X, Search, ShieldCheck } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Modal, Input, Avatar } from "../components/UI.jsx";
+import { Card, Button, Drawer, Input, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
 
 export function TeamPage({ currentUser, onMemberUpdate }) {
@@ -556,7 +556,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
 
       {/* Member Modal */}
       {showMemberModal && (
-        <Modal
+        <Drawer
           title={editingMember ? "Edit Anggota" : "Tambah Anggota"}
           onClose={() => setShowMemberModal(false)}>
           <div className="space-y-4">
@@ -668,12 +668,12 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
               <Button onClick={handleSaveMember}>Simpan</Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Division Modal */}
       {showDivisionModal && (
-        <Modal
+        <Drawer
           title={editingDivision ? "Edit Divisi" : "Tambah Divisi"}
           onClose={() => setShowDivisionModal(false)}>
           <div className="space-y-4">
@@ -712,7 +712,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
               <Button onClick={handleSaveDivision}>Simpan</Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
     </div>
   );

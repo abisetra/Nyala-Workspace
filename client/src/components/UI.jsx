@@ -131,6 +131,59 @@ export function Button({
 }
 
 /* --------------------------------- Modal ----------------------------------- */
+/**
+ * Panel kanan (drawer) — dipakai untuk form di halaman pengaturan supaya
+ * seragam dengan panel kanan pada tampilan workspace.
+ */
+export function Drawer({ children, onClose, title, subtitle, width = 520 }) {
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key === "Escape") onClose?.();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex animate-fade-in"
+      style={{ background: "rgba(9,12,18,.42)" }}
+      onMouseDown={onClose}>
+      <div
+        className="ml-auto flex h-full w-full flex-col animate-slide-left border-l shadow-pop"
+        style={{
+          maxWidth: width,
+          background: C.card,
+          borderColor: C.line,
+        }}
+        onMouseDown={(e) => e.stopPropagation()}>
+        <div
+          className="flex items-start justify-between gap-3 px-5 py-4"
+          style={{ borderBottom: `1px solid ${C.line}` }}>
+          <div className="min-w-0">
+            <div className="truncate text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
+              {title}
+            </div>
+            {subtitle && (
+              <div className="mt-0.5 truncate text-[11.5px]" style={{ color: C.mute }}>
+                {subtitle}
+              </div>
+            )}
+          </div>
+          <button
+            onClick={onClose}
+            className="grid h-7 w-7 flex-none place-items-center rounded-lg transition-colors"
+            style={{ color: C.mute, background: C.paper }}
+            title="Tutup (Esc)">
+            <X size={15} />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
 export function Modal({ children, onClose, title, wide }) {
   // Tutup dengan Escape — perilaku standar dialog.
   useEffect(() => {
