@@ -45,21 +45,73 @@ export function resolveActivePeriod() {
 }
 
 /** Persentase capaian satu key result (0–100, dibatasi). */
+const TIPE_DIDUKUNG = ["Kuantitas", "%progress", "1 Atau 0", "%check", "waktu"];
+
+/** Tipe lama "Cap 100%" diperlakukan seperti Kuantitas. */
+export function tipeNormal(tipe) {
+  const t = String(tipe || "Kuantitas").trim();
+  if (t === "Cap 100%" || t === "Kualitas" || t === "Biner") return "Kuantitas";
+  if (t.toLowerCase() === "check") return "%check";
+  if (t.toLowerCase() === "waktu") return "waktu";
+  return TIPE_DIDUKUNG.includes(t) ? t : "Kuantitas";
+}
+
+/** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
+export function batasCapping(cappingPoint) {
+  const cap = String(cappingPoint || "").toLowerCase();
+  const angka = ["200", "150", "125", "100"].find((n) => cap.includes("cap") && cap.includes(n));
+  return angka ? Number(angka) : null;
+}
+
+/** Item checklist KR (aman untuk string JSON maupun array). */
+export function daftarChecklist(kr) {
+  const mentah = kr?.checklist;
+  if (!mentah) return [];
+  if (Array.isArray(mentah)) return mentah;
+  try {
+    const hasil = JSON.parse(mentah);
+    return Array.isArray(hasil) ? hasil : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Hari berjalan sejak start_date (inklusif). */
+export function hariBerjalan(kr, hariIni = new Date()) {
+  if (!kr?.start_date) return 0;
+  const mulai = new Date(kr.start_date);
+  if (Number.isNaN(mulai.getTime())) return 0;
+  return Math.max(0, Math.floor((hariIni.getTime() - mulai.getTime()) / 86400000) + 1);
+}
+
+/** Persen capaian KR sesuai tipe & aturan capping. */
 export function persenKR(kr) {
+  const tipe = tipeNormal(kr.tipe_okr);
+
+  if (tipe === "1 Atau 0") {
+    // target hanya 1 atau 0 (sudah / belum)
+    return Number(kr.qty_result) >= 1 ? 100 : 0;
+  }
+
+  if (tipe === "%check") {
+    const item = daftarChecklist(kr);
+    if (!item.length) return 0;
+    return Math.round((item.filter((x) => x && x.done).length / item.length) * 100);
+  }
+
+  if (tipe === "waktu") {
+    const durasi = Number(kr.durasi_hari) || 0;
+    if (!durasi) return 0;
+    return Math.max(0, Math.min(100, Math.round((hariBerjalan(kr) / durasi) * 100)));
+  }
+
   const target = Number(kr.qty_target) || 0;
   const hasil = Number(kr.qty_result) || 0;
   if (!target) return 0;
 
   let persen = (hasil / target) * 100;
-
-  // Capping mengikuti sistem asli: hanya berlaku bila capping_point diisi
-  // "Cap 100%/125%/150%/200%". Selain itu persen boleh melewati 100%.
-  const cap = String(kr.capping_point || "").toLowerCase();
-  const batas = ["200", "150", "125", "100"].find((angka) => cap.includes("cap") && cap.includes(angka));
-  if (batas) persen = Math.min(persen, Number(batas));
-
-  // Tipe "1 Atau 0": hanya 100% atau 0%.
-  if (String(kr.tipe_okr || "") === "1 Atau 0") persen = hasil >= target ? 100 : 0;
+  const batas = batasCapping(kr.capping_point);
+  if (batas !== null) persen = Math.min(persen, batas);
 
   return Math.max(0, Math.round(persen));
 }
@@ -105,7 +157,8 @@ function ambilKR(periodId) {
   return db
     .prepare(
       `SELECT kr.id, kr.objective_id, kr.name, kr.qty_target, kr.qty_result, kr.bobot,
-              kr.tipe_okr, kr.capping_point, kr.due_date, kr.monitoring
+              kr.tipe_okr, kr.capping_point, kr.start_date, kr.due_date, kr.monitoring,
+              kr.checklist, kr.durasi_hari
          FROM okr_key_results kr
          JOIN okr_objectives o ON o.id = kr.objective_id
         WHERE o.period_id = ?`

@@ -321,6 +321,20 @@ function migrateColumns() {
     db.exec("ALTER TABLE okr_yearly_key_results ADD COLUMN capping_point TEXT DEFAULT 'unlimited'");
   }
 
+  // Kolom pendukung tipe OKR baru:
+  // - checklist  : daftar item (JSON) untuk tipe "Check"
+  // - durasi_hari: jumlah hari untuk tipe "Waktu" (progress berbasis waktu)
+  for (const tabel of ["okr_key_results", "okr_yearly_key_results"]) {
+    if (cols(tabel) && !cols(tabel).has("checklist")) {
+      console.log(`[db] Adding checklist column to ${tabel}...`);
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN checklist TEXT DEFAULT NULL`);
+    }
+    if (cols(tabel) && !cols(tabel).has("durasi_hari")) {
+      console.log(`[db] Adding durasi_hari column to ${tabel}...`);
+      db.exec(`ALTER TABLE ${tabel} ADD COLUMN durasi_hari INTEGER DEFAULT 0`);
+    }
+  }
+
   // Add restructure date range to okr_periods
   if (cols("okr_periods") && !cols("okr_periods").has("restructure_start_date")) {
     console.log("[db] Adding restructure date columns to okr_periods...");

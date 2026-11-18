@@ -453,7 +453,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const {
       objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
       bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
-      approval_status, restructure_approval, catatan, note, capping_point
+      approval_status, restructure_approval, catatan, note, capping_point,
+      checklist, durasi_hari
     } = req.body;
 
     console.log("[CREATE KR] assignee_ids received:", assignee_ids, "Type:", typeof assignee_ids, "IsArray:", Array.isArray(assignee_ids));
@@ -465,8 +466,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       INSERT INTO okr_key_results (
         id, objective_id, name, leader_id, assignee_id, start_date, due_date,
         bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
-        approval_status, restructure_approval, catatan, note, capping_point, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        approval_status, restructure_approval, catatan, note, capping_point,
+        checklist, durasi_hari, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, objective_id, name,
       leader_id || null, assignee_id || null,
@@ -478,6 +480,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       restructure_approval || null,
       catatan || null, note || null,
       capping_point || "unlimited",
+      checklist ? (typeof checklist === "string" ? checklist : JSON.stringify(checklist)) : null,
+      Number(durasi_hari) || 0,
       now
     );
 
@@ -512,7 +516,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const allowedFields = [
       "name", "leader_id", "assignee_id", "start_date", "due_date",
       "bobot", "tipe_okr", "qty_target", "qty_target_w2", "qty_result",
-      "monitoring", "approval_status", "restructure_approval", "catatan", "note", "capping_point"
+      "monitoring", "approval_status", "restructure_approval", "catatan", "note", "capping_point",
+      "checklist", "durasi_hari"
     ];
 
     // Get KR info for logging
@@ -534,7 +539,12 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     allowedFields.forEach(field => {
       if (req.body[field] !== undefined) {
         updates.push(`${field} = ?`);
-        values.push(req.body[field]);
+        let nilai = req.body[field];
+        // checklist disimpan sebagai JSON string
+        if (field === "checklist" && nilai !== null && typeof nilai !== "string") {
+          nilai = JSON.stringify(nilai);
+        }
+        values.push(nilai);
       }
     });
 

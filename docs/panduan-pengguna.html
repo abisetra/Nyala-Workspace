@@ -897,7 +897,45 @@
 <section class="bab">
   <h2><span class="nomor">14.</span>Lampiran: istilah dan aturan perhitungan</h2>
 
-  <h3>14.1 Aturan perhitungan</h3>
+  <h3>14.1 Tipe key result</h3>
+  <p>Setiap key result wajib memilih tipe. Tipe menentukan cara progres dihitung dan field apa yang muncul pada formulir.</p>
+  <table>
+    <thead><tr><th style="width:20%">Tipe</th><th style="width:22%">Capping point</th><th>Isian &amp; cara hitung progres</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><b>1 Atau 0</b></td>
+        <td>Tidak ada</td>
+        <td>Target hanya <b>1</b> (sudah) atau <b>0</b> (belum). Progres 100% bila sudah, 0% bila belum.</td>
+      </tr>
+      <tr>
+        <td><b>Kuantitas</b></td>
+        <td>Ada — <code>unlimited</code> berarti tanpa batas</td>
+        <td>Isi Target dan Hasil. Progres = hasil ÷ target, dibatasi capping point (mis. Cap 125% tidak akan melewati 125%).</td>
+      </tr>
+      <tr>
+        <td><b>Check</b></td>
+        <td>Tidak ada</td>
+        <td>Buat daftar item, lalu centang yang selesai. Progres = item selesai ÷ total item. Target dan hasil terisi otomatis dari jumlah item.</td>
+      </tr>
+      <tr>
+        <td><b>% progress</b></td>
+        <td>Ada — <code>unlimited</code> berarti tanpa batas</td>
+        <td>Isi Target (biasanya 100) dan Hasil dalam persen. Progres = hasil ÷ target, dibatasi capping point.</td>
+      </tr>
+      <tr>
+        <td><b>Waktu</b></td>
+        <td>Tidak ada</td>
+        <td>Isi <b>Deadline (hari)</b> — durasi, bukan tanggal selesai. Progres = hari berjalan ÷ durasi, dihitung otomatis dari tanggal mulai sampai hari ini.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="kotak info">
+    <b>Catatan.</b> Tanggal mulai menjadi hari ke-1. Contoh: KR bertipe Waktu dengan durasi 10 hari
+    yang dimulai kemarin berada pada hari ke-2 sehingga progresnya 20%.
+  </div>
+
+  <h3>14.2 Aturan perhitungan</h3>
   <table>
     <thead><tr><th style="width:34%">Ukuran</th><th>Rumus</th></tr></thead>
     <tbody>
@@ -911,7 +949,7 @@
     </tbody>
   </table>
 
-  <h3>14.2 Daftar istilah</h3>
+  <h3>14.3 Daftar istilah</h3>
   <table>
     <thead><tr><th style="width:26%">Istilah</th><th>Arti</th></tr></thead>
     <tbody>

@@ -280,7 +280,7 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
   const {
     objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
     bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note,
-    capping_point
+    capping_point, checklist, durasi_hari
   } = req.body;
 
   const id = "ykr_" + Date.now() + Math.random().toString(36).slice(2, 6);
@@ -290,8 +290,8 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
     INSERT INTO okr_yearly_key_results (
       id, objective_id, name, leader_id, assignee_id, start_date, due_date,
       bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note,
-      capping_point, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      capping_point, checklist, durasi_hari, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id, objective_id, name,
     leader_id || null, assignee_id || null,
@@ -302,6 +302,8 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
     approval_status || "diajukan",
     note || null,
     capping_point || "unlimited",
+    checklist ? (typeof checklist === "string" ? checklist : JSON.stringify(checklist)) : null,
+    Number(durasi_hari) || 0,
     now
   );
 
@@ -333,7 +335,8 @@ router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res)
   const allowedFields = [
     "name", "leader_id", "assignee_id", "start_date", "due_date",
     "bobot", "tipe_okr", "qty_target", "qty_result",
-    "monitoring", "approval_status", "note", "capping_point"
+    "monitoring", "approval_status", "note", "capping_point",
+    "checklist", "durasi_hari"
   ];
 
   // Get KR info for logging

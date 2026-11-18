@@ -740,16 +740,54 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Capping Point
-              </label>
-              <Select
-                value={newKR.capping_point}
-                onChange={(v) => setNewKR({ ...newKR, capping_point: v })}
-                options={(config?.okr?.capping_options || []).map((c) => ({ value: c, label: c }))}
-              />
-            </div>
+            {(newKR.tipe_okr === "Kuantitas" || newKR.tipe_okr === "%progress") && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Capping Point (batas maksimum capaian)
+                </label>
+                <Select
+                  value={newKR.capping_point}
+                  onChange={(v) => setNewKR({ ...newKR, capping_point: v })}
+                  options={(config?.okr?.capping_options || []).map((c) => ({ value: c, label: c }))}
+                />
+              </div>
+            )}
+            {newKR.tipe_okr === "waktu" && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Deadline (hari)
+                </label>
+                <NumberInput
+                  value={newKR.durasi_hari ?? 0}
+                  onChange={(v) => setNewKR({ ...newKR, durasi_hari: v })}
+                />
+                <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                  Progres dihitung dari tanggal mulai sampai hari ini.
+                </p>
+              </div>
+            )}
+            {newKR.tipe_okr === "%check" && (
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Item checklist (satu item per baris)
+                </label>
+                <textarea
+                  className="ui-input"
+                  rows={4}
+                  value={(newKR.checklist || []).map((x) => x.label).join("\n")}
+                  onChange={(e) =>
+                    setNewKR({
+                      ...newKR,
+                      checklist: e.target.value.split("\n").map((t, i) => ({
+                        id: (newKR.checklist?.[i]?.id) || "c" + i,
+                        label: t,
+                        done: !!newKR.checklist?.[i]?.done,
+                      })),
+                    })
+                  }
+                />
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Target (QTY)

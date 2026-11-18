@@ -1,9 +1,18 @@
 /**
- * Aturan status & progres OKR — mengikuti sistem asli:
- * - Status kualitatif KR berasal dari kolom `monitoring` yang diisi leader
- *   (kick off / on track / problem / tertinggal), BUKAN hasil hitungan.
- * - Angka persen tetap dihitung dari qty_result / qty_target dengan aturan
- *   capping (capping_point) dan tipe "1 Atau 0".
+ * Aturan tipe OKR, capping, dan status - sumber tunggal untuk tampilan baru.
+ *
+ * 1. "1 Atau 0"  : tanpa capping. Target hanya 1 atau 0 (sudah / belum).
+ *                  Progres 100% bila sudah tercapai, 0% bila belum.
+ * 2. "Kuantitas" : progres = hasil / target, dibatasi capping point.
+ *                  Capping "unlimited" = tanpa batas.
+ * 3. "Check"     : tanpa capping. Berisi daftar item yang dicentang;
+ *                  progres = item selesai / total item.
+ * 4. "%progress" : progres = hasil / target, dibatasi capping point.
+ * 5. "Waktu"     : tanpa capping. Diisi deadline dalam hari (durasi).
+ *                  Progres = hari berjalan / durasi.
+ *
+ * Status kualitatif KR tetap berasal dari kolom `monitoring` (diisi leader),
+ * bukan hasil hitungan.
  */
 
 export const MONITORING = {
@@ -21,21 +30,123 @@ export function monitoringMeta(nilai) {
   return MONITORING[kunci] || { label: nilai || "Kick off", warna: "#7F8A9E" };
 }
 
-/** Persen capaian KR dengan capping & tipe khusus (sesuai sistem asli). */
+/* -------------------------------- tipe OKR -------------------------------- */
+
+export const TIPE_OKR = [
+  { id: "Kuantitas", label: "Kuantitas", capping: true, ket: "Progres = hasil / target" },
+  { id: "%progress", label: "% progress", capping: true, ket: "Progres = hasil / target (%)" },
+  { id: "1 Atau 0", label: "1 Atau 0 (sudah/belum)", capping: false, ket: "Target hanya 1 atau 0" },
+  { id: "%check", label: "Check (checklist)", capping: false, ket: "Progres dari item tercentang" },
+  { id: "waktu", label: "Waktu (deadline hari)", capping: false, ket: "Progres berjalan sesuai hari" },
+];
+
+/** Tipe lama "Cap 100%" diperlakukan seperti Kuantitas. */
+export function tipeNormal(tipe) {
+  const t = String(tipe || "Kuantitas").trim();
+  // tipe lama / penulisan lain -> id kanonik
+  if (t === "Cap 100%" || t === "Kualitas" || t === "Biner") return "Kuantitas";
+  if (t.toLowerCase() === "check") return "%check";
+  if (t.toLowerCase() === "waktu") return "waktu";
+  return TIPE_OKR.some((x) => x.id === t) ? t : "Kuantitas";
+}
+
+/** Hanya Kuantitas & %progress yang memakai capping point. */
+export function tipeAdaCapping(tipe) {
+  const t = tipeNormal(tipe);
+  return t === "Kuantitas" || t === "%progress";
+}
+
+/** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
+export function batasCapping(cappingPoint) {
+  const cap = String(cappingPoint || "").toLowerCase();
+  const angka = ["200", "150", "125", "100"].find((n) => cap.includes("cap") && cap.includes(n));
+  return angka ? Number(angka) : null;
+}
+
+/* ------------------------------- checklist -------------------------------- */
+
+/** Daftar item checklist KR (aman untuk data lama / string JSON). */
+export function daftarChecklist(kr) {
+  const mentah = kr?.checklist;
+  if (!mentah) return [];
+  if (Array.isArray(mentah)) return mentah;
+  try {
+    const hasil = JSON.parse(mentah);
+    return Array.isArray(hasil) ? hasil : [];
+  } catch {
+    return [];
+  }
+}
+
+export function ringkasChecklist(kr) {
+  const item = daftarChecklist(kr);
+  return { total: item.length, selesai: item.filter((x) => x && x.done).length };
+}
+
+/* --------------------------------- waktu ---------------------------------- */
+
+/** Hari berjalan sejak start_date hingga hari ini (inklusif, minimal 0). */
+export function hariBerjalan(kr, hariIni = new Date()) {
+  const mulai = kr?.start_date ? new Date(kr.start_date) : null;
+  if (!mulai || Number.isNaN(mulai.getTime())) return 0;
+  const selisih = Math.floor((hariIni.getTime() - mulai.getTime()) / 86400000) + 1;
+  return Math.max(0, selisih);
+}
+
+/** Tanggal selesai menurut durasi hari (dihitung dari start_date). */
+export function tanggalSelesai(kr) {
+  const durasi = Number(kr?.durasi_hari) || 0;
+  const mulai = kr?.start_date ? new Date(kr.start_date) : null;
+  if (!durasi || !mulai || Number.isNaN(mulai.getTime())) return null;
+  return new Date(mulai.getTime() + (durasi - 1) * 86400000);
+}
+
+/* -------------------------------- progres --------------------------------- */
+
+/** Persen capaian KR sesuai tipe & aturan capping. */
 export function persenKr(kr) {
+  const tipe = tipeNormal(kr?.tipe_okr);
+
+  if (tipe === "1 Atau 0") {
+    return Number(kr?.qty_result) >= 1 ? 100 : 0;
+  }
+
+  if (tipe === "%check") {
+    const { total, selesai } = ringkasChecklist(kr);
+    return total ? Math.round((selesai / total) * 100) : 0;
+  }
+
+  if (tipe === "waktu") {
+    const durasi = Number(kr?.durasi_hari) || 0;
+    if (!durasi) return 0;
+    return Math.max(0, Math.min(100, Math.round((hariBerjalan(kr) / durasi) * 100)));
+  }
+
+  // Kuantitas & %progress: rasio hasil/target dengan capping.
   const target = Number(kr?.qty_target) || 0;
   const hasil = Number(kr?.qty_result) || 0;
   if (!target) return 0;
 
   let persen = (hasil / target) * 100;
-
-  // Aturan asli: capping hanya berlaku bila capping_point "Cap 100%/125%/...".
-  const cap = String(kr?.capping_point || "").toLowerCase();
-  const batas = ["200", "150", "125", "100"].find((angka) => cap.includes("cap") && cap.includes(angka));
-  if (batas) persen = Math.min(persen, Number(batas));
-
-  // Tipe "1 Atau 0": hanya 100% atau 0%.
-  if (String(kr?.tipe_okr || "") === "1 Atau 0") persen = hasil >= target ? 100 : 0;
+  const batas = batasCapping(kr?.capping_point);
+  if (batas !== null) persen = Math.min(persen, batas);
 
   return Math.max(0, Math.round(persen));
+}
+
+/** Ringkasan target/hasil untuk ditampilkan pada baris KR. */
+export function ringkasNilai(kr) {
+  const tipe = tipeNormal(kr?.tipe_okr);
+  if (tipe === "%check") {
+    const { total, selesai } = ringkasChecklist(kr);
+    return { target: total, hasil: selesai, satuan: "item" };
+  }
+  if (tipe === "waktu") {
+    const durasi = Number(kr?.durasi_hari) || 0;
+    return { target: durasi, hasil: Math.min(hariBerjalan(kr), durasi), satuan: "hari" };
+  }
+  if (tipe === "1 Atau 0") {
+    return { target: 1, hasil: Number(kr?.qty_result) >= 1 ? 1 : 0, satuan: "" };
+  }
+  return { target: Number(kr?.qty_target) || 0, hasil: Number(kr?.qty_result) || 0, satuan: "" };
 }
