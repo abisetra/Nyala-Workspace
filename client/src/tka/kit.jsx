@@ -1,0 +1,517 @@
+/**
+ * Komponen dasar "fresh TKA" — dibangun dari nol (bukan memakai komponen
+ * Nyala yang ada), mengikuti rasa Ant Design 5 yang dipakai platform TKA:
+ * kontrol 40px, radius 12, border #e3e8f0, font Roboto, shadow lembut.
+ */
+import React from "react";
+import { X } from "lucide-react";
+import { avatarColor, initials } from "./tokens.js";
+
+/* ------------------------------------------------------------------ tombol */
+export function TButton({ t, variant = "default", size = "md", icon, children, ...rest }) {
+  const sizes = {
+    sm: { height: 32, padding: "0 12px", fontSize: 12.5, radius: t.radius.sm },
+    md: { height: 40, padding: "0 16px", fontSize: 14, radius: t.radius.md },
+  }[size];
+
+  const styles = {
+    default: {
+      background: t.card,
+      border: `1px solid ${t.border}`,
+      color: t.text,
+    },
+    primary: {
+      background: t.accent,
+      border: `1px solid ${t.accent}`,
+      color: t.onAccent,
+      boxShadow: `0 6px 16px -8px ${t.accent}aa`,
+    },
+    soft: {
+      background: t.accentSoft,
+      border: `1px solid ${t.accentSoft}`,
+      color: t.accent,
+    },
+    ghost: {
+      background: "transparent",
+      border: "1px solid transparent",
+      color: t.textSecondary,
+    },
+    danger: {
+      background: t.dangerSoft,
+      border: `1px solid ${t.dangerSoft}`,
+      color: t.danger,
+    },
+  }[variant];
+
+  return (
+    <button
+      {...rest}
+      style={{
+        ...sizes,
+        ...styles,
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 7,
+        fontFamily: t.font,
+        fontWeight: 600,
+        cursor: rest.disabled ? "not-allowed" : "pointer",
+        opacity: rest.disabled ? 0.55 : 1,
+        transition: "background .15s, border-color .15s, color .15s",
+        ...(rest.style || {}),
+      }}>
+      {icon}
+      {children}
+    </button>
+  );
+}
+
+export function TIconButton({ t, title, children, active, ...rest }) {
+  return (
+    <button
+      {...rest}
+      title={title}
+      style={{
+        width: 36,
+        height: 36,
+        display: "grid",
+        placeItems: "center",
+        borderRadius: t.radius.sm,
+        border: `1px solid ${active ? t.accent : t.border}`,
+        background: active ? t.accentSoft : t.card,
+        color: active ? t.accent : t.textMuted,
+        cursor: "pointer",
+        ...(rest.style || {}),
+      }}>
+      {children}
+    </button>
+  );
+}
+
+/* -------------------------------------------------------------------- kartu */
+export function TCard({ t, children, style, padding = 0 }) {
+  return (
+    <div
+      style={{
+        background: t.card,
+        border: `1px solid ${t.border}`,
+        borderRadius: t.radius.lg,
+        boxShadow: t.shadow.card,
+        overflow: "hidden",
+        padding,
+        ...style,
+      }}>
+      {children}
+    </div>
+  );
+}
+
+/** Kartu statistik dengan lingkaran dekoratif khas TKA. */
+export function TStatCard({ t, label, value, suffix, foot, icon }) {
+  return (
+    <div
+      style={{
+        position: "relative",
+        overflow: "hidden",
+        minHeight: 138,
+        padding: "18px 18px 0",
+        background: t.card,
+        border: `1px solid ${t.border}`,
+        borderRadius: t.radius.lg,
+        boxShadow: t.shadow.card,
+        display: "flex",
+        flexDirection: "column",
+      }}>
+      <span
+        aria-hidden
+        style={{
+          position: "absolute",
+          top: -18,
+          right: -18,
+          width: 104,
+          height: 104,
+          borderRadius: "50%",
+          background: t.primary100,
+          display: "grid",
+          placeItems: "center",
+          color: t.accent,
+        }}>
+        {icon}
+      </span>
+      <div style={{ minHeight: 88, paddingRight: 88 }}>
+        <div style={{ fontSize: 14, color: t.textSecondary }}>{label}</div>
+        <div
+          style={{
+            marginTop: 6,
+            fontSize: 32,
+            fontWeight: 700,
+            letterSpacing: "-.02em",
+            lineHeight: 1.1,
+            color: t.text,
+          }}>
+          {value}
+          {suffix ? (
+            <span style={{ fontSize: 18, fontWeight: 600, color: t.textSecondary, marginLeft: 3 }}>
+              {suffix}
+            </span>
+          ) : null}
+        </div>
+      </div>
+      <div
+        style={{
+          marginTop: "auto",
+          borderTop: `1px solid ${t.border}`,
+          padding: "10px 0 12px",
+          fontSize: 12,
+          color: t.textSecondary,
+          display: "flex",
+          alignItems: "center",
+          gap: 6,
+        }}>
+        {foot}
+      </div>
+    </div>
+  );
+}
+
+/* --------------------------------------------------------------------- tag */
+export function TTag({ t, tone = "neutral", children, style }) {
+  const map = {
+    neutral: { bg: t.gray100, fg: t.textSecondary },
+    brand: { bg: t.accentSoft, fg: t.accent },
+    success: { bg: t.successSoft, fg: t.success },
+    danger: { bg: t.dangerSoft, fg: t.danger },
+    warning: { bg: "#fff6e9", fg: "#a8620d" },
+    rose: { bg: t.secondary100, fg: t.secondary700 },
+  }[tone] || { bg: t.gray100, fg: t.textSecondary };
+
+  return (
+    <span
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 4,
+        padding: "2px 8px",
+        borderRadius: t.radius.pill,
+        background: map.bg,
+        color: map.fg,
+        fontSize: 11,
+        fontWeight: 700,
+        whiteSpace: "nowrap",
+        ...style,
+      }}>
+      {children}
+    </span>
+  );
+}
+
+/* -------------------------------------------------------------------- tabs */
+export function TTabs({ t, items, value, onChange }) {
+  return (
+    <div style={{ display: "flex", gap: 2, borderBottom: `1px solid ${t.border}` }}>
+      {items.map((item) => {
+        const on = item.id === value;
+        return (
+          <button
+            key={item.id}
+            onClick={() => onChange(item.id)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              padding: "9px 12px 11px",
+              marginBottom: -1,
+              background: "transparent",
+              border: 0,
+              borderBottom: `2px solid ${on ? t.accent : "transparent"}`,
+              color: on ? t.accent : t.textSecondary,
+              fontFamily: t.font,
+              fontSize: 14,
+              fontWeight: on ? 700 : 500,
+              cursor: "pointer",
+            }}>
+            {item.label}
+            {item.count !== undefined && (
+              <span
+                style={{
+                  padding: "1px 7px",
+                  borderRadius: t.radius.pill,
+                  background: on ? t.accentSoft : t.gray100,
+                  color: on ? t.accent : t.textMuted,
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}>
+                {item.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ avatar */
+export function TAvatar({ t, name, size = 28, title }) {
+  const c = avatarColor(name || "");
+  return (
+    <span
+      title={title || name}
+      style={{
+        width: size,
+        height: size,
+        flex: "none",
+        borderRadius: "50%",
+        background: c.bg,
+        color: c.fg,
+        display: "grid",
+        placeItems: "center",
+        fontSize: Math.max(9, Math.round(size * 0.38)),
+        fontWeight: 700,
+        border: `2px solid ${t.card}`,
+        fontFamily: t.font,
+      }}>
+      {initials(name)}
+    </span>
+  );
+}
+
+export function TAvatarStack({ t, names = [], max = 3, size = 24 }) {
+  const shown = names.slice(0, max);
+  const rest = names.length - shown.length;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center" }}>
+      {shown.map((n, i) => (
+        <span key={`${n}-${i}`} style={{ marginLeft: i === 0 ? 0 : -7, display: "inline-flex" }}>
+          <TAvatar t={t} name={n} size={size} />
+        </span>
+      ))}
+      {rest > 0 && (
+        <span
+          style={{
+            marginLeft: -7,
+            width: size,
+            height: size,
+            borderRadius: "50%",
+            background: t.gray100,
+            color: t.textSecondary,
+            display: "grid",
+            placeItems: "center",
+            fontSize: 10,
+            fontWeight: 700,
+            border: `2px solid ${t.card}`,
+          }}>
+          +{rest}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/* ---------------------------------------------------------------- progress */
+export function TProgress({ t, value = 0, width = 90, height = 6 }) {
+  return (
+    <span
+      style={{
+        display: "block",
+        width,
+        height,
+        borderRadius: t.radius.pill,
+        background: t.gray200,
+        overflow: "hidden",
+      }}>
+      <span
+        style={{
+          display: "block",
+          height: "100%",
+          width: `${Math.min(100, Math.max(0, value))}%`,
+          background: t.accent,
+          borderRadius: t.radius.pill,
+        }}
+      />
+    </span>
+  );
+}
+
+/* ------------------------------------------------------------------ drawer */
+export function TDrawer({ t, open, onClose, title, subtitle, children, footer, width = 460 }) {
+  if (!open) return null;
+  return (
+    <div style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex" }}>
+      <div
+        onClick={onClose}
+        style={{ position: "absolute", inset: 0, background: "rgba(10,17,48,.42)" }}
+      />
+      <aside
+        style={{
+          position: "relative",
+          marginLeft: "auto",
+          width: "100%",
+          maxWidth: width,
+          height: "100%",
+          background: t.card,
+          borderLeft: `1px solid ${t.border}`,
+          boxShadow: t.shadow.pop,
+          display: "flex",
+          flexDirection: "column",
+          fontFamily: t.font,
+          animation: "tka-slide .2s ease-out",
+        }}>
+        <header
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: 10,
+            padding: "16px 18px 14px",
+            borderBottom: `1px solid ${t.border}`,
+          }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: 16, fontWeight: 700, color: t.text, letterSpacing: "-.01em" }}>
+              {title}
+            </div>
+            {subtitle && (
+              <div style={{ marginTop: 3, fontSize: 12, color: t.textMuted }}>{subtitle}</div>
+            )}
+          </div>
+          <TIconButton t={t} onClick={onClose} title="Tutup">
+            <X size={16} />
+          </TIconButton>
+        </header>
+        <div style={{ flex: 1, overflowY: "auto", padding: "16px 18px" }}>{children}</div>
+        {footer && (
+          <div style={{ borderTop: `1px solid ${t.border}`, padding: "12px 18px" }}>{footer}</div>
+        )}
+      </aside>
+      <style>{`@keyframes tka-slide{from{transform:translateX(24px);opacity:.6}to{transform:none;opacity:1}}`}</style>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ inputs */
+export function TInput({ t, label, style, ...rest }) {
+  return (
+    <label style={{ display: "block" }}>
+      {label && (
+        <span
+          style={{
+            display: "block",
+            marginBottom: 6,
+            fontSize: 12,
+            fontWeight: 600,
+            color: t.textSecondary,
+          }}>
+          {label}
+        </span>
+      )}
+      <input
+        {...rest}
+        style={{
+          width: "100%",
+          height: 40,
+          padding: "0 12px",
+          borderRadius: t.radius.md,
+          border: `1px solid ${t.border}`,
+          background: t.subtle,
+          color: t.text,
+          fontSize: 13.5,
+          fontFamily: t.font,
+          outline: "none",
+          ...style,
+        }}
+      />
+    </label>
+  );
+}
+
+export function TModal({ t, open, onClose, title, children, footer, width = 420 }) {
+  if (!open) return null;
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 90,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 16,
+      }}>
+      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(10,17,48,.45)" }} />
+      <div
+        style={{
+          position: "relative",
+          width: "100%",
+          maxWidth: width,
+          background: t.card,
+          border: `1px solid ${t.border}`,
+          borderRadius: t.radius.lg,
+          boxShadow: t.shadow.pop,
+          fontFamily: t.font,
+        }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 10,
+            padding: "16px 18px",
+            borderBottom: `1px solid ${t.border}`,
+          }}>
+          <span style={{ fontSize: 15, fontWeight: 700, color: t.text }}>{title}</span>
+          <span style={{ marginLeft: "auto" }}>
+            <TIconButton t={t} onClick={onClose} title="Tutup">
+              <X size={16} />
+            </TIconButton>
+          </span>
+        </div>
+        <div style={{ padding: 18, display: "grid", gap: 12 }}>{children}</div>
+        {footer && (
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "flex-end",
+              gap: 8,
+              padding: "12px 18px",
+              borderTop: `1px solid ${t.border}`,
+            }}>
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function TEmpty({ t, title, hint }) {
+  return (
+    <div style={{ padding: "26px 18px", textAlign: "center" }}>
+      <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{title}</div>
+      {hint && <div style={{ marginTop: 4, fontSize: 12, color: t.textMuted }}>{hint}</div>}
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------- error boundary */
+export class TkaErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    console.error("[tka] render error:", error, info);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ padding: 24, fontFamily: "monospace", fontSize: 12, color: "#d81b15" }}>
+          <b>Render error:</b> {String(this.state.error?.message || this.state.error)}
+          <pre style={{ marginTop: 8, whiteSpace: "pre-wrap", color: "#5f6a7f" }}>
+            {String(this.state.error?.stack || "").split("\n").slice(0, 6).join("\n")}
+          </pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}

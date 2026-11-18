@@ -23,8 +23,15 @@ const PMWorkspaceDetailPage = lazyPage(
   () => import("./pages/PMWorkspaceDetailPage.jsx"),
   "PMWorkspaceDetailPage"
 );
+// Halaman workspace versi fresh (design system TKA sendiri) — dipilih lewat
+// ?design=fresh agar halaman lama tetap bisa dibandingkan.
+const PMWorkspaceFreshPage = lazyPage(
+  () => import("./pages/PMWorkspaceFreshPage.jsx"),
+  "PMWorkspaceFreshPage"
+);
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
+import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
 const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
 
 /* Fallback saat modul halaman sedang diunduh (biasanya < 100 ms). */
@@ -54,6 +61,11 @@ const NAV_IDS = new Set([
   "settings",
   "role-management",
 ]);
+
+/** ?design=fresh memakai halaman workspace dengan design system TKA sendiri. */
+const FRESH_DESIGN =
+  typeof window !== "undefined" &&
+  new URLSearchParams(window.location.search).get("design") === "fresh";
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -451,6 +463,29 @@ export default function App() {
   const pageTitle = activeItem?.label || "Dashboard";
 
   /* --------------------------------- SHELL --------------------------------- */
+  // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
+  if (FRESH_DESIGN && currentUser) {
+    return (
+      <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
+        <FreshBoundary>
+        <PMWorkspaceFreshPage
+          currentUser={currentUser}
+          workspaces={workspaces}
+          workspace={selectedPMWorkspace}
+          onSelectWorkspace={(w) => {
+            setSelectedPMWorkspace(w);
+            setNav("pm-workspace-detail");
+          }}
+          onBack={() => {
+            setSelectedPMWorkspace(null);
+            setNav("pm-workspaces");
+          }}
+        />
+        </FreshBoundary>
+      </Suspense>
+    );
+  }
+
   return (
     <div className="flex h-screen w-full overflow-hidden bg-canvas text-txt">
       {/* Overlay blur saat belum login.
