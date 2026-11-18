@@ -55,6 +55,7 @@ export default function SettingsFresh({ t, currentUser, mode, onModeChange, bole
   const terlihat = useMemo(
     () =>
       JENIS.filter((j) => {
+        if (j.id === "tampilan") return admin; // tema global hanya helpdesk
         if (j.admin) return admin || role === "bod";
         if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
         return true;

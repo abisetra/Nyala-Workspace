@@ -440,6 +440,20 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
       user={currentUser}
       page={page}
       onNavigate={navigasi}
+      darkMode={mode === "dark"}
+      onToggleTheme={() => {
+        const next = getTheme() === "dark" ? "light" : "dark";
+        setTheme(next);
+        setMode(next);
+      }}
+      onLogout={async () => {
+        try {
+          await api.logout();
+        } catch {
+          /* abaikan */
+        }
+        window.location.href = window.location.pathname;
+      }}
       workspaces={workspaces}
       activeId={workspace?.id}
       onSelect={(w) => {

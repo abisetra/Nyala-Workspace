@@ -5,6 +5,7 @@
 import React from "react";
 import {
   LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
+  Moon, Sun, LogOut, User as UserIcon, Check,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 
@@ -26,8 +27,29 @@ export default function TkaShell({
   workspaces = [],
   activeId,
   onSelect,
+  onToggleTheme,
+  darkMode = false,
+  onLogout,
   children,
 }) {
+  const [menuUser, setMenuUser] = React.useState(false);
+  const menuRef = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!menuUser) return;
+    const onDown = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuUser(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setMenuUser(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuUser]);
   const itemStyle = (active) => ({
     width: "100%",
     display: "flex",
@@ -104,19 +126,88 @@ export default function TkaShell({
             <Bell size={18} />
           </button>
           <span style={{ width: 1, height: 24, background: t.border, margin: "0 4px" }} />
-          <button
-            onClick={() => onNavigate?.("settings")}
-            style={{
-              display: "flex", alignItems: "center", gap: 9, background: "transparent",
-              border: 0, cursor: "pointer", fontFamily: t.font,
-            }}>
-            <TAvatar t={t} name={user?.name || "?"} size={32} />
-            <span style={{ lineHeight: 1.15, textAlign: "left" }}>
-              <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>{user?.name}</span>
-              <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>{user?.level || user?.role || "Staff"}</span>
-            </span>
-            <ChevronDown size={15} color={t.textMuted} />
-          </button>
+          <div ref={menuRef} style={{ position: "relative" }}>
+            <button
+              onClick={() => setMenuUser((v) => !v)}
+              style={{
+                display: "flex", alignItems: "center", gap: 9, background: menuUser ? t.subtle : "transparent",
+                border: 0, cursor: "pointer", fontFamily: t.font, padding: "4px 8px 4px 4px",
+                borderRadius: t.radius.pill,
+              }}>
+              <TAvatar t={t} name={user?.name || "?"} size={30} />
+              <span style={{ lineHeight: 1.15, textAlign: "left" }}>
+                <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>{user?.name}</span>
+                <span style={{ display: "block", fontSize: 11, color: t.textMuted }}>{user?.level || user?.role || "Staff"}</span>
+              </span>
+              <ChevronDown
+                size={15}
+                color={t.textMuted}
+                style={{ transform: menuUser ? "rotate(180deg)" : "none", transition: "transform .15s" }}
+              />
+            </button>
+
+            {menuUser && (
+              <div
+                style={{
+                  position: "absolute", right: 0, top: "calc(100% + 8px)", width: 236,
+                  background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+                  boxShadow: t.shadow.pop, zIndex: 60, overflow: "hidden", fontFamily: t.font,
+                }}>
+                <div style={{ padding: "12px 14px", borderBottom: `1px solid ${t.border}` }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>{user?.name}</div>
+                  <div style={{ fontSize: 11, color: t.textMuted }}>{user?.email || user?.short}</div>
+                </div>
+                {[
+                  { id: "profil", label: "Profil saya", icon: UserIcon },
+                  { id: "pengaturan", label: "Pengaturan", icon: Settings },
+                ].map((it) => {
+                  const Icon = it.icon;
+                  return (
+                    <button
+                      key={it.id}
+                      onClick={() => {
+                        setMenuUser(false);
+                        onNavigate?.("settings");
+                      }}
+                      style={{
+                        width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "9px 14px",
+                        background: "transparent", border: 0, cursor: "pointer", color: t.text,
+                        fontSize: 12.5, fontFamily: t.font, textAlign: "left",
+                      }}>
+                      <Icon size={14} color={t.textMuted} /> {it.label}
+                    </button>
+                  );
+                })}
+                <button
+                  onClick={() => {
+                    setMenuUser(false);
+                    onToggleTheme?.();
+                  }}
+                  style={{
+                    width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "9px 14px",
+                    background: "transparent", border: 0, cursor: "pointer", color: t.text,
+                    fontSize: 12.5, fontFamily: t.font, textAlign: "left",
+                    borderTop: `1px solid ${t.border}`,
+                  }}>
+                  {darkMode ? <Sun size={14} color={t.textMuted} /> : <Moon size={14} color={t.textMuted} />}
+                  Mode {darkMode ? "terang" : "gelap"}
+                </button>
+                <button
+                  onClick={() => {
+                    setMenuUser(false);
+                    onLogout?.();
+                  }}
+                  style={{
+                    width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "9px 14px",
+                    background: "transparent", border: 0,
+                    borderTop: `1px solid ${t.border}`, cursor: "pointer", color: t.danger,
+                    fontSize: 12.5, fontWeight: 600, fontFamily: t.font, textAlign: "left",
+                  }}>
+                  <LogOut size={14} /> Keluar
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -162,14 +253,29 @@ export default function TkaShell({
             );
           })}
 
-          <div style={{
-            marginTop: 18, padding: "14px 12px", borderRadius: t.radius.lg,
-            background: t.primary50, border: `1px solid ${t.primary200}`,
-          }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.accent }}>Tampilan baru</div>
-            <p style={{ margin: "4px 0 0", fontSize: 11.5, lineHeight: 1.5, color: t.textSecondary }}>
-              Design system TKA. Tema &amp; desain aplikasi diatur oleh helpdesk.
-            </p>
+          {/* Bawah sidebar: switcher mode gelap */}
+          <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${t.border}` }}>
+            <button
+              onClick={() => onToggleTheme?.()}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
+                borderRadius: t.radius.md, border: `1px solid ${t.border}`, background: t.card,
+                cursor: "pointer", fontFamily: t.font, color: t.textSecondary, fontSize: 12.5,
+                fontWeight: 600,
+              }}>
+              {darkMode ? <Sun size={16} color={t.accent} /> : <Moon size={16} color={t.accent} />}
+              Mode {darkMode ? "terang" : "gelap"}
+              <span
+                style={{
+                  marginLeft: "auto", width: 34, height: 18, borderRadius: 999, position: "relative",
+                  background: darkMode ? t.accent : t.gray200,
+                }}>
+                <span style={{
+                  position: "absolute", top: 2, left: darkMode ? 18 : 2, width: 14, height: 14,
+                  borderRadius: "50%", background: "#fff",
+                }} />
+              </span>
+            </button>
           </div>
         </aside>
 
