@@ -31,6 +31,7 @@ const ThemeDesignPanel = lazyPage(
   () => import("./tka/ThemeDesignPanel.jsx"),
   "default"
 );
+const TkaLanding = lazyPage(() => import("./tka/TkaLanding.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
 import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
@@ -113,9 +114,7 @@ export default function App() {
   // Tema & desain global (diatur admin di menu Tema & Desain).
   const [uiConfig, setUiConfig] = useState({ design: "fresh", variant: "tka" });
   // Normalisasi hash untuk mode fresh: #dashboard, #okr, #workspaces, #dm, #settings, #theme-design
-  const freshMode =
-    DESIGN_PARAM === "fresh" ||
-    (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
+
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [dmPopup, setDmPopup] = useState(null);
   const [pendingDMConversation, setPendingDMConversation] = useState(null);
@@ -466,6 +465,10 @@ export default function App() {
     }
   }
 
+  const freshMode =
+    DESIGN_PARAM === "fresh" ||
+    (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
+
   if (!authChecked) {
     return (
       <div className="flex h-screen items-center justify-center bg-canvas">
@@ -508,6 +511,15 @@ export default function App() {
 
   /* --------------------------------- SHELL --------------------------------- */
   // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
+  // Belum login + mode fresh -> landing page berisi pratinjau dashboard OKR.
+  if (freshMode && !currentUser) {
+    return (
+      <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
+        <TkaLanding onLoggedIn={() => window.location.reload()} />
+      </Suspense>
+    );
+  }
+
   if (freshMode && currentUser) {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>

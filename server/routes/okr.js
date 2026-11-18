@@ -121,6 +121,103 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json(groups);
   });
 
+  /**
+   * GET /api/public/okr-summary
+   * Ringkasan agregat untuk halaman landing (tidak butuh login dan tidak
+   * memuat data pribadi: tanpa nama anggota, email, maupun nilai individual).
+   */
+  router.get("/api/public/okr-summary", (req, res) => {
+    try {
+      const period = db.prepare(`
+        SELECT id, name, month, year, due_date, revenue_target
+          FROM okr_periods
+         WHERE status = 'active'
+         ORDER BY year DESC, month DESC
+         LIMIT 1
+      `).get();
+
+      if (!period) {
+        return res.json({
+          period: null,
+          objectives: 0,
+          keyResults: 0,
+          average: 0,
+          distribution: { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 },
+        });
+      }
+
+      const objectives = db.prepare(
+        "SELECT id, name FROM okr_objectives WHERE period_id = ?"
+      ).all(period.id);
+
+      const krs = db.prepare(`
+        SELECT kr.qty_target, kr.qty_result, kr.bobot, kr.objective_id
+          FROM okr_key_results kr
+          JOIN okr_objectives o ON o.id = kr.objective_id
+         WHERE o.period_id = ?
+      `).all(period.id);
+
+      const dist = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
+      let totalBobot = 0;
+      let totalSkor = 0;
+
+      krs.forEach((kr) => {
+        const target = Number(kr.qty_target) || 0;
+        const hasil = Number(kr.qty_result) || 0;
+        const bobot = Number(kr.bobot) || 1;
+        if (!target) {
+          dist.kosong += 1;
+          return;
+        }
+        const pct = Math.max(0, Math.min(100, (hasil / target) * 100));
+        totalBobot += bobot;
+        totalSkor += pct * bobot;
+        if (pct >= 100) dist.tercapai += 1;
+        else if (pct >= 85) dist.sehat += 1;
+        else if (pct >= 60) dist.perlu += 1;
+        else dist.berisiko += 1;
+      });
+
+      // Rata-rata per objective (berbobot) lalu dirata-rata antar objective.
+      const perObjective = objectives.map((o) => {
+        const list = krs.filter((k) => k.objective_id === o.id);
+        const bobot = list.reduce((sum, k) => sum + (Number(k.bobot) || 1), 0);
+        const skor = list.reduce((sum, k) => {
+          const target = Number(k.qty_target) || 0;
+          const hasil = Number(k.qty_result) || 0;
+          if (!target) return sum;
+          const pct = Math.max(0, Math.min(100, (hasil / target) * 100));
+          return sum + pct * (Number(k.bobot) || 1);
+        }, 0);
+        return { id: o.id, name: o.name, percent: bobot ? Math.round(skor / bobot) : 0 };
+      });
+
+      const average = perObjective.length
+        ? Math.round(perObjective.reduce((sum, o) => sum + o.percent, 0) / perObjective.length)
+        : 0;
+
+      res.json({
+        period: {
+          name: period.name,
+          month: period.month,
+          year: period.year,
+          due_date: period.due_date,
+          revenue_target: period.revenue_target,
+        },
+        objectives: objectives.length,
+        keyResults: krs.length,
+        average,
+        distribution: dist,
+        topObjectives: perObjective
+          .slice()
+          .sort((a, b) => b.percent - a.percent)
+          .slice(0, 3),
+      });
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   router.get("/api/okr/periods/active", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
     const period = db.prepare(`
       SELECT * FROM okr_periods

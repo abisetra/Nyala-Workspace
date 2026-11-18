@@ -23,6 +23,8 @@ export const api = {
       body: JSON.stringify({ email, password }),
     }),
 
+  getPublicOkrSummary: () => fetchJson("/api/public/okr-summary"),
+
   getSession: () => fetchJson("/api/session"),
 
   logout: () => fetchJson("/api/session", { method: "DELETE" }),
