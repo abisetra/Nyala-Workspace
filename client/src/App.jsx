@@ -470,7 +470,7 @@ export default function App() {
             className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px]"
             style={{
               background: `linear-gradient(135deg,${C.flame},${C.amber})`,
-              boxShadow: "0 6px 18px -4px rgba(232,89,12,.55), inset 0 1px 0 rgba(255,255,255,.28)",
+              boxShadow: "0 6px 18px -4px color-mix(in srgb, var(--c-flame) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.28)",
             }}>
             <Flame size={17} color="#fff" fill="#fff" />
           </span>
@@ -1017,7 +1017,7 @@ export default function App() {
                 className="mx-auto grid h-12 w-12 place-items-center rounded-[14px]"
                 style={{
                   background: `linear-gradient(135deg,${C.flame},${C.amber})`,
-                  boxShadow: "0 10px 24px -8px rgba(232,89,12,.7)",
+                  boxShadow: "0 10px 24px -8px color-mix(in srgb, var(--c-flame) 70%, transparent)",
                 }}>
                 <Flame size={24} color="#fff" fill="#fff" />
               </div>
