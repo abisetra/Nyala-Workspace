@@ -461,7 +461,7 @@ export default function App() {
         className="flex shrink-0 flex-col overflow-hidden border-r transition-[width] duration-300"
         style={{
           width: sidebarCollapsed ? 72 : 252,
-          background: "linear-gradient(180deg,#0F1219,#151A24)",
+          background: `linear-gradient(180deg,${C.ink},${C.inkLine})`,
           borderColor: "rgba(255,255,255,.06)",
         }}>
         {/* Brand */}
