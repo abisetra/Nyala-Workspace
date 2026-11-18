@@ -335,6 +335,20 @@ function migrateColumns() {
     }
   }
 
+  // Normalisasi tipe OKR lama ke tipe kanonik:
+  // "Cap 100%" sebenarnya Kuantitas dengan batas 100%, "Biner" = 1/0,
+  // "Kualitas" diperlakukan sebagai Kuantitas.
+  for (const tabel of ["okr_key_results", "okr_yearly_key_results"]) {
+    if (!cols(tabel)) continue;
+    db.exec(`UPDATE ${tabel}
+                SET capping_point = 'Cap 100%'
+              WHERE tipe_okr = 'Cap 100%' AND (capping_point IS NULL OR capping_point = 'unlimited')`);
+    db.exec(`UPDATE ${tabel} SET tipe_okr = 'Kuantitas' WHERE tipe_okr = 'Cap 100%'`);
+    db.exec(`UPDATE ${tabel} SET tipe_okr = 'Kuantitas' WHERE tipe_okr = 'Kualitas'`);
+    db.exec(`UPDATE ${tabel} SET tipe_okr = '1 Atau 0', qty_target = 1 WHERE tipe_okr = 'Biner'`);
+    db.exec(`UPDATE ${tabel} SET tipe_okr = '1 Atau 0', qty_target = 1 WHERE tipe_okr = '1 atau 0'`);
+  }
+
   // Add restructure date range to okr_periods
   if (cols("okr_periods") && !cols("okr_periods").has("restructure_start_date")) {
     console.log("[db] Adding restructure date columns to okr_periods...");

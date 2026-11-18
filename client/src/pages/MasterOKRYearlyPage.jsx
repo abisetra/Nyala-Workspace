@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
@@ -121,11 +122,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
   async function handleCreateKR() {
     try {
       await api.createYearlyKeyResult({
-        ...newKR,
-        objective_id: selectedObjectiveId,
+        ...normalisasiKr({ ...newKR, objective_id: selectedObjectiveId }),
         bobot: Number(newKR.bobot) || 1,
-        qty_target: Number(newKR.qty_target) || 0,
-        qty_result: Number(newKR.qty_result) || 0,
       });
       setShowKRModal(false);
       setNewKR({
@@ -150,10 +148,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
   async function handleUpdateKR(kr) {
     try {
       await api.updateYearlyKeyResult(kr.id, {
-        ...kr,
+        ...normalisasiKr(kr),
         bobot: Number(kr.bobot) || 1,
-        qty_target: Number(kr.qty_target) || 0,
-        qty_result: Number(kr.qty_result) || 0,
       });
       setEditingKR(null);
       loadOKRData();
@@ -226,7 +222,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
             {!readOnly && currentUser?.is_admin && (
               <Button
                 onClick={() => {
-                  window.location.hash = "settings:okr_period";
+                  window.location.hash = "settings:periode";
                 }}
                 variant="secondary"
                 icon={<Plus size={16} />}
@@ -735,9 +731,9 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 Tipe OKR
               </label>
               <Select
-                value={newKR.tipe_okr}
+                value={tipeNormal(newKR.tipe_okr)}
                 onChange={(v) => setNewKR({ ...newKR, tipe_okr: v })}
-                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+                options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
             {(newKR.tipe_okr === "Kuantitas" || newKR.tipe_okr === "%progress") && (

@@ -4,6 +4,7 @@ import { db } from "../db/connection.js";
 import { requireAuth, requireAdminOrHr, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
+import { normalisasiKR } from "../services/okr-tipe.js";
 
 const router = Router();
 
@@ -277,6 +278,7 @@ router.get("/api/okr-yearly/key-results/my-assigned", requireAuth, requirePermis
 });
 
 router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
+  req.body = normalisasiKR(req.body);
   const {
     objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
     bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note,
@@ -332,6 +334,16 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
 });
 
 router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res) => {
+  // Bila tipe ikut diubah, normalisasi target/hasil/capping sesuai tipe.
+  if (req.body.tipe_okr !== undefined) {
+    const kini = db.prepare("SELECT * FROM okr_yearly_key_results WHERE id = ?").get(req.params.id) || {};
+    const gabungan = normalisasiKR({ ...kini, ...req.body });
+    req.body.tipe_okr = gabungan.tipe_okr;
+    req.body.capping_point = gabungan.capping_point;
+    if (req.body.qty_target === undefined) req.body.qty_target = gabungan.qty_target;
+    if (req.body.qty_result === undefined) req.body.qty_result = gabungan.qty_result;
+  }
+
   const allowedFields = [
     "name", "leader_id", "assignee_id", "start_date", "due_date",
     "bobot", "tipe_okr", "qty_target", "qty_result",

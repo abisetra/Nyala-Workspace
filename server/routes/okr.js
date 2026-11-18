@@ -3,6 +3,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireAdminOrHr, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
+import { normalisasiKR } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -450,6 +451,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.post("/api/okr/key-results", requireOKRManage, (req, res) => {
+    req.body = normalisasiKR(req.body);
     const {
       objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
       bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
@@ -535,6 +537,16 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
     const updates = [];
     const values = [];
+
+    // Bila tipe ikut diubah, normalisasi target/hasil/capping sesuai tipe.
+    if (req.body.tipe_okr !== undefined) {
+      const kini = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id) || {};
+      const gabungan = normalisasiKR({ ...kini, ...req.body });
+      req.body.tipe_okr = gabungan.tipe_okr;
+      req.body.capping_point = gabungan.capping_point;
+      if (req.body.qty_target === undefined) req.body.qty_target = gabungan.qty_target;
+      if (req.body.qty_result === undefined) req.body.qty_result = gabungan.qty_result;
+    }
 
     allowedFields.forEach(field => {
       if (req.body[field] !== undefined) {

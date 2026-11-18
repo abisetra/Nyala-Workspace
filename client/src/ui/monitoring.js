@@ -150,3 +150,47 @@ export function ringkasNilai(kr) {
   }
   return { target: Number(kr?.qty_target) || 0, hasil: Number(kr?.qty_result) || 0, satuan: "" };
 }
+
+/** Label ramah untuk sebuah tipe (mis. "%check" -> "Check (checklist)"). */
+export function labelTipe(tipe) {
+  const t = tipeNormal(tipe);
+  return (TIPE_OKR.find((x) => x.id === t) || {}).label || t;
+}
+
+/**
+ * Menormalkan field KR sebelum dikirim ke server:
+ * tipe kanonik, capping hanya untuk Kuantitas/%progress, target & hasil
+ * mengikuti tipe (1/0, jumlah item checklist, atau durasi hari).
+ */
+export function normalisasiKr(masukan = {}) {
+  const tipeAsli = String(masukan.tipe_okr || "").trim().toLowerCase();
+  const tipe = tipeNormal(masukan.tipe_okr);
+  const keluaran = { ...masukan, tipe_okr: tipe };
+
+  if (tipeAdaCapping(tipe)) {
+    const capLama = tipeAsli.match(/cap\s*(\d{2,3})/);
+    const capping = masukan.capping_point || "unlimited";
+    keluaran.capping_point = capping === "unlimited" && capLama ? `Cap ${capLama[1]}%` : capping;
+  } else {
+    keluaran.capping_point = "unlimited";
+  }
+
+  if (tipe === "1 Atau 0") {
+    keluaran.qty_target = 1;
+    keluaran.qty_result = Number(masukan.qty_result) >= 1 ? 1 : 0;
+  } else if (tipe === "%check") {
+    const item = Array.isArray(masukan.checklist) ? masukan.checklist : daftarChecklist(masukan);
+    keluaran.qty_target = item.length;
+    keluaran.qty_result = item.filter((x) => x && x.done).length;
+    keluaran.checklist = item;
+  } else if (tipe === "waktu") {
+    const durasi = Number(masukan.durasi_hari) || 0;
+    keluaran.qty_target = durasi;
+    keluaran.qty_result = Math.min(hariBerjalan(masukan), durasi);
+  } else {
+    keluaran.qty_target = Number(masukan.qty_target) || 0;
+    keluaran.qty_result = Number(masukan.qty_result) || 0;
+  }
+
+  return keluaran;
+}

@@ -7,6 +7,7 @@
  */
 import { db } from "../db/connection.js";
 import { getActiveOKRPeriod } from "../db/settings.js";
+import { persenKR, tipeNormal, normalisasiKR, daftarChecklist, hariBerjalan } from "./okr-tipe.js";
 
 const NAMA_BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -45,77 +46,7 @@ export function resolveActivePeriod() {
 }
 
 /** Persentase capaian satu key result (0–100, dibatasi). */
-const TIPE_DIDUKUNG = ["Kuantitas", "%progress", "1 Atau 0", "%check", "waktu"];
-
-/** Tipe lama "Cap 100%" diperlakukan seperti Kuantitas. */
-export function tipeNormal(tipe) {
-  const t = String(tipe || "Kuantitas").trim();
-  if (t === "Cap 100%" || t === "Kualitas" || t === "Biner") return "Kuantitas";
-  if (t.toLowerCase() === "check") return "%check";
-  if (t.toLowerCase() === "waktu") return "waktu";
-  return TIPE_DIDUKUNG.includes(t) ? t : "Kuantitas";
-}
-
-/** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
-export function batasCapping(cappingPoint) {
-  const cap = String(cappingPoint || "").toLowerCase();
-  const angka = ["200", "150", "125", "100"].find((n) => cap.includes("cap") && cap.includes(n));
-  return angka ? Number(angka) : null;
-}
-
-/** Item checklist KR (aman untuk string JSON maupun array). */
-export function daftarChecklist(kr) {
-  const mentah = kr?.checklist;
-  if (!mentah) return [];
-  if (Array.isArray(mentah)) return mentah;
-  try {
-    const hasil = JSON.parse(mentah);
-    return Array.isArray(hasil) ? hasil : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Hari berjalan sejak start_date (inklusif). */
-export function hariBerjalan(kr, hariIni = new Date()) {
-  if (!kr?.start_date) return 0;
-  const mulai = new Date(kr.start_date);
-  if (Number.isNaN(mulai.getTime())) return 0;
-  return Math.max(0, Math.floor((hariIni.getTime() - mulai.getTime()) / 86400000) + 1);
-}
-
-/** Persen capaian KR sesuai tipe & aturan capping. */
-export function persenKR(kr) {
-  const tipe = tipeNormal(kr.tipe_okr);
-
-  if (tipe === "1 Atau 0") {
-    // target hanya 1 atau 0 (sudah / belum)
-    return Number(kr.qty_result) >= 1 ? 100 : 0;
-  }
-
-  if (tipe === "%check") {
-    const item = daftarChecklist(kr);
-    if (!item.length) return 0;
-    return Math.round((item.filter((x) => x && x.done).length / item.length) * 100);
-  }
-
-  if (tipe === "waktu") {
-    const durasi = Number(kr.durasi_hari) || 0;
-    if (!durasi) return 0;
-    return Math.max(0, Math.min(100, Math.round((hariBerjalan(kr) / durasi) * 100)));
-  }
-
-  const target = Number(kr.qty_target) || 0;
-  const hasil = Number(kr.qty_result) || 0;
-  if (!target) return 0;
-
-  let persen = (hasil / target) * 100;
-  const batas = batasCapping(kr.capping_point);
-  if (batas !== null) persen = Math.min(persen, batas);
-
-  return Math.max(0, Math.round(persen));
-}
-
+export { persenKR, tipeNormal, normalisasiKR, daftarChecklist, hariBerjalan };
 
 /** Rata-rata progres satu periode: rata-rata persentase tiap objective. */
 export function rataRataPeriode(periodId) {

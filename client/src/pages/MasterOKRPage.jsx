@@ -4,6 +4,7 @@ import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRPage({ currentUser, readOnly = false }) {
@@ -164,12 +165,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     setSaving(true);
     try {
       await api.createKeyResult({
-        ...newKR,
-        objective_id: selectedObjectiveId,
+        ...normalisasiKr({ ...newKR, objective_id: selectedObjectiveId }),
         // nilai angka dinormalkan saat simpan (input boleh kosong saat mengetik)
         bobot: Number(newKR.bobot) || 1,
-        qty_target: Number(newKR.qty_target) || 0,
-        qty_result: Number(newKR.qty_result) || 0,
       });
       setShowKRModal(false);
       setNewKR({
@@ -213,10 +211,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     setSaving(true);
     try {
       await api.updateKeyResult(kr.id, {
-        ...kr,
+        ...normalisasiKr(kr),
         bobot: Number(kr.bobot) || 1,
-        qty_target: Number(kr.qty_target) || 0,
-        qty_result: Number(kr.qty_result) || 0,
       });
       setEditingKR(null);
       setShowEditKRModal(false);
@@ -292,7 +288,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             {!readOnly && currentUser?.is_admin && (
               <Button
                 onClick={() => {
-                  window.location.hash = "settings:okr_period";
+                  window.location.hash = "settings:periode";
                 }}
                 variant="secondary"
                 icon={<Plus size={16} />}
@@ -422,7 +418,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                             {kr.bobot}
                           </td>
                           <td className="px-2 py-2">
-                            {kr.tipe_okr}
+                            {labelTipe(kr.tipe_okr)}
                             <br />
                             {kr.capping_point}
                           </td>
@@ -742,9 +738,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 Tipe OKR
               </label>
               <Select
-                value={newKR.tipe_okr}
+                value={tipeNormal(newKR.tipe_okr)}
                 onChange={(v) => setNewKR({ ...newKR, tipe_okr: v })}
-                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+                options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
             {(newKR.tipe_okr === "Kuantitas" || newKR.tipe_okr === "%progress") && (
@@ -957,9 +953,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 Tipe OKR
               </label>
               <Select
-                value={editingKR.tipe_okr}
+                value={tipeNormal(editingKR.tipe_okr)}
                 onChange={(v) => setEditingKR({ ...editingKR, tipe_okr: v })}
-                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+                options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
             {(editingKR.tipe_okr === "Kuantitas" || editingKR.tipe_okr === "%progress") && (

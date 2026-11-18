@@ -47,6 +47,26 @@ const JENIS = [
 
 const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, helpdesk: 5 };
 
+// Alias tab lama (dipakai tautan pada tampilan klasik) -> id tab baru.
+const ALIAS_TAB = {
+  okr_period: "periode",
+  periode_okr: "periode",
+  okr_yearly: "tahunan",
+  master_tahunan: "tahunan",
+  okr_monthly: "bulanan",
+  master_bulanan: "bulanan",
+  system_config: "konfigurasi",
+  konfigurasi_sistem: "konfigurasi",
+  members: "tim",
+  anggota: "tim",
+  thresholds: "threshold",
+  threshold_performa: "threshold",
+  privacy: "data",
+  privasi: "data",
+  notif: "notifikasi",
+  profile: "profil",
+};
+
 export default function SettingsView({ t, currentUser, mode, onModeChange, bolehTema }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
   // HR: boleh mengelola periode OKR, master OKR tahunan, dan bulanan.
@@ -67,7 +87,8 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
   );
 
   const [tab, setTab] = useState(() => {
-    const h = String(window.location.hash || "").replace("#", "").split(":")[1];
+    const mentah = String(window.location.hash || "").replace("#", "").split(":")[1];
+    const h = ALIAS_TAB[mentah] || mentah;
     return terlihat.some((j) => j.id === h) ? h : "profil";
   });
 
@@ -75,6 +96,18 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
     const target = `#settings:${tab}`;
     if (window.location.hash !== target) window.location.hash = target;
   }, [tab]);
+
+  // Ikuti perubahan hash dari luar (mis. tombol "Kelola Periode" di Master OKR
+  // atau tautan lama seperti #settings:okr_period).
+  useEffect(() => {
+    const onHash = () => {
+      const mentah = String(window.location.hash || "").replace("#", "").split(":")[1];
+      const h = ALIAS_TAB[mentah] || mentah;
+      if (h && terlihat.some((j) => j.id === h)) setTab(h);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, [terlihat]);
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)]">
