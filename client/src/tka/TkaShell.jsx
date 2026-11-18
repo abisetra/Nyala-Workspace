@@ -4,7 +4,7 @@
  */
 import React from "react";
 import {
-  LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare,
+  LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 
@@ -14,6 +14,8 @@ const MENU = [
   { id: "workspaces", label: "Workspaces", icon: Box },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
+
+const MENU_ADMIN = [{ id: "theme-design", label: "Tema & Desain", icon: Palette }];
 
 export default function TkaShell({
   t,
@@ -127,7 +129,7 @@ export default function TkaShell({
             Menu utama
           </div>
 
-          {MENU.map((item) => {
+          {[...MENU, ...(user?.is_admin || user?.role === "helpdesk" ? MENU_ADMIN : [])].map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
             return (

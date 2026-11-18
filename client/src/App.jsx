@@ -2,9 +2,10 @@ import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import {
   LayoutDashboard, Target, Users, LogIn, Flame, Box, Settings,
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield,
-  Moon, Sun, LogOut, Hash, User,
+  Moon, Sun, LogOut, Hash, User, Palette,
 } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
+import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
 import { useTheme } from "./contexts/ThemeContext.jsx";
 import { api } from "./api.js";
@@ -26,6 +27,10 @@ const PMWorkspaceDetailPage = lazyPage(
 // Halaman workspace versi fresh (design system TKA sendiri) — dipilih lewat
 // ?design=fresh agar halaman lama tetap bisa dibandingkan.
 const TkaApp = lazyPage(() => import("./tka/TkaApp.jsx"), "default");
+const ThemeDesignPanel = lazyPage(
+  () => import("./tka/ThemeDesignPanel.jsx"),
+  "default"
+);
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
 import { TkaErrorBoundary as FreshBoundary } from "./tka/kit.jsx";
@@ -57,12 +62,14 @@ const NAV_IDS = new Set([
   "activity",
   "settings",
   "role-management",
+  "theme-design",
 ]);
 
-/** ?design=fresh memakai halaman workspace dengan design system TKA sendiri. */
-const FRESH_DESIGN =
-  typeof window !== "undefined" &&
-  new URLSearchParams(window.location.search).get("design") === "fresh";
+/** ?design=fresh / ?design=classic menimpa pengaturan global (untuk pratinjau). */
+const DESIGN_PARAM =
+  typeof window !== "undefined"
+    ? new URLSearchParams(window.location.search).get("design")
+    : null;
 
 export default function App() {
   const [currentUser, setCurrentUser] = useState(null);
@@ -103,6 +110,8 @@ export default function App() {
   const [workspaceLoading, setWorkspaceLoading] = useState(() =>
     window.location.hash.startsWith("#pm-workspace-detail:")
   );
+  // Tema & desain global (diatur admin di menu Tema & Desain).
+  const [uiConfig, setUiConfig] = useState({ design: "classic", variant: "nyala" });
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [dmPopup, setDmPopup] = useState(null);
   const [pendingDMConversation, setPendingDMConversation] = useState(null);
@@ -168,6 +177,35 @@ export default function App() {
     if (currentUser) {
       loadWorkspaces();
     }
+  }, [currentUser]);
+
+  // Ambil tema/desain global lalu terapkan (varian warna disinkronkan sekali).
+  useEffect(() => {
+    if (!currentUser) return;
+    let batal = false;
+    (async () => {
+      try {
+        const cfg = await api.getUIDesign();
+        if (batal || !cfg) return;
+        setUiConfig({
+          design: cfg.design === "fresh" ? "fresh" : "classic",
+          variant: cfg.variant === "tka" ? "tka" : "nyala",
+        });
+        if (cfg.variant && cfg.variant !== getVariant()) {
+          const kunci = `nyala-variant-sync-${cfg.variant}`;
+          setVariant(cfg.variant);
+          if (!sessionStorage.getItem(kunci)) {
+            sessionStorage.setItem(kunci, "1");
+            window.location.reload();
+          }
+        }
+      } catch {
+        /* pakai bawaan */
+      }
+    })();
+    return () => {
+      batal = true;
+    };
   }, [currentUser]);
 
   // Klik di luar dropdown notifikasi menutupnya
@@ -447,11 +485,14 @@ export default function App() {
     },
     { id: "settings", icon: Settings, label: "Pengaturan", permission: "settings.view" },
     ...(currentUser?.is_admin || currentUser?.role === "helpdesk"
-      ? [{ id: "role-management", icon: Shield, label: "Level & Hak Akses" }]
+      ? [
+          { id: "role-management", icon: Shield, label: "Level & Hak Akses" },
+          { id: "theme-design", icon: Palette, label: "Tema & Desain" },
+        ]
       : []),
   ].filter((it) => {
     if (currentUser?.permissions?.includes("*")) return true;
-    if (it.id === "role-management") return true;
+    if (it.id === "role-management" || it.id === "theme-design") return true;
     if (it.permission) return currentUser?.permissions?.includes(it.permission);
     return true;
   });
@@ -461,7 +502,11 @@ export default function App() {
 
   /* --------------------------------- SHELL --------------------------------- */
   // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
-  if (FRESH_DESIGN && currentUser) {
+  const freshMode =
+    DESIGN_PARAM === "fresh" ||
+    (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
+
+  if (freshMode && currentUser) {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>
         <FreshBoundary>
@@ -1010,6 +1055,7 @@ export default function App() {
             />
           )}
           {nav === "role-management" && <RoleManagementPage currentUser={currentUser} />}
+          {nav === "theme-design" && <ThemeDesignPanel currentUser={currentUser} />}
           </Suspense>
         </div>
       </main>

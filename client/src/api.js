@@ -39,6 +39,11 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
+  // Tema & desain global (admin)
+  getUIDesign: () => fetchJson("/api/settings/ui-design"),
+  updateUIDesign: (data) =>
+    fetchJson("/api/settings/ui-design", { method: "PATCH", body: JSON.stringify(data) }),
+
   updateProfile: (data) =>
     fetchJson("/api/session/profile", { method: "PATCH", body: JSON.stringify(data) }),
 

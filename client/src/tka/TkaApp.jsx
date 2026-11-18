@@ -17,6 +17,7 @@ import {
 } from "./kit.jsx";
 import TkaShell from "./TkaShell.jsx";
 import { TkaAreaChart, TkaDonut, TkaBars } from "./charts.jsx";
+import ThemeDesignPanel from "./ThemeDesignPanel.jsx";
 import { PMWorkspaceFreshPage } from "../pages/PMWorkspaceFreshPage.jsx";
 
 const labelPeriode = (p) => {
@@ -384,6 +385,8 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
         )}
       </div>
     );
+  } else if (page === "theme-design") {
+    isi = <ThemeDesignPanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
       <PengaturanFresh t={t} currentUser={currentUser} mode={mode} onModeChange={() => {
