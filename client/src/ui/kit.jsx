@@ -4,6 +4,7 @@
  * kontrol 40px, radius 12, border #e3e8f0, font Roboto, shadow lembut.
  */
 import React from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { avatarColor, initials } from "./tokens.js";
 
@@ -276,27 +277,55 @@ export function TAvatar({ t, name, size = 28, title }) {
 }
 
 /**
- * Avatar assignee (tanpa teks). Klik untuk melihat daftar lengkap dalam popover.
+ * Avatar assignee (tanpa teks). Klik untuk melihat daftar lengkap.
+ * Popover dirender lewat portal ke <body> dengan posisi fixed supaya tidak
+ * terpotong oleh kontainer yang punya overflow (kartu/tabel yang bisa scroll).
  */
 export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "tanpa assignee" }) {
-  const [buka, setBuka] = React.useState(false);
+  const [pos, setPos] = React.useState(null); // { left, top, naik }
   const ref = React.useRef(null);
+  const popRef = React.useRef(null);
+
+  const tutup = React.useCallback(() => setPos(null), []);
+
+  const bukaPopover = () => {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const lebar = 210;
+    const tinggiPerkiraan = Math.min(240, 34 + names.length * 26);
+    const ruangBawah = window.innerHeight - r.bottom;
+    const naik = ruangBawah < tinggiPerkiraan + 12 && r.top > tinggiPerkiraan + 12;
+    const left = Math.min(Math.max(8, r.left), window.innerWidth - lebar - 8);
+    setPos({
+      left,
+      top: naik ? r.top - 6 : r.bottom + 6,
+      naik,
+      lebar,
+    });
+  };
 
   React.useEffect(() => {
-    if (!buka) return undefined;
+    if (!pos) return undefined;
     const onDown = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) setBuka(false);
+      if (ref.current?.contains(e.target)) return;
+      if (popRef.current?.contains(e.target)) return;
+      tutup();
     };
     const onKey = (e) => {
-      if (e.key === "Escape") setBuka(false);
+      if (e.key === "Escape") tutup();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", tutup);
+    window.addEventListener("scroll", tutup, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", tutup);
+      window.removeEventListener("scroll", tutup, true);
     };
-  }, [buka]);
+  }, [pos, tutup]);
 
   if (!names.length) {
     return <span style={{ fontSize: 10.5, color: t.textMuted }}>{emptyText}</span>;
@@ -312,7 +341,8 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
         onClick={(e) => {
           e.stopPropagation();
           e.preventDefault();
-          setBuka((v) => !v);
+          if (pos) tutup();
+          else bukaPopover();
         }}
         title={`${names.length} assignee — klik untuk lihat daftar`}
         style={{
@@ -322,7 +352,10 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
         {tampil.map((n, i) => (
           <span
             key={`${n}-${i}`}
-            style={{ marginLeft: i === 0 ? 0 : -6, display: "inline-flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${t.card}` }}>
+            style={{
+              marginLeft: i === 0 ? 0 : -6, display: "inline-flex",
+              borderRadius: "50%", boxShadow: `0 0 0 2px ${t.card}`,
+            }}>
             <TAvatar t={t} name={n} size={size} />
           </span>
         ))}
@@ -338,13 +371,25 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
         )}
       </button>
 
-      {buka && (
-        <div style={{
-          position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 90,
-          minWidth: 190, maxWidth: 260, maxHeight: 240, overflowY: "auto",
-          background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
-          boxShadow: t.shadow.pop, padding: 8, fontFamily: t.font,
-        }}>
+      {pos && createPortal(
+        <div
+          ref={popRef}
+          style={{
+            position: "fixed",
+            left: pos.left,
+            top: pos.naik ? undefined : pos.top,
+            bottom: pos.naik ? window.innerHeight - pos.top : undefined,
+            width: pos.lebar,
+            maxHeight: 260,
+            overflowY: "auto",
+            zIndex: 300,
+            background: t.card,
+            border: `1px solid ${t.border}`,
+            borderRadius: t.radius.md,
+            boxShadow: t.shadow.pop,
+            padding: 8,
+            fontFamily: t.font,
+          }}>
           <div style={{
             padding: "2px 4px 6px", fontSize: 10, fontWeight: 700, letterSpacing: ".04em",
             textTransform: "uppercase", color: t.textMuted,
@@ -361,7 +406,8 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
               </span>
             </div>
           ))}
-        </div>
+        </div>,
+        document.body
       )}
     </span>
   );
