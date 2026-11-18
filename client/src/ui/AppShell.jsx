@@ -13,7 +13,7 @@ import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
 import {
-  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty, TDrawer,
+  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer,
 } from "./kit.jsx";
 import Shell from "./Shell.jsx";
 import { AreaChart, DonutChart, BarList } from "./charts.jsx";
@@ -399,7 +399,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                               const pKr = krPct(kr);
                               const stKr = statusOkr(pKr);
                               const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
-                              const warnaAssignee = (kr.assignee_colors || "").split(",").filter(Boolean);
                               const warnaBar = pKr >= 85 ? t.success : pKr >= 60 ? t.coral : t.danger;
                               const chip = {
                                 display: "inline-flex", alignItems: "center", gap: 5,
@@ -434,10 +433,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                                   {/* baris 2: meta sebagai chip terpisah */}
                                   <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, flexWrap: "wrap" }}>
                                     <span style={chip}>
-                                      {assignee.length > 0
-                                        ? <TAvatar t={t} name={assignee[0]} size={14} color={warnaAssignee[0]} />
-                                        : null}
-                                      {assignee.length > 0 ? assignee[0] : "tanpa assignee"}
+                                      <TAvatarList t={t} names={assignee} size={16} emptyText="tanpa assignee" />
                                     </span>
                                     <span style={chip}>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
                                     <span style={chip}>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? "—"}</b></span>

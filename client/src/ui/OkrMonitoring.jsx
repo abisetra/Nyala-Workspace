@@ -7,7 +7,7 @@ import {
   ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target,
 } from "lucide-react";
 import {
-  TCard, TTag, TTabs, TProgress, TEmpty, TAvatar, TButton, TIconButton, TDrawer,
+  TCard, TTag, TTabs, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer,
   TInput, TTextarea, TSelect,
 } from "./kit.jsx";
 import { api } from "../api.js";
@@ -292,12 +292,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                             {kr.name}
                           </span>
                           <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, fontSize: 10.5, color: t.textMuted, flexWrap: "wrap" }}>
-                            {assignee.length > 0 && (
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                <TAvatar t={t} name={assignee[0]} size={15} />
-                                <span style={{ color: t.textSecondary }}>{assignee.join(", ")}</span>
-                              </span>
-                            )}
+                            <TAvatarList t={t} names={assignee} size={16} />
                             <span>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
                             <span>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? 1}</b></span>
                             <span>Target <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_target ?? 0}</b></span>

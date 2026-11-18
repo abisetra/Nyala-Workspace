@@ -275,6 +275,98 @@ export function TAvatar({ t, name, size = 28, title }) {
   );
 }
 
+/**
+ * Avatar assignee (tanpa teks). Klik untuk melihat daftar lengkap dalam popover.
+ */
+export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "tanpa assignee" }) {
+  const [buka, setBuka] = React.useState(false);
+  const ref = React.useRef(null);
+
+  React.useEffect(() => {
+    if (!buka) return undefined;
+    const onDown = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setBuka(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setBuka(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [buka]);
+
+  if (!names.length) {
+    return <span style={{ fontSize: 10.5, color: t.textMuted }}>{emptyText}</span>;
+  }
+
+  const tampil = names.slice(0, max);
+  const sisa = names.length - tampil.length;
+
+  return (
+    <span ref={ref} style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          e.preventDefault();
+          setBuka((v) => !v);
+        }}
+        title={`${names.length} assignee — klik untuk lihat daftar`}
+        style={{
+          display: "inline-flex", alignItems: "center", background: "transparent",
+          border: 0, padding: 0, cursor: "pointer",
+        }}>
+        {tampil.map((n, i) => (
+          <span
+            key={`${n}-${i}`}
+            style={{ marginLeft: i === 0 ? 0 : -6, display: "inline-flex", borderRadius: "50%", boxShadow: `0 0 0 2px ${t.card}` }}>
+            <TAvatar t={t} name={n} size={size} />
+          </span>
+        ))}
+        {sisa > 0 && (
+          <span style={{
+            marginLeft: -6, width: size, height: size, borderRadius: "50%",
+            background: t.gray100, color: t.textSecondary, display: "grid", placeItems: "center",
+            fontSize: Math.max(9, Math.round(size * 0.4)), fontWeight: 700,
+            boxShadow: `0 0 0 2px ${t.card}`,
+          }}>
+            +{sisa}
+          </span>
+        )}
+      </button>
+
+      {buka && (
+        <div style={{
+          position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 90,
+          minWidth: 190, maxWidth: 260, maxHeight: 240, overflowY: "auto",
+          background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+          boxShadow: t.shadow.pop, padding: 8, fontFamily: t.font,
+        }}>
+          <div style={{
+            padding: "2px 4px 6px", fontSize: 10, fontWeight: 700, letterSpacing: ".04em",
+            textTransform: "uppercase", color: t.textMuted,
+          }}>
+            {names.length} assignee
+          </div>
+          {names.map((n, i) => (
+            <div key={`${n}-${i}`} style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px" }}>
+              <TAvatar t={t} name={n} size={20} />
+              <span style={{
+                fontSize: 12, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+              }}>
+                {n}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </span>
+  );
+}
+
 export function TAvatarStack({ t, names = [], max = 3, size = 24 }) {
   const shown = names.slice(0, max);
   const rest = names.length - shown.length;
