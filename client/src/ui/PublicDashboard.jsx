@@ -55,7 +55,7 @@ export default function PublicDashboard() {
   };
 
   return (
-    <div style={{ minHeight: "100vh", background: t.page, fontFamily: t.font, color: t.text }}>
+    <div style={{ height: "100vh", overflowY: "auto", display: "flex", flexDirection: "column", background: t.page, fontFamily: t.font, color: t.text }}>
       {/* bar atas */}
       <header style={{
         height: 64, display: "flex", alignItems: "center", gap: 12, padding: "0 24px",
@@ -82,7 +82,7 @@ export default function PublicDashboard() {
         </span>
       </header>
 
-      <main style={{ ...wrap, paddingTop: 24, paddingBottom: 36 }}>
+      <main style={{ ...wrap, paddingTop: 24, paddingBottom: 36, flex: 1, width: "100%" }}>
         {/* judul + periode */}
         <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap", marginBottom: 18 }}>
           <div style={{ flex: 1, minWidth: 220 }}>
@@ -290,19 +290,38 @@ export default function PublicDashboard() {
           </div>
         </div>
 
-        <p style={{ margin: "14px 0 0", fontSize: 11.5, color: t.textMuted }}>
-          Halaman publik hanya menampilkan agregat: jumlah objective &amp; key result, progres,
-          sebaran status, dan target — tanpa nama anggota atau nilai individual.
-        </p>
       </main>
 
-      <footer style={{ borderTop: `1px solid ${t.border}`, background: t.card }}>
+      <footer style={{ borderTop: `1px solid ${t.border}`, background: t.card, marginTop: "auto", flex: "none" }}>
         <div style={{
-          ...wrap, padding: "14px 24px", display: "flex", justifyContent: "space-between",
-          flexWrap: "wrap", gap: 8, fontSize: 11.5, color: t.textMuted,
+          ...wrap, padding: "18px 24px", display: "flex", alignItems: "center",
+          justifyContent: "space-between", flexWrap: "wrap", gap: 12,
         }}>
-          <span>© {new Date().getFullYear()} Nyalanesia — Nyala Workspace</span>
-          <span>Design system internal</span>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
+            <span style={{
+              width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center",
+              background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`,
+              color: t.onAccent, fontSize: 12, fontWeight: 900,
+            }}>
+              N
+            </span>
+            <span style={{ lineHeight: 1.15 }}>
+              <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: t.text }}>Nyala Workspace</span>
+              <span style={{ display: "block", fontSize: 10.5, color: t.textMuted }}>OKR &amp; Project Management</span>
+            </span>
+          </span>
+
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+            <a
+              href="/login"
+              style={{ fontSize: 11.5, fontWeight: 600, color: t.accent, textDecoration: "none" }}>
+              Masuk
+            </a>
+            <span style={{ width: 1, height: 14, background: t.border }} />
+            <span style={{ fontSize: 11.5, color: t.textMuted }}>
+              © {new Date().getFullYear()} Nyalanesia. Seluruh hak cipta dilindungi.
+            </span>
+          </span>
         </div>
       </footer>
     </div>
