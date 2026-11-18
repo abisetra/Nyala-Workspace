@@ -215,8 +215,9 @@ export default function TkaShell({
         {/* sidebar */}
         <aside style={{
           width: 248, flex: "none", background: t.card, borderRight: `1px solid ${t.border}`,
-          padding: 12, overflowY: "auto",
+          padding: 12, display: "flex", flexDirection: "column", minHeight: 0,
         }}>
+          <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
           <div style={{ padding: "14px 12px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted }}>
             Menu utama
           </div>
@@ -253,28 +254,23 @@ export default function TkaShell({
             );
           })}
 
-          {/* Bawah sidebar: switcher mode gelap */}
-          <div style={{ marginTop: 16, paddingTop: 12, borderTop: `1px solid ${t.border}` }}>
+          </div>
+
+          {/* Ujung bawah sidebar: switcher tema (ikon saja) */}
+          <div style={{
+            flex: "none", display: "flex", justifyContent: "flex-start",
+            paddingTop: 10, marginTop: 8, borderTop: `1px solid ${t.border}`,
+          }}>
             <button
               onClick={() => onToggleTheme?.()}
+              title={darkMode ? "Mode terang" : "Mode gelap"}
+              aria-label={darkMode ? "Mode terang" : "Mode gelap"}
               style={{
-                width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "9px 12px",
-                borderRadius: t.radius.md, border: `1px solid ${t.border}`, background: t.card,
-                cursor: "pointer", fontFamily: t.font, color: t.textSecondary, fontSize: 12.5,
-                fontWeight: 600,
+                width: 36, height: 36, display: "grid", placeItems: "center",
+                borderRadius: t.radius.md, border: `1px solid ${t.border}`,
+                background: t.subtle, color: t.accent, cursor: "pointer",
               }}>
-              {darkMode ? <Sun size={16} color={t.accent} /> : <Moon size={16} color={t.accent} />}
-              Mode {darkMode ? "terang" : "gelap"}
-              <span
-                style={{
-                  marginLeft: "auto", width: 34, height: 18, borderRadius: 999, position: "relative",
-                  background: darkMode ? t.accent : t.gray200,
-                }}>
-                <span style={{
-                  position: "absolute", top: 2, left: darkMode ? 18 : 2, width: 14, height: 14,
-                  borderRadius: "50%", background: "#fff",
-                }} />
-              </span>
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
             </button>
           </div>
         </aside>
