@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Target, TrendingUp, CheckCircle2, Wallet, LogIn, ChevronDown, Calendar,
+  Target, TrendingUp, CheckCircle2, Wallet, LogIn,
   Clock, ArrowUpRight, ListChecks,
 } from "lucide-react";
 import { api } from "../api.js";
@@ -83,17 +83,6 @@ export default function PublicDashboard() {
               Ringkasan capaian objective &amp; key result perusahaan
               {ringkas?.period ? ` — periode ${ringkas.period.month} ${ringkas.period.year}` : ""}.
             </div>
-          </div>
-          <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-            <span style={{
-              display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 12px",
-              borderRadius: t.radius.md, border: `1px solid ${t.border}`, background: t.card,
-              fontSize: 12.5, fontWeight: 600, color: t.textSecondary,
-            }}>
-              <Calendar size={14} color={t.textMuted} />
-              {ringkas?.period ? `${ringkas.period.month} ${ringkas.period.year}` : "—"}
-              <ChevronDown size={14} color={t.textMuted} />
-            </span>
           </div>
         </div>
 
