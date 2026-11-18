@@ -21,6 +21,7 @@ import ThemePanel from "./ThemePanel.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
 import { WorkspacePage } from "./WorkspacePage.jsx";
+import { OkrViews } from "./OkrViews.jsx";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -279,7 +280,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   objectives.map((o) => {
                     const pct = objectivePct(o.id);
                     const st = statusOkr(pct);
-                    const jumlahKr = (krsByObjective[o.id] || []).length;
+                    const daftar = krsByObjective[o.id] || [];
                     return (
                       <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${t.border}` }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -291,8 +292,52 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
                           <TProgress t={t} value={pct} width="100%" height={6} />
-                          <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>{jumlahKr} KR</span>
+                          <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>{daftar.length} KR</span>
                         </div>
+
+                        {/* rincian tiap key result */}
+                        {daftar.length > 0 && (
+                          <div style={{ marginTop: 9, display: "grid", gap: 7 }}>
+                            {daftar.map((kr) => {
+                              const pKr = krPct(kr);
+                              const stKr = statusOkr(pKr);
+                              const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
+                              const warnaAssignee = (kr.assignee_colors || "").split(",").filter(Boolean);
+                              return (
+                                <div
+                                  key={kr.id}
+                                  style={{
+                                    display: "flex", alignItems: "center", gap: 8, padding: "7px 9px",
+                                    borderRadius: t.radius.sm, background: t.subtle,
+                                    border: `1px solid ${t.border}`,
+                                  }}>
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <div style={{ fontSize: 11.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                      {kr.name}
+                                    </div>
+                                    <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 10, color: t.textMuted }}>
+                                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                        {assignee.length > 0 && <TAvatar t={t} name={assignee[0]} size={15} color={warnaAssignee[0]} />}
+                                        <span style={{ color: t.textSecondary }}>{assignee.length ? assignee[0] : "tanpa assignee"}</span>
+                                      </span>
+                                      <span>·</span>
+                                      <span>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
+                                      <span>·</span>
+                                      <span>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? "—"}</b></span>
+                                      <span>·</span>
+                                      <span>Target <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_target ?? "—"}</b></span>
+                                      <span>·</span>
+                                      <span>Result <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_result ?? "—"}</b></span>
+                                    </div>
+                                  </div>
+                                  <span style={{ width: 78 }}><TProgress t={t} value={pKr} width={78} height={5} /></span>
+                                  <span style={{ fontSize: 11, fontWeight: 700, color: t.accent, width: 34, textAlign: "right" }}>{pKr}%</span>
+                                  <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
                     );
                   })
@@ -460,107 +505,17 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         setPage("workspaces");
         setWorkspace(w);
       }}>
-      {page === "okr" ? <OkrOverview t={t} objectives={objectives} krsByObjective={krsByObjective} objectivePct={objectivePct} period={period} /> : isi}
-    </Shell>
-  );
-}
-
-/* --------------------------------------------------------------- halaman OKR */
-function OkrOverview({ t, objectives, krsByObjective, objectivePct, period }) {
-  const [tab, setTab] = useState("semua");
-  const [buka, setBuka] = useState({});
-
-  const cocok = (pct) => {
-    if (tab === "sehat") return pct >= 85;
-    if (tab === "risiko") return pct < 60;
-    if (tab === "selesai") return pct >= 100;
-    return true;
-  };
-
-  return (
-    <div style={{ padding: 20, overflowY: "auto" }}>
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
-        OKR Monitoring
-      </h1>
-      <p style={{ margin: "6px 0 14px", fontSize: 13, color: t.textSecondary }}>
-        {`Periode ${labelPeriode(period)}`} · {objectives.length} objective
-      </p>
-
-      <div style={{ marginBottom: 14 }}>
-        <TTabs
+      {page === "okr" ? (
+        <OkrViews
           t={t}
-          value={tab}
-          onChange={setTab}
-          items={[
-            { id: "semua", label: "Semua", count: objectives.length },
-            { id: "sehat", label: "Sehat" },
-            { id: "risiko", label: "Berisiko" },
-            { id: "selesai", label: "Tercapai" },
-          ]}
+          objectives={objectives}
+          krsByObjective={krsByObjective}
+          objectivePct={objectivePct}
+          period={period}
         />
-      </div>
-
-      {objectives.length === 0 && (
-        <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada objective" /></TCard>
+      ) : (
+        isi
       )}
-
-      <div style={{ display: "grid", gap: 12 }}>
-        {objectives.filter((o) => cocok(objectivePct(o.id))).map((o) => {
-          const pct = objectivePct(o.id);
-          const st = statusOkr(pct);
-          const list = krsByObjective[o.id] || [];
-          const terbuka = !!buka[o.id];
-          return (
-            <TCard key={o.id} t={t}>
-              <button
-                onClick={() => setBuka((p) => ({ ...p, [o.id]: !terbuka }))}
-                style={{
-                  width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "12px 16px",
-                  background: t.subtle, border: 0, borderBottom: terbuka ? `1px solid ${t.border}` : "none",
-                  cursor: "pointer", fontFamily: t.font, textAlign: "left",
-                }}>
-                <ChevronRight
-                  size={15}
-                  color={t.textMuted}
-                  style={{ transform: terbuka ? "rotate(90deg)" : "none", transition: "transform .15s" }}
-                />
-                <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {o.name}
-                </span>
-                <TTag t={t} tone={st.tone}>{st.label}</TTag>
-                <span style={{ fontSize: 11.5, color: t.textMuted }}>{list.length} KR</span>
-                <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} /></span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 44, textAlign: "right" }}>{pct}%</span>
-              </button>
-
-              {terbuka && (
-                <div>
-                  {list.length === 0 ? (
-                    <div style={{ padding: "12px 16px", fontSize: 11.5, color: t.textMuted }}>Belum ada key result</div>
-                  ) : (
-                    list.map((kr) => {
-                      const p = krPct(kr);
-                      return (
-                        <div key={kr.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderTop: `1px solid ${t.border}` }}>
-                          {p >= 100 ? <CheckCircle2 size={15} color={t.success} /> : <Circle size={15} color={t.gray400} />}
-                          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {kr.name}
-                          </span>
-                          <span style={{ fontSize: 11, color: t.textMuted, whiteSpace: "nowrap" }}>
-                            {Number(kr.qty_result) || 0}/{Number(kr.qty_target) || 0} · bobot {kr.bobot || 1}
-                          </span>
-                          <span style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
-                          <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-              )}
-            </TCard>
-          );
-        })}
-      </div>
-    </div>
+    </Shell>
   );
 }

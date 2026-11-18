@@ -1,0 +1,5 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body><script>
+const q=new URLSearchParams(location.search);
+document.cookie=`nyalaos_session=${q.get("sid")||"devstaff"}; path=/; SameSite=Lax`;
+location.replace(q.get("to")||"http://localhost:5373/");
+</script></body></html>
