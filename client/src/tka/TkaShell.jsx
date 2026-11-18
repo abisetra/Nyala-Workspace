@@ -4,7 +4,7 @@
  */
 import React from "react";
 import {
-  LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette,
+  LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 
@@ -12,6 +12,7 @@ const MENU = [
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
   { id: "okr", label: "OKR Monitoring", icon: Target },
   { id: "workspaces", label: "Workspaces", icon: Box },
+  { id: "dm", label: "Direct Messages", icon: MessageSquare },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
@@ -165,9 +166,9 @@ export default function TkaShell({
             marginTop: 18, padding: "14px 12px", borderRadius: t.radius.lg,
             background: t.primary50, border: `1px solid ${t.primary200}`,
           }}>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.accent }}>Mode pratinjau</div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.accent }}>Tampilan baru</div>
             <p style={{ margin: "4px 0 0", fontSize: 11.5, lineHeight: 1.5, color: t.textSecondary }}>
-              Design system TKA. Buka tanpa <code>?design=fresh</code> untuk membandingkan dengan tampilan lama.
+              Design system TKA. Tema &amp; desain aplikasi diatur oleh helpdesk.
             </p>
           </div>
         </aside>

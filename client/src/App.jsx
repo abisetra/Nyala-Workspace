@@ -111,7 +111,11 @@ export default function App() {
     window.location.hash.startsWith("#pm-workspace-detail:")
   );
   // Tema & desain global (diatur admin di menu Tema & Desain).
-  const [uiConfig, setUiConfig] = useState({ design: "classic", variant: "nyala" });
+  const [uiConfig, setUiConfig] = useState({ design: "fresh", variant: "tka" });
+  // Normalisasi hash untuk mode fresh: #dashboard, #okr, #workspaces, #dm, #settings, #theme-design
+  const freshMode =
+    DESIGN_PARAM === "fresh" ||
+    (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
   const [dmUnreadCount, setDmUnreadCount] = useState(0);
   const [dmPopup, setDmPopup] = useState(null);
   const [pendingDMConversation, setPendingDMConversation] = useState(null);
@@ -125,6 +129,7 @@ export default function App() {
 
   // Update URL hash when nav or selected workspace changes
   useEffect(() => {
+    if (freshMode) return; // mode fresh punya routing sendiri (TkaApp)
     if (nav === "pm-workspace-detail") {
       // Saat halaman detail dibuka ulang (refresh), hash masih memuat id
       // workspace. Jangan timpa hash sebelum workspace selesai dipulihkan --
@@ -144,6 +149,7 @@ export default function App() {
   // Dukung tombol back/forward browser & URL yang dibuka langsung.
   useEffect(() => {
     function onHashChange() {
+      if (freshMode) return; // ditangani TkaApp
       const hash = window.location.hash.slice(1);
       const [navPart, wsId] = hash.split(":");
       if (!navPart) return;
@@ -502,10 +508,6 @@ export default function App() {
 
   /* --------------------------------- SHELL --------------------------------- */
   // Mode fresh: halaman memakai shell TKA sendiri, chrome Nyala dilewati.
-  const freshMode =
-    DESIGN_PARAM === "fresh" ||
-    (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
-
   if (freshMode && currentUser) {
     return (
       <Suspense fallback={<div style={{ height: "100vh", background: "#f3f5f9" }} />}>

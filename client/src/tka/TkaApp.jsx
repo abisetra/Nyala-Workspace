@@ -18,6 +18,7 @@ import {
 import TkaShell from "./TkaShell.jsx";
 import { TkaAreaChart, TkaDonut, TkaBars } from "./charts.jsx";
 import ThemeDesignPanel from "./ThemeDesignPanel.jsx";
+import DmFresh from "./DmFresh.jsx";
 import { PMWorkspaceFreshPage } from "../pages/PMWorkspaceFreshPage.jsx";
 
 const labelPeriode = (p) => {
@@ -53,8 +54,31 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => tkaTheme(mode), [mode]);
 
-  const [page, setPage] = useState("dashboard");
+  const HALAMAN = ["dashboard", "okr", "workspaces", "dm", "settings", "theme-design"];
+
+  // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
+  const [page, setPage] = useState(() => {
+    const h = String(window.location.hash || "").replace("#", "").split(":")[0];
+    return HALAMAN.includes(h) ? h : "dashboard";
+  });
   const [workspace, setWorkspace] = useState(null);
+
+  useEffect(() => {
+    const onHash = () => {
+      const h = String(window.location.hash || "").replace("#", "").split(":")[0];
+      if (HALAMAN.includes(h)) {
+        setPage(h);
+        if (h !== "workspaces") setWorkspace(null);
+      }
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    const target = workspace && page === "workspaces" ? `#workspaces:${workspace.id}` : `#${page}`;
+    if (window.location.hash !== target) window.location.hash = target;
+  }, [page, workspace]);
 
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState(null);
@@ -131,6 +155,8 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
   const selesai = objectives.filter((o) => objectivePct(o.id) >= 100).length;
 
   /* ------------------------------------------------------------- halaman */
+  const bolehTema = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
+
   const navigasi = (id) => {
     setPage(id);
     setWorkspace(null);
@@ -385,11 +411,13 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
         )}
       </div>
     );
+  } else if (page === "dm") {
+    isi = <DmFresh t={t} currentUser={currentUser} />;
   } else if (page === "theme-design") {
     isi = <ThemeDesignPanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
-      <PengaturanFresh t={t} currentUser={currentUser} mode={mode} onModeChange={() => {
+      <PengaturanFresh t={t} currentUser={currentUser} bolehTema={bolehTema} mode={mode} onModeChange={() => {
         const next = getTheme() === "dark" ? "light" : "dark";
         setTheme(next);
         setMode(next);
@@ -515,7 +543,7 @@ function OkrFresh({ t, objectives, krsByObjective, objectivePct, period }) {
 }
 
 /* ------------------------------------------------------------ halaman setelan */
-function PengaturanFresh({ t, currentUser, mode, onModeChange }) {
+function PengaturanFresh({ t, currentUser, mode, onModeChange, bolehTema }) {
   const [form, setForm] = useState({
     name: currentUser?.name || "",
     short: currentUser?.short || "",
@@ -576,6 +604,7 @@ function PengaturanFresh({ t, currentUser, mode, onModeChange }) {
             <span style={{ fontSize: 13, fontWeight: 700 }}>Tampilan</span>
           </div>
           <div style={{ padding: 16, display: "grid", gap: 12 }}>
+            {bolehTema ? (
             <div>
               <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 8 }}>Varian warna</div>
               <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -603,6 +632,16 @@ function PengaturanFresh({ t, currentUser, mode, onModeChange }) {
                 })}
               </div>
             </div>
+            ) : (
+              <div style={{
+                padding: "10px 12px", borderRadius: t.radius.md,
+                background: t.subtle, border: `1px solid ${t.border}`,
+                fontSize: 11.5, lineHeight: 1.55, color: t.textSecondary,
+              }}>
+                Tema &amp; desain aplikasi diatur oleh <b>helpdesk</b>. Hubungi helpdesk bila ingin
+                mengubah tampilan. Anda tetap bisa memilih mode terang/gelap.
+              </div>
+            )}
 
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <div style={{ flex: 1 }}>
