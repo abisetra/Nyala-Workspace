@@ -279,7 +279,8 @@ router.get("/api/okr-yearly/key-results/my-assigned", requireAuth, requirePermis
 router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
   const {
     objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
-    bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note
+    bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note,
+    capping_point
   } = req.body;
 
   const id = "ykr_" + Date.now() + Math.random().toString(36).slice(2, 6);
@@ -288,8 +289,9 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
   db.prepare(`
     INSERT INTO okr_yearly_key_results (
       id, objective_id, name, leader_id, assignee_id, start_date, due_date,
-      bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      bobot, tipe_okr, qty_target, qty_result, monitoring, approval_status, note,
+      capping_point, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     id, objective_id, name,
     leader_id || null, assignee_id || null,
@@ -298,7 +300,9 @@ router.post("/api/okr-yearly/key-results", requireOKRManage, (req, res) => {
     qty_target || 0, qty_result || 0,
     monitoring || "kick off",
     approval_status || "diajukan",
-    note || null, now
+    note || null,
+    capping_point || "unlimited",
+    now
   );
 
   // Insert assignees

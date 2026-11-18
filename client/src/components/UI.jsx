@@ -295,6 +295,99 @@ export function Select({ value, onChange, options, placeholder, label, className
 
 /* ----------------------------- Tambahan baru ------------------------------ */
 
+/* ------------------------------- NumberInput ------------------------------- */
+/**
+ * Input angka yang nyaman dipakai:
+ * - boleh dikosongkan saat mengetik (tidak langsung berubah jadi 0),
+ * - menerima koma maupun titik sebagai desimal,
+ * - roda mouse tidak mengubah nilai tanpa sengaja,
+ * - fokus langsung memilih seluruh isi agar mudah diganti,
+ * - nilai dikirim sebagai number (atau "" bila kosong).
+ */
+export function NumberInput({
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  label,
+  min = 0,
+  max,
+  step = "any",
+  align = "right",
+  className = "",
+  onEnter,
+  ...rest
+}) {
+  const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
+  const [teks, setTeks] = React.useState(keTeks(value));
+
+  // Sinkronkan bila nilai dari luar berubah (mis. saat drawer dibuka).
+  React.useEffect(() => {
+    const luar = keTeks(value);
+    if (luar !== teks && !(luar === "" && teks === "")) setTeks(luar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  const input = (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      value={teks}
+      disabled={disabled}
+      placeholder={placeholder}
+      onFocus={(e) => e.target.select()}
+      onWheel={(e) => e.currentTarget.blur()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && onEnter) onEnter();
+        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+          // panah atas/bawah menaikkan/menurunkan nilai satu langkah
+          e.preventDefault();
+          const naik = e.key === "ArrowUp";
+          const kini = Number(teks.replace(",", ".")) || 0;
+          const langkah = step === "any" ? 1 : Number(step) || 1;
+          let baru = naik ? kini + langkah : Math.max(min ?? 0, kini - langkah);
+          if (max !== undefined && baru > max) baru = max;
+          setTeks(String(baru));
+          onChange?.(baru);
+        }
+      }}
+      onChange={(e) => {
+        const v = e.target.value.replace(",", ".");
+        if (v !== "" && !/^[0-9]*[.]?[0-9]*$/.test(v)) return;
+        setTeks(v);
+        onChange?.(v === "" ? "" : Number(v));
+      }}
+      onBlur={() => {
+        if (teks === "" || teks === ".") {
+          setTeks("");
+          onChange?.("");
+          return;
+        }
+        let n = Number(teks);
+        if (!Number.isFinite(n)) n = min ?? 0;
+        if (min !== undefined && n < min) n = min;
+        if (max !== undefined && n > max) n = max;
+        setTeks(String(n));
+        onChange?.(n);
+      }}
+      className={`ui-input ${className}`}
+      style={{ textAlign: align, fontVariantNumeric: "tabular-nums" }}
+      {...rest}
+    />
+  );
+
+  if (!label) return input;
+
+  return (
+    <div>
+      <label className="ui-label">{label}</label>
+      {input}
+    </div>
+  );
+}
+
+
 /** Tombol ikon persegi (topbar, aksi tabel). */
 export function IconButton({ children, onClick, title, active, badge }) {
   return (

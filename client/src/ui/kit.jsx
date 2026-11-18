@@ -685,6 +685,99 @@ export function TTextarea({ t, label, rows = 3, style, ...rest }) {
   );
 }
 
+
+/* ------------------------- TNumberInput (angka) ---------------------------- */
+/**
+ * Input angka untuk panel/drawer: boleh dikosongkan saat mengetik, mendukung
+ * koma sebagai desimal, roda mouse tidak mengubah nilai, fokus memilih semua
+ * isi, panah atas/bawah menaikkan nilai, dan Enter menjalankan aksi simpan.
+ */
+export function TNumberInput({ t, label, value, onChange, min = 0, max, step = 1, suffix, onEnter, hint, ...rest }) {
+  const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
+  const [teks, setTeks] = React.useState(keTeks(value));
+
+  React.useEffect(() => {
+    const luar = keTeks(value);
+    if (luar !== teks && !(luar === "" && teks === "")) setTeks(luar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+
+  return (
+    <label style={{ display: "block" }}>
+      {label && (
+        <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+          {label}
+        </span>
+      )}
+      <span style={{ position: "relative", display: "block" }}>
+        <input
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={teks}
+          onFocus={(e) => e.target.select()}
+          onWheel={(e) => e.currentTarget.blur()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && onEnter) onEnter();
+            if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+              e.preventDefault();
+              const naik = e.key === "ArrowUp";
+              const kini = Number(teks.replace(",", ".")) || 0;
+              let baru = naik ? kini + step : Math.max(min ?? 0, kini - step);
+              if (max !== undefined && baru > max) baru = max;
+              setTeks(String(baru));
+              onChange?.(baru);
+            }
+          }}
+          onChange={(e) => {
+            const v = e.target.value.replace(",", ".");
+            if (v !== "" && !/^[0-9]*[.]?[0-9]*$/.test(v)) return;
+            setTeks(v);
+            onChange?.(v === "" ? "" : Number(v));
+          }}
+          onBlur={() => {
+            if (teks === "" || teks === ".") {
+              setTeks("");
+              onChange?.("");
+              return;
+            }
+            let n = Number(teks);
+            if (!Number.isFinite(n)) n = min ?? 0;
+            if (min !== undefined && n < min) n = min;
+            if (max !== undefined && n > max) n = max;
+            setTeks(String(n));
+            onChange?.(n);
+          }}
+          style={{
+            width: "100%",
+            height: 40,
+            padding: suffix ? "0 40px 0 12px" : "0 12px",
+            borderRadius: t.radius.md,
+            border: `1px solid ${t.border}`,
+            background: t.subtle,
+            color: t.text,
+            fontSize: 13.5,
+            fontFamily: t.font,
+            outline: "none",
+            textAlign: "right",
+            fontVariantNumeric: "tabular-nums",
+          }}
+          {...rest}
+        />
+        {suffix && (
+          <span style={{
+            position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)",
+            fontSize: 11.5, color: t.textMuted, pointerEvents: "none",
+          }}>
+            {suffix}
+          </span>
+        )}
+      </span>
+      {hint && <span style={{ display: "block", marginTop: 4, fontSize: 11, color: t.textMuted }}>{hint}</span>}
+    </label>
+  );
+}
+
 export function TSelect({ t, label, children, style, ...rest }) {
   return (
     <label style={{ display: "block" }}>

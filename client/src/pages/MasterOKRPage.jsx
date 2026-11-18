@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Modal, Input, Select, Avatar } from "../components/UI.jsx";
+import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
@@ -163,7 +163,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     }
     setSaving(true);
     try {
-      await api.createKeyResult({ ...newKR, objective_id: selectedObjectiveId });
+      await api.createKeyResult({
+        ...newKR,
+        objective_id: selectedObjectiveId,
+        // nilai angka dinormalkan saat simpan (input boleh kosong saat mengetik)
+        bobot: Number(newKR.bobot) || 1,
+        qty_target: Number(newKR.qty_target) || 0,
+        qty_result: Number(newKR.qty_result) || 0,
+      });
       setShowKRModal(false);
       setNewKR({
         name: "",
@@ -205,7 +212,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     }
     setSaving(true);
     try {
-      await api.updateKeyResult(kr.id, kr);
+      await api.updateKeyResult(kr.id, {
+        ...kr,
+        bobot: Number(kr.bobot) || 1,
+        qty_target: Number(kr.qty_target) || 0,
+        qty_result: Number(kr.qty_result) || 0,
+      });
       setEditingKR(null);
       setShowEditKRModal(false);
       loadOKRData();
@@ -494,7 +506,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
 
       {/* Objective Modal */}
       {showObjectiveModal && (
-        <Modal title="Tambah Objective" onClose={() => setShowObjectiveModal(false)}>
+        <Drawer title="Tambah Objective" onClose={() => setShowObjectiveModal(false)}>
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -529,12 +541,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Period Modal */}
       {showPeriodModal && (
-        <Modal title="Tambah Periode OKR" onClose={() => setShowPeriodModal(false)}>
+        <Drawer title="Tambah Periode OKR" onClose={() => setShowPeriodModal(false)}>
           <div className="space-y-4">
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -614,12 +626,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Key Result Modal */}
       {showKRModal && (
-        <Modal title="Tambah Key Result" onClose={() => setShowKRModal(false)} wide>
+        <Drawer title="Tambah Key Result" onClose={() => setShowKRModal(false)} width={760}>
           <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2">
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -717,8 +729,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Bobot
               </label>
-              <Input
-                type="number"
+              <NumberInput
+               
                 min="1"
                 max="5"
                 value={newKR.bobot}
@@ -752,10 +764,10 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Target (QTY)
               </label>
-              <Input
-                type="number"
+              <NumberInput
+               
                 value={newKR.qty_target}
-                onChange={(v) => setNewKR({ ...newKR, qty_target: parseFloat(v) || 0 })}
+                onChange={(v) => setNewKR({ ...newKR, qty_target: v })}
               />
             </div>
             <div>
@@ -787,12 +799,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Edit KR Modal */}
       {showEditKRModal && editingKR && (
-        <Modal
+        <Drawer
           title="Edit Key Result"
           onClose={() => {
             setShowEditKRModal(false);
@@ -894,8 +906,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Bobot
               </label>
-              <Input
-                type="number"
+              <NumberInput
+               
                 min="1"
                 max="5"
                 value={editingKR.bobot}
@@ -929,20 +941,20 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Target (QTY)
               </label>
-              <Input
-                type="number"
+              <NumberInput
+               
                 value={editingKR.qty_target}
-                onChange={(v) => setEditingKR({ ...editingKR, qty_target: parseFloat(v) || 0 })}
+                onChange={(v) => setEditingKR({ ...editingKR, qty_target: v })}
               />
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Result (QTY)
               </label>
-              <Input
-                type="number"
+              <NumberInput
+               
                 value={editingKR.qty_result || 0}
-                onChange={(v) => setEditingKR({ ...editingKR, qty_result: parseFloat(v) || 0 })}
+                onChange={(v) => setEditingKR({ ...editingKR, qty_result: v })}
               />
             </div>
             <div>
@@ -980,12 +992,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </Button>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Leader Selection Modal */}
       {showLeaderModal && selectedKRForLeader && (
-        <Modal
+        <Drawer
           title="Pilih Leader"
           onClose={() => {
             setShowLeaderModal(false);
@@ -1066,12 +1078,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               })()}
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
 
       {/* Assignee Selection Modal */}
       {showAssigneeModal && selectedKRForAssignee && (
-        <Modal
+        <Drawer
           title="Pilih Assignees"
           onClose={() => {
             setShowAssigneeModal(false);
@@ -1178,7 +1190,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </div>
             </div>
           </div>
-        </Modal>
+        </Drawer>
       )}
     </div>
   );

@@ -453,7 +453,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const {
       objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
       bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
-      approval_status, restructure_approval, catatan, note
+      approval_status, restructure_approval, catatan, note, capping_point
     } = req.body;
 
     console.log("[CREATE KR] assignee_ids received:", assignee_ids, "Type:", typeof assignee_ids, "IsArray:", Array.isArray(assignee_ids));
@@ -465,8 +465,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       INSERT INTO okr_key_results (
         id, objective_id, name, leader_id, assignee_id, start_date, due_date,
         bobot, tipe_okr, qty_target, qty_target_w2, qty_result, monitoring,
-        approval_status, restructure_approval, catatan, note, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        approval_status, restructure_approval, catatan, note, capping_point, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id, objective_id, name,
       leader_id || null, assignee_id || null,
@@ -476,7 +476,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       monitoring || "kick off",
       approval_status || "diajukan",
       restructure_approval || null,
-      catatan || null, note || null, now
+      catatan || null, note || null,
+      capping_point || "unlimited",
+      now
     );
 
     // Insert assignees into join table and send notifications

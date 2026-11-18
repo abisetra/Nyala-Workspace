@@ -7,7 +7,7 @@ import {
   ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target,
 } from "lucide-react";
 import {
-  TCard, TTag, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer,
+  TCard, TTag, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput,
   TInput, TTextarea, TSelect,
 } from "./kit.jsx";
 import { api } from "../api.js";
@@ -24,6 +24,7 @@ const krPct = (kr) => persenKr(kr);
 
 const MONITORING = ["kick off", "on track", "problem", "tertinggal"];
 const TIPE = ["Kuantitas", "Cap 100%", "Kualitas", "Biner"];
+const CAPPING = ["unlimited", "Cap 100%", "Cap 125%", "Cap 150%", "Cap 200%"];
 
 export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, period, currentUser, onReload }) {
   const [buka, setBuka] = useState({});
@@ -111,6 +112,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     setForm({
       name: kr.name || "",
       tipe_okr: kr.tipe_okr || "Kuantitas",
+      capping_point: kr.capping_point || "unlimited",
       bobot: kr.bobot ?? 1,
       qty_target: kr.qty_target ?? 0,
       qty_result: kr.qty_result ?? 0,
@@ -137,6 +139,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
         await api.updateKeyResult(drawer.data.id, {
           name: form.name,
           tipe_okr: form.tipe_okr,
+          capping_point: form.capping_point || "unlimited",
           bobot: Number(form.bobot) || 0,
           qty_target: Number(form.qty_target) || 0,
           qty_result: Number(form.qty_result) || 0,
@@ -432,28 +435,61 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
               </TSelect>
             </div>
 
+            <TSelect
+              t={t}
+              label="Capping point"
+              value={form.capping_point || "unlimited"}
+              onChange={(e) => setForm((p) => ({ ...p, capping_point: e.target.value }))}>
+              {CAPPING.map((x) => (
+                <option key={x} value={x}>{x === "unlimited" ? "Tanpa batas (unlimited)" : x}</option>
+              ))}
+            </TSelect>
+
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
-              <TInput
+              <TNumberInput
                 t={t}
                 label="Bobot"
-                type="number"
                 value={form.bobot ?? 1}
-                onChange={(e) => setForm((p) => ({ ...p, bobot: e.target.value }))}
+                min={1}
+                max={5}
+                step={1}
+                onEnter={simpan}
+                onChange={(v) => setForm((p) => ({ ...p, bobot: v }))}
               />
-              <TInput
+              <TNumberInput
                 t={t}
                 label="Target"
-                type="number"
                 value={form.qty_target ?? 0}
-                onChange={(e) => setForm((p) => ({ ...p, qty_target: e.target.value }))}
+                min={0}
+                step={1}
+                onEnter={simpan}
+                onChange={(v) => setForm((p) => ({ ...p, qty_target: v }))}
               />
-              <TInput
+              <TNumberInput
                 t={t}
                 label="Hasil"
-                type="number"
                 value={form.qty_result ?? 0}
-                onChange={(e) => setForm((p) => ({ ...p, qty_result: e.target.value }))}
+                min={0}
+                step={1}
+                onEnter={simpan}
+                onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
               />
+            </div>
+
+            {/* pratinjau capaian mengikuti aturan capping & tipe yang dipilih */}
+            <div style={{
+              display: "flex", alignItems: "center", gap: 8, padding: "8px 11px",
+              borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}`,
+              fontSize: 11.5, color: t.textSecondary,
+            }}>
+              <span>Capaian saat ini</span>
+              <b style={{ color: t.accent, fontSize: 13 }}>
+                {persenKr({ ...form, qty_target: Number(form.qty_target) || 0, qty_result: Number(form.qty_result) || 0 })}%
+              </b>
+              <span style={{ marginLeft: "auto", color: t.textMuted }}>
+                {form.capping_point && form.capping_point !== "unlimited" ? form.capping_point : "tanpa batas"}
+                {form.tipe_okr === "1 Atau 0" ? " · tipe 1 Atau 0" : ""}
+              </span>
             </div>
 
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
