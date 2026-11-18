@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
-import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText } from "lucide-react";
+import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText, ListChecks, AlertTriangle, Users, Clock, Activity } from "lucide-react";
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { api } from "../api.js";
 import { Avatar } from "../components/UI.jsx";
@@ -451,73 +451,100 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
     );
   }
 
+  // ---- Ringkasan angka untuk kartu statistik ----
+  const totalTasks = tasks.length;
+  const doneTasks = tasks.filter(t => t.status === "done").length;
+  const overdueTasks = tasks.filter(
+    t => t.status !== "done" && t.due_date && new Date(t.due_date).getTime() < Date.now()
+  );
+  const completionPct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
+
+  // Task terdekat yang belum selesai, untuk rail kanan.
+  const upcoming = tasks
+    .filter(t => t.status !== "done" && t.due_date)
+    .sort((a, b) => new Date(a.due_date) - new Date(b.due_date))
+    .slice(0, 3);
+
+  // Aktivitas terbaru: notifikasi workspace bila ada; kalau kosong, pakai
+  // task yang paling baru diperbarui supaya rail tidak tampak kosong.
+  const activityItems = (workspaceNotifications || []).length
+    ? workspaceNotifications.slice(0, 4).map(n => ({
+        id: n.id,
+        message: n.message || n.title || "Aktivitas workspace",
+        created_at: n.created_at,
+      }))
+    : tasks
+        .slice()
+        .sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0))
+        .slice(0, 4)
+        .map(t => ({
+          id: t.id,
+          message: `Task "${t.name}" · ${t.status === "done" ? "selesai" : "diperbarui"}`,
+          created_at: t.updated_at || t.created_at,
+        }));
+
+  const stats = [
+    { id: "total", label: "Total task", value: totalTasks, icon: ListChecks, foot: `${categories.length} category · ${lists.length} list` },
+    { id: "done", label: "Selesai", value: `${doneTasks} / ${totalTasks}`, icon: CheckCircle2, foot: `${completionPct}% tingkat penyelesaian`, tone: "ok" },
+    { id: "late", label: "Terlambat", value: overdueTasks.length, icon: AlertTriangle, foot: overdueTasks.length ? "perlu perhatian" : "semua sesuai jadwal", tone: overdueTasks.length ? "bad" : "ok" },
+    { id: "people", label: "Anggota", value: members.length, icon: Users, foot: "punya akses workspace" },
+  ];
+
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
-      {/* Header */}
+      {/* ---------------------------------------------------------------- Header */}
       <div className="shrink-0 border-b" style={{ background: C.card, borderColor: C.line }}>
-        <div className="px-5 pb-3 pt-4">
+        <div className="px-5 pb-0 pt-4">
           <div className="flex items-start gap-3">
             <button
               onClick={onBack}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-ui border transition-colors"
+              className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-ui border transition-colors"
               style={{ borderColor: C.line, color: C.mute }}
               title="Kembali ke daftar workspace">
               <ArrowLeft size={16} />
             </button>
 
             <div
-              className="grid h-10 w-10 shrink-0 place-items-center rounded-[10px] text-lg"
-              style={{ background: (workspace.color || C.ember) + "22" }}>
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-[12px] text-lg"
+              style={{ background: (workspace.color || C.ember) + "22", border: `1px solid ${(workspace.color || C.ember)}33` }}>
               {workspace.icon || "📁"}
             </div>
 
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <h1
-                  className="truncate text-[19px] font-extrabold leading-tight tracking-tight"
-                  style={{ color: C.text }}>
+                  className="truncate text-[21px] font-extrabold leading-tight tracking-tight"
+                  style={{ color: C.text, letterSpacing: "-.4px" }}>
                   {workspace.name}
                 </h1>
+                <span
+                  className="rounded-full px-2 py-[2px] text-[10px] font-bold"
+                  style={{ background: C.green + "1A", color: C.green }}>
+                  Aktif
+                </span>
+                <span
+                  className="rounded-full px-2 py-[2px] text-[10px] font-bold"
+                  style={{ background: C.flame + "14", color: C.flame }}>
+                  {workspace.visibility === "private" ? "Private" : "Public"}
+                </span>
                 {unreadCount > 0 && (
                   <span
-                    className="grid h-[18px] min-w-[18px] shrink-0 place-items-center rounded-full px-1.5 text-[9.5px] font-bold text-white"
+                    className="grid h-[18px] min-w-[18px] place-items-center rounded-full px-1.5 text-[9.5px] font-bold text-white"
                     style={{ background: C.red }}>
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-[11.5px]" style={{ color: C.mute }}>
-                {workspace.description || "Kelola category, list, dan task workspace ini."}
+              <p className="mt-1 truncate text-[11.5px]" style={{ color: C.mute }}>
+                {workspace.description || "Kelola category, list, dan task workspace ini"}
+                {" · "}
+                {members.length} anggota
+                {" · "}
+                diperbarui {tasks.length ? "baru saja" : "—"}
               </p>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <div
-                className="flex items-center gap-1 rounded-ui border p-[2px]"
-                style={{ background: C.paper, borderColor: C.line }}>
-                {[
-                  { id: "active", label: "Aktif", icon: null },
-                  { id: "my-tasks", label: "My Tasks", icon: User },
-                  { id: "completed", label: "Selesai", icon: null },
-                ].map((tab) => {
-                  const on = taskViewTab === tab.id;
-                  return (
-                    <button
-                      key={tab.id}
-                      onClick={() => setTaskViewTab(tab.id)}
-                      className="flex items-center gap-1.5 rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
-                      style={
-                        on
-                          ? { background: C.card, color: C.flame, boxShadow: "var(--sd-1)" }
-                          : { color: C.mute }
-                      }>
-                      {tab.icon && <tab.icon size={11} />}
-                      {tab.label}
-                    </button>
-                  );
-                })}
-              </div>
-
               <button
                 onClick={() => setShowNotificationsPanel(!showNotificationsPanel)}
                 className="relative grid h-[34px] w-[34px] place-items-center rounded-ui border transition-colors"
@@ -540,24 +567,55 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                 <Settings size={13} />
                 Atur
               </button>
+
+              <button
+                onClick={() => setShowCategoryModal(true)}
+                className="ui-btn ui-btn-primary ui-btn-sm"
+                title="Tambah category">
+                <Plus size={14} />
+                Category
+              </button>
             </div>
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between gap-2">
-            <span className="text-[10.5px]" style={{ color: C.mute }}>
-              Category mengelompokkan list, list menampung task.
+          {/* Tab underline + petunjuk */}
+          <div className="mt-3 flex items-end justify-between gap-3 border-b" style={{ borderColor: C.line }}>
+            <div className="flex items-center gap-1">
+              {[
+                { id: "active", label: "Aktif", count: tasks.filter(t => t.status !== "done").length },
+                { id: "my-tasks", label: "My Tasks", count: tasks.filter(t => t.status !== "done" && t.assignee_ids && t.assignee_ids.split(",").includes(String(currentUser.id))).length },
+                { id: "completed", label: "Selesai", count: doneTasks },
+              ].map((tab) => {
+                const on = taskViewTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    onClick={() => setTaskViewTab(tab.id)}
+                    className="flex items-center gap-1.5 px-3 pb-2.5 pt-1 text-[12.5px] transition-colors"
+                    style={{
+                      color: on ? C.flame : C.mute,
+                      fontWeight: on ? 700 : 500,
+                      borderBottom: `2px solid ${on ? C.flame : "transparent"}`,
+                      marginBottom: -1,
+                    }}>
+                    {tab.label}
+                    <span
+                      className="rounded-full px-1.5 text-[10px] font-bold"
+                      style={{ background: on ? C.flame + "18" : C.surface3, color: on ? C.flame : C.mute }}>
+                      {tab.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <span className="hidden pb-2 text-[10.5px] sm:block" style={{ color: C.mute }}>
+              Category mengelompokkan list · list menampung task
             </span>
-            <button
-              onClick={() => setShowCategoryModal(true)}
-              className="ui-btn ui-btn-primary ui-btn-sm">
-              <Plus size={13} />
-              Category
-            </button>
           </div>
         </div>
       </div>
 
-      {/* Content */}
+      {/* ---------------------------------------------------------------- Content */}
       <div className="flex-1 overflow-y-auto px-5 py-4">
         {categories.length === 0 ? (
           <div className="ui-card mx-auto flex max-w-md flex-col items-center px-6 py-12 text-center">
@@ -580,256 +638,448 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
             </button>
           </div>
         ) : (
-          <div className="space-y-6">
-            {categories.map(category => {
-              const categoryLists = lists.filter(l => l.category_id === category.id);
-              const isExpanded = expandedCategories[category.id];
+          <>
+            {/* Banner peringatan bila ada task lewat tenggat */}
+            {overdueTasks.length > 0 && (
+              <div
+                className="mb-3 flex items-center gap-2.5 rounded-ui px-3.5 py-2.5 text-[12px]"
+                style={{ background: C.flame + "12", border: `1px solid ${C.flame}28`, color: C.text }}>
+                <AlertTriangle size={15} style={{ color: C.flame }} />
+                <span>
+                  <b>{overdueTasks.length} task</b> melewati tenggat dan belum selesai.
+                </span>
+                <button
+                  onClick={() => setTaskViewTab("active")}
+                  className="ml-auto rounded-full px-2.5 py-1 text-[11px] font-bold"
+                  style={{ background: C.card, border: `1px solid ${C.flame}33`, color: C.flame }}>
+                  Tinjau
+                </button>
+              </div>
+            )}
 
-              return (
-                <div key={category.id} className="ui-card overflow-hidden" style={{ padding: 0 }}>
-                  {/* Category Header */}
-                  <div className="flex w-full items-center gap-3 px-5 py-4">
-                    <button
-                      onClick={() => toggleCategory(category.id)}
-                      className="flex flex-1 items-center gap-3 text-left transition-colors hover:opacity-80">
-                      {isExpanded ? <ChevronDown size={18} style={{ color: C.mute }} /> : <ChevronRight size={18} style={{ color: C.mute }} />}
+            {/* Kartu statistik */}
+            <div className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
+              {stats.map((s) => {
+                const tone = s.tone === "ok" ? C.green : s.tone === "bad" ? C.red : C.flame;
+                return (
+                  <div
+                    key={s.id}
+                    className="relative overflow-hidden rounded-card border"
+                    style={{ background: C.card, borderColor: C.line, boxShadow: "var(--sd-2)", minHeight: 122 }}>
+                    <div
+                      className="absolute grid place-items-center rounded-full"
+                      style={{
+                        top: -18,
+                        right: -18,
+                        width: 100,
+                        height: 100,
+                        background: C.flame + "0F",
+                        color: C.flame,
+                        boxShadow: `inset 0 0 0 1px ${C.flame}22`,
+                      }}>
+                      <s.icon size={30} strokeWidth={1.6} />
+                    </div>
+                    <div className="flex h-full flex-col p-4">
+                      <div className="pr-[84px] text-[12px]" style={{ color: C.mute }}>
+                        {s.label}
+                      </div>
                       <div
-                        className="h-3 w-3 rounded-full"
-                        style={{ background: category.color }}
-                      />
-                      <h2 className="flex-1 text-lg font-bold" style={{ color: C.text, letterSpacing: "-.4px" }}>
-                        {category.name}
-                      </h2>
-                      <span className="text-sm font-medium" style={{ color: C.mute }}>
-                        {categoryLists.length} lists
-                      </span>
-                    </button>
-                    <div className="flex items-center gap-1">
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setListForm({ name: "", category_id: category.id });
-                          setEditingList(null);
-                          setShowListModal(true);
-                        }}
-                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                        style={{ color: C.blue }}
-                        title="Tambah list">
-                        <Plus size={16} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingCategory(category);
-                          setCategoryForm({ name: category.name, color: category.color });
-                          setShowCategoryModal(true);
-                        }}
-                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                        style={{ color: C.mute }}
-                        title="Edit category">
-                        <Edit2 size={16} />
-                      </button>
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteCategory(category.id);
-                        }}
-                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                        style={{ color: C.red }}
-                        title="Hapus category">
-                        <Trash2 size={16} />
-                      </button>
+                        className="mt-1.5 text-[27px] font-extrabold leading-none tracking-tight"
+                        style={{ color: C.text, letterSpacing: "-.5px" }}>
+                        {s.value}
+                      </div>
+                      <div
+                        className="mt-auto flex items-center gap-1.5 border-t pt-2.5 text-[11px]"
+                        style={{ borderColor: C.line, color: C.mute }}>
+                        <span
+                          className="h-1.5 w-1.5 rounded-full"
+                          style={{ background: tone, opacity: s.tone ? 1 : 0.35 }}
+                        />
+                        {s.foot}
+                      </div>
                     </div>
                   </div>
+                );
+              })}
+            </div>
 
-                  {/* Lists */}
-                  {isExpanded && (
-                    <div className="space-y-3 px-5 pb-5">
-                      {categoryLists.length === 0 ? (
-                        <div className="rounded-ui px-4 py-6 text-center" style={{ background: C.paper }}>
-                          <p className="text-sm" style={{ color: C.mute }}>
-                            Belum ada list di category ini
-                          </p>
+            {/* Dua kolom: daftar task + rail */}
+            <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+              <div className="space-y-3">
+                {categories.map(category => {
+                  const categoryLists = lists.filter(l => l.category_id === category.id);
+                  const isExpanded = expandedCategories[category.id];
+                  const categoryTaskIds = new Set(categoryLists.map(l => l.id));
+                  const categoryTasks = tasks.filter(t => categoryTaskIds.has(t.list_id));
+                  const categoryDone = categoryTasks.filter(t => t.status === "done").length;
+                  const categoryPct = categoryTasks.length
+                    ? Math.round((categoryDone / categoryTasks.length) * 100)
+                    : 0;
+
+                  return (
+                    <div key={category.id} className="ui-card overflow-hidden" style={{ padding: 0 }}>
+                      {/* Group header ala mockup */}
+                      <div
+                        className="flex items-center gap-2.5 px-4 py-2.5"
+                        style={{ background: C.surface2, borderBottom: `1px solid ${C.line}` }}>
+                        <button
+                          onClick={() => toggleCategory(category.id)}
+                          className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
+                          {isExpanded
+                            ? <ChevronDown size={15} style={{ color: C.mute }} />
+                            : <ChevronRight size={15} style={{ color: C.mute }} />}
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-[3px]"
+                            style={{ background: category.color }}
+                          />
+                          <span className="truncate text-[13px] font-bold" style={{ color: C.text }}>
+                            {category.name}
+                          </span>
+                          <span className="shrink-0 text-[11px] font-medium" style={{ color: C.mute }}>
+                            {categoryLists.length} list · {categoryTasks.length} task
+                          </span>
+                        </button>
+
+                        <div className="flex items-center gap-2">
+                          <span className="hidden h-1.5 w-[90px] overflow-hidden rounded-full md:block" style={{ background: C.surface3 }}>
+                            <span className="block h-full rounded-full" style={{ width: `${categoryPct}%`, background: C.flame }} />
+                          </span>
+                          <button
+                            onClick={() => {
+                              setListForm({ name: "", category_id: category.id });
+                              setEditingList(null);
+                              setShowListModal(true);
+                            }}
+                            className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                            style={{ color: C.flame }}
+                            title="Tambah list">
+                            <Plus size={15} />
+                          </button>
+                          <button
+                            onClick={() => {
+                              setEditingCategory(category);
+                              setCategoryForm({ name: category.name, color: category.color });
+                              setShowCategoryModal(true);
+                            }}
+                            className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                            style={{ color: C.mute }}
+                            title="Edit category">
+                            <Edit2 size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleDeleteCategory(category.id)}
+                            className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                            style={{ color: C.red }}
+                            title="Hapus category">
+                            <Trash2 size={14} />
+                          </button>
                         </div>
-                      ) : (
-                        categoryLists.map(list => {
-                          const listTasks = tasks.filter(t => t.list_id === list.id);
-                          const completedCount = listTasks.filter(t => t.status === "done").length;
+                      </div>
 
-                          return (
-                            <div key={list.id} className="rounded-ui border" style={{ background: C.card, borderColor: C.line }}>
-                              {/* List Header */}
-                              <div className="flex items-center justify-between px-3.5 py-2.5" style={{ borderBottom: `1px solid ${C.line}` }}>
-                                <div className="flex items-center gap-2">
-                                  <h3 className="text-[12.5px] font-bold tracking-tight" style={{ color: C.text }}>
-                                    {list.name}
-                                  </h3>
-                                  <span className="text-xs font-medium" style={{ color: C.mute }}>
-                                    {completedCount}/{listTasks.length}
-                                  </span>
-                                </div>
-                                <div className="flex items-center gap-1">
-                                  <button
-                                    onClick={() => {
-                                      setTaskForm({ ...taskForm, list_id: list.id });
-                                      setShowTaskModal(true);
-                                    }}
-                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                                    style={{ color: C.mute }}
-                                    title="Tambah task">
-                                    <Plus size={16} />
-                                  </button>
-                                  <button
-                                    onClick={() => {
-                                      setEditingList(list);
-                                      setListForm({ name: list.name, category_id: list.category_id });
-                                      setShowListModal(true);
-                                    }}
-                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                                    style={{ color: C.mute }}
-                                    title="Edit list">
-                                    <Edit2 size={16} />
-                                  </button>
-                                  <button
-                                    onClick={() => handleDeleteList(list.id)}
-                                    className="grid h-6 w-6 place-items-center rounded-md transition-colors"
-                                    style={{ color: C.red }}
-                                    title="Hapus list">
-                                    <Trash2 size={16} />
-                                  </button>
-                                </div>
-                              </div>
+                      {isExpanded && (
+                        <div>
+                          {categoryLists.length === 0 ? (
+                            <div className="px-4 py-6 text-center text-[11.5px]" style={{ color: C.mute }}>
+                              Belum ada list di category ini
+                            </div>
+                          ) : (
+                            categoryLists.map(list => {
+                              const listTasks = tasks.filter(t => t.list_id === list.id);
+                              const visibleTasks = listTasks.filter(task => {
+                                if (taskViewTab === "completed") return task.status === "done";
+                                if (taskViewTab === "my-tasks") {
+                                  return task.status !== "done" &&
+                                    task.assignee_ids &&
+                                    task.assignee_ids.split(",").includes(String(currentUser.id));
+                                }
+                                return task.status !== "done";
+                              });
+                              const doneCount = listTasks.filter(t => t.status === "done").length;
 
-                              {/* Tasks */}
-                              <div className="p-1.5">
-                                {listTasks.length === 0 ? (
-                                  <div className="px-2 py-4 text-center text-[11.5px]" style={{ color: C.mute }}>
-                                    Belum ada task
+                              return (
+                                <div key={list.id} style={{ borderTop: `1px solid ${C.line}` }}>
+                                  {/* List header */}
+                                  <div className="flex items-center justify-between px-4 py-2">
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span
+                                        className="rounded-full px-2 py-[1px] text-[10px] font-bold"
+                                        style={{ background: C.flame + "12", color: C.flame }}>
+                                        {list.name}
+                                      </span>
+                                      <span className="text-[10.5px] font-medium" style={{ color: C.mute }}>
+                                        {doneCount}/{listTasks.length} selesai
+                                      </span>
+                                    </div>
+                                    <div className="flex items-center gap-0.5">
+                                      <button
+                                        onClick={() => {
+                                          setTaskForm({ ...taskForm, list_id: list.id });
+                                          setShowTaskModal(true);
+                                        }}
+                                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                                        style={{ color: C.mute }}
+                                        title="Tambah task">
+                                        <Plus size={14} />
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setEditingList(list);
+                                          setListForm({ name: list.name, category_id: list.category_id });
+                                          setShowListModal(true);
+                                        }}
+                                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                                        style={{ color: C.mute }}
+                                        title="Edit list">
+                                        <Edit2 size={13} />
+                                      </button>
+                                      <button
+                                        onClick={() => handleDeleteList(list.id)}
+                                        className="grid h-6 w-6 place-items-center rounded-md transition-colors"
+                                        style={{ color: C.red }}
+                                        title="Hapus list">
+                                        <Trash2 size={13} />
+                                      </button>
+                                    </div>
                                   </div>
-                                ) : (
-                                  <div className="space-y-1">
-                                    {listTasks
-                                      .filter(task => {
-                                        // Tab filter logic
-                                        if (taskViewTab === "completed") {
-                                          return task.status === "done";
-                                        } else if (taskViewTab === "my-tasks") {
-                                          // Show only tasks assigned to current user (not done)
-                                          return task.status !== "done" &&
-                                                 task.assignee_ids &&
-                                                 task.assignee_ids.split(',').includes(String(currentUser.id));
-                                        } else {
-                                          // "active" tab: show all tasks except done
-                                          return task.status !== "done";
-                                        }
-                                      })
-                                      .map(task => {
-                                      const assignees = task.assignee_ids ? task.assignee_ids.split(',').map((id, i) => ({
+
+                                  {/* Task rows */}
+                                  {visibleTasks.length === 0 ? (
+                                    <div className="px-4 pb-3 text-[11px]" style={{ color: C.mute }}>
+                                      {taskViewTab === "completed" ? "Belum ada task selesai" : "Belum ada task"}
+                                    </div>
+                                  ) : (
+                                    visibleTasks.map(task => {
+                                      const assignees = task.assignee_ids ? task.assignee_ids.split(",").map((id, i) => ({
                                         id,
-                                        name: task.assignee_names?.split(',')[i] || '',
-                                        short: task.assignee_shorts?.split(',')[i] || '',
-                                        color: task.assignee_colors?.split(',')[i] || '#888'
+                                        name: task.assignee_names?.split(",")[i] || "",
+                                        short: task.assignee_shorts?.split(",")[i] || "",
+                                        color: task.assignee_colors?.split(",")[i] || "#888",
                                       })) : [];
+                                      const st =
+                                        task.status === "done" ? { l: "Done", c: C.green } :
+                                        task.status === "in_progress" ? { l: "In Progress", c: C.blue } :
+                                        task.status === "blocked" ? { l: "Blocked", c: C.red } :
+                                        task.status === "on_hold" ? { l: "On Hold", c: C.amber } :
+                                        { l: "To Do", c: C.mute };
+                                      const late =
+                                        task.status !== "done" && task.due_date &&
+                                        new Date(task.due_date).getTime() < Date.now();
 
                                       return (
                                         <div
                                           key={task.id}
-                                          className="group flex items-center gap-2.5 rounded-md px-2.5 py-2 transition-colors">
+                                          className="group flex items-center gap-2.5 px-4 py-2 transition-colors"
+                                          style={{ borderTop: `1px solid ${C.line}` }}
+                                          onMouseEnter={(e) => { e.currentTarget.style.background = C.surface2; }}
+                                          onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}>
                                           <button
                                             onClick={() => handleUpdateTaskStatus(task, task.status === "done" ? "todo" : "done")}
-                                            className="shrink-0">
+                                            className="shrink-0"
+                                            title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}>
                                             {task.status === "done" ? (
-                                              <CheckCircle2 size={18} style={{ color: C.green }} />
+                                              <CheckCircle2 size={17} style={{ color: C.green }} />
                                             ) : (
-                                              <Circle size={18} style={{ color: C.mute }} />
+                                              <Circle size={17} style={{ color: C.mute }} />
                                             )}
                                           </button>
+
                                           <div
                                             className="min-w-0 flex-1 cursor-pointer"
                                             onClick={() => openTaskDetail(task)}>
                                             <div className="flex min-w-0 items-center gap-2">
-                                              <div className={`truncate text-[12.5px] font-semibold tracking-tight ${task.status === "done" ? "line-through" : ""}`}
+                                              <span
+                                                className={`truncate text-[12.5px] font-semibold ${task.status === "done" ? "line-through" : ""}`}
                                                 style={{ color: task.status === "done" ? C.mute : C.text }}>
                                                 {task.name}
-                                              </div>
-                                              {(() => {
-                                                const st =
-                                                  task.status === "done" ? { l: "Done", c: C.green } :
-                                                  task.status === "in_progress" ? { l: "In Progress", c: C.blue } :
-                                                  task.status === "blocked" ? { l: "Blocked", c: C.red } :
-                                                  task.status === "on_hold" ? { l: "On Hold", c: C.amber } :
-                                                  { l: "To Do", c: C.mute };
-                                                return (
-                                                  <span
-                                                    className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider"
-                                                    style={{ background: st.c + "1A", color: st.c }}>
-                                                    <span className="h-1 w-1 rounded-full" style={{ background: st.c }} />
-                                                    {st.l}
-                                                  </span>
-                                                );
-                                              })()}
+                                              </span>
+                                              <span
+                                                className="shrink-0 rounded-full px-1.5 py-[1px] text-[9px] font-bold uppercase tracking-wider"
+                                                style={{ background: st.c + "1A", color: st.c }}>
+                                                {st.l}
+                                              </span>
+                                              {late && (
+                                                <span
+                                                  className="shrink-0 rounded-full px-1.5 py-[1px] text-[9px] font-bold"
+                                                  style={{ background: C.red + "14", color: C.red }}>
+                                                  Terlambat
+                                                </span>
+                                              )}
                                             </div>
                                             {task.description && (
-                                              <div className="mt-0.5 text-[11px] line-clamp-1" style={{ color: C.mute }}>
+                                              <div className="mt-0.5 line-clamp-1 text-[11px]" style={{ color: C.mute }}>
                                                 {task.description}
                                               </div>
                                             )}
                                           </div>
+
                                           {assignees.length > 0 && (
-                                            <div className="flex -space-x-2">
+                                            <div className="flex -space-x-1.5">
                                               {assignees.slice(0, 3).map((assignee, i) => (
-                                                <Avatar key={i} user={assignee} size={24} />
+                                                <span key={i} className="rounded-full" style={{ boxShadow: `0 0 0 2px ${C.card}` }}>
+                                                  <Avatar user={assignee} size={22} />
+                                                </span>
                                               ))}
                                               {assignees.length > 3 && (
-                                                <div className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
-                                                  style={{ background: C.mute, color: "#fff" }}>
+                                                <span
+                                                  className="grid h-[22px] w-[22px] place-items-center rounded-full text-[10px] font-bold"
+                                                  style={{ background: C.surface3, color: C.mute, boxShadow: `0 0 0 2px ${C.card}` }}>
                                                   +{assignees.length - 3}
-                                                </div>
+                                                </span>
                                               )}
                                             </div>
                                           )}
+
                                           {task.due_date && (
-                                            <div className="flex items-center gap-1 text-xs font-medium" style={{ color: C.mute }}>
-                                              <Calendar size={12} />
-                                              {new Date(task.due_date).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}
-                                            </div>
+                                            <span
+                                              className="flex shrink-0 items-center gap-1 text-[10.5px] font-medium"
+                                              style={{ color: late ? C.red : C.mute }}>
+                                              <Calendar size={11} />
+                                              {new Date(task.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "short" })}
+                                            </span>
                                           )}
-                                          <div className="flex items-center gap-1">
+
+                                          <div className="flex items-center gap-0.5">
                                             <button
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                openTaskDetail(task);
-                                              }}
-                                              className="shrink-0 rounded p-1 opacity-0 transition-all hover:bg-blue-500/10 group-hover:opacity-100"
-                                              style={{ color: C.ember }}>
-                                              <Edit2 size={14} />
+                                              onClick={() => openTaskDetail(task)}
+                                              className="shrink-0 rounded p-1 opacity-0 transition-all group-hover:opacity-100"
+                                              style={{ color: C.mute }}
+                                              title="Buka detail">
+                                              <Edit2 size={13} />
                                             </button>
                                             <button
-                                              onClick={(e) => {
-                                                e.stopPropagation();
-                                                handleDeleteTask(task.id);
-                                              }}
-                                              className="shrink-0 rounded p-1 opacity-0 transition-all hover:bg-red-500/10 group-hover:opacity-100"
-                                              style={{ color: C.red }}>
-                                              <Trash2 size={14} />
+                                              onClick={() => handleDeleteTask(task.id)}
+                                              className="shrink-0 rounded p-1 opacity-0 transition-all group-hover:opacity-100"
+                                              style={{ color: C.red }}
+                                              title="Hapus task">
+                                              <Trash2 size={13} />
                                             </button>
                                           </div>
                                         </div>
                                       );
-                                    })}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })
+                                    })
+                                  )}
+                                </div>
+                              );
+                            })
+                          )}
+                        </div>
                       )}
                     </div>
-                  )}
+                  );
+                })}
+              </div>
+
+              {/* ------------------------------------------------ Rail kanan */}
+              <aside className="hidden space-y-3 xl:block">
+                <div className="ui-card" style={{ padding: 0 }}>
+                  <div className="flex items-center gap-2 border-b px-4 py-2.5" style={{ borderColor: C.line }}>
+                    <Users size={14} style={{ color: C.flame }} />
+                    <span className="text-[12.5px] font-bold" style={{ color: C.text }}>Anggota tim</span>
+                    <span className="ml-auto text-[10.5px] font-semibold" style={{ color: C.mute }}>{members.length}</span>
+                  </div>
+                  <div className="px-4 py-2">
+                    {members.slice(0, 5).map(member => (
+                      <div key={member.id} className="flex items-center gap-2 py-1.5">
+                        <Avatar user={member} size={26} />
+                        <div className="min-w-0">
+                          <div className="truncate text-[12px] font-semibold" style={{ color: C.text }}>
+                            {member.name}
+                          </div>
+                          <div className="truncate text-[10.5px]" style={{ color: C.mute }}>
+                            {member.role || "Anggota"}
+                          </div>
+                        </div>
+                        <span
+                          className="ml-auto shrink-0 rounded-full px-1.5 py-[1px] text-[9.5px] font-bold"
+                          style={{ background: C.flame + "12", color: C.flame }}>
+                          {member.level || member.role || "Staff"}
+                        </span>
+                      </div>
+                    ))}
+                    {members.length > 5 && (
+                      <div className="pt-1 text-[10.5px]" style={{ color: C.mute }}>
+                        +{members.length - 5} anggota lain
+                      </div>
+                    )}
+                  </div>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="ui-card" style={{ padding: 0 }}>
+                  <div className="flex items-center gap-2 border-b px-4 py-2.5" style={{ borderColor: C.line }}>
+                    <Clock size={14} style={{ color: C.flame }} />
+                    <span className="text-[12.5px] font-bold" style={{ color: C.text }}>Tenggat terdekat</span>
+                  </div>
+                  <div className="px-4 py-2">
+                    {upcoming.length === 0 ? (
+                      <p className="py-2 text-[11px]" style={{ color: C.mute }}>Belum ada tenggat</p>
+                    ) : (
+                      upcoming.map(task => {
+                        const d = new Date(task.due_date);
+                        const late = d.getTime() < Date.now();
+                        return (
+                          <button
+                            key={task.id}
+                            onClick={() => openTaskDetail(task)}
+                            className="flex w-full items-center gap-2.5 rounded-md py-1.5 text-left"
+                            style={{ borderBottom: `1px dashed ${C.line}` }}>
+                            <span
+                              className="grid h-9 w-9 shrink-0 place-items-center rounded-ui text-[12px] font-bold"
+                              style={{ background: C.surface2, border: `1px solid ${C.line}`, color: C.text }}>
+                              {d.getDate()}
+                              <span className="text-[8px] font-semibold uppercase" style={{ color: C.mute }}>
+                                {d.toLocaleDateString("id-ID", { month: "short" })}
+                              </span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-[11.5px] font-semibold" style={{ color: C.text }}>
+                                {task.name}
+                              </span>
+                              <span className="block text-[10px]" style={{ color: late ? C.red : C.mute }}>
+                                {late ? "sudah lewat" : d.toLocaleDateString("id-ID", { day: "numeric", month: "long" })}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="ui-card" style={{ padding: 0 }}>
+                  <div className="flex items-center gap-2 border-b px-4 py-2.5" style={{ borderColor: C.line }}>
+                    <Activity size={14} style={{ color: C.flame }} />
+                    <span className="text-[12.5px] font-bold" style={{ color: C.text }}>Aktivitas</span>
+                  </div>
+                  <div className="px-4 py-3">
+                    {activityItems.length === 0 ? (
+                      <p className="text-[11px]" style={{ color: C.mute }}>Belum ada aktivitas</p>
+                    ) : (
+                      <div className="relative pl-4">
+                        <span
+                          className="absolute bottom-1 top-1 left-[3px] w-px"
+                          style={{ background: C.line }}
+                        />
+                        {activityItems.map((n, i) => (
+                          <div key={n.id || i} className="relative pb-2.5">
+                            <span
+                              className="absolute -left-4 top-1 h-2 w-2 rounded-full"
+                              style={{ background: C.card, border: `2px solid ${C.flame}` }}
+                            />
+                            <p className="text-[11.5px] leading-snug" style={{ color: C.text }}>
+                              {n.message || n.title || "Aktivitas workspace"}
+                            </p>
+                            <span className="text-[10px]" style={{ color: C.mute }}>
+                              {n.created_at ? new Date(n.created_at).toLocaleString("id-ID", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          </>
         )}
       </div>
 

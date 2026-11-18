@@ -136,7 +136,14 @@ export default function App() {
         return;
       }
       setNav(navPart);
-      if (navPart === "pm-workspace-detail" && wsId) setWorkspaceLoading(true);
+      if (navPart === "pm-workspace-detail" && wsId) {
+        setWorkspaceLoading(true);
+        // Hash berubah ke workspace lain: lepaskan pilihan lama agar
+        // diambil ulang dari id di URL (bukan tetap di workspace sebelumnya).
+        setSelectedPMWorkspace(prev =>
+          prev && String(prev.id) === String(wsId) ? prev : null
+        );
+      }
       setPendingWorkspaceId(navPart === "pm-workspace-detail" ? wsId || null : null);
       setSettingsTab(navPart === "settings" ? wsId || null : null);
     }
