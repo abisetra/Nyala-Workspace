@@ -703,11 +703,6 @@ export default function Shell({
             );
           })}
 
-          {!bukaWs && workspaces.length > 0 && (
-            <div style={{ padding: "0 12px 6px", fontSize: 11, color: t.textMuted }}>
-              {workspaces.find((w) => w.id === activeId)?.name || `${workspaces.length} workspace disembunyikan`}
-            </div>
-          )}
 
           </div>
 
