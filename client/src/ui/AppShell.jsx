@@ -329,7 +329,13 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           <TStatCard t={t} label="Objective" value={objectives.length} foot={`${selesai} tercapai`} icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot={statusOkr(rataRata).label} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Revenue periode" value={rupiahJuta(period?.revenue_target)} foot="pencapaian periode ini" icon={<Wallet size={30} strokeWidth={1.6} />} />
+          <TStatCard
+            t={t}
+            label="Revenue periode"
+            value={rupiahJuta(period?.revenue_target)}
+            foot={Number(period?.revenue_target) > 0 ? "target periode ini" : "belum diisi"}
+            icon={<Wallet size={30} strokeWidth={1.6} />}
+          />
         </div>
 
         {/* baris grafik */}
@@ -388,42 +394,61 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
                         {/* rincian tiap key result */}
                         {daftar.length > 0 && (
-                          <div style={{ marginTop: 9, display: "grid", gap: 7 }}>
+                          <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
                             {daftar.map((kr) => {
                               const pKr = krPct(kr);
                               const stKr = statusOkr(pKr);
                               const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                               const warnaAssignee = (kr.assignee_colors || "").split(",").filter(Boolean);
+                              const warnaBar = pKr >= 85 ? t.success : pKr >= 60 ? t.coral : t.danger;
+                              const chip = {
+                                display: "inline-flex", alignItems: "center", gap: 5,
+                                padding: "3px 8px", borderRadius: 999, background: t.card,
+                                border: `1px solid ${t.border}`, fontSize: 10.5, color: t.textMuted,
+                                whiteSpace: "nowrap",
+                              };
                               return (
                                 <div
                                   key={kr.id}
                                   style={{
-                                    display: "flex", alignItems: "center", gap: 8, padding: "7px 9px",
-                                    borderRadius: t.radius.sm, background: t.subtle,
-                                    border: `1px solid ${t.border}`,
+                                    padding: "10px 12px", borderRadius: t.radius.md,
+                                    background: t.subtle, border: `1px solid ${t.border}`,
                                   }}>
-                                  <div style={{ flex: 1, minWidth: 0 }}>
-                                    <div style={{ fontSize: 11.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                  {/* baris 1: nama + status + persen */}
+                                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                    <span style={{
+                                      flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: t.text,
+                                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                                    }}>
                                       {kr.name}
-                                    </div>
-                                    <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", fontSize: 10, color: t.textMuted }}>
-                                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                        {assignee.length > 0 && <TAvatar t={t} name={assignee[0]} size={15} color={warnaAssignee[0]} />}
-                                        <span style={{ color: t.textSecondary }}>{assignee.length ? assignee[0] : "tanpa assignee"}</span>
-                                      </span>
-                                      <span>·</span>
-                                      <span>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
-                                      <span>·</span>
-                                      <span>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? "—"}</b></span>
-                                      <span>·</span>
-                                      <span>Target <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_target ?? "—"}</b></span>
-                                      <span>·</span>
-                                      <span>Result <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_result ?? "—"}</b></span>
-                                    </div>
+                                    </span>
+                                    <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
+                                    <span style={{
+                                      fontSize: 12, fontWeight: 700, color: warnaBar,
+                                      width: 36, textAlign: "right",
+                                    }}>
+                                      {pKr}%
+                                    </span>
                                   </div>
-                                  <span style={{ width: 78 }}><TProgress t={t} value={pKr} width={78} height={5} /></span>
-                                  <span style={{ fontSize: 11, fontWeight: 700, color: t.accent, width: 34, textAlign: "right" }}>{pKr}%</span>
-                                  <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
+
+                                  {/* baris 2: meta sebagai chip terpisah */}
+                                  <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 7, flexWrap: "wrap" }}>
+                                    <span style={chip}>
+                                      {assignee.length > 0
+                                        ? <TAvatar t={t} name={assignee[0]} size={14} color={warnaAssignee[0]} />
+                                        : null}
+                                      {assignee.length > 0 ? assignee[0] : "tanpa assignee"}
+                                    </span>
+                                    <span style={chip}>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
+                                    <span style={chip}>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? "—"}</b></span>
+                                    <span style={chip}>Target <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_target ?? "—"}</b></span>
+                                    <span style={chip}>Hasil <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_result ?? "—"}</b></span>
+                                  </div>
+
+                                  {/* baris 3: progress penuh */}
+                                  <div style={{ marginTop: 9 }}>
+                                    <TProgress t={t} value={pKr} width="100%" height={6} color={warnaBar} />
+                                  </div>
                                 </div>
                               );
                             })}

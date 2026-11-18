@@ -183,6 +183,9 @@ export function buildDashboard(periodId) {
     ? Math.round(rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length)
     : 0;
 
+  // Target revenue periode (bulanan) — bukan target tahunan.
+  const revenue = { month: Number(period.revenue_target) || 0 };
+
   const jatuhTempo = period.due_date ? new Date(period.due_date) : null;
 
   return {
@@ -192,6 +195,7 @@ export function buildDashboard(periodId) {
     average,
     distribution,
     trend: hitungTren(),
+    revenue,
     rincian,
     deadline: jatuhTempo
       ? {

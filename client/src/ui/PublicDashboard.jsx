@@ -44,7 +44,7 @@ export default function PublicDashboard() {
   const rincian = ringkas?.rincian || [];
   const trend = ringkas?.trend || [];
   const tenggat = ringkas?.deadline;
-  const revenue = ringkas?.period?.revenue_target;
+  const revenue = ringkas?.revenue?.month || Number(ringkas?.period?.revenue_target) || 0;
 
   const kartu = {
     background: t.card,
@@ -109,9 +109,9 @@ export default function PublicDashboard() {
           <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average ?? "—"} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
-            label={revenue ? "Target revenue" : "KR tercapai"}
-            value={revenue ? `Rp ${Math.round(revenue / 1_000_000)} jt` : (dist.tercapai ?? 0)}
-            foot={revenue ? "periode aktif" : `dari ${ringkas?.keyResults ?? 0} key result`}
+            label="Target revenue"
+            value={revenue ? `Rp ${Math.round(revenue / 1_000_000)} jt` : "Belum diisi"}
+            foot={revenue ? "revenue periode" : "belum diisi"}
             icon={<Wallet size={30} strokeWidth={1.6} />}
           />
         </div>

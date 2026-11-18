@@ -308,7 +308,7 @@ export function TAvatarStack({ t, names = [], max = 3, size = 24 }) {
 }
 
 /* ---------------------------------------------------------------- progress */
-export function TProgress({ t, value = 0, width = 90, height = 6 }) {
+export function TProgress({ t, value = 0, width = 90, height = 6, color }) {
   return (
     <span
       style={{
@@ -324,7 +324,7 @@ export function TProgress({ t, value = 0, width = 90, height = 6 }) {
           display: "block",
           height: "100%",
           width: `${Math.min(100, Math.max(0, value))}%`,
-          background: t.accent,
+          background: color || t.accent,
           borderRadius: t.radius.pill,
         }}
       />
