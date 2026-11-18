@@ -16,6 +16,7 @@ import {
   TButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty,
 } from "./kit.jsx";
 import TkaShell from "./TkaShell.jsx";
+import { TkaAreaChart, TkaDonut, TkaBars } from "./charts.jsx";
 import { PMWorkspaceFreshPage } from "../pages/PMWorkspaceFreshPage.jsx";
 
 const labelPeriode = (p) => {
@@ -59,6 +60,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
   const [objectives, setObjectives] = useState([]);
   const [krs, setKrs] = useState([]);
   const [performance, setPerformance] = useState([]);
+  const [history, setHistory] = useState([]);
 
   useEffect(() => {
     const m = new MutationObserver(() =>
@@ -76,15 +78,24 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
         if (batal) return;
         setPeriod(p);
         if (p?.id) {
-          const [objs, kr, perf] = await Promise.all([
+          const [objs, kr, perf, hist] = await Promise.all([
             api.getObjectives({ period_id: p.id }).catch(() => []),
             api.getKeyResults({ period_id: p.id }).catch(() => []),
-            api.getDashboardPerformance({ period_id: p.id }).catch(() => []),
+            api.getDashboardPerformance({ period_id: p.id }).catch(() => null),
+            api.getHistory({ period_id: p.id }).catch(() => []),
           ]);
           if (batal) return;
           setObjectives(objs || []);
           setKrs(kr || []);
-          setPerformance(Array.isArray(perf) ? perf : perf?.data || []);
+          // Endpoint performa mengembalikan { rankings: [...] }
+          const rankings = Array.isArray(perf) ? perf : perf?.rankings || [];
+          setPerformance(
+            rankings.map((r) => ({
+              ...r,
+              persen: r.total_bobot ? Math.round((r.total_skor / r.total_bobot) * 100) : 0,
+            }))
+          );
+          setHistory(Array.isArray(hist) ? hist : hist?.data || []);
         }
       } catch (e) {
         showError("Gagal memuat data OKR: " + e.message);
@@ -138,6 +149,50 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
       />
     );
   } else if (page === "dashboard") {
+    // --- data untuk grafik ---
+    const bulanUrut = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    const tren = (Array.isArray(history) ? [...history] : [])
+      .map((h) => ({
+        label: String(h.month || "").slice(0, 3) + " " + String(h.year || "").slice(2),
+        value: Number(h.average_percent) || 0,
+        kunci: (Number(h.year) || 0) * 12 + Math.max(0, bulanUrut.indexOf(h.month)),
+      }))
+      .sort((a, b) => a.kunci - b.kunci);
+
+    const kelompok = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
+    krs.forEach((kr) => {
+      if (!Number(kr.qty_target)) {
+        kelompok.kosong += 1;
+        return;
+      }
+      const pctKr = krPct(kr);
+      if (pctKr >= 100) kelompok.tercapai += 1;
+      else if (pctKr >= 85) kelompok.sehat += 1;
+      else if (pctKr >= 60) kelompok.perlu += 1;
+      else kelompok.berisiko += 1;
+    });
+
+    const donut = [
+      { label: "Tercapai", value: kelompok.tercapai, color: t.success },
+      { label: "Sehat (>=85%)", value: kelompok.sehat, color: t.primary400 },
+      { label: "Perlu perhatian", value: kelompok.perlu, color: t.coral },
+      { label: "Berisiko (<60%)", value: kelompok.berisiko, color: t.danger },
+      { label: "Belum diisi", value: kelompok.kosong, color: t.gray300 },
+    ].filter((x) => x.value > 0);
+
+    const perDivisi = Object.values(
+      performance.reduce((acc, perfItem) => {
+        const key = perfItem.division_name || "Tanpa divisi";
+        acc[key] = acc[key] || { label: key, total: 0, n: 0 };
+        acc[key].total += perfItem.persen || 0;
+        acc[key].n += 1;
+        return acc;
+      }, {})
+    )
+      .map((d) => ({ label: d.label, value: Math.round(d.total / d.n) }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 5);
+
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>
         <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
@@ -155,7 +210,32 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
           <TStatCard t={t} label="Revenue periode" value={rupiahJuta(period?.revenue_target)} foot="pencapaian periode ini" icon={<Wallet size={30} strokeWidth={1.6} />} />
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 320px", gap: 16, alignItems: "start" }}>
+        {/* baris grafik */}
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, marginBottom: 16 }}>
+          <TCard t={t}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+              <TrendingUp size={15} color={t.accent} />
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Tren rata-rata progres</span>
+              <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>3 periode terakhir</span>
+            </div>
+            <div style={{ padding: "8px 12px 12px" }}>
+              <TkaAreaChart t={t} data={tren} />
+            </div>
+          </TCard>
+
+          <TCard t={t}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+              <Target size={15} color={t.accent} />
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Sebaran status KR</span>
+            </div>
+            <div style={{ padding: 16 }}>
+              <TkaDonut t={t} segments={donut} centerValue={krs.length} centerLabel="Key Result" />
+            </div>
+          </TCard>
+        </div>
+
+        {/* baris detail */}
+        <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
           <TCard t={t}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
               <Target size={15} color={t.accent} />
@@ -189,35 +269,46 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
             </div>
           </TCard>
 
-          <TCard t={t}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-              <Users size={15} color={t.accent} />
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Performa anggota</span>
-            </div>
-            <div style={{ padding: "8px 16px 14px" }}>
-              {performance.length === 0 ? (
-                <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data performa</div>
-              ) : (
-                performance.slice(0, 6).map((p, i) => (
-                  <div key={p.member_id || p.id || i} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 0", borderBottom: i < 5 ? `1px solid ${t.border}` : "none" }}>
-                    <TAvatar t={t} name={p.member_name || p.name || "-"} size={26} />
-                    <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {p.member_name || p.name || "-"}
+          <div style={{ display: "grid", gap: 16 }}>
+            <TCard t={t}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+                <Users size={15} color={t.accent} />
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Progres per divisi</span>
+              </div>
+              <div style={{ padding: 16 }}>
+                <TkaBars t={t} items={perDivisi} max={100} />
+              </div>
+            </TCard>
+
+            <TCard t={t}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+                <Users size={15} color={t.accent} />
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Performa anggota</span>
+              </div>
+              <div style={{ padding: "8px 16px 14px" }}>
+                {performance.length === 0 ? (
+                  <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data performa</div>
+                ) : (
+                  performance.slice(0, 5).map((perfItem, i) => (
+                    <div key={perfItem.user_id || i} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 0", borderBottom: i < 4 ? `1px solid ${t.border}` : "none" }}>
+                      <TAvatar t={t} name={perfItem.user_name || "-"} size={26} />
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {perfItem.user_name || "-"}
+                        </div>
+                        <div style={{ fontSize: 10.5, color: t.textMuted }}>{perfItem.division_name || "-"}</div>
                       </div>
-                      <div style={{ fontSize: 10.5, color: t.textMuted }}>{p.division_name || p.division || "—"}</div>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: t.accent }}>{perfItem.persen}%</span>
                     </div>
-                    <span style={{ fontSize: 12, fontWeight: 700, color: t.accent }}>
-                      {Math.round(Number(p.average_percentage ?? p.avg ?? 0))}%
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </TCard>
+                  ))
+                )}
+              </div>
+            </TCard>
+          </div>
         </div>
       </div>
     );
+
   } else if (page === "workspaces") {
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>
