@@ -189,7 +189,7 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
         return acc;
       }, {})
     )
-      .map((d) => ({ label: d.label, value: Math.round(d.total / d.n) }))
+      .map((d) => ({ label: d.label, value: Math.round(d.total / d.n), jumlah: d.n }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
 
@@ -234,49 +234,39 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
           </TCard>
         </div>
 
-        {/* baris detail */}
+        {/* baris detail: kiri = objective + performa anggota, kanan = divisi */}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1.6fr) minmax(0,1fr)", gap: 16, alignItems: "start" }}>
-          <TCard t={t}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-              <Target size={15} color={t.accent} />
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Progres per objective</span>
-            </div>
-            <div style={{ padding: "6px 16px 14px" }}>
-              {objectives.length === 0 ? (
-                <TEmpty t={t} title="Belum ada objective" hint="Objective periode ini belum diisi." />
-              ) : (
-                objectives.map((o) => {
-                  const pct = objectivePct(o.id);
-                  const st = statusOkr(pct);
-                  const jumlahKr = (krsByObjective[o.id] || []).length;
-                  return (
-                    <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${t.border}` }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                        <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {o.name}
-                        </span>
-                        <TTag t={t} tone={st.tone}>{st.label}</TTag>
-                        <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
-                      </div>
-                      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
-                        <TProgress t={t} value={pct} width="100%" height={6} />
-                        <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>{jumlahKr} KR</span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </TCard>
-
           <div style={{ display: "grid", gap: 16 }}>
             <TCard t={t}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-                <Users size={15} color={t.accent} />
-                <span style={{ fontSize: 13, fontWeight: 700 }}>Progres per divisi</span>
+                <Target size={15} color={t.accent} />
+                <span style={{ fontSize: 13, fontWeight: 700 }}>Progres per objective</span>
               </div>
-              <div style={{ padding: 16 }}>
-                <TkaBars t={t} items={perDivisi} max={100} />
+              <div style={{ padding: "6px 16px 14px" }}>
+                {objectives.length === 0 ? (
+                  <TEmpty t={t} title="Belum ada objective" hint="Objective periode ini belum diisi." />
+                ) : (
+                  objectives.map((o) => {
+                    const pct = objectivePct(o.id);
+                    const st = statusOkr(pct);
+                    const jumlahKr = (krsByObjective[o.id] || []).length;
+                    return (
+                      <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${t.border}` }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {o.name}
+                          </span>
+                          <TTag t={t} tone={st.tone}>{st.label}</TTag>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
+                        </div>
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
+                          <TProgress t={t} value={pct} width="100%" height={6} />
+                          <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>{jumlahKr} KR</span>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </TCard>
 
@@ -284,27 +274,60 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
                 <Users size={15} color={t.accent} />
                 <span style={{ fontSize: 13, fontWeight: 700 }}>Performa anggota</span>
+                <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>
+                  {performance.length} anggota
+                </span>
               </div>
               <div style={{ padding: "8px 16px 14px" }}>
                 {performance.length === 0 ? (
                   <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data performa</div>
                 ) : (
-                  performance.slice(0, 5).map((perfItem, i) => (
-                    <div key={perfItem.user_id || i} style={{ display: "flex", alignItems: "center", gap: 9, padding: "7px 0", borderBottom: i < 4 ? `1px solid ${t.border}` : "none" }}>
+                  performance.slice(0, 6).map((perfItem, i) => (
+                    <div
+                      key={perfItem.user_id || i}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 9, padding: "8px 0",
+                        borderBottom: i < Math.min(5, performance.length - 1) ? `1px solid ${t.border}` : "none",
+                      }}>
                       <TAvatar t={t} name={perfItem.user_name || "-"} size={26} />
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                           {perfItem.user_name || "-"}
                         </div>
-                        <div style={{ fontSize: 10.5, color: t.textMuted }}>{perfItem.division_name || "-"}</div>
+                        <div style={{ fontSize: 10.5, color: t.textMuted }}>
+                          {perfItem.division_name || "-"} · bobot {perfItem.total_bobot || 0}
+                        </div>
                       </div>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: t.accent }}>{perfItem.persen}%</span>
+                      <span style={{ width: 90 }}>
+                        <TProgress t={t} value={perfItem.persen || 0} width={90} height={5} />
+                      </span>
+                      <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>
+                        {perfItem.persen}%
+                      </span>
                     </div>
                   ))
                 )}
               </div>
             </TCard>
           </div>
+
+          <TCard t={t}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+              <Users size={15} color={t.accent} />
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Rata-rata progres divisi</span>
+            </div>
+            <div style={{ padding: "14px 16px 16px" }}>
+              <p style={{ margin: "0 0 12px", fontSize: 11, lineHeight: 1.5, color: t.textMuted }}>
+                Rata-rata skor KR anggota per divisi (skor = progres KR berbobot bobot KR).
+              </p>
+              <TkaBars t={t} items={perDivisi} max={100} />
+              <p style={{ margin: "12px 0 0", fontSize: 10.5, color: t.textMuted }}>
+                {performance.length === 0
+                  ? "Belum ada anggota dengan skor KR pada periode ini."
+                  : "Sumber: skor KR tiap anggota (okr_kr_assignees) dikelompokkan menurut divisi anggota."}
+              </p>
+            </div>
+          </TCard>
         </div>
       </div>
     );
