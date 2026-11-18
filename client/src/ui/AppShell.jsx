@@ -13,7 +13,7 @@ import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
 import {
-  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty, TModal,
+  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TProgress, TInput, TEmpty, TDrawer,
 } from "./kit.jsx";
 import Shell from "./Shell.jsx";
 import { AreaChart, DonutChart, BarList } from "./charts.jsx";
@@ -188,6 +188,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     return () => m.disconnect();
   }, []);
 
+  const [muatUlangOkr, setMuatUlangOkr] = useState(0);
+
   useEffect(() => {
     let batal = false;
     (async () => {
@@ -224,7 +226,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     return () => {
       batal = true;
     };
-  }, []);
+  }, [muatUlangOkr]);
 
   const krsByObjective = useMemo(() => {
     const map = {};
@@ -651,7 +653,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         setPage("workspaces");
         setWorkspace(w);
       }}>
-      <TModal
+      <TDrawer
         t={t}
         open={!!modalWs}
         onClose={() => setModalWs(null)}
@@ -681,7 +683,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             placeholder="Tujuan singkat workspace"
           />
         </div>
-      </TModal>
+      </TDrawer>
 
       {page === "okr" ? (
         <OkrMonitoring
@@ -690,6 +692,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           krsByObjective={krsByObjective}
           objectivePct={objectivePct}
           period={period}
+          currentUser={currentUser}
+          onReload={() => setMuatUlangOkr((n) => n + 1)}
         />
       ) : (
         isi

@@ -279,6 +279,9 @@ export const api = {
   deleteTaskAttachment: (workspaceId, taskId, attachmentId) =>
     fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/attachments/${attachmentId}`, { method: "DELETE" }),
 
+  // Pencarian global
+  search: (q) => fetchJson(`/api/search?q=${encodeURIComponent(q)}`),
+
   // Notifications
   getNotifications: (params = {}) => {
     const query = new URLSearchParams(params).toString();

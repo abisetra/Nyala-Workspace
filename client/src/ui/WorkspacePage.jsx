@@ -19,7 +19,7 @@ import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
 import {
   TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarStack,
-  TProgress, TDrawer, TModal, TInput, TTextarea, TSelect, TEmpty,
+  TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty,
 } from "../ui/kit.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
@@ -556,51 +556,79 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           </div>
         </div>
 
-        <div style={{ padding: "10px 24px 0", display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ flex: 1, minWidth: 260 }}>
-            <TTabs
-              t={t}
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: "active", label: "Aktif", count: tasks.filter((x) => x.status !== "done").length },
-                { id: "my", label: "My Tasks", count: tasks.filter(mine).length },
-                { id: "completed", label: "Selesai", count: done },
-                { id: "all", label: "Semua", count: total },
-              ]}
-            />
-          </div>
-          <div style={{ paddingBottom: 6 }}>
-            <ViewSwitcher t={t} value={view} onChange={setView} />
-          </div>
+        <div style={{ padding: "10px 24px 0" }}>
+          <TTabs
+            t={t}
+            value={tab}
+            onChange={setTab}
+            items={[
+              { id: "active", label: "Aktif", count: tasks.filter((x) => x.status !== "done").length },
+              { id: "my", label: "My Tasks", count: tasks.filter(mine).length },
+              { id: "completed", label: "Selesai", count: done },
+              { id: "all", label: "Semua", count: total },
+            ]}
+          />
         </div>
       </div>
 
       {/* content */}
       <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
-        {late.length > 0 && (
-          <div style={{
-            display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "10px 14px",
-            borderRadius: t.radius.md, background: t.primary50, border: `1px solid ${t.primary200}`,
-            color: t.accent, fontSize: 12.5,
-          }}>
-            <AlertTriangle size={16} />
-            <span><b>{late.length} task</b> melewati tenggat dan belum selesai.</span>
-            <span style={{ marginLeft: "auto" }}>
-              <TButton t={t} size="sm" variant="soft" onClick={() => setTab("active")}>Tinjau</TButton>
-            </span>
-          </div>
-        )}
-
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0,1fr))", gap: 14, marginBottom: 16 }}>
-          <TStatCard t={t} label="Total task" value={total} foot={`${categories.length} category · ${lists.length} list`} icon={<ListChecks size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Selesai" value={done} suffix={`/ ${total}`} foot={`${pct}% tingkat penyelesaian`} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Terlambat" value={late.length} foot={late.length ? "perlu perhatian" : "semua sesuai jadwal"} icon={<AlertTriangle size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Anggota" value={members.length} foot="punya akses workspace" icon={<Users size={30} strokeWidth={1.6} />} />
+        <div style={{
+          display: "flex", alignItems: "center", flexWrap: "wrap", gap: 18,
+          padding: "10px 14px", marginBottom: 12, background: t.card,
+          border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+        }}>
+          {[
+            { label: "Total task", nilai: total, sub: `${categories.length} category · ${lists.length} list` },
+            { label: "Selesai", nilai: `${done}/${total}`, sub: `${pct}% penyelesaian` },
+            { label: "Terlambat", nilai: late.length, sub: late.length ? "perlu tindakan" : "sesuai jadwal", warna: late.length ? t.danger : t.text },
+            { label: "Anggota", nilai: members.length, sub: "punya akses" },
+          ].map((item, i, arr) => (
+            <div key={item.label} style={{ display: "flex", alignItems: "baseline", gap: 8, minWidth: 0 }}>
+              <span style={{ fontSize: 11, color: t.textMuted }}>{item.label}</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: item.warna || t.text, lineHeight: 1 }}>{item.nilai}</span>
+              <span style={{ fontSize: 10.5, color: t.textMuted }}>{item.sub}</span>
+              {i < arr.length - 1 && <span style={{ width: 1, height: 18, background: t.border, marginLeft: 10 }} />}
+            </div>
+          ))}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) 300px", gap: 16, alignItems: "start" }}>
           {/* daftar task */}
+          <div style={{ display: "grid", gap: 12 }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10, padding: "7px 10px",
+            background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+          }}>
+            <ViewSwitcher t={t} value={view} onChange={setView} />
+            <span style={{ fontSize: 11.5, color: t.textMuted, whiteSpace: "nowrap" }}>
+              {tasks.filter(visible).length} task
+              {tab === "completed" ? " selesai" : tab === "my" ? " untuk saya" : ""}
+            </span>
+            <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
+              {late.length > 0 && (
+                <span style={{
+                  display: "inline-flex", alignItems: "center", gap: 4, height: 24, padding: "0 8px",
+                  borderRadius: 999, background: t.dangerSoft, color: t.danger, fontSize: 10.5, fontWeight: 600,
+                }}>
+                  <AlertTriangle size={11} /> {late.length} terlambat
+                </span>
+              )}
+              <TButton
+                t={t}
+                size="sm"
+                variant="soft"
+                icon={<Plus size={13} />}
+                onClick={() => {
+                  const list = lists[0];
+                  if (list) bukaModal("task", { listId: list.id, initial: { name: "", due_date: "", description: "", assignee_ids: [] } });
+                  else bukaModal("category", { initial: { name: "", color: "#11267d" } });
+                }}>
+                Task
+              </TButton>
+            </span>
+          </div>
+
           {view !== "list" ? (
             <div>
               {view === "board" && (
@@ -788,6 +816,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           </div>
 
           )}
+          </div>
 
           {/* rail kanan */}
           <div style={{ display: "grid", gap: 14 }}>
@@ -945,7 +974,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               />
               <TInput
                 t={t}
-                label="Jatuh tempo"
+                label="Deadline"
                 type="date"
                 value={editTask.due_date}
                 onChange={(e) => {
@@ -1141,7 +1170,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
       </TDrawer>
 
       {/* --------------------------------------------------- modal form */}
-      <TModal
+      <TDrawer
         t={t}
         open={!!modal}
         onClose={() => setModal(null)}
@@ -1158,6 +1187,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
             <TButton t={t} variant="primary" onClick={simpanForm} disabled={busy || !(form.name || "").trim()}>Simpan</TButton>
           </>
         }>
+        <div style={{ display: "grid", gap: 14 }}>
         <TInput
           t={t}
           label="Nama"
@@ -1190,7 +1220,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           <>
             <TInput
               t={t}
-              label="Jatuh tempo (opsional)"
+              label="Deadline (opsional)"
               type="date"
               value={form.due_date || ""}
               onChange={(e) => setForm({ ...form, due_date: e.target.value })}
@@ -1233,10 +1263,11 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
             </div>
           </>
         )}
-      </TModal>
+        </div>
+      </TDrawer>
 
-      {/* -------------------------------------------------- modal pengaturan */}
-      <TModal
+      {/* ---------------------------------------------- pengaturan workspace */}
+      <TDrawer
         t={t}
         open={settingsOpen}
         onClose={() => setSettingsOpen(false)}
@@ -1313,7 +1344,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
             </div>
           )}
         </div>
-      </TModal>
+      </TDrawer>
 
       <style>{`.ui-row:hover{background:${t.subtle}}`}</style>
     </div>

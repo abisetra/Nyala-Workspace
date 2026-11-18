@@ -1,10 +1,17 @@
 /**
- * Halaman OKR Monitoring: daftar objective yang bisa dibuka untuk melihat
- * key result beserta assignee, leader, bobot, target, dan hasilnya.
+ * OKR Monitoring: daftar objective & key result dengan aksi edit di panel kanan
+ * (drawer), seragam dengan halaman workspace.
  */
-import React, { useState } from "react";
-import { ChevronRight, Circle, CheckCircle2 } from "lucide-react";
-import { TCard, TTag, TTabs, TProgress, TEmpty, TAvatar } from "./kit.jsx";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target,
+} from "lucide-react";
+import {
+  TCard, TTag, TTabs, TProgress, TEmpty, TAvatar, TButton, TIconButton, TDrawer,
+  TInput, TTextarea, TSelect,
+} from "./kit.jsx";
+import { api } from "../api.js";
+import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -20,33 +27,179 @@ const krPct = (kr) => {
 };
 
 const statusOkr = (pct) => {
+  if (pct >= 100) return { label: "Tercapai", tone: "success" };
   if (pct >= 85) return { label: "Sehat", tone: "success" };
   if (pct >= 60) return { label: "Perlu perhatian", tone: "warning" };
   return { label: "Berisiko", tone: "danger" };
 };
 
-/* --------------------------------------------------------------- halaman OKR */
-export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, period }) {
+const MONITORING = ["on track", "at risk", "off track", "selesai"];
+const TIPE = ["Kuantitas", "Cap 100%", "Kualitas", "Biner"];
+
+export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, period, currentUser, onReload }) {
   const [tab, setTab] = useState("semua");
   const [buka, setBuka] = useState({});
+  const [members, setMembers] = useState([]);
+
+  const [drawer, setDrawer] = useState(null);
+  const [form, setForm] = useState({});
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api
+      .members()
+      .then((d) => setMembers(Array.isArray(d) ? d : []))
+      .catch(() => setMembers([]));
+  }, []);
+
+  const namaMember = useMemo(() => {
+    const map = {};
+    members.forEach((m) => { map[m.id] = m; });
+    return map;
+  }, [members]);
+
+  const semuaKr = useMemo(
+    () => objectives.flatMap((o) => krsByObjective[o.id] || []),
+    [objectives, krsByObjective]
+  );
+
+  /** HR/helpdesk boleh mengedit semua; selain itu hanya leader/assignee KR. */
+  const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
+  const bolehEditKr = (kr) => {
+    if (isHr) return true;
+    if (String(kr.leader_id || "") === String(currentUser?.id || "")) return true;
+    const assignee = Array.isArray(kr.assignee_ids)
+      ? kr.assignee_ids
+      : String(kr.assignee_ids || "").split(",");
+    return assignee.map(String).includes(String(currentUser?.id || ""));
+  };
+
+  const hitung = (id) => semuaKr.filter((kr) => {
+    const p = krPct(kr);
+    if (id === "sehat") return p >= 85 && p < 100;
+    if (id === "risiko") return p < 60;
+    if (id === "selesai") return p >= 100;
+    return true;
+  }).length;
 
   const cocok = (pct) => {
-    if (tab === "sehat") return pct >= 85;
+    if (tab === "sehat") return pct >= 85 && pct < 100;
     if (tab === "risiko") return pct < 60;
     if (tab === "selesai") return pct >= 100;
     return true;
   };
 
+  /* ------------------------------------------------------------------ aksi */
+  function bukaKR(kr) {
+    const assignee = Array.isArray(kr.assignee_ids)
+      ? kr.assignee_ids
+      : String(kr.assignee_ids || "").split(",").filter(Boolean);
+    setForm({
+      name: kr.name || "",
+      tipe_okr: kr.tipe_okr || "Kuantitas",
+      bobot: kr.bobot ?? 1,
+      qty_target: kr.qty_target ?? 0,
+      qty_result: kr.qty_result ?? 0,
+      monitoring: kr.monitoring || "on track",
+      start_date: kr.start_date ? String(kr.start_date).slice(0, 10) : "",
+      due_date: kr.due_date ? String(kr.due_date).slice(0, 10) : "",
+      leader_id: kr.leader_id || "",
+      assignee_ids: assignee,
+      catatan: kr.catatan || "",
+    });
+    setDrawer({ jenis: "kr", data: kr });
+  }
+
+  function bukaObjective(o) {
+    setForm({ name: o.name || "", description: o.description || "" });
+    setDrawer({ jenis: "objective", data: o });
+  }
+
+  async function simpan() {
+    if (!drawer) return;
+    try {
+      setBusy(true);
+      if (drawer.jenis === "kr") {
+        await api.updateKeyResult(drawer.data.id, {
+          name: form.name,
+          tipe_okr: form.tipe_okr,
+          bobot: Number(form.bobot) || 0,
+          qty_target: Number(form.qty_target) || 0,
+          qty_result: Number(form.qty_result) || 0,
+          monitoring: form.monitoring,
+          start_date: form.start_date || null,
+          due_date: form.due_date || null,
+          leader_id: form.leader_id || null,
+          assignee_ids: form.assignee_ids || [],
+          catatan: form.catatan || null,
+        });
+      } else {
+        await api.updateObjective(drawer.data.id, {
+          name: form.name,
+          description: form.description,
+        });
+      }
+      showSuccess("Perubahan disimpan");
+      setDrawer(null);
+      onReload?.();
+    } catch (e) {
+      showError("Gagal menyimpan: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hapusKR(kr) {
+    const ok = await showConfirm(`Hapus key result "${kr.name}"?`);
+    if (!ok.isConfirmed) return;
+    try {
+      await api.deleteKeyResult(kr.id);
+      showSuccess("Key result dihapus");
+      onReload?.();
+    } catch (e) {
+      showError("Gagal menghapus: " + e.message);
+    }
+  }
+
+  const toggleAssignee = (id) => {
+    setForm((p) => {
+      const ada = (p.assignee_ids || []).includes(id);
+      return {
+        ...p,
+        assignee_ids: ada ? p.assignee_ids.filter((x) => x !== id) : [...(p.assignee_ids || []), id],
+      };
+    });
+  };
+
   return (
     <div style={{ padding: 20, overflowY: "auto" }}>
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
-        OKR Monitoring
-      </h1>
-      <p style={{ margin: "6px 0 14px", fontSize: 13, color: t.textSecondary }}>
-        {`Periode ${labelPeriode(period)}`} · {objectives.length} objective
-      </p>
+      <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
+        <div style={{ flex: 1, minWidth: 220 }}>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
+            OKR Monitoring
+          </h1>
+          <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
+            {`Periode ${labelPeriode(period)}`} · {objectives.length} objective · {semuaKr.length} key result
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          {[
+            { id: "sehat", label: "Sehat" },
+            { id: "risiko", label: "Berisiko" },
+            { id: "selesai", label: "Tercapai" },
+          ].map((s) => (
+            <span key={s.id} style={{
+              display: "inline-flex", alignItems: "center", gap: 5, height: 26, padding: "0 9px",
+              borderRadius: 999, background: t.card, border: `1px solid ${t.border}`,
+              fontSize: 11, color: t.textSecondary,
+            }}>
+              {s.label} <b style={{ color: t.text }}>{hitung(s.id)}</b>
+            </span>
+          ))}
+        </div>
+      </div>
 
-      <div style={{ marginBottom: 14 }}>
+      <div style={{ margin: "14px 0" }}>
         <TTabs
           t={t}
           value={tab}
@@ -69,66 +222,258 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
           const pct = objectivePct(o.id);
           const st = statusOkr(pct);
           const list = krsByObjective[o.id] || [];
-          const terbuka = !!buka[o.id];
+          const terbuka = buka[o.id] !== false; // default terbuka agar mudah dipindai
+
           return (
             <TCard key={o.id} t={t}>
-              <button
-                onClick={() => setBuka((p) => ({ ...p, [o.id]: !terbuka }))}
-                style={{
-                  width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "12px 16px",
-                  background: t.subtle, border: 0, borderBottom: terbuka ? `1px solid ${t.border}` : "none",
-                  cursor: "pointer", fontFamily: t.font, textAlign: "left",
-                }}>
-                <ChevronRight
-                  size={15}
-                  color={t.textMuted}
-                  style={{ transform: terbuka ? "rotate(90deg)" : "none", transition: "transform .15s" }}
-                />
-                <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {o.name}
-                </span>
+              <div style={{
+                display: "flex", alignItems: "center", gap: 10, padding: "11px 14px",
+                background: t.subtle, borderBottom: `1px solid ${t.border}`,
+              }}>
+                <button
+                  onClick={() => setBuka((p) => ({ ...p, [o.id]: !terbuka }))}
+                  title={terbuka ? "Tutup" : "Buka"}
+                  style={{ display: "flex", background: "transparent", border: 0, cursor: "pointer", padding: 0 }}>
+                  <ChevronRight
+                    size={15}
+                    color={t.textMuted}
+                    style={{ transform: terbuka ? "rotate(90deg)" : "none", transition: "transform .15s" }}
+                  />
+                </button>
+                <Target size={15} color={t.accent} />
+                <button
+                  onClick={() => bukaObjective(o)}
+                  style={{
+                    flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0,
+                    cursor: "pointer", padding: 0, fontFamily: t.font,
+                  }}>
+                  <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {o.name}
+                  </span>
+                  <span style={{ display: "block", fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
+                    {list.length} key result
+                  </span>
+                </button>
                 <TTag t={t} tone={st.tone}>{st.label}</TTag>
-                <span style={{ fontSize: 11.5, color: t.textMuted }}>{list.length} KR</span>
-                <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} /></span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 44, textAlign: "right" }}>{pct}%</span>
-              </button>
+                <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} height={6} /></span>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
+                {isHr && (
+                  <TIconButton t={t} title="Edit objective" onClick={() => bukaObjective(o)} style={{ width: 28, height: 28 }}>
+                    <Pencil size={13} />
+                  </TIconButton>
+                )}
+              </div>
 
               {terbuka && (
                 <div>
-                  {list.length === 0 ? (
-                    <div style={{ padding: "12px 16px", fontSize: 11.5, color: t.textMuted }}>Belum ada key result</div>
-                  ) : (
-                    list.map((kr) => {
-                      const p = krPct(kr);
-                      return (
-                        <div key={kr.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 16px", borderTop: `1px solid ${t.border}` }}>
-                          {p >= 100 ? <CheckCircle2 size={15} color={t.success} /> : <Circle size={15} color={t.gray400} />}
-                          <span style={{ flex: 1, minWidth: 0, fontSize: 12.5, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {list.length === 0 && (
+                    <div style={{ padding: "14px", fontSize: 11.5, color: t.textMuted }}>Belum ada key result</div>
+                  )}
+                  {list.map((kr) => {
+                    const p = krPct(kr);
+                    const stKr = statusOkr(p);
+                    const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
+                    return (
+                      <div
+                        key={kr.id}
+                        style={{
+                          display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
+                          borderTop: `1px solid ${t.border}`,
+                        }}>
+                        {p >= 100
+                          ? <CheckCircle2 size={15} color={t.success} />
+                          : <Circle size={15} color={t.gray400} />}
+
+                        <button
+                          onClick={() => { if (bolehEditKr(kr)) bukaKR(kr); }}
+                          style={{
+                            flex: 1, minWidth: 0, textAlign: "left", cursor: bolehEditKr(kr) ? "pointer" : "default",
+                            background: "transparent",
+                            border: 0, cursor: "pointer", padding: 0, fontFamily: t.font,
+                          }}>
+                          <span style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {kr.name}
                           </span>
-                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, color: t.textMuted, whiteSpace: "nowrap" }}>
-                            {(kr.assignee_names || "").split(",").filter(Boolean).slice(0, 1).map((n) => (
-                              <span key={n} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                                <TAvatar t={t} name={n} size={16} />
-                                <span style={{ color: t.textSecondary }}>{n}</span>
+                          <span style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 3, fontSize: 10.5, color: t.textMuted, flexWrap: "wrap" }}>
+                            {assignee.length > 0 && (
+                              <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                                <TAvatar t={t} name={assignee[0]} size={15} />
+                                <span style={{ color: t.textSecondary }}>{assignee.join(", ")}</span>
                               </span>
-                            ))}
-                            <span>· Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
-                            <span>· Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot || 1}</b></span>
-                            <span>· {Number(kr.qty_result) || 0}/{Number(kr.qty_target) || 0}</span>
+                            )}
+                            <span>Leader: <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
+                            <span>Bobot <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.bobot ?? 1}</b></span>
+                            <span>Target <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_target ?? 0}</b></span>
+                            <span>Hasil <b style={{ color: t.textSecondary, fontWeight: 600 }}>{kr.qty_result ?? 0}</b></span>
+                            {kr.due_date && <span>· {String(kr.due_date).slice(0, 10)}</span>}
                           </span>
-                          <span style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
-                          <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
-                        </div>
-                      );
-                    })
-                  )}
+                        </button>
+
+                        <TTag t={t} tone={stKr.tone}>{stKr.label}</TTag>
+                        <span style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
+                        {bolehEditKr(kr) && (
+                          <TIconButton t={t} title="Edit key result" onClick={() => bukaKR(kr)} style={{ width: 28, height: 28 }}>
+                            <Pencil size={13} />
+                          </TIconButton>
+                        )}
+                        {isHr && (
+                          <TIconButton t={t} title="Hapus key result" onClick={() => hapusKR(kr)} style={{ width: 28, height: 28, color: t.danger }}>
+                            <Trash2 size={13} />
+                          </TIconButton>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </TCard>
           );
         })}
       </div>
+
+      {/* ------------------------------------------------------- panel edit */}
+      <TDrawer
+        t={t}
+        open={!!drawer}
+        onClose={() => setDrawer(null)}
+        title={drawer?.jenis === "kr" ? "Edit key result" : "Edit objective"}
+        subtitle={drawer?.data?.name}
+        footer={(
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <TButton t={t} onClick={() => setDrawer(null)}>Batal</TButton>
+            <TButton t={t} variant="primary" disabled={busy || !form.name?.trim()} onClick={simpan}>
+              {busy ? "Menyimpan…" : "Simpan"}
+            </TButton>
+          </div>
+        )}>
+        {drawer?.jenis === "objective" ? (
+          <div style={{ display: "grid", gap: 14 }}>
+            <TInput
+              t={t}
+              label="Nama objective"
+              value={form.name || ""}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              autoFocus
+            />
+            <TTextarea
+              t={t}
+              label="Deskripsi"
+              rows={4}
+              value={form.description || ""}
+              onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
+              placeholder="Penjelasan singkat objective"
+            />
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 14 }}>
+            <TInput
+              t={t}
+              label="Nama key result"
+              value={form.name || ""}
+              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+              autoFocus
+            />
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <TSelect
+                t={t}
+                label="Tipe"
+                value={form.tipe_okr || "Kuantitas"}
+                onChange={(e) => setForm((p) => ({ ...p, tipe_okr: e.target.value }))}>
+                {TIPE.map((x) => <option key={x} value={x}>{x}</option>)}
+              </TSelect>
+              <TSelect
+                t={t}
+                label="Monitoring"
+                value={form.monitoring || "on track"}
+                onChange={(e) => setForm((p) => ({ ...p, monitoring: e.target.value }))}>
+                {MONITORING.map((x) => <option key={x} value={x}>{x}</option>)}
+              </TSelect>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+              <TInput
+                t={t}
+                label="Bobot"
+                type="number"
+                value={form.bobot ?? 1}
+                onChange={(e) => setForm((p) => ({ ...p, bobot: e.target.value }))}
+              />
+              <TInput
+                t={t}
+                label="Target"
+                type="number"
+                value={form.qty_target ?? 0}
+                onChange={(e) => setForm((p) => ({ ...p, qty_target: e.target.value }))}
+              />
+              <TInput
+                t={t}
+                label="Hasil"
+                type="number"
+                value={form.qty_result ?? 0}
+                onChange={(e) => setForm((p) => ({ ...p, qty_result: e.target.value }))}
+              />
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <TInput
+                t={t}
+                label="Mulai"
+                type="date"
+                value={form.start_date || ""}
+                onChange={(e) => setForm((p) => ({ ...p, start_date: e.target.value }))}
+              />
+              <TInput
+                t={t}
+                label="Deadline"
+                type="date"
+                value={form.due_date || ""}
+                onChange={(e) => setForm((p) => ({ ...p, due_date: e.target.value }))}
+              />
+            </div>
+
+            <TSelect
+              t={t}
+              label="Leader"
+              value={form.leader_id || ""}
+              onChange={(e) => setForm((p) => ({ ...p, leader_id: e.target.value }))}>
+              <option value="">— pilih leader —</option>
+              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </TSelect>
+
+            <div>
+              <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>Assignee</div>
+              <div style={{
+                display: "grid", gap: 6, maxHeight: 168, overflowY: "auto", padding: 8,
+                border: `1px solid ${t.border}`, borderRadius: t.radius.md, background: t.subtle,
+              }}>
+                {members.length === 0 && <span style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada anggota</span>}
+                {members.map((m) => {
+                  const aktif = (form.assignee_ids || []).includes(m.id);
+                  return (
+                    <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: t.text, cursor: "pointer" }}>
+                      <input type="checkbox" checked={aktif} onChange={() => toggleAssignee(m.id)} />
+                      <TAvatar t={t} name={m.name} size={18} />
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</span>
+                      <span style={{ marginLeft: "auto", fontSize: 10, color: t.textMuted }}>{namaMember[m.id]?.role || ""}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <TTextarea
+              t={t}
+              label="Catatan"
+              rows={3}
+              value={form.catatan || ""}
+              onChange={(e) => setForm((p) => ({ ...p, catatan: e.target.value }))}
+              placeholder="Kendala / rencana tindak lanjut"
+            />
+          </div>
+        )}
+      </TDrawer>
     </div>
   );
 }

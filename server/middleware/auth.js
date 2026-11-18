@@ -56,6 +56,20 @@ export const requireRoleAbove = (min) => (req, res, next) => {
 
 const MANAGER_ROLES = ["helpdesk", "bod", "vp", "manager"];
 
+/** Modul yang boleh diakses penuh oleh anggota bertanda HR. */
+const HR_MODULES = ["okr_monthly", "okr_yearly", "master_okr", "monitoring"];
+
+export function isHr(user) {
+  return !!(user && (user.is_hr === 1 || user.is_hr === true || Number(user.is_hr) === 1));
+}
+
+/** Admin/helpdesk atau anggota bertanda HR. */
+export function requireAdminOrHr(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  if (req.user.is_admin || req.user.role === "helpdesk" || isHr(req.user)) return next();
+  return res.status(403).json({ error: "khusus HR atau admin" });
+}
+
 function todayStr() {
   return new Date().toISOString().split("T")[0]; // YYYY-MM-DD
 }
@@ -165,7 +179,7 @@ export async function requireOKRYearlyEdit(req, res, next) {
 /** Kelola struktur OKR (edit objective, tambah/hapus KR) — tanpa batas tanggal. */
 export function requireOKRManage(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
-  if (isManager(req)) return next();
+  if (isManager(req) || isHr(req.user)) return next();
   return res.status(403).json({ error: "insufficient permissions to manage OKR structure" });
 }
 
@@ -175,7 +189,7 @@ export function requireOKRManage(req, res, next) {
  */
 export function requireOKRResultEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
-  if (isManager(req)) return next();
+  if (isManager(req) || isHr(req.user)) return next();
   if (isKROwner(req.user.id, req.params.id)) return next();
   return res.status(403).json({
     error: "Anda hanya bisa mengubah Key Result yang menjadi tanggung jawab Anda.",
@@ -189,6 +203,11 @@ export const requirePermission = (module, action) => (req, res, next) => {
 
   // Admin and Helpdesk bypass all checks
   if (req.user.is_admin || req.user.role === 'helpdesk') {
+    return next();
+  }
+
+  // Anggota bertanda HR punya akses penuh ke modul OKR.
+  if (isHr(req.user) && HR_MODULES.includes(module)) {
     return next();
   }
 

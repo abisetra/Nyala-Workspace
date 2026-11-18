@@ -1,7 +1,7 @@
 // OKR Tahunan (Yearly OKR) Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdmin, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdminOrHr, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -31,7 +31,7 @@ router.get("/api/okr-yearly/periods/active", requireAuth, requirePermission("okr
   res.json(period || null);
 });
 
-router.post("/api/okr-yearly/periods", requireAdmin, (req, res) => {
+router.post("/api/okr-yearly/periods", requireAdminOrHr, (req, res) => {
   const { name, year, start_date, due_date } = req.body;
   const id = "yperiod_" + Date.now();
   const now = Date.now();
@@ -44,7 +44,7 @@ router.post("/api/okr-yearly/periods", requireAdmin, (req, res) => {
   res.json({ id });
 });
 
-router.patch("/api/okr-yearly/periods/:id", requireAdmin, (req, res) => {
+router.patch("/api/okr-yearly/periods/:id", requireAdminOrHr, (req, res) => {
   const periode = db.prepare("SELECT * FROM okr_yearly_periods WHERE id = ?").get(req.params.id);
   if (!periode) return res.status(404).json({ error: "Periode tahunan tidak ditemukan" });
 

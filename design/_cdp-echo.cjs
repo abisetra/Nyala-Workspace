@@ -36,7 +36,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await send("Page.enable");
   await sleep(8000);
   const r = await send("Runtime.evaluate", {
-    expression: "JSON.stringify({path: location.pathname, hash: location.hash, head: document.body.innerText.slice(0,900)})",
+    expression: "JSON.stringify({klik: (()=>{const b=document.querySelector('button[title="Edit key result"]'); if(!b) return "no-btn"; b.click(); return "clicked";})(), judul: [...document.querySelectorAll("aside *, div")].filter(x=>x.textContent==="Edit key result").length, teks: document.body.innerText.slice(-700)})",
     returnByValue: true,
   });
   console.log(r.result.value);

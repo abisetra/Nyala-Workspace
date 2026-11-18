@@ -5,9 +5,11 @@
 import React from "react";
 import {
   LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
-  Moon, Sun, LogOut, User as UserIcon, Check,
+  Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, User as UserRound,
 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
+import { api } from "../api.js";
+import { showError } from "../utils/alert.js";
 
 const MENU = [
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -34,6 +36,170 @@ export default function Shell({
 }) {
   const [menuUser, setMenuUser] = React.useState(false);
   const menuRef = React.useRef(null);
+
+  /* ------------------------------------------------------------ pencarian */
+  const [cari, setCari] = React.useState("");
+  const [hasil, setHasil] = React.useState(null);
+  const [cariLoading, setCariLoading] = React.useState(false);
+  const cariRef = React.useRef(null);
+  const inputCariRef = React.useRef(null);
+
+  React.useEffect(() => {
+    const kata = cari.trim();
+    if (kata.length < 2) {
+      setHasil(null);
+      return undefined;
+    }
+    let batal = false;
+    setCariLoading(true);
+    const timer = setTimeout(async () => {
+      try {
+        const data = await api.search(kata);
+        if (!batal) setHasil(data);
+      } catch {
+        if (!batal) setHasil(null);
+      } finally {
+        if (!batal) setCariLoading(false);
+      }
+    }, 250);
+    return () => {
+      batal = true;
+      clearTimeout(timer);
+    };
+  }, [cari]);
+
+  // ⌘K / Ctrl+K memfokuskan kolom pencarian
+  React.useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && String(e.key).toLowerCase() === "k") {
+        e.preventDefault();
+        inputCariRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  /* --------------------------------------------------------- notifikasi */
+  const [notifBuka, setNotifBuka] = React.useState(false);
+  const [notifs, setNotifs] = React.useState([]);
+  const [unread, setUnread] = React.useState(0);
+  const [notifLoading, setNotifLoading] = React.useState(false);
+  const notifRef = React.useRef(null);
+
+  const muatUnread = React.useCallback(async () => {
+    try {
+      const d = await api.getUnreadCount();
+      setUnread(Number(d?.count) || 0);
+    } catch {
+      /* diamkan bila gagal */
+    }
+  }, []);
+
+  React.useEffect(() => {
+    muatUnread();
+    const timer = setInterval(muatUnread, 60000);
+    return () => clearInterval(timer);
+  }, [muatUnread]);
+
+  const muatNotif = React.useCallback(async () => {
+    try {
+      setNotifLoading(true);
+      const d = await api.getNotifications({ limit: 20 });
+      setNotifs(Array.isArray(d) ? d : []);
+    } catch (e) {
+      showError("Gagal memuat notifikasi: " + e.message);
+    } finally {
+      setNotifLoading(false);
+    }
+  }, []);
+
+  function bukaNotif() {
+    const next = !notifBuka;
+    setNotifBuka(next);
+    if (next) muatNotif();
+  }
+
+  async function tandaiSemua() {
+    try {
+      await api.markAllNotificationsRead();
+      setNotifs((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+      setUnread(0);
+    } catch (e) {
+      showError("Gagal menandai notifikasi: " + e.message);
+    }
+  }
+
+  async function bukaNotifikasi(n) {
+    try {
+      if (!n.is_read) {
+        await api.markNotificationRead(n.id);
+        setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, is_read: 1 } : x)));
+        setUnread((u) => Math.max(0, u - 1));
+      }
+    } catch {
+      /* abaikan, tetap navigasi */
+    }
+    setNotifBuka(false);
+
+    const tautan = String(n.link || "");
+    const wsCocok = tautan.match(/workspaces:([\w-]+)/);
+    if (wsCocok) {
+      const w = workspaces.find((x) => String(x.id) === wsCocok[1]) || { id: wsCocok[1], name: n.title };
+      onSelect?.(w);
+      return;
+    }
+    if (tautan.startsWith("#")) {
+      window.location.hash = tautan.replace(/^#/, "");
+      return;
+    }
+    if (["task", "okr", "dm", "workspace"].includes(n.type)) {
+      onNavigate?.(n.type === "workspace" ? "workspaces" : n.type === "task" ? "workspaces" : n.type === "dm" ? "dm" : "okr");
+    }
+  }
+
+  // tutup pencarian/notifikasi saat klik di luar atau Escape
+  React.useEffect(() => {
+    const onDown = (e) => {
+      if (cariRef.current && !cariRef.current.contains(e.target)) setCari("");
+      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifBuka(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        setCari("");
+        setNotifBuka(false);
+        setMenuUser(false);
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  /** Buka hasil pencarian. */
+  function pilihHasil(jenis, item) {
+    setCari("");
+    setHasil(null);
+    if (jenis === "task") {
+      const w = workspaces.find((x) => String(x.id) === String(item.workspace_id)) ||
+        { id: item.workspace_id, name: item.workspace_name };
+      onSelect?.(w);
+    } else if (jenis === "workspace") {
+      const w = workspaces.find((x) => String(x.id) === String(item.id)) || item;
+      onSelect?.(w);
+    } else if (jenis === "member") {
+      onNavigate?.("settings");
+    } else if (jenis === "objective") {
+      onNavigate?.("okr");
+    }
+  }
+
+  const adaHasil =
+    hasil &&
+    (hasil.tasks?.length || hasil.workspaces?.length || hasil.members?.length || hasil.objectives?.length);
 
   React.useEffect(() => {
     if (!menuUser) return;
@@ -98,33 +264,236 @@ export default function Shell({
           </span>
         </div>
 
-        <div
-          style={{
-            display: "flex", alignItems: "center", gap: 9, height: 40, maxWidth: 420, flex: 1,
+        <div ref={cariRef} style={{ position: "relative", flex: 1, maxWidth: 420 }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 9, height: 40,
             padding: "0 12px", borderRadius: t.radius.md, background: t.subtle,
-            border: `1px solid ${t.border}`, color: t.textMuted, fontSize: 13.5,
+            border: `1px solid ${cari ? t.accent : t.border}`, color: t.textMuted, fontSize: 13.5,
           }}>
-          <Search size={16} />
-          Cari task, workspace, atau anggota…
-          <span style={{
-            marginLeft: "auto", fontSize: 11, color: t.textMuted, background: t.card,
-            border: `1px solid ${t.border}`, borderRadius: 6, padding: "1px 6px",
-          }}>
-            ⌘K
-          </span>
+            <Search size={16} />
+            <input
+              ref={inputCariRef}
+              value={cari}
+              onChange={(e) => setCari(e.target.value)}
+              placeholder="Cari task, workspace, atau anggota…"
+              style={{
+                flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent",
+                color: t.text, fontSize: 13.5, fontFamily: t.font,
+              }}
+            />
+            {cari ? (
+              <button
+                onClick={() => { setCari(""); setHasil(null); }}
+                title="Bersihkan"
+                style={{ border: 0, background: "transparent", cursor: "pointer", color: t.textMuted, display: "flex" }}>
+                <X size={14} />
+              </button>
+            ) : (
+              <span style={{
+                fontSize: 11, color: t.textMuted, background: t.card,
+                border: `1px solid ${t.border}`, borderRadius: 6, padding: "1px 6px",
+              }}>
+                ⌘K
+              </span>
+            )}
+          </div>
+
+          {cari.trim().length >= 2 && (
+            <div style={{
+              position: "absolute", left: 0, right: 0, top: "calc(100% + 8px)", zIndex: 70,
+              background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+              boxShadow: t.shadow.pop, maxHeight: 420, overflowY: "auto", fontFamily: t.font,
+            }}>
+              {cariLoading && (
+                <div style={{ padding: "10px 14px", fontSize: 12, color: t.textMuted }}>Mencari…</div>
+              )}
+              {!cariLoading && !adaHasil && (
+                <div style={{ padding: "12px 14px", fontSize: 12, color: t.textMuted }}>
+                  Tidak ada hasil untuk “{cari.trim()}”.
+                </div>
+              )}
+
+              {hasil?.tasks?.length > 0 && (
+                <div>
+                  <div style={{ padding: "8px 14px 4px", fontSize: 10, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: t.textMuted }}>Task</div>
+                  {hasil.tasks.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => pilihHasil("task", item)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "8px 14px",
+                        background: "transparent", border: 0, cursor: "pointer", textAlign: "left", fontFamily: t.font,
+                      }}>
+                      <Check size={13} color={item.status === "done" ? t.success : t.gray400} />
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: "block", fontSize: 12.5, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {item.name}
+                        </span>
+                        <span style={{ display: "block", fontSize: 10.5, color: t.textMuted }}>
+                          {item.workspace_name || "Workspace"}{item.list_name ? ` · ${item.list_name}` : ""}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {hasil?.workspaces?.length > 0 && (
+                <div>
+                  <div style={{ padding: "8px 14px 4px", fontSize: 10, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: t.textMuted }}>Workspace</div>
+                  {hasil.workspaces.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => pilihHasil("workspace", item)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "8px 14px",
+                        background: "transparent", border: 0, cursor: "pointer", textAlign: "left", fontFamily: t.font,
+                      }}>
+                      <FolderOpen size={13} color={t.accent} />
+                      <span style={{ fontSize: 12.5, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {item.name}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {hasil?.members?.length > 0 && (
+                <div>
+                  <div style={{ padding: "8px 14px 4px", fontSize: 10, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: t.textMuted }}>Anggota</div>
+                  {hasil.members.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => pilihHasil("member", item)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "8px 14px",
+                        background: "transparent", border: 0, cursor: "pointer", textAlign: "left", fontFamily: t.font,
+                      }}>
+                      <TAvatar t={t} name={item.name} size={20} />
+                      <span style={{ fontSize: 12.5, color: t.text }}>{item.name}</span>
+                      <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>{item.role || ""}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {hasil?.objectives?.length > 0 && (
+                <div>
+                  <div style={{ padding: "8px 14px 4px", fontSize: 10, fontWeight: 700, letterSpacing: ".05em", textTransform: "uppercase", color: t.textMuted }}>Objective</div>
+                  {hasil.objectives.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => pilihHasil("objective", item)}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 9, width: "100%", padding: "8px 14px",
+                        background: "transparent", border: 0, cursor: "pointer", textAlign: "left", fontFamily: t.font,
+                      }}>
+                      <UserRound size={13} color={t.textMuted} />
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: "block", fontSize: 12.5, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {item.name}
+                        </span>
+                        {item.period_name && (
+                          <span style={{ display: "block", fontSize: 10.5, color: t.textMuted }}>{item.period_name}</span>
+                        )}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
         <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 8 }}>
-          <button
-            title="Notifikasi"
-            onClick={() => onNavigate?.("settings")}
-            style={{
-              width: 40, height: 40, display: "grid", placeItems: "center", position: "relative",
-              background: "transparent", border: 0, borderRadius: t.radius.md,
-              color: t.textSecondary, cursor: "pointer",
-            }}>
-            <Bell size={18} />
-          </button>
+          <div ref={notifRef} style={{ position: "relative" }}>
+            <button
+              title="Notifikasi"
+              onClick={bukaNotif}
+              style={{
+                width: 40, height: 40, display: "grid", placeItems: "center", position: "relative",
+                background: notifBuka ? t.subtle : "transparent", border: 0, borderRadius: t.radius.md,
+                color: t.textSecondary, cursor: "pointer",
+              }}>
+              <Bell size={18} />
+              {unread > 0 && (
+                <span style={{
+                  position: "absolute", top: 5, right: 4, minWidth: 16, height: 16, padding: "0 4px",
+                  borderRadius: 999, background: t.danger, color: "#fff", fontSize: 9.5, fontWeight: 700,
+                  display: "grid", placeItems: "center",
+                }}>
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              )}
+            </button>
+
+            {notifBuka && (
+              <div style={{
+                position: "absolute", right: 0, top: "calc(100% + 8px)", width: 340, zIndex: 70,
+                background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+                boxShadow: t.shadow.pop, overflow: "hidden", fontFamily: t.font,
+              }}>
+                <div style={{
+                  display: "flex", alignItems: "center", gap: 8, padding: "11px 13px",
+                  borderBottom: `1px solid ${t.border}`,
+                }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Notifikasi</span>
+                  {unread > 0 && (
+                    <span style={{ fontSize: 10.5, color: t.textMuted }}>{unread} belum dibaca</span>
+                  )}
+                  <button
+                    onClick={tandaiSemua}
+                    title="Tandai semua dibaca"
+                    style={{
+                      marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 4,
+                      border: 0, background: "transparent", cursor: "pointer",
+                      fontSize: 11, fontWeight: 600, color: t.accent, fontFamily: t.font,
+                    }}>
+                    <CheckCheck size={13} /> Semua dibaca
+                  </button>
+                </div>
+
+                <div style={{ maxHeight: 360, overflowY: "auto" }}>
+                  {notifLoading && (
+                    <div style={{ padding: "12px 13px", fontSize: 12, color: t.textMuted }}>Memuat…</div>
+                  )}
+                  {!notifLoading && notifs.length === 0 && (
+                    <div style={{ padding: "18px 13px", fontSize: 12, color: t.textMuted, textAlign: "center" }}>
+                      Belum ada notifikasi.
+                    </div>
+                  )}
+                  {notifs.map((n) => (
+                    <button
+                      key={n.id}
+                      onClick={() => bukaNotifikasi(n)}
+                      style={{
+                        width: "100%", display: "flex", gap: 9, padding: "10px 13px", textAlign: "left",
+                        background: n.is_read ? "transparent" : t.accentSoft,
+                        border: 0, borderBottom: `1px solid ${t.border}`, cursor: "pointer", fontFamily: t.font,
+                      }}>
+                      <span style={{
+                        width: 7, height: 7, borderRadius: 999, marginTop: 5, flex: "none",
+                        background: n.is_read ? t.gray300 : t.accent,
+                      }} />
+                      <span style={{ minWidth: 0, flex: 1 }}>
+                        <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.text }}>
+                          {n.title}
+                        </span>
+                        {n.message && (
+                          <span style={{ display: "block", marginTop: 2, fontSize: 11, color: t.textSecondary, lineHeight: 1.45 }}>
+                            {n.message}
+                          </span>
+                        )}
+                        <span style={{ display: "block", marginTop: 3, fontSize: 10, color: t.textMuted }}>
+                          {n.created_at ? new Date(n.created_at).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" }) : ""}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
           <span style={{ width: 1, height: 24, background: t.border, margin: "0 4px" }} />
           <div ref={menuRef} style={{ position: "relative" }}>
             <button

@@ -42,6 +42,8 @@ export function massageMember(m, prefix = "") {
     division_name: m[prefix + "division_name"] ?? m.division_name ?? null,
     division_color: m[prefix + "division_color"] ?? m.division_color ?? null,
     is_bot: m.is_bot ?? (m[prefix + "is_bot"] ?? 0),
+    // HR: boleh mengelola periode & master OKR serta mengedit semua KR.
+    is_hr: Number(m.is_hr ?? m[prefix + "is_hr"] ?? 0),
     // Helpdesk adalah kasta tertinggi -> selalu dianggap admin, supaya
     // pengecekan lama yang hanya membaca is_admin tidak salah menolak akses.
     is_admin: rawIsAdmin || role === "helpdesk" ? 1 : 0,

@@ -65,7 +65,7 @@ router.post("/api/members", requireAdmin, async (req, res) => {
 });
 
 router.patch("/api/members/:id", requireAdmin, async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr"];
   const sets = [];
   const vals = [];
 
@@ -79,6 +79,9 @@ router.patch("/api/members/:id", requireAdmin, async (req, res) => {
         sets.push("password_hash=?");
         vals.push(passwordHash);
       }
+    } else if (k === "is_hr") {
+      sets.push("is_hr=?");
+      vals.push(req.body[k] ? 1 : 0);
     } else if (k === "level" || k === "role") {
       // Terima key ("bod") maupun nama ("Direksi"); simpan keduanya sekaligus.
       const baris =

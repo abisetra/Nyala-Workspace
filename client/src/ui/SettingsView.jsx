@@ -36,10 +36,10 @@ const JENIS = [
   { id: "profil", label: "Profil", icon: User },
   { id: "tampilan", label: "Tampilan", icon: Palette },
   { id: "notifikasi", label: "Notifikasi", icon: Bell },
-  { id: "periode", label: "Periode OKR", icon: Calendar, admin: true },
+  { id: "periode", label: "Periode OKR", icon: Calendar, hr: true },
   { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
-  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, minRole: "vp" },
-  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, minRole: "manager" },
+  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, hr: true },
+  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, hr: true },
   { id: "tim", label: "Anggota & Tim", icon: Users, admin: true },
   { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
   { id: "data", label: "Data & Privasi", icon: Database, admin: true },
@@ -49,6 +49,8 @@ const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, h
 
 export default function SettingsView({ t, currentUser, mode, onModeChange, bolehTema }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
+  // HR: boleh mengelola periode OKR, master OKR tahunan, dan bulanan.
+  const hr = admin || Number(currentUser?.is_hr) === 1;
   const role = currentUser?.role || "staff";
   const level = ROLE_LEVEL[role] || 0;
 
@@ -56,6 +58,7 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
     () =>
       JENIS.filter((j) => {
         if (j.id === "tampilan") return admin; // tema global hanya helpdesk
+        if (j.hr) return hr; // periode & master OKR: HR atau admin
         if (j.admin) return admin || role === "bod";
         if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
         return true;

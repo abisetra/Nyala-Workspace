@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
-import { Plus, Trash2, Pencil, Users, Building2, Save, X, Search } from "lucide-react";
+import { Plus, Trash2, Pencil, Users, Building2, Save, X, Search, ShieldCheck } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Modal, Input, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -61,6 +61,24 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
   useEffect(() => {
     loadData();
   }, []);
+
+  /** Jadikan / cabut akses HR untuk anggota (khusus admin & helpdesk). */
+  async function toggleHr(member) {
+    const jadi = !member.is_hr;
+    const ok = await showConfirm(
+      jadi
+        ? `Jadikan ${member.name} sebagai HR? HR dapat mengelola periode OKR, master OKR, dan mengedit semua key result.`
+        : `Cabut akses HR dari ${member.name}?`
+    );
+    if (!ok.isConfirmed) return;
+    try {
+      await api.updateMember(member.id, { is_hr: jadi ? 1 : 0 });
+      await loadData();
+      showSuccess(jadi ? "Akses HR diberikan" : "Akses HR dicabut");
+    } catch (e) {
+      showError("Gagal mengubah akses HR: " + e.message);
+    }
+  }
 
   async function loadData() {
     setLoading(true);
@@ -380,6 +398,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="flex items-center gap-2 mb-1">
                             <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                             {getRoleBadge(m.role)}
+                            {m.is_hr ? (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ background: "#FEF3C7", color: "#92400E" }}
+                                title="Anggota HR">
+                                HR
+                              </span>
+                            ) : null}
                           </div>
                           <div className="text-xs mb-1" style={{ color: C.mute }}>
                             @{m.short} · {m.level}
@@ -388,7 +414,21 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                           )}
                           <div className="flex gap-1 mt-2">
-                            {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
+                            {(currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+                            <button
+                              onClick={() => toggleHr(m)}
+                              className="rounded px-2 py-1 text-xs font-medium transition-colors"
+                              style={{
+                                color: m.is_hr ? "#92400E" : C.mute,
+                                background: m.is_hr ? "#FEF3C7" : "transparent",
+                                border: `1px solid ${m.is_hr ? "#FDE68A" : C.line}`,
+                              }}
+                              title={m.is_hr ? "Cabut akses HR" : "Jadikan HR"}>
+                              <ShieldCheck size={12} className="inline mr-1" />
+                              {m.is_hr ? "HR" : "Set HR"}
+                            </button>
+                          )}
+                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
                               <button
                                 onClick={() => handleImpersonate(m)}
                                 className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"
@@ -442,6 +482,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                         <div className="flex items-center gap-2 mb-1">
                           <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                           {getRoleBadge(m.role)}
+                          {m.is_hr ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ background: "#FEF3C7", color: "#92400E" }}
+                              title="Anggota HR">
+                              HR
+                            </span>
+                          ) : null}
                         </div>
                         <div className="text-xs mb-1" style={{ color: C.mute }}>
                           @{m.short} · {m.level}
@@ -450,7 +498,21 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                         )}
                         <div className="flex gap-1 mt-2">
-                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
+                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+                          <button
+                            onClick={() => toggleHr(m)}
+                            className="rounded px-2 py-1 text-xs font-medium transition-colors"
+                            style={{
+                              color: m.is_hr ? "#92400E" : C.mute,
+                              background: m.is_hr ? "#FEF3C7" : "transparent",
+                              border: `1px solid ${m.is_hr ? "#FDE68A" : C.line}`,
+                            }}
+                            title={m.is_hr ? "Cabut akses HR" : "Jadikan HR"}>
+                            <ShieldCheck size={12} className="inline mr-1" />
+                            {m.is_hr ? "HR" : "Set HR"}
+                          </button>
+                        )}
+                        {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
                             <button
                               onClick={() => handleImpersonate(m)}
                               className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"

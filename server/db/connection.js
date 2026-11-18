@@ -110,6 +110,12 @@ function migrateColumns() {
     db.exec("ALTER TABLE dm_messages ADD COLUMN attachment_size INTEGER");
   }
 
+  // --- Flag HR pada anggota ---
+  if (!cols("members").has("is_hr")) {
+    console.log("[db] Menambah kolom members.is_hr...");
+    db.exec("ALTER TABLE members ADD COLUMN is_hr INTEGER NOT NULL DEFAULT 0");
+  }
+
   // --- Normalisasi nilai tema: varian warna hanya 'navy' atau 'nyala' ---
   try {
     const baris = db
