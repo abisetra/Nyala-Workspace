@@ -1,0 +1,468 @@
+/**
+ * Pengaturan lengkap versi design system TKA.
+ *
+ * Tab ringan (Profil, Tampilan, Notifikasi, Threshold) dibuat ulang dengan
+ * komponen TKA. Tab berat (Periode OKR, Konfigurasi Sistem, Master OKR, Tim)
+ * memakai komponen yang sudah ada agar seluruh fungsi tetap tersedia di dalam
+ * shell baru — komponen itu memakai token tema, jadi warnanya ikut palet global.
+ */
+import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import {
+  User, Palette, Bell, Calendar, Sliders, Target, Users, Gauge, Database,
+  Check, Moon, Sun, ExternalLink, Save,
+} from "lucide-react";
+import { api } from "../api.js";
+import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
+import { showError, showSuccess } from "../utils/alert.js";
+import { TButton, TCard, TInput, TTag, TEmpty } from "./kit.jsx";
+
+const OkrPeriodSettings = lazy(() =>
+  import("../components/OkrPeriodSettings.jsx").then((m) => ({ default: m.OkrPeriodSettings }))
+);
+const SystemConfigEditor = lazy(() =>
+  import("../components/SystemConfigEditor.jsx").then((m) => ({ default: m.SystemConfigEditor }))
+);
+const MasterOKRYearlyPage = lazy(() =>
+  import("../pages/MasterOKRYearlyPage.jsx").then((m) => ({ default: m.MasterOKRYearlyPage }))
+);
+const MasterOKRPage = lazy(() =>
+  import("../pages/MasterOKRPage.jsx").then((m) => ({ default: m.MasterOKRPage }))
+);
+const TeamPage = lazy(() =>
+  import("../pages/TeamPage.jsx").then((m) => ({ default: m.TeamPage }))
+);
+
+const JENIS = [
+  { id: "profil", label: "Profil", icon: User },
+  { id: "tampilan", label: "Tampilan", icon: Palette },
+  { id: "notifikasi", label: "Notifikasi", icon: Bell },
+  { id: "periode", label: "Periode OKR", icon: Calendar, admin: true },
+  { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
+  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, minRole: "vp" },
+  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, minRole: "manager" },
+  { id: "tim", label: "Anggota & Tim", icon: Users, admin: true },
+  { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
+  { id: "data", label: "Data & Privasi", icon: Database, admin: true },
+];
+
+const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, helpdesk: 5 };
+
+export default function SettingsFresh({ t, currentUser, mode, onModeChange, bolehTema }) {
+  const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
+  const role = currentUser?.role || "staff";
+  const level = ROLE_LEVEL[role] || 0;
+
+  const terlihat = useMemo(
+    () =>
+      JENIS.filter((j) => {
+        if (j.admin) return admin || role === "bod";
+        if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
+        return true;
+      }),
+    [admin, role, level]
+  );
+
+  const [tab, setTab] = useState(() => {
+    const h = String(window.location.hash || "").replace("#", "").split(":")[1];
+    return terlihat.some((j) => j.id === h) ? h : "profil";
+  });
+
+  useEffect(() => {
+    const target = `#settings:${tab}`;
+    if (window.location.hash !== target) window.location.hash = target;
+  }, [tab]);
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "220px minmax(0,1fr)", height: "100%", minHeight: 0 }}>
+      {/* sub-navigasi */}
+      <div style={{
+        borderRight: `1px solid ${t.border}`, background: t.card, padding: 12, overflowY: "auto",
+      }}>
+        <div style={{ padding: "6px 10px 10px", fontSize: 15, fontWeight: 700, color: t.text }}>Pengaturan</div>
+        {terlihat.map((j) => {
+          const on = tab === j.id;
+          const Icon = j.icon;
+          return (
+            <button
+              key={j.id}
+              onClick={() => setTab(j.id)}
+              style={{
+                width: "100%", display: "flex", alignItems: "center", gap: 9, height: 38,
+                padding: "0 10px", margin: "2px 0", borderRadius: t.radius.sm, border: 0,
+                cursor: "pointer", textAlign: "left", fontFamily: t.font, fontSize: 13,
+                background: on ? t.accentSoft : "transparent",
+                color: on ? t.accent : t.textSecondary,
+                fontWeight: on ? 700 : 500,
+              }}>
+              <Icon size={16} style={{ color: on ? t.accent : t.gray500 }} />
+              {j.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* isi */}
+      <div style={{ overflowY: "auto", minWidth: 0 }}>
+        {tab === "profil" && <ProfilTab t={t} currentUser={currentUser} />}
+        {tab === "tampilan" && (
+          <TampilanTab t={t} mode={mode} onModeChange={onModeChange} bolehTema={bolehTema} />
+        )}
+        {tab === "notifikasi" && <NotifikasiTab t={t} currentUser={currentUser} />}
+        {tab === "threshold" && <ThresholdTab t={t} />}
+
+        {["periode", "konfigurasi", "tahunan", "bulanan", "tim"].includes(tab) && (
+          <div style={{ padding: "16px 18px" }}>
+            <Suspense fallback={<div style={{ fontSize: 12.5, color: t.textMuted }}>Memuat…</div>}>
+              {tab === "periode" && <OkrPeriodSettings currentUser={currentUser} />}
+              {tab === "konfigurasi" && <SystemConfigEditor />}
+              {tab === "tahunan" && <MasterOKRYearlyPage currentUser={currentUser} />}
+              {tab === "bulanan" && <MasterOKRPage currentUser={currentUser} />}
+              {tab === "tim" && <TeamPage currentUser={currentUser} />}
+            </Suspense>
+          </div>
+        )}
+
+        {tab === "data" && (
+          <div style={{ padding: 18 }}>
+            <TCard t={t} padding={18}>
+              <div style={{ fontSize: 14, fontWeight: 700, color: t.text }}>Data &amp; Privasi</div>
+              <p style={{ margin: "6px 0 14px", fontSize: 12.5, lineHeight: 1.6, color: t.textSecondary }}>
+                Pencadangan dan pemulihan database masih berada di halaman pengaturan lama karena
+                melibatkan unggah berkas besar. Buka sebentar tampilan lama untuk mengelola data.
+              </p>
+              <a
+                href={`${window.location.pathname}?design=classic#settings:data`}
+                style={{
+                  display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 12px",
+                  borderRadius: t.radius.sm, background: t.accent, color: t.onAccent,
+                  fontSize: 12.5, fontWeight: 600, textDecoration: "none",
+                }}>
+                <ExternalLink size={13} /> Buka Data &amp; Privasi (tampilan lama)
+              </a>
+            </TCard>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* -------------------------------------------------------------------- profil */
+function ProfilTab({ t, currentUser }) {
+  const [form, setForm] = useState({
+    name: currentUser?.name || "",
+    short: currentUser?.short || "",
+    email: currentUser?.email || "",
+  });
+  const [busy, setBusy] = useState(false);
+
+  async function simpan() {
+    try {
+      setBusy(true);
+      await api.updateProfile({ name: form.name, short: form.short });
+      showSuccess("Profil disimpan");
+    } catch (e) {
+      showError("Gagal menyimpan profil: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
+      <TCard t={t}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+          <User size={15} color={t.accent} />
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Profil</span>
+        </div>
+        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <span style={{
+              width: 44, height: 44, borderRadius: "50%", display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, fontWeight: 700,
+            }}>
+              {(form.name || "?").slice(0, 2).toUpperCase()}
+            </span>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{form.name || "-"}</div>
+              <div style={{ fontSize: 11.5, color: t.textMuted }}>
+                @{form.short || "-"} · {currentUser?.level || currentUser?.role || "Staff"}
+              </div>
+            </div>
+          </div>
+          <TInput t={t} label="Nama lengkap" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          <TInput t={t} label="Nama singkat" value={form.short} onChange={(e) => setForm({ ...form, short: e.target.value })} />
+          <TInput t={t} label="Email" value={form.email} disabled style={{ opacity: 0.7 }} />
+          <div>
+            <TButton t={t} variant="primary" icon={<Save size={14} />} onClick={simpan} disabled={busy || !form.name.trim()}>
+              Simpan
+            </TButton>
+          </div>
+        </div>
+      </TCard>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ tampilan */
+function TampilanTab({ t, mode, onModeChange, bolehTema }) {
+  const variant = getVariant();
+  const [busy, setBusy] = useState(false);
+
+  async function pilih(v) {
+    if (v === variant) return;
+    try {
+      setBusy(true);
+      // Perubahan tema adalah pengaturan global: hanya helpdesk yang boleh.
+      await api.updateUIDesign({ variant: v });
+      setVariant(v);
+      showSuccess("Palet disimpan untuk seluruh pengguna");
+      setTimeout(() => window.location.reload(), 400);
+    } catch (e) {
+      showError("Gagal menyimpan palet: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
+      <TCard t={t}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+          <Palette size={15} color={t.accent} />
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Tampilan</span>
+        </div>
+        <div style={{ padding: 16, display: "grid", gap: 14 }}>
+          {bolehTema ? (
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 8 }}>
+                Palet warna (berlaku untuk semua pengguna)
+              </div>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                {[
+                  { id: "tka", nama: "TKA (Navy)", swatch: ["#11267d", "#3e5bd6"] },
+                  { id: "nyala", nama: "Nyala (Flame)", swatch: ["#E8590C", "#F59E0B"] },
+                ].map((o) => {
+                  const on = variant === o.id;
+                  return (
+                    <button
+                      key={o.id}
+                      onClick={() => pilih(o.id)}
+                      disabled={busy}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
+                        borderRadius: t.radius.md, cursor: "pointer", fontFamily: t.font,
+                        border: `1px solid ${on ? t.accent : t.border}`,
+                        background: on ? t.accentSoft : t.card,
+                      }}>
+                      <span style={{ display: "flex", overflow: "hidden", borderRadius: 999 }}>
+                        {o.swatch.map((w) => <span key={w} style={{ width: 12, height: 26, background: w }} />)}
+                      </span>
+                      <span style={{ fontSize: 12.5, fontWeight: 700, color: on ? t.accent : t.text }}>{o.nama}</span>
+                      {on && <Check size={13} color={t.accent} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div style={{
+              padding: "10px 12px", borderRadius: t.radius.md, background: t.subtle,
+              border: `1px solid ${t.border}`, fontSize: 11.5, lineHeight: 1.6, color: t.textSecondary,
+            }}>
+              Tema &amp; desain aplikasi diatur oleh <b>helpdesk</b>. Anda tetap bisa memilih mode terang/gelap.
+            </div>
+          )}
+
+          <div style={{ display: "flex", alignItems: "center", gap: 10, borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
+            <div style={{ flex: 1 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>Mode gelap</div>
+              <div style={{ fontSize: 11.5, color: t.textMuted }}>Saat ini: {mode === "dark" ? "gelap" : "terang"}</div>
+            </div>
+            <TButton t={t} icon={mode === "dark" ? <Sun size={14} /> : <Moon size={14} />} onClick={onModeChange}>
+              {mode === "dark" ? "Terang" : "Gelap"}
+            </TButton>
+          </div>
+        </div>
+      </TCard>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- notifikasi */
+function NotifikasiTab({ t, currentUser }) {
+  const awal = (() => {
+    try {
+      return typeof currentUser?.notification_settings === "string"
+        ? JSON.parse(currentUser.notification_settings)
+        : currentUser?.notification_settings || {};
+    } catch {
+      return {};
+    }
+  })();
+
+  const [pref, setPref] = useState({
+    okr_reminder: awal?.okr_reminder !== false,
+    task_assigned: awal?.task_assigned !== false,
+    dm_new: awal?.dm_new !== false,
+    weekly_summary: awal?.weekly_summary === true,
+  });
+  const [busy, setBusy] = useState(false);
+
+  async function simpan() {
+    try {
+      setBusy(true);
+      await api.updateNotificationSettings(pref);
+      showSuccess("Preferensi notifikasi disimpan");
+    } catch (e) {
+      showError("Gagal menyimpan: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const item = [
+    { key: "okr_reminder", label: "Pengingat pengisian OKR", hint: "Ingatkan menjelang penutupan periode" },
+    { key: "task_assigned", label: "Task baru untuk saya", hint: "Saat ada task yang di-assign" },
+    { key: "dm_new", label: "Pesan langsung baru", hint: "Saat ada DM masuk" },
+    { key: "weekly_summary", label: "Ringkasan mingguan", hint: "Rekap progres setiap Senin" },
+  ];
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
+      <TCard t={t}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+          <Bell size={15} color={t.accent} />
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Notifikasi</span>
+        </div>
+        <div style={{ padding: 16, display: "grid", gap: 10 }}>
+          {item.map((it) => {
+            const on = !!pref[it.key];
+            return (
+              <div key={it.key} style={{ display: "flex", alignItems: "center", gap: 12, padding: "6px 0" }}>
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>{it.label}</div>
+                  <div style={{ fontSize: 11, color: t.textMuted }}>{it.hint}</div>
+                </div>
+                <button
+                  onClick={() => setPref({ ...pref, [it.key]: !on })}
+                  style={{
+                    width: 42, height: 24, borderRadius: 999, border: 0, cursor: "pointer",
+                    background: on ? t.accent : t.gray200, position: "relative", transition: "background .15s",
+                  }}
+                  title={on ? "Aktif" : "Nonaktif"}>
+                  <span style={{
+                    position: "absolute", top: 3, left: on ? 21 : 3, width: 18, height: 18,
+                    borderRadius: "50%", background: "#fff", transition: "left .15s",
+                  }} />
+                </button>
+              </div>
+            );
+          })}
+          <div>
+            <TButton t={t} variant="primary" icon={<Save size={14} />} onClick={simpan} disabled={busy}>
+              Simpan
+            </TButton>
+          </div>
+        </div>
+      </TCard>
+    </div>
+  );
+}
+
+/* ----------------------------------------------------------------- threshold */
+function ThresholdTab({ t }) {
+  const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(null);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const data = await api.getThresholds();
+        setRows(Array.isArray(data) ? data : []);
+      } catch (e) {
+        showError("Gagal memuat threshold: " + e.message);
+      } finally {
+        setLoading(false);
+      }
+    })();
+  }, []);
+
+  async function simpan(row) {
+    try {
+      setBusy(row.id);
+      await api.updateThreshold(row.id, {
+        label: row.label,
+        min_percent: Number(row.min_percent),
+        max_percent: Number(row.max_percent),
+        color: row.color,
+      });
+      showSuccess("Threshold disimpan");
+    } catch (e) {
+      showError("Gagal menyimpan: " + e.message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  if (loading) return <div style={{ padding: 18, fontSize: 12.5, color: t.textMuted }}>Memuat…</div>;
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 12, maxWidth: 780 }}>
+      <TCard t={t}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+          <Gauge size={15} color={t.accent} />
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Threshold Performa</span>
+          <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{rows.length} tingkat</span>
+        </div>
+        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          {rows.length === 0 && <TEmpty t={t} title="Belum ada threshold" />}
+          {rows.map((row, i) => (
+            <div key={row.id} style={{
+              display: "grid", gridTemplateColumns: "1fr 90px 90px 60px 110px", gap: 8, alignItems: "center",
+              paddingBottom: 10, borderBottom: i < rows.length - 1 ? `1px solid ${t.border}` : "none",
+            }}>
+              <input
+                value={row.label}
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, label: e.target.value } : r)))}
+                style={{
+                  height: 34, padding: "0 10px", borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                  background: t.subtle, color: t.text, fontSize: 12.5, fontFamily: t.font, outline: "none",
+                }}
+              />
+              <input
+                type="number"
+                value={row.min_percent}
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, min_percent: e.target.value } : r)))}
+                style={{
+                  height: 34, padding: "0 8px", borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                  background: t.subtle, color: t.text, fontSize: 12.5, fontFamily: t.font, outline: "none",
+                }}
+              />
+              <input
+                type="number"
+                value={row.max_percent}
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, max_percent: e.target.value } : r)))}
+                style={{
+                  height: 34, padding: "0 8px", borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                  background: t.subtle, color: t.text, fontSize: 12.5, fontFamily: t.font, outline: "none",
+                }}
+              />
+              <input
+                type="color"
+                value={row.color || "#11267d"}
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, color: e.target.value } : r)))}
+                style={{ width: 40, height: 34, border: `1px solid ${t.border}`, borderRadius: t.radius.sm, background: t.card }}
+              />
+              <TButton t={t} size="sm" onClick={() => simpan(row)} disabled={busy === row.id}>Simpan</TButton>
+            </div>
+          ))}
+          <p style={{ margin: 0, fontSize: 11, color: t.textMuted }}>
+            Kolom: label · min % · max % · warna · aksi. Rentang dipakai untuk menentukan status performa.
+          </p>
+        </div>
+      </TCard>
+    </div>
+  );
+}

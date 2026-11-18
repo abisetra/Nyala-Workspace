@@ -19,6 +19,7 @@ import TkaShell from "./TkaShell.jsx";
 import { TkaAreaChart, TkaDonut, TkaBars } from "./charts.jsx";
 import ThemeDesignPanel from "./ThemeDesignPanel.jsx";
 import DmFresh from "./DmFresh.jsx";
+import SettingsFresh from "./SettingsFresh.jsx";
 import { PMWorkspaceFreshPage } from "../pages/PMWorkspaceFreshPage.jsx";
 
 const labelPeriode = (p) => {
@@ -76,6 +77,8 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
   }, []);
 
   useEffect(() => {
+    // Jangan menimpa sub-tab pengaturan (#settings:<tab>).
+    if (page === "settings" && String(window.location.hash).startsWith("#settings:")) return;
     const target = workspace && page === "workspaces" ? `#workspaces:${workspace.id}` : `#${page}`;
     if (window.location.hash !== target) window.location.hash = target;
   }, [page, workspace]);
@@ -417,11 +420,17 @@ export default function TkaApp({ currentUser, workspaces = [] }) {
     isi = <ThemeDesignPanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
-      <PengaturanFresh t={t} currentUser={currentUser} bolehTema={bolehTema} mode={mode} onModeChange={() => {
-        const next = getTheme() === "dark" ? "light" : "dark";
-        setTheme(next);
-        setMode(next);
-      }} />
+      <SettingsFresh
+        t={t}
+        currentUser={currentUser}
+        bolehTema={bolehTema}
+        mode={mode}
+        onModeChange={() => {
+          const next = getTheme() === "dark" ? "light" : "dark";
+          setTheme(next);
+          setMode(next);
+        }}
+      />
     );
   }
 
@@ -537,138 +546,6 @@ function OkrFresh({ t, objectives, krsByObjective, objectivePct, period }) {
             </TCard>
           );
         })}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------ halaman setelan */
-function PengaturanFresh({ t, currentUser, mode, onModeChange, bolehTema }) {
-  const [form, setForm] = useState({
-    name: currentUser?.name || "",
-    short: currentUser?.short || "",
-    email: currentUser?.email || "",
-  });
-  const [busy, setBusy] = useState(false);
-  const variant = getVariant();
-
-  async function simpan() {
-    try {
-      setBusy(true);
-      await api.updateProfile({ name: form.name, short: form.short });
-      showSuccess("Profil disimpan");
-    } catch (e) {
-      showError("Gagal menyimpan profil: " + e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function pilihVarian(v) {
-    if (v === variant) return;
-    setVariant(v);
-    window.location.reload();
-  }
-
-  return (
-    <div style={{ padding: 20, overflowY: "auto" }}>
-      <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>Pengaturan</h1>
-      <p style={{ margin: "6px 0 16px", fontSize: 13, color: t.textSecondary }}>
-        Profil dan tampilan aplikasi
-      </p>
-
-      <div style={{ display: "grid", gap: 14, maxWidth: 720 }}>
-        <TCard t={t}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-            <Users size={15} color={t.accent} />
-            <span style={{ fontSize: 13, fontWeight: 700 }}>Profil</span>
-          </div>
-          <div style={{ padding: 16, display: "grid", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-              <TAvatar t={t} name={form.name} size={52} />
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>{form.name}</div>
-                <div style={{ fontSize: 12, color: t.textMuted }}>@{form.short}</div>
-              </div>
-            </div>
-            <TInput t={t} label="Nama lengkap" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <TInput t={t} label="Nama singkat" value={form.short} onChange={(e) => setForm({ ...form, short: e.target.value })} />
-            <TInput t={t} label="Email" value={form.email} disabled style={{ opacity: 0.7 }} />
-            <div><TButton t={t} variant="primary" onClick={simpan} disabled={busy || !form.name.trim()}>Simpan</TButton></div>
-          </div>
-        </TCard>
-
-        <TCard t={t}>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-            <Palette size={15} color={t.accent} />
-            <span style={{ fontSize: 13, fontWeight: 700 }}>Tampilan</span>
-          </div>
-          <div style={{ padding: 16, display: "grid", gap: 12 }}>
-            {bolehTema ? (
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 8 }}>Varian warna</div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {[
-                  { id: "tka", name: "TKA (Navy)", swatch: ["#11267d", "#3e5bd6"] },
-                  { id: "nyala", name: "Nyala (Flame)", swatch: ["#E8590C", "#F59E0B"] },
-                ].map((opt) => {
-                  const aktif = variant === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      onClick={() => pilihVarian(opt.id)}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
-                        borderRadius: t.radius.md, cursor: "pointer", fontFamily: t.font,
-                        border: `1px solid ${aktif ? t.accent : t.border}`,
-                        background: aktif ? t.accentSoft : t.card,
-                      }}>
-                      <span style={{ display: "flex", overflow: "hidden", borderRadius: 999 }}>
-                        {opt.swatch.map((w) => <span key={w} style={{ width: 12, height: 26, background: w }} />)}
-                      </span>
-                      <span style={{ fontSize: 12.5, fontWeight: 700, color: aktif ? t.accent : t.text }}>{opt.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            ) : (
-              <div style={{
-                padding: "10px 12px", borderRadius: t.radius.md,
-                background: t.subtle, border: `1px solid ${t.border}`,
-                fontSize: 11.5, lineHeight: 1.55, color: t.textSecondary,
-              }}>
-                Tema &amp; desain aplikasi diatur oleh <b>helpdesk</b>. Hubungi helpdesk bila ingin
-                mengubah tampilan. Anda tetap bisa memilih mode terang/gelap.
-              </div>
-            )}
-
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>Mode gelap</div>
-                <div style={{ fontSize: 11.5, color: t.textMuted }}>Saat ini: {mode === "dark" ? "gelap" : "terang"}</div>
-              </div>
-              <TButton t={t} icon={mode === "dark" ? <Sun size={14} /> : <Moon size={14} />} onClick={onModeChange}>
-                {mode === "dark" ? "Terang" : "Gelap"}
-              </TButton>
-            </div>
-
-            <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
-              <a
-                href="#settings:profile"
-                onClick={() => {
-                  localStorage.setItem("nyala-variant", getVariant());
-                  window.location.href = window.location.pathname + "#settings:profile";
-                }}
-                style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 600, color: t.accent }}>
-                <ExternalLink size={13} /> Buka pengaturan lengkap (tampilan lama)
-              </a>
-              <p style={{ margin: "6px 0 0", fontSize: 11, color: t.textMuted }}>
-                Untuk periode OKR, konfigurasi sistem, master OKR, anggota &amp; tim, threshold, dan data &amp; privasi.
-              </p>
-            </div>
-          </div>
-        </TCard>
       </div>
     </div>
   );
