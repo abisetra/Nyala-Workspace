@@ -1,18 +1,17 @@
 /**
- * Halaman Workspace — versi "fresh TKA".
+ * Halaman Workspace — versi "fresh TKA" (lengkap).
  *
- * Dibangun ulang dari nol memakai design system sendiri (src/tka): tidak
- * memakai komponen, token, atau tata letak halaman lama. Semua data diambil
- * dari API yang sama supaya tetap fungsional.
+ * Dibangun ulang dari nol memakai design system sendiri (src/tka): token,
+ * komponen, dan shell tidak memakai milik Nyala. Semua data dari API yang sama.
  *
- * Dipakai saat URL memuat `?design=fresh`, sehingga halaman lama tetap utuh
- * untuk pembanding.
+ * Dipakai saat URL memuat `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle,
   Calendar, Users, Clock, Activity, AlertTriangle, ListChecks, Bell,
-  Trash2, Send, Paperclip, Download, FileText, Settings, X,
+  Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check,
+  Palette, X,
 } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -20,7 +19,7 @@ import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { tkaTheme } from "../tka/tokens.js";
 import {
   TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarStack,
-  TProgress, TDrawer, TModal, TInput, TEmpty,
+  TProgress, TDrawer, TModal, TInput, TTextarea, TSelect, TEmpty,
 } from "../tka/kit.jsx";
 import TkaShell from "../tka/TkaShell.jsx";
 
@@ -31,6 +30,8 @@ const STATUS = {
   on_hold: { label: "On Hold", tone: "warning" },
   done: { label: "Done", tone: "success" },
 };
+
+const WARNA = ["#11267d", "#3e5bd6", "#b04557", "#2b8a57", "#e9943c", "#7f8a9e"];
 
 function modeAktif() {
   try {
@@ -54,20 +55,25 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
   const [lists, setLists] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [members, setMembers] = useState([]);
+  const [allMembers, setAllMembers] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
+
   const [tab, setTab] = useState("active");
   const [expanded, setExpanded] = useState({});
+  const [busy, setBusy] = useState(false);
 
-  // drawer detail task
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsForm, setSettingsForm] = useState({ name: "", description: "", color: "#11267d" });
+  const [modal, setModal] = useState(null);
+  const [form, setForm] = useState({});
+
   const [openTask, setOpenTask] = useState(null);
   const [comments, setComments] = useState([]);
   const [attachments, setAttachments] = useState([]);
   const [commentText, setCommentText] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  // modal ringan
-  const [modal, setModal] = useState(null); // {type:'category'|'list'|'task', ...}
-  const [form, setForm] = useState({});
+  const [editTask, setEditTask] = useState({ name: "", description: "", due_date: "", assignee_ids: [] });
 
   useEffect(() => {
     const m = new MutationObserver(() => setMode(modeAktif()));
@@ -75,7 +81,8 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     return () => m.disconnect();
   }, []);
 
-  async function loadAll() {
+  /* ------------------------------------------------------------- pemuatan */
+  async function loadWorkspaceData() {
     if (!workspace?.id) return;
     try {
       const [cats, ls, ts, mems] = await Promise.all([
@@ -102,8 +109,37 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     }
   }
 
+  async function loadNotifications() {
+    if (!workspace?.id) return;
+    try {
+      const notifs = await api.getNotifications({ limit: 100 });
+      setNotifications(
+        (notifs || []).filter((n) => n.link && n.link.includes(`pm-workspace:${workspace.id}`))
+      );
+    } catch {
+      /* abaikan */
+    }
+  }
+
+  async function loadSemuaAnggota() {
+    try {
+      const ms = await api.members();
+      setAllMembers(ms || []);
+    } catch {
+      /* abaikan */
+    }
+  }
+
   useEffect(() => {
-    loadAll();
+    setLoading(true);
+    loadWorkspaceData();
+    loadNotifications();
+    loadSemuaAnggota();
+    setSettingsForm({
+      name: workspace?.name || "",
+      description: workspace?.description || "",
+      color: workspace?.color || "#11267d",
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace?.id]);
 
@@ -112,6 +148,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
   const done = tasks.filter((x) => x.status === "done").length;
   const late = tasks.filter(isLate);
   const pct = total ? Math.round((done / total) * 100) : 0;
+  const notifUnread = notifications.filter((n) => !n.is_read).length;
 
   const mine = (task) =>
     task.status !== "done" &&
@@ -134,14 +171,14 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     .sort((a, b) => (b.updated_at || b.created_at || 0) - (a.updated_at || a.created_at || 0))
     .slice(0, 4);
 
-  /* ------------------------------------------------------------- tugas */
+  /* ---------------------------------------------------------- task: aksi */
   async function toggleDone(task) {
     try {
       await api.updatePMTask(task.id, {
         status: task.status === "done" ? "todo" : "done",
         completed_at: task.status === "done" ? null : Date.now(),
       });
-      await loadAll();
+      await loadWorkspaceData();
     } catch (e) {
       showError("Gagal mengubah status: " + e.message);
     }
@@ -152,19 +189,49 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     setCommentText("");
     setComments([]);
     setAttachments([]);
+    setEditTask({
+      name: task.name || "",
+      description: task.description || "",
+      due_date: task.due_date ? String(task.due_date).slice(0, 10) : "",
+      assignee_ids: task.assignee_ids ? task.assignee_ids.split(",").filter(Boolean) : [],
+    });
     try {
-      // Endpoint komentar mengembalikan { comments, standaloneAttachments }
       const [c, a] = await Promise.all([
         api.getPMTaskComments(task.id).catch(() => ({ comments: [] })),
         api.getPMTaskAttachments(task.id).catch(() => []),
       ]);
-      const list = Array.isArray(c) ? c : c?.comments || [];
-      setComments(list);
+      setComments(Array.isArray(c) ? c : c?.comments || []);
       setAttachments(Array.isArray(a) ? a : []);
     } catch {
       setComments([]);
       setAttachments([]);
     }
+  }
+
+  async function simpanField(patch) {
+    if (!openTask) return;
+    try {
+      setBusy(true);
+      await api.updatePMTask(openTask.id, patch);
+      setOpenTask((prev) => ({ ...(prev || {}), ...patch }));
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal menyimpan: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function ubahStatus(status) {
+    await simpanField({ status });
+  }
+
+  function toggleAssignee(memberId) {
+    const id = String(memberId);
+    const ada = editTask.assignee_ids.includes(id);
+    const next = ada ? editTask.assignee_ids.filter((x) => x !== id) : [...editTask.assignee_ids, id];
+    setEditTask((p) => ({ ...p, assignee_ids: next }));
+    simpanField({ assignee_ids: next });
   }
 
   async function kirimKomentar() {
@@ -182,6 +249,18 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     }
   }
 
+  async function hapusKomentar(id) {
+    const ok = await showConfirm("Hapus komentar ini?");
+    if (!ok?.isConfirmed) return;
+    try {
+      await api.deletePMTaskComment(id);
+      const c = await api.getPMTaskComments(openTask.id);
+      setComments(Array.isArray(c) ? c : c?.comments || []);
+    } catch (e) {
+      showError("Gagal menghapus komentar: " + e.message);
+    }
+  }
+
   async function unggah(file) {
     if (!openTask || !file) return;
     const cek = inspectUpload(file);
@@ -193,8 +272,8 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
       setBusy(true);
       await api.uploadPMTaskAttachment(openTask.id, file);
       const a = await api.getPMTaskAttachments(openTask.id);
-      setAttachments(a || []);
-      await loadAll();
+      setAttachments(Array.isArray(a) ? a : []);
+      await loadWorkspaceData();
     } catch (e) {
       if (isRejectionMessage(e.message)) showError(e.message);
       else showError("Gagal unggah: " + e.message);
@@ -203,49 +282,15 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     }
   }
 
-  async function ubahStatus(task, status) {
+  async function hapusLampiran(id) {
+    const ok = await showConfirm("Hapus lampiran ini?");
+    if (!ok?.isConfirmed) return;
     try {
-      await api.updatePMTask(task.id, { status });
-      setOpenTask({ ...task, status });
-      await loadAll();
+      await api.deletePMAttachment(id);
+      const a = await api.getPMTaskAttachments(openTask.id);
+      setAttachments(Array.isArray(a) ? a : []);
     } catch (e) {
-      showError("Gagal mengubah status: " + e.message);
-    }
-  }
-
-  /* ------------------------------------------------------------- modal */
-  function bukaForm(type, payload = {}) {
-    setModal({ type, ...payload });
-    setForm(payload.initial || {});
-  }
-
-  async function simpanForm() {
-    if (!modal) return;
-    try {
-      setBusy(true);
-      if (modal.type === "category") {
-        if (!form.name?.trim()) return;
-        await api.createPMCategory(workspace.id, { name: form.name.trim(), color: "#11267d" });
-      } else if (modal.type === "list") {
-        if (!form.name?.trim()) return;
-        await api.createPMList(workspace.id, { name: form.name.trim(), category_id: modal.categoryId });
-      } else if (modal.type === "task") {
-        if (!form.name?.trim()) return;
-        await api.createPMTask(modal.listId, {
-          name: form.name.trim(),
-          priority: "medium",
-          status: "todo",
-          due_date: form.due_date || null,
-        });
-      }
-      setModal(null);
-      setForm({});
-      await loadAll();
-      showSuccess("Tersimpan");
-    } catch (e) {
-      showError("Gagal menyimpan: " + e.message);
-    } finally {
-      setBusy(false);
+      showError("Gagal menghapus lampiran: " + e.message);
     }
   }
 
@@ -255,31 +300,144 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     try {
       await api.deletePMTask(task.id);
       if (openTask?.id === task.id) setOpenTask(null);
-      await loadAll();
+      await loadWorkspaceData();
+      showSuccess("Task dihapus");
     } catch (e) {
       showError("Gagal menghapus: " + e.message);
     }
   }
 
-  /* -------------------------------------------------------------- render */
-  const shell = {
-    fontFamily: t.font,
-    background: t.page,
-    color: t.text,
-    height: "100%",
-    display: "flex",
-    flexDirection: "column",
-    overflow: "hidden",
-  };
+  /* ------------------------------------------------- category/list: aksi */
+  function bukaModal(type, payload = {}) {
+    setModal({ type, ...payload });
+    setForm(payload.initial || {});
+  }
 
+  async function simpanForm() {
+    if (!modal) return;
+    const nama = (form.name || "").trim();
+    if (!nama) return;
+    try {
+      setBusy(true);
+      if (modal.type === "category") {
+        if (modal.editingId) {
+          await api.updatePMCategory(modal.editingId, { name: nama, color: form.color || "#11267d" });
+        } else {
+          await api.createPMCategory(workspace.id, { name: nama, color: form.color || "#11267d" });
+        }
+      } else if (modal.type === "list") {
+        if (modal.editingId) {
+          await api.updatePMList(modal.editingId, { name: nama });
+        } else {
+          await api.createPMList(workspace.id, { name: nama, category_id: modal.categoryId });
+        }
+      } else if (modal.type === "task") {
+        await api.createPMTask(modal.listId, {
+          name: nama,
+          description: form.description || null,
+          status: "todo",
+          priority: form.priority || "medium",
+          due_date: form.due_date || null,
+          assignee_ids: form.assignee_ids || [],
+        });
+      }
+      setModal(null);
+      setForm({});
+      await loadWorkspaceData();
+      showSuccess("Tersimpan");
+    } catch (e) {
+      showError("Gagal menyimpan: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function hapusCategory(cat) {
+    const ok = await showConfirm(`Hapus category "${cat.name}"? Semua list & task di dalamnya ikut terhapus.`);
+    if (!ok?.isConfirmed) return;
+    try {
+      await api.deletePMCategory(cat.id);
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal menghapus category: " + e.message);
+    }
+  }
+
+  async function hapusList(list) {
+    const ok = await showConfirm(`Hapus list "${list.name}"? Task di dalamnya ikut terhapus.`);
+    if (!ok?.isConfirmed) return;
+    try {
+      await api.deletePMList(list.id);
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal menghapus list: " + e.message);
+    }
+  }
+
+  /* ---------------------------------------------------------------- setelan */
+  async function simpanSetelan() {
+    if (!settingsForm.name.trim()) return;
+    try {
+      setBusy(true);
+      await api.updatePMWorkspace(workspace.id, {
+        name: settingsForm.name.trim(),
+        description: settingsForm.description,
+        color: settingsForm.color,
+      });
+      showSuccess("Pengaturan workspace disimpan");
+      setSettingsOpen(false);
+      onSelectWorkspace?.({ ...workspace, ...settingsForm });
+    } catch (e) {
+      showError("Gagal menyimpan pengaturan: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function tambahAnggota(memberId) {
+    if (!memberId) return;
+    try {
+      await api.addPMWorkspaceMember(workspace.id, { member_id: memberId, role: "member" });
+      await loadWorkspaceData();
+      showSuccess("Anggota ditambahkan");
+    } catch (e) {
+      showError("Gagal menambah anggota: " + e.message);
+    }
+  }
+
+  async function keluarkanAnggota(member) {
+    const ok = await showConfirm(`Keluarkan ${member.name} dari workspace ini?`);
+    if (!ok?.isConfirmed) return;
+    try {
+      await api.removePMWorkspaceMember(workspace.id, member.id);
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal mengeluarkan anggota: " + e.message);
+    }
+  }
+
+  /* ------------------------------------------------------------ notifikasi */
+  async function tandaiDibaca(n) {
+    try {
+      await api.markNotificationRead(n.id);
+      await loadNotifications();
+    } catch {
+      /* abaikan */
+    }
+  }
+
+  async function tandaiSemua() {
+    try {
+      await api.markAllNotificationsRead();
+      await loadNotifications();
+    } catch {
+      /* abaikan */
+    }
+  }
+
+  /* -------------------------------------------------------------- render */
   const bungkus = (isi) => (
-    <TkaShell
-      t={t}
-      user={currentUser}
-      workspaces={workspaces}
-      activeId={workspace?.id}
-      onSelect={onSelectWorkspace}
-      onHome={onBack}>
+    <TkaShell t={t} user={currentUser} workspaces={workspaces} activeId={workspace?.id} onSelect={onSelectWorkspace} onHome={onBack}>
       {isi}
     </TkaShell>
   );
@@ -287,9 +445,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
   if (!workspace) {
     return bungkus(
       <div style={{ padding: 28, overflowY: "auto" }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
-          Pilih workspace
-        </h1>
+        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>Pilih workspace</h1>
         <p style={{ margin: "6px 0 18px", fontSize: 13, color: t.textSecondary }}>
           Pratinjau design system TKA — pilih workspace untuk melihat detailnya.
         </p>
@@ -299,25 +455,19 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
               key={w.id}
               onClick={() => onSelectWorkspace?.(w)}
               style={{
-                textAlign: "left", cursor: "pointer", background: t.card,
-                border: `1px solid ${t.border}`, borderRadius: t.radius.lg,
-                boxShadow: t.shadow.card, padding: 16, fontFamily: t.font,
+                textAlign: "left", cursor: "pointer", background: t.card, border: `1px solid ${t.border}`,
+                borderRadius: t.radius.lg, boxShadow: t.shadow.card, padding: 16, fontFamily: t.font,
               }}>
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <span
-                  style={{
-                    width: 36, height: 36, borderRadius: t.radius.sm, display: "grid", placeItems: "center",
-                    background: t.accentSoft, color: t.accent, border: `1px solid ${t.primary200}`, fontSize: 16,
-                  }}>
+                <span style={{
+                  width: 36, height: 36, borderRadius: t.radius.sm, display: "grid", placeItems: "center",
+                  background: t.accentSoft, color: t.accent, border: `1px solid ${t.primary200}`, fontSize: 16,
+                }}>
                   {w.icon || "📁"}
                 </span>
                 <span style={{ minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                    {w.name}
-                  </span>
-                  <span style={{ display: "block", fontSize: 11.5, color: t.textMuted }}>
-                    {w.description || "Workspace"}
-                  </span>
+                  <span style={{ display: "block", fontSize: 14, fontWeight: 700, color: t.text }}>{w.name}</span>
+                  <span style={{ display: "block", fontSize: 11.5, color: t.textMuted }}>{w.description || "Workspace"}</span>
                 </span>
               </div>
             </button>
@@ -335,22 +485,20 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
     );
   }
 
+  const anggotaBelum = allMembers.filter((m) => !members.some((x) => x.id === m.id));
+
   return bungkus(
-    <div style={shell}>
-      {/* ---------------------------------------------------------- header */}
+    <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: t.page }}>
+      {/* header */}
       <div style={{ background: t.card, borderBottom: `1px solid ${t.border}`, flex: "none" }}>
         <div style={{ padding: "14px 24px 0" }}>
-          <div style={{ display: "flex", alignItems: "flex-start", gap: 14, paddingTop: 2 }}>
-            <TIconButton t={t} onClick={onBack} title="Kembali">
-              <ArrowLeft size={16} />
-            </TIconButton>
+          <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
+            <TIconButton t={t} onClick={onBack} title="Kembali"><ArrowLeft size={16} /></TIconButton>
 
-            <div
-              style={{
-                width: 44, height: 44, borderRadius: t.radius.md, display: "grid",
-                placeItems: "center", background: t.accentSoft, color: t.accent,
-                border: `1px solid ${t.primary200}`, fontSize: 19,
-              }}>
+            <div style={{
+              width: 44, height: 44, borderRadius: t.radius.md, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, border: `1px solid ${t.primary200}`, fontSize: 19,
+            }}>
               {workspace.icon || "📁"}
             </div>
 
@@ -364,21 +512,31 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
               </div>
               <p style={{ margin: "5px 0 0", fontSize: 12.5, color: t.textSecondary }}>
                 {workspace.description || "Kelola category, list, dan task workspace ini"}
-                {" · "}{members.length} anggota
-                {" · "}{categories.length} category · {lists.length} list
+                {" · "}{members.length} anggota · {categories.length} category · {lists.length} list
               </p>
             </div>
 
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <TIconButton t={t} title="Notifikasi">
-                <Bell size={16} />
-              </TIconButton>
-              <TButton t={t} variant="default" icon={<Settings size={14} />}>Atur</TButton>
+              <div style={{ position: "relative" }}>
+                <TIconButton t={t} title="Notifikasi" active={notifOpen} onClick={() => setNotifOpen(true)}>
+                  <Bell size={16} />
+                </TIconButton>
+                {notifUnread > 0 && (
+                  <span style={{
+                    position: "absolute", top: -4, right: -4, minWidth: 16, height: 16, padding: "0 4px",
+                    borderRadius: 999, background: t.danger, color: "#fff", fontSize: 9.5, fontWeight: 700,
+                    display: "grid", placeItems: "center", border: `2px solid ${t.card}`,
+                  }}>
+                    {notifUnread > 9 ? "9+" : notifUnread}
+                  </span>
+                )}
+              </div>
+              <TButton t={t} icon={<Settings size={14} />} onClick={() => setSettingsOpen(true)}>Atur</TButton>
               <TButton
                 t={t}
                 variant="primary"
                 icon={<Plus size={15} />}
-                onClick={() => bukaForm("category", { initial: { name: "" } })}>
+                onClick={() => bukaModal("category", { initial: { name: "", color: "#11267d" } })}>
                 Category
               </TButton>
             </div>
@@ -400,24 +558,18 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
         </div>
       </div>
 
-      {/* --------------------------------------------------------- content */}
+      {/* content */}
       <div style={{ flex: 1, overflowY: "auto", padding: 20 }}>
         {late.length > 0 && (
-          <div
-            style={{
-              display: "flex", alignItems: "center", gap: 10, marginBottom: 14,
-              padding: "10px 14px", borderRadius: t.radius.md,
-              background: t.primary50, border: `1px solid ${t.primary200}`, color: t.accent,
-              fontSize: 12.5,
-            }}>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10, marginBottom: 14, padding: "10px 14px",
+            borderRadius: t.radius.md, background: t.primary50, border: `1px solid ${t.primary200}`,
+            color: t.accent, fontSize: 12.5,
+          }}>
             <AlertTriangle size={16} />
-            <span>
-              <b>{late.length} task</b> melewati tenggat dan belum selesai.
-            </span>
+            <span><b>{late.length} task</b> melewati tenggat dan belum selesai.</span>
             <span style={{ marginLeft: "auto" }}>
-              <TButton t={t} size="sm" variant="soft" onClick={() => setTab("active")}>
-                Tinjau
-              </TButton>
+              <TButton t={t} size="sm" variant="soft" onClick={() => setTab("active")}>Tinjau</TButton>
             </span>
           </div>
         )}
@@ -436,7 +588,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
               <TCard t={t} padding={26}>
                 <TEmpty t={t} title="Belum ada category" hint="Mulai dengan membuat category pertama." />
                 <div style={{ textAlign: "center" }}>
-                  <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={() => bukaForm("category", { initial: { name: "" } })}>
+                  <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={() => bukaModal("category", { initial: { name: "", color: "#11267d" } })}>
                     Buat Category
                   </TButton>
                 </div>
@@ -453,11 +605,10 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
 
               return (
                 <TCard key={cat.id} t={t}>
-                  <div
-                    style={{
-                      display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
-                      background: t.subtle, borderBottom: isOpen ? `1px solid ${t.border}` : "none",
-                    }}>
+                  <div style={{
+                    display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
+                    background: t.subtle, borderBottom: isOpen ? `1px solid ${t.border}` : "none",
+                  }}>
                     <button
                       onClick={() => setExpanded((p) => ({ ...p, [cat.id]: !isOpen }))}
                       style={{
@@ -476,12 +627,18 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                     </button>
 
                     <TProgress t={t} value={catPct} width={80} />
+                    <TIconButton t={t} title="Tambah list" onClick={() => bukaModal("list", { categoryId: cat.id, initial: { name: "" } })} style={{ width: 28, height: 28 }}>
+                      <Plus size={14} />
+                    </TIconButton>
                     <TIconButton
                       t={t}
-                      title="Tambah list"
-                      onClick={() => bukaForm("list", { categoryId: cat.id, initial: { name: "" } })}
+                      title="Edit category"
+                      onClick={() => bukaModal("category", { editingId: cat.id, initial: { name: cat.name, color: cat.color || "#11267d" } })}
                       style={{ width: 28, height: 28 }}>
-                      <Plus size={14} />
+                      <Palette size={14} />
+                    </TIconButton>
+                    <TIconButton t={t} title="Hapus category" onClick={() => hapusCategory(cat)} style={{ width: 28, height: 28, color: t.danger }}>
+                      <Trash2 size={14} />
                     </TIconButton>
                   </div>
 
@@ -494,16 +651,16 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                       <div key={list.id} style={{ borderBottom: `1px solid ${t.border}` }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 14px" }}>
                           <TTag t={t} tone="brand">{list.name}</TTag>
-                          <span style={{ fontSize: 11, color: t.textMuted }}>
-                            {doneList}/{listTasks.length} selesai
-                          </span>
-                          <span style={{ marginLeft: "auto" }}>
-                            <TIconButton
-                              t={t}
-                              title="Tambah task"
-                              onClick={() => bukaForm("task", { listId: list.id, initial: { name: "", due_date: "" } })}
-                              style={{ width: 26, height: 26 }}>
+                          <span style={{ fontSize: 11, color: t.textMuted }}>{doneList}/{listTasks.length} selesai</span>
+                          <span style={{ marginLeft: "auto", display: "inline-flex", gap: 2 }}>
+                            <TIconButton t={t} title="Tambah task" onClick={() => bukaModal("task", { listId: list.id, initial: { name: "", due_date: "", description: "", assignee_ids: [] } })} style={{ width: 26, height: 26 }}>
                               <Plus size={13} />
+                            </TIconButton>
+                            <TIconButton t={t} title="Edit list" onClick={() => bukaModal("list", { editingId: list.id, initial: { name: list.name } })} style={{ width: 26, height: 26 }}>
+                              <Palette size={12} />
+                            </TIconButton>
+                            <TIconButton t={t} title="Hapus list" onClick={() => hapusList(list)} style={{ width: 26, height: 26, color: t.danger }}>
+                              <Trash2 size={12} />
                             </TIconButton>
                           </span>
                         </div>
@@ -514,49 +671,35 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                           </div>
                         ) : (
                           shown.map((task) => {
-                            const names = task.assignee_names ? task.assignee_names.split(",") : [];
+                            const names = task.assignee_names ? task.assignee_names.split(",").filter(Boolean) : [];
                             const st = STATUS[task.status] || STATUS.todo;
                             const lateTask = isLate(task);
                             return (
-                              <div
-                                key={task.id}
-                                className="tka-row"
-                                style={{
-                                  display: "flex", alignItems: "center", gap: 10,
-                                  padding: "9px 14px", borderTop: `1px solid ${t.border}`,
-                                }}>
+                              <div key={task.id} className="tka-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", borderTop: `1px solid ${t.border}` }}>
                                 <button
                                   onClick={() => toggleDone(task)}
                                   title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
                                   style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex" }}>
-                                  {task.status === "done"
-                                    ? <CheckCircle2 size={17} color={t.success} />
-                                    : <Circle size={17} color={t.gray400} />}
+                                  {task.status === "done" ? <CheckCircle2 size={17} color={t.success} /> : <Circle size={17} color={t.gray400} />}
                                 </button>
 
                                 <button
                                   onClick={() => openDetail(task)}
-                                  style={{
-                                    flex: 1, minWidth: 0, textAlign: "left", background: "transparent",
-                                    border: 0, cursor: "pointer", padding: 0, fontFamily: t.font,
-                                  }}>
+                                  style={{ flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: t.font }}>
                                   <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                                    <span
-                                      style={{
-                                        fontSize: 13, fontWeight: 600, color: task.status === "done" ? t.textMuted : t.text,
-                                        textDecoration: task.status === "done" ? "line-through" : "none",
-                                        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                                      }}>
+                                    <span style={{
+                                      fontSize: 13, fontWeight: 600,
+                                      color: task.status === "done" ? t.textMuted : t.text,
+                                      textDecoration: task.status === "done" ? "line-through" : "none",
+                                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                                    }}>
                                       {task.name}
                                     </span>
                                     <TTag t={t} tone={st.tone}>{st.label}</TTag>
                                     {lateTask && <TTag t={t} tone="danger">Terlambat</TTag>}
                                   </div>
                                   {task.description && (
-                                    <div style={{
-                                      marginTop: 2, fontSize: 11.5, color: t.textMuted,
-                                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                                    }}>
+                                    <div style={{ marginTop: 2, fontSize: 11.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                       {task.description}
                                     </div>
                                   )}
@@ -570,11 +713,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                                   </span>
                                 )}
 
-                                <TIconButton
-                                  t={t}
-                                  title="Hapus task"
-                                  onClick={() => hapusTask(task)}
-                                  style={{ width: 26, height: 26, color: t.danger }}>
+                                <TIconButton t={t} title="Hapus task" onClick={() => hapusTask(task)} style={{ width: 26, height: 26, color: t.danger }}>
                                   <Trash2 size={13} />
                                 </TIconButton>
                               </div>
@@ -602,19 +741,22 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                   <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 9, padding: "6px 0" }}>
                     <TAvatar t={t} name={m.name} size={26} />
                     <div style={{ minWidth: 0, flex: 1 }}>
-                      <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                        {m.name}
-                      </div>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</div>
                       <div style={{ fontSize: 10.5, color: t.textMuted }}>{m.role || "Anggota"}</div>
                     </div>
                     <TTag t={t} tone="brand">{m.level || m.role || "Staff"}</TTag>
                   </div>
                 ))}
-                {members.length > 6 && (
-                  <div style={{ paddingTop: 4, fontSize: 10.5, color: t.textMuted }}>
-                    +{members.length - 6} anggota lain
-                  </div>
-                )}
+                <button
+                  onClick={() => setSettingsOpen(true)}
+                  style={{
+                    marginTop: 6, width: "100%", display: "flex", alignItems: "center", justifyContent: "center",
+                    gap: 6, height: 30, borderRadius: t.radius.sm, border: `1px dashed ${t.border}`,
+                    background: "transparent", color: t.textSecondary, fontSize: 11.5, fontWeight: 600,
+                    cursor: "pointer", fontFamily: t.font,
+                  }}>
+                  <UserPlus size={13} /> Kelola anggota
+                </button>
               </div>
             </TCard>
 
@@ -637,13 +779,11 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                         padding: "7px 0", background: "transparent", border: 0,
                         borderBottom: `1px dashed ${t.border}`, cursor: "pointer", fontFamily: t.font,
                       }}>
-                      <span
-                        style={{
-                          width: 36, height: 36, borderRadius: t.radius.sm, flex: "none",
-                          background: t.subtle, border: `1px solid ${t.border}`,
-                          display: "grid", placeItems: "center", lineHeight: 1,
-                          fontSize: 12, fontWeight: 700, color: t.text,
-                        }}>
+                      <span style={{
+                        width: 36, height: 36, borderRadius: t.radius.sm, flex: "none",
+                        background: t.subtle, border: `1px solid ${t.border}`, display: "grid",
+                        placeItems: "center", lineHeight: 1, fontSize: 12, fontWeight: 700, color: t.text,
+                      }}>
                         {new Date(task.due_date).getDate()}
                         <span style={{ fontSize: 8, fontWeight: 600, color: t.textMuted, textTransform: "uppercase" }}>
                           {fmtDate(task.due_date, { month: "short" })}
@@ -668,7 +808,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                 <Activity size={14} color={t.accent} />
                 <span style={{ fontSize: 12.5, fontWeight: 700 }}>Aktivitas</span>
               </div>
-              <div style={{ padding: "10px 14px 14px", position: "relative" }}>
+              <div style={{ padding: "10px 14px 14px" }}>
                 {recent.length === 0 ? (
                   <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada aktivitas</div>
                 ) : (
@@ -680,9 +820,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                         <div style={{ fontSize: 11.5, color: t.text, lineHeight: 1.4 }}>
                           Task “{task.name}” · {task.status === "done" ? "selesai" : "diperbarui"}
                         </div>
-                        <div style={{ fontSize: 10, color: t.textMuted }}>
-                          {fmtDate(task.updated_at || task.created_at, { day: "numeric", month: "short" })}
-                        </div>
+                        <div style={{ fontSize: 10, color: t.textMuted }}>{fmtDate(task.updated_at || task.created_at)}</div>
                       </div>
                     ))}
                   </div>
@@ -693,7 +831,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
         </div>
       </div>
 
-      {/* ---------------------------------------------------- drawer task */}
+      {/* ------------------------------------------------ drawer detail task */}
       <TDrawer
         t={t}
         open={!!openTask}
@@ -702,11 +840,11 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
         subtitle={openTask ? `${STATUS[openTask.status]?.label || "To Do"}${openTask.due_date ? ` · jatuh tempo ${fmtDate(openTask.due_date)}` : ""}` : ""}>
         {openTask && (
           <div style={{ display: "grid", gap: 16 }}>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {Object.entries(STATUS).map(([id, s]) => (
                 <button
                   key={id}
-                  onClick={() => ubahStatus(openTask, id)}
+                  onClick={() => ubahStatus(id)}
                   style={{
                     padding: "6px 10px", borderRadius: t.radius.pill, cursor: "pointer",
                     border: `1px solid ${openTask.status === id ? t.accent : t.border}`,
@@ -719,16 +857,70 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
               ))}
             </div>
 
-            {openTask.description && (
-              <div>
-                <div style={{ fontSize: 11, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 6 }}>
-                  Deskripsi
-                </div>
-                <p style={{ margin: 0, fontSize: 12.5, lineHeight: 1.6, color: t.textSecondary }}>
-                  {openTask.description}
-                </p>
+            <div style={{ display: "grid", gap: 10 }}>
+              <TInput
+                t={t}
+                label="Judul task"
+                value={editTask.name}
+                onChange={(e) => setEditTask((p) => ({ ...p, name: e.target.value }))}
+                onBlur={() => {
+                  if (editTask.name.trim() && editTask.name !== openTask.name) {
+                    simpanField({ name: editTask.name.trim() });
+                  }
+                }}
+              />
+              <TTextarea
+                t={t}
+                label="Deskripsi"
+                rows={3}
+                value={editTask.description}
+                placeholder="Tambahkan deskripsi…"
+                onChange={(e) => setEditTask((p) => ({ ...p, description: e.target.value }))}
+                onBlur={() => {
+                  if (editTask.description !== (openTask.description || "")) {
+                    simpanField({ description: editTask.description });
+                  }
+                }}
+              />
+              <TInput
+                t={t}
+                label="Jatuh tempo"
+                type="date"
+                value={editTask.due_date}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setEditTask((p) => ({ ...p, due_date: v }));
+                  simpanField({ due_date: v || null });
+                }}
+              />
+            </div>
+
+            <div>
+              <div style={{ fontSize: 11, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 8 }}>
+                Penanggung jawab
               </div>
-            )}
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {members.map((m) => {
+                  const on = editTask.assignee_ids.includes(String(m.id));
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => toggleAssignee(m.id)}
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 9px 4px 4px",
+                        borderRadius: t.radius.pill, cursor: "pointer",
+                        border: `1px solid ${on ? t.accent : t.border}`,
+                        background: on ? t.accentSoft : t.card,
+                        color: on ? t.accent : t.textSecondary, fontSize: 11.5, fontWeight: 600, fontFamily: t.font,
+                      }}>
+                      <TAvatar t={t} name={m.name} size={20} />
+                      {m.name}
+                      {on && <Check size={12} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
@@ -745,12 +937,11 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                       e.target.value = "";
                     }}
                   />
-                  <span
-                    style={{
-                      display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px",
-                      borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
-                      fontSize: 11.5, fontWeight: 600, color: t.textSecondary, background: t.card,
-                    }}>
+                  <span style={{
+                    display: "inline-flex", alignItems: "center", gap: 6, padding: "5px 10px",
+                    borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                    fontSize: 11.5, fontWeight: 600, color: t.textSecondary, background: t.card,
+                  }}>
                     <Paperclip size={12} /> Unggah
                   </span>
                 </label>
@@ -761,33 +952,18 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
               ) : (
                 <div style={{ display: "grid", gap: 6 }}>
                   {attachments.map((a) => (
-                    <div
-                      key={a.id}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
-                        border: `1px solid ${t.border}`, borderRadius: t.radius.sm, background: t.subtle,
-                      }}>
+                    <div key={a.id} style={{
+                      display: "flex", alignItems: "center", gap: 8, padding: "8px 10px",
+                      border: `1px solid ${t.border}`, borderRadius: t.radius.sm, background: t.subtle,
+                    }}>
                       <FileText size={14} color={t.accent} />
                       <span style={{ minWidth: 0, flex: 1, fontSize: 12, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {a.original_name || a.filename}
                       </span>
-                      <a
-                        href={api.downloadPMAttachment(a.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        style={{ color: t.accent, display: "inline-flex" }}
-                        title="Unduh">
+                      <a href={api.downloadPMAttachment(a.id)} target="_blank" rel="noreferrer" style={{ color: t.accent, display: "inline-flex" }} title="Unduh">
                         <Download size={14} />
                       </a>
-                      <button
-                        onClick={async () => {
-                          const ok = await showConfirm("Hapus lampiran ini?");
-                          if (!ok?.isConfirmed) return;
-                          await api.deletePMAttachment(a.id);
-                          const list = await api.getPMTaskAttachments(openTask.id);
-                          setAttachments(list || []);
-                        }}
-                        style={{ background: "transparent", border: 0, color: t.danger, cursor: "pointer", display: "inline-flex" }}>
+                      <button onClick={() => hapusLampiran(a.id)} style={{ background: "transparent", border: 0, color: t.danger, cursor: "pointer", display: "inline-flex" }} title="Hapus">
                         <Trash2 size={14} />
                       </button>
                     </div>
@@ -809,8 +985,15 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                       <div style={{ fontSize: 11.5, fontWeight: 700, color: t.text }}>
                         {c.author_name || c.member_name || "Anggota"}
                         <span style={{ marginLeft: 6, fontWeight: 500, color: t.textMuted, fontSize: 10.5 }}>
-                          {fmtDate(c.created_at, { day: "numeric", month: "short" })}
+                          {fmtDate(c.created_at)}
                         </span>
+                        {String(c.author_id) === String(currentUser?.id) && (
+                          <button
+                            onClick={() => hapusKomentar(c.id)}
+                            style={{ marginLeft: 6, background: "transparent", border: 0, color: t.danger, cursor: "pointer", fontSize: 10.5 }}>
+                            hapus
+                          </button>
+                        )}
                       </div>
                       <div style={{
                         marginTop: 3, padding: "7px 10px", borderRadius: t.radius.sm,
@@ -822,9 +1005,7 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                     </div>
                   </div>
                 ))}
-                {comments.length === 0 && (
-                  <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada komentar</div>
-                )}
+                {comments.length === 0 && <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada komentar</div>}
               </div>
 
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
@@ -849,24 +1030,73 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
                 </TButton>
               </div>
             </div>
+
+            <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
+              <TButton t={t} variant="danger" icon={<Trash2 size={14} />} onClick={() => hapusTask(openTask)}>
+                Hapus task
+              </TButton>
+            </div>
           </div>
         )}
       </TDrawer>
 
-      {/* ------------------------------------------------------- form modal */}
+      {/* ------------------------------------------------- panel notifikasi */}
+      <TDrawer
+        t={t}
+        open={notifOpen}
+        onClose={() => setNotifOpen(false)}
+        title="Notifikasi workspace"
+        subtitle={`${notifUnread} belum dibaca`}
+        width={400}
+        footer={
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 11, color: t.textMuted }}>{notifications.length} notifikasi</span>
+            <TButton t={t} size="sm" onClick={tandaiSemua} disabled={!notifUnread}>Tandai semua dibaca</TButton>
+          </div>
+        }>
+        {notifications.length === 0 ? (
+          <TEmpty t={t} title="Belum ada notifikasi" hint="Aktivitas workspace akan muncul di sini." />
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {notifications.map((n) => (
+              <button
+                key={n.id}
+                onClick={() => tandaiDibaca(n)}
+                style={{
+                  textAlign: "left", padding: "10px 12px", borderRadius: t.radius.md,
+                  border: `1px solid ${n.is_read ? t.border : t.primary200}`,
+                  background: n.is_read ? t.card : t.primary50,
+                  cursor: "pointer", fontFamily: t.font,
+                }}>
+                <div style={{ fontSize: 12.5, fontWeight: n.is_read ? 500 : 700, color: t.text }}>
+                  {n.title || n.message || "Notifikasi"}
+                </div>
+                {n.body && <div style={{ marginTop: 3, fontSize: 11.5, color: t.textSecondary }}>{n.body}</div>}
+                <div style={{ marginTop: 4, fontSize: 10.5, color: t.textMuted }}>{fmtDate(n.created_at)}</div>
+              </button>
+            ))}
+          </div>
+        )}
+      </TDrawer>
+
+      {/* --------------------------------------------------- modal form */}
       <TModal
         t={t}
         open={!!modal}
         onClose={() => setModal(null)}
-        title={modal?.type === "category" ? "Category baru" : modal?.type === "list" ? "List baru" : "Task baru"}
-        footer={(
+        title={
+          modal?.type === "category"
+            ? modal.editingId ? "Edit category" : "Category baru"
+            : modal?.type === "list"
+              ? modal.editingId ? "Edit list" : "List baru"
+              : "Task baru"
+        }
+        footer={
           <>
             <TButton t={t} onClick={() => setModal(null)}>Batal</TButton>
-            <TButton t={t} variant="primary" onClick={simpanForm} disabled={busy || !form.name?.trim()}>
-              Simpan
-            </TButton>
+            <TButton t={t} variant="primary" onClick={simpanForm} disabled={busy || !(form.name || "").trim()}>Simpan</TButton>
           </>
-        )}>
+        }>
         <TInput
           t={t}
           label="Nama"
@@ -875,15 +1105,153 @@ export function PMWorkspaceFreshPage({ currentUser, workspaces = [], workspace, 
           onChange={(e) => setForm({ ...form, name: e.target.value })}
           placeholder={modal?.type === "task" ? "Nama task" : "Nama"}
         />
-        {modal?.type === "task" && (
-          <TInput
-            t={t}
-            label="Jatuh tempo (opsional)"
-            type="date"
-            value={form.due_date || ""}
-            onChange={(e) => setForm({ ...form, due_date: e.target.value })}
-          />
+
+        {modal?.type === "category" && (
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Warna</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {WARNA.map((w) => (
+                <button
+                  key={w}
+                  onClick={() => setForm({ ...form, color: w })}
+                  style={{
+                    width: 28, height: 28, borderRadius: 8, background: w, cursor: "pointer",
+                    border: form.color === w ? `2px solid ${t.text}` : `1px solid ${t.border}`,
+                  }}
+                  title={w}
+                />
+              ))}
+            </div>
+          </div>
         )}
+
+        {modal?.type === "task" && (
+          <>
+            <TInput
+              t={t}
+              label="Jatuh tempo (opsional)"
+              type="date"
+              value={form.due_date || ""}
+              onChange={(e) => setForm({ ...form, due_date: e.target.value })}
+            />
+            <TTextarea
+              t={t}
+              label="Deskripsi (opsional)"
+              rows={3}
+              value={form.description || ""}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+            />
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Penanggung jawab</div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                {members.map((m) => {
+                  const on = (form.assignee_ids || []).includes(String(m.id));
+                  return (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        const cur = form.assignee_ids || [];
+                        setForm({
+                          ...form,
+                          assignee_ids: on ? cur.filter((x) => x !== String(m.id)) : [...cur, String(m.id)],
+                        });
+                      }}
+                      style={{
+                        display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 9px 4px 4px",
+                        borderRadius: t.radius.pill, cursor: "pointer",
+                        border: `1px solid ${on ? t.accent : t.border}`,
+                        background: on ? t.accentSoft : t.card,
+                        color: on ? t.accent : t.textSecondary, fontSize: 11.5, fontWeight: 600, fontFamily: t.font,
+                      }}>
+                      <TAvatar t={t} name={m.name} size={20} />
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+      </TModal>
+
+      {/* -------------------------------------------------- modal pengaturan */}
+      <TModal
+        t={t}
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        width={520}
+        title="Pengaturan workspace"
+        footer={
+          <>
+            <TButton t={t} onClick={() => setSettingsOpen(false)}>Tutup</TButton>
+            <TButton t={t} variant="primary" onClick={simpanSetelan} disabled={busy || !settingsForm.name.trim()}>Simpan</TButton>
+          </>
+        }>
+        <TInput
+          t={t}
+          label="Nama workspace"
+          value={settingsForm.name}
+          onChange={(e) => setSettingsForm({ ...settingsForm, name: e.target.value })}
+        />
+        <TTextarea
+          t={t}
+          label="Deskripsi"
+          rows={2}
+          value={settingsForm.description}
+          onChange={(e) => setSettingsForm({ ...settingsForm, description: e.target.value })}
+        />
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Warna</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            {WARNA.map((w) => (
+              <button
+                key={w}
+                onClick={() => setSettingsForm({ ...settingsForm, color: w })}
+                style={{
+                  width: 28, height: 28, borderRadius: 8, background: w, cursor: "pointer",
+                  border: settingsForm.color === w ? `2px solid ${t.text}` : `1px solid ${t.border}`,
+                }}
+                title={w}
+              />
+            ))}
+          </div>
+        </div>
+
+        <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
+          <div style={{ fontSize: 12, fontWeight: 700, color: t.text, marginBottom: 8 }}>
+            Anggota ({members.length})
+          </div>
+          <div style={{ display: "grid", gap: 6, maxHeight: 190, overflowY: "auto" }}>
+            {members.map((m) => (
+              <div key={m.id} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <TAvatar t={t} name={m.name} size={24} />
+                <span style={{ minWidth: 0, flex: 1, fontSize: 12, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {m.name}
+                  <span style={{ marginLeft: 6, fontSize: 10.5, color: t.textMuted }}>{m.level || m.role || ""}</span>
+                </span>
+                <TIconButton t={t} title="Keluarkan" onClick={() => keluarkanAnggota(m)} style={{ width: 26, height: 26, color: t.danger }}>
+                  <X size={13} />
+                </TIconButton>
+              </div>
+            ))}
+          </div>
+
+          {anggotaBelum.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <TSelect
+                t={t}
+                value=""
+                onChange={(e) => {
+                  if (e.target.value) tambahAnggota(e.target.value);
+                }}>
+                <option value="">+ Tambah anggota…</option>
+                {anggotaBelum.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </TSelect>
+            </div>
+          )}
+        </div>
       </TModal>
 
       <style>{`.tka-row:hover{background:${t.subtle}}`}</style>

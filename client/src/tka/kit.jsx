@@ -515,3 +515,63 @@ export class TkaErrorBoundary extends React.Component {
     return this.props.children;
   }
 }
+
+/* ------------------------------------------------------- textarea & select */
+export function TTextarea({ t, label, rows = 3, style, ...rest }) {
+  return (
+    <label style={{ display: "block" }}>
+      {label && (
+        <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+          {label}
+        </span>
+      )}
+      <textarea
+        {...rest}
+        rows={rows}
+        style={{
+          width: "100%",
+          padding: "10px 12px",
+          borderRadius: t.radius.md,
+          border: `1px solid ${t.border}`,
+          background: t.subtle,
+          color: t.text,
+          fontSize: 13,
+          fontFamily: t.font,
+          outline: "none",
+          resize: "vertical",
+          lineHeight: 1.55,
+          ...style,
+        }}
+      />
+    </label>
+  );
+}
+
+export function TSelect({ t, label, children, style, ...rest }) {
+  return (
+    <label style={{ display: "block" }}>
+      {label && (
+        <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+          {label}
+        </span>
+      )}
+      <select
+        {...rest}
+        style={{
+          width: "100%",
+          height: 40,
+          padding: "0 10px",
+          borderRadius: t.radius.md,
+          border: `1px solid ${t.border}`,
+          background: t.subtle,
+          color: t.text,
+          fontSize: 13,
+          fontFamily: t.font,
+          outline: "none",
+          ...style,
+        }}>
+        {children}
+      </select>
+    </label>
+  );
+}
