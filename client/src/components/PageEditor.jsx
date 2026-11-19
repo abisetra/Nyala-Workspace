@@ -52,6 +52,34 @@ export default function PageEditor({
     }
   }, [mode, form.id]);
 
+  // Saat mengedit, klik pada tautan di dalam area tulis tidak boleh membuka
+  // tab/halaman baru. Ditangkap di fase capture agar default browser batal.
+  useEffect(() => {
+    if (mode !== "tulis") return undefined;
+    const blokir = (e) => {
+      const ed = editorRef.current;
+      if (!ed) return;
+      const a = e.target?.closest?.("a");
+      if (a && ed.contains(a)) {
+        e.preventDefault();
+        e.stopPropagation();
+        const img = a.querySelector("img");
+        if (img) pilihGambarEl(img);
+        else if (a.parentElement?.tagName === "FIGCAPTION") {
+          // klik caption: fokuskan gambar pada figure yang sama
+          const gambarFig = a.closest("figure.gambar-halaman")?.querySelector("img");
+          if (gambarFig) pilihGambarEl(gambarFig);
+        }
+      }
+    };
+    document.addEventListener("click", blokir, true);
+    document.addEventListener("auxclick", blokir, true);
+    return () => {
+      document.removeEventListener("click", blokir, true);
+      document.removeEventListener("auxclick", blokir, true);
+    };
+  }, [mode]);
+
   /* -------------------------- seleksi & perintah -------------------------- */
   function catatSeleksi() {
     const sel = window.getSelection?.();
