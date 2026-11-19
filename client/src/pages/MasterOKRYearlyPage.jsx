@@ -2,9 +2,9 @@ import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showConfirm } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
+import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr } from "../ui/monitoring.js";
+import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
@@ -27,6 +27,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
   const [selectedObjectiveId, setSelectedObjectiveId] = useState(null);
   const [showAssigneeModal, setShowAssigneeModal] = useState(false);
   const [selectedKRForAssignee, setSelectedKRForAssignee] = useState(null);
+  const [assigneeSearch, setAssigneeSearch] = useState("");
   const [newKR, setNewKR] = useState({
     name: "",
     leader_id: "",
@@ -326,6 +327,12 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                     {krs.map((kr) => {
                       const isEditing = editingKR?.id === kr.id;
                       const editData = isEditing ? editingKR : kr;
+                      const assigneeIds = isEditing
+                        ? (editData.assignee_ids || [])
+                        : (kr.assignee_ids || (kr.assignees || []).map((a) => a.id));
+                      const assigneeRows = assigneeIds
+                        .map((id) => members.find((m) => m.id === id))
+                        .filter(Boolean);
 
                       return (
                         <tr key={kr.id} style={{ borderTop: `1px solid ${C.line}` }}>
@@ -353,31 +360,23 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             )}
                           </td>
                           <td className="px-2 py-2">
-                            {isEditing ? (
-                              <button
-                                onClick={() => {
-                                  setSelectedKRForAssignee(editData);
-                                  setShowAssigneeModal(true);
-                                }}
-                                className="rounded px-2 py-1 text-xs font-medium hover:bg-gray-100"
-                                style={{ border: `1px solid ${C.line}`, color: C.flame }}>
-                                {(editData.assignee_ids || []).length > 0
-                                  ? `${editData.assignee_ids.length} anggota`
-                                  : "Pilih assignees"}
-                              </button>
-                            ) : (
-                              <div className="flex flex-wrap gap-1">
-                                {(kr.assignees || []).map((a) => (
-                                  <span
-                                    key={a.id}
-                                    className="rounded-full px-2 py-0.5 text-xs font-medium"
-                                    style={{ background: a.color + "15", color: a.color }}>
-                                    {a.short}
-                                  </span>
-                                ))}
-                                {(!kr.assignees || kr.assignees.length === 0) && "-"}
-                              </div>
-                            )}
+                            <div className="flex items-center gap-2">
+                              <AssigneeStack
+                                names={assigneeRows.map((m) => m.name)}
+                                colors={assigneeRows.map((m) => m.color)}
+                              />
+                              {isEditing && (
+                                <button
+                                  onClick={() => {
+                                    setSelectedKRForAssignee(editData);
+                                    setShowAssigneeModal(true);
+                                  }}
+                                  className="rounded p-1 hover:bg-orange-50"
+                                  title="Ubah assignees">
+                                  <Pencil size={12} style={{ color: C.flame }} />
+                                </button>
+                              )}
+                            </div>
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
@@ -501,6 +500,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                                     <button
                                       onClick={() => setEditingKR({
                                         ...kr,
+                                        checklist: daftarChecklist(kr),
                                         assignee_ids: kr.assignee_ids || (kr.assignee_id ? [kr.assignee_id] : [])
                                       })}
                                       className="rounded p-1 hover:bg-orange-50"
@@ -766,14 +766,14 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 <textarea
                   className="ui-input"
                   rows={4}
-                  value={(newKR.checklist || []).map((x) => x.label).join("\n")}
+                  value={daftarChecklist(newKR).map((x) => x.label).join("\n")}
                   onChange={(e) =>
                     setNewKR({
                       ...newKR,
                       checklist: e.target.value.split("\n").map((t, i) => ({
-                        id: (newKR.checklist?.[i]?.id) || "c" + i,
+                        id: (daftarChecklist(newKR)[i]?.id) || "c" + i,
                         label: t,
-                        done: !!newKR.checklist?.[i]?.done,
+                        done: !!daftarChecklist(newKR)[i]?.done,
                       })),
                     })
                   }
@@ -833,13 +833,27 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
           onClose={() => {
             setShowAssigneeModal(false);
             setSelectedKRForAssignee(null);
+            setAssigneeSearch("");
           }}>
           <div className="space-y-3">
             <div className="text-sm" style={{ color: C.mute }}>
               Pilih satu atau lebih anggota sebagai assignee untuk Key Result ini.
             </div>
+            <div>
+              <Input
+                value={assigneeSearch}
+                onChange={(v) => setAssigneeSearch(v)}
+                placeholder="Cari nama anggota..."
+                autoFocus
+              />
+            </div>
             <div className="max-h-96 space-y-2 overflow-y-auto">
-              {members.filter(m => !m.is_bot).map((m) => {
+              {members.filter(m => !m.is_bot).filter((m) => {
+                if (!assigneeSearch) return true;
+                const s = assigneeSearch.toLowerCase();
+                return m.name.toLowerCase().includes(s) ||
+                  (m.division_name || "").toLowerCase().includes(s);
+              }).map((m) => {
                 const isSelected = (selectedKRForAssignee.assignee_ids || []).includes(m.id);
                 return (
                   <button
@@ -851,9 +865,9 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                         : [...currentIds, m.id];
 
                       if (editingKR && editingKR.id === selectedKRForAssignee.id) {
-                        setEditingKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                        setEditingKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
                       } else if (selectedKRForAssignee === newKR) {
-                        setNewKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                        setNewKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
                       }
                       setSelectedKRForAssignee({ ...selectedKRForAssignee, assignee_ids: newIds });
                     }}
@@ -892,6 +906,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                   onClick={() => {
                     setShowAssigneeModal(false);
                     setSelectedKRForAssignee(null);
+                    setAssigneeSearch("");
                   }}>
                   Batal
                 </Button>

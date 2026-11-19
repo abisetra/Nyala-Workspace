@@ -4,7 +4,7 @@ import { Plus, Pencil, Trash2, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr } from "../ui/monitoring.js";
+import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRPage({ currentUser, readOnly = false }) {
@@ -453,6 +453,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                                   onClick={() => {
                                     setEditingKR({
                                       ...kr,
+                                      checklist: daftarChecklist(kr),
                                       assignee_ids: kr.assignee_ids || (kr.assignee_id ? [kr.assignee_id] : [])
                                     });
                                     setShowEditKRModal(true);
@@ -766,14 +767,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 <textarea
                   className="ui-input"
                   rows={4}
-                  value={(newKR.checklist || []).map((x) => x.label).join("\n")}
+                  value={daftarChecklist(newKR).map((x) => x.label).join("\n")}
                   onChange={(e) =>
                     setNewKR({
                       ...newKR,
                       checklist: e.target.value.split("\n").map((t, i) => ({
-                        id: (newKR.checklist?.[i]?.id) || "c" + i,
+                        id: (daftarChecklist(newKR)[i]?.id) || "c" + i,
                         label: t,
-                        done: !!newKR.checklist?.[i]?.done,
+                        done: !!daftarChecklist(newKR)[i]?.done,
                       })),
                     })
                   }
@@ -984,14 +985,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 <textarea
                   className="ui-input"
                   rows={4}
-                  value={(editingKR.checklist || []).map((x) => x.label).join("\n")}
+                  value={daftarChecklist(editingKR).map((x) => x.label).join("\n")}
                   onChange={(e) =>
                     setEditingKR({
                       ...editingKR,
                       checklist: e.target.value.split("\n").map((t, i) => ({
-                        id: (editingKR.checklist?.[i]?.id) || "c" + i,
+                        id: (daftarChecklist(editingKR)[i]?.id) || "c" + i,
                         label: t,
-                        done: !!editingKR.checklist?.[i]?.done,
+                        done: !!daftarChecklist(editingKR)[i]?.done,
                       })),
                     })
                   }
@@ -1115,9 +1116,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       key={m.id}
                       onClick={() => {
                         if (editingKR && editingKR.id === selectedKRForLeader.id) {
-                          setEditingKR({ ...selectedKRForLeader, leader_id: m.id });
+                          setEditingKR({ ...selectedKRForLeader, checklist: daftarChecklist(selectedKRForLeader), leader_id: m.id });
                         } else if (selectedKRForLeader === newKR) {
-                          setNewKR({ ...selectedKRForLeader, leader_id: m.id });
+                          setNewKR({ ...selectedKRForLeader, checklist: daftarChecklist(selectedKRForLeader), leader_id: m.id });
                         }
                         setSelectedKRForLeader({ ...selectedKRForLeader, leader_id: m.id });
                         setShowLeaderModal(false);
@@ -1206,9 +1207,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                           : [...currentIds, m.id];
 
                         if (editingKR && editingKR.id === selectedKRForAssignee.id) {
-                          setEditingKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                          setEditingKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
                         } else if (selectedKRForAssignee === newKR) {
-                          setNewKR({ ...selectedKRForAssignee, assignee_ids: newIds });
+                          setNewKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
                         }
                         setSelectedKRForAssignee({ ...selectedKRForAssignee, assignee_ids: newIds });
                       }}
