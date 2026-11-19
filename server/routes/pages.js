@@ -41,6 +41,19 @@ function slugUnik(slug, kecualiId = null) {
   return calon;
 }
 
+/** Pastikan kategori dengan nama ini ada di page_categories. */
+function pastikanKategori(nama) {
+  const bersihNama = String(nama || "").trim();
+  if (!bersihNama) return null;
+  const ada = db.prepare("SELECT id FROM page_categories WHERE name = ? COLLATE NOCASE").get(bersihNama);
+  if (ada) return ada.id;
+  const urut = (db.prepare("SELECT COALESCE(MAX(urutan),0)+1 AS n FROM page_categories").get() || {}).n || 1;
+  const id = "pcat_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  db.prepare("INSERT INTO page_categories (id, name, urutan, created_at) VALUES (?,?,?,?)")
+    .run(id, bersihNama, urut, Date.now());
+  return id;
+}
+
 const bersih = (baris) => {
   let lampiran = [];
   try {
@@ -188,6 +201,7 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
   const id = uid();
   const now = Date.now();
   const slugFinal = slugUnik(slug || title);
+  if (category && String(category).trim()) pastikanKategori(category);
   db.prepare(
     `INSERT INTO content_pages
        (id, slug, title, excerpt, content, cover_url, status, in_sidebar, urutan, author_id, created_at, updated_at, icon, category, attachments, title_style)
@@ -239,6 +253,9 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   if (b.attachments !== undefined) {
     updates.push("attachments = ?");
     values.push(JSON.stringify(Array.isArray(b.attachments) ? b.attachments : []));
+  }
+  if (b.category !== undefined && String(b.category || "").trim()) {
+    pastikanKategori(b.category);
   }
   if (b.title_style !== undefined) {
     updates.push("title_style = ?");

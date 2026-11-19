@@ -40,6 +40,7 @@ export default function PageEditor({
   const [mode, setMode] = useState("tulis");
   const [dialog, setDialog] = useState(null);
   const [unggahNama, setUnggahNama] = useState("");
+  const [kategoriBaru, setKategoriBaru] = useState(false);
   const [gambar, setGambar] = useState(null); // { w, h, rasio, rect }
   const [jagaRasio, setJagaRasio] = useState(true);
   const editorRef = useRef(null);
@@ -952,11 +953,47 @@ export default function PageEditor({
           <div style={{ fontSize: 12.5, fontWeight: 800, color: p.text }}>Pengaturan halaman</div>
 
           <label style={label(p)}>
-            Kategori
-            <input list="kategori-halaman" value={form.category} onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))} placeholder="Mis. Panduan, Pengumuman" style={input(p)} />
-            <datalist id="kategori-halaman">
-              {daftarKategori.map((k) => <option key={k} value={k} />)}
-            </datalist>
+            Kategori (submenu)
+            {(() => {
+              const opsi = [...new Set([...(daftarKategori || []), form.category].filter(Boolean))];
+              const pakaiBaru = kategoriBaru || (form.category && !opsi.includes(form.category));
+              return (
+                <>
+                  <select
+                    value={pakaiBaru ? "__baru" : form.category || ""}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      if (v === "__baru") {
+                        setKategoriBaru(true);
+                        setForm((f) => ({ ...f, category: "" }));
+                      } else {
+                        setKategoriBaru(false);
+                        setForm((f) => ({ ...f, category: v }));
+                      }
+                    }}
+                    style={input(p)}>
+                    <option value="">— tanpa kategori —</option>
+                    {opsi.map((k) => (
+                      <option key={k} value={k}>{k}</option>
+                    ))}
+                    <option value="__baru">+ Kategori baru…</option>
+                  </select>
+
+                  {pakaiBaru && (
+                    <input
+                      autoFocus
+                      value={form.category}
+                      onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                      placeholder="Nama kategori baru, mis. Penyala Hub"
+                      style={{ ...input(p), marginTop: 6 }}
+                    />
+                  )}
+                  <span style={{ fontSize: 10.5, color: p.muted }}>
+                    Kategori menjadi submenu di sidebar. Kategori baru otomatis dibuat saat disimpan.
+                  </span>
+                </>
+              );
+            })()}
           </label>
 
           <div style={label(p)}>
