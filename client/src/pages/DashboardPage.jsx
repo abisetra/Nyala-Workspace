@@ -121,6 +121,7 @@ export function DashboardPage({ currentUser }) {
   const [sortBy, setSortBy] = useState("score");
   const [sortOrder, setSortOrder] = useState("desc");
   const [halRank, setHalRank] = useState(1);
+  const [bukaObjective, setBukaObjective] = useState({});
   const PER_HAL_RANK = 10;
   // Mode dashboard: OKR bulanan (default) atau OKR tahunan.
   const [okrMode, setOkrMode] = useState("monthly"); // monthly | yearly
@@ -970,12 +971,30 @@ export function DashboardPage({ currentUser }) {
               <span className="text-[11px]" style={{ color: C.mute }}>
                 {kelompokObjective.length} objective · {keyResults.length} key result
               </span>
+              {kelompokObjective.length > 0 && (
+                <button
+                  onClick={() => {
+                    const semua = kelompokObjective.every((o) => bukaObjective[o.id]);
+                    setBukaObjective(
+                      semua ? {} : Object.fromEntries(kelompokObjective.map((o) => [o.id, true]))
+                    );
+                  }}
+                  className="ml-auto text-[10.5px] font-semibold"
+                  style={{ border: 0, background: "transparent", color: C.flame, cursor: "pointer" }}>
+                  {kelompokObjective.every((o) => bukaObjective[o.id]) ? "Tutup semua" : "Buka semua"}
+                </button>
+              )}
             </div>
 
             <div style={{ padding: "4px 16px 10px" }}>
-              {kelompokObjective.map((o) => (
+              {kelompokObjective.map((o) => {
+                const terbuka = !!bukaObjective[o.id];
+                return (
                 <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${C.line}` }}>
-                  <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setBukaObjective((v) => ({ ...v, [o.id]: !v[o.id] }))}
+                    className="flex w-full items-center gap-2 text-left"
+                    style={{ border: 0, background: "transparent", cursor: "pointer", padding: 0 }}>
                     <span
                       className="min-w-0 flex-1 truncate text-[12.5px] font-semibold"
                       style={{ color: C.text }}>
@@ -984,7 +1003,16 @@ export function DashboardPage({ currentUser }) {
                     <span className="text-[12px] font-bold" style={{ color: C.flame }}>
                       {o.persen}%
                     </span>
-                  </div>
+                    <ChevronDown
+                      size={14}
+                      style={{
+                        color: C.mute,
+                        flexShrink: 0,
+                        transform: terbuka ? "rotate(180deg)" : "none",
+                        transition: "transform .15s",
+                      }}
+                    />
+                  </button>
 
                   <div className="mt-1.5 flex items-center gap-2.5">
                     <ProgressBar value={o.persen} color={C.flame} height={6} showTarget={false} />
@@ -993,6 +1021,7 @@ export function DashboardPage({ currentUser }) {
                     </span>
                   </div>
 
+                  {terbuka && (
                   <div className="mt-2.5 space-y-2">
                     {o.krs.map((kr) => {
                       const persen = persenKr(kr);
@@ -1055,8 +1084,10 @@ export function DashboardPage({ currentUser }) {
                       );
                     })}
                   </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}

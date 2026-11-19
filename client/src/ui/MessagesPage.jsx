@@ -13,7 +13,7 @@ const jam = (v) => (v ? new Date(v).toLocaleTimeString("id-ID", { hour: "2-digit
 const tgl = (v) =>
   v ? new Date(v).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "";
 
-export default function MessagesPage({ t, currentUser }) {
+export default function MessagesPage({ t, currentUser, openConversationId, onConversationOpened }) {
   const [convs, setConvs] = useState([]);
   const [aktif, setAktif] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -57,6 +57,16 @@ export default function MessagesPage({ t, currentUser }) {
   useEffect(() => {
     muatPercakapan();
   }, []);
+
+  // Dari pencarian anggota / popup pesan: langsung buka percakapan yang diminta.
+  useEffect(() => {
+    if (!openConversationId || !convs.length) return;
+    const target = convs.find((c) => String(c.id) === String(openConversationId));
+    if (target) {
+      setAktif(target);
+      onConversationOpened?.();
+    }
+  }, [openConversationId, convs]);
 
   useEffect(() => {
     if (!aktif) return;

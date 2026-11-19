@@ -5,7 +5,7 @@
  * header), tanpa duplikasi informasi.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange } from "lucide-react";
+import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange, ChevronDown } from "lucide-react";
 import { api } from "../api.js";
 import { monitoringMeta, URUTAN_MONITORING } from "./monitoring.js";
 import { themeTokens } from "./tokens.js";
@@ -20,6 +20,8 @@ export default function PublicDashboard() {
     pct >= 100 ? t.success : pct >= 85 ? t.primary400 : pct >= 60 ? t.coral : t.danger;
   const [ringkas, setRingkas] = useState(null);
   const [gagal, setGagal] = useState(false);
+  // Objective mana yang detailnya sedang dibuka (accordion per objective).
+  const [terbuka, setTerbuka] = useState({});
 
   useEffect(() => {
     api
@@ -149,6 +151,25 @@ export default function PublicDashboard() {
             <Target size={15} color={t.accent} />
             <span style={{ fontSize: 13.5, fontWeight: 700 }}>Capaian per objective</span>
             <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{rincian.length} objective</span>
+            {rincian.length > 0 && (
+              <button
+                onClick={() => {
+                  const semuaTerbuka = rincian.every((o) => terbuka[o.id]);
+                  setTerbuka(semuaTerbuka ? {} : Object.fromEntries(rincian.map((o) => [o.id, true])));
+                }}
+                style={{
+                  border: 0,
+                  background: "transparent",
+                  color: t.accent,
+                  fontSize: 11,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  fontFamily: t.font,
+                  padding: 0,
+                }}>
+                {rincian.every((o) => terbuka[o.id]) ? "Tutup semua" : "Buka semua"}
+              </button>
+            )}
           </div>
 
           {!ringkas && !gagal && (
@@ -161,24 +182,56 @@ export default function PublicDashboard() {
             <TCard t={t} padding={22}><div style={{ fontSize: 12, color: t.textMuted }}>Belum ada objective pada periode ini.</div></TCard>
           )}
 
-          <div className="grid gap-3.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 340px), 1fr))" }}>
+          <div style={{ display: "grid", gap: 10 }}>
             {rincian.map((o) => {
+              const open = !!terbuka[o.id];
               return (
                 <div key={o.id} style={kartu}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <button
+                    onClick={() => setTerbuka((v) => ({ ...v, [o.id]: !v[o.id] }))}
+                    style={{
+                      width: "100%",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      padding: 0,
+                      border: 0,
+                      background: "transparent",
+                      cursor: "pointer",
+                      textAlign: "left",
+                      fontFamily: t.font,
+                    }}>
                     <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {o.name}
                     </span>
                     <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 40, textAlign: "right" }}>
                       {o.percent}%
                     </span>
-                  </div>
+                    <ChevronDown
+                      size={16}
+                      style={{
+                        color: t.textMuted,
+                        flexShrink: 0,
+                        transform: open ? "rotate(180deg)" : "none",
+                        transition: "transform .15s",
+                      }}
+                    />
+                  </button>
 
                   <div style={{ marginTop: 8 }}>
                     <TProgress t={t} value={o.percent} width="100%" height={8} color={warnaProgres(o.percent)} />
                   </div>
 
-                  {o.keyResults?.length > 0 && (
+                  <div style={{ marginTop: 6, display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                      {o.keyResults?.length || 0} key result
+                    </span>
+                    <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>
+                      {open ? "Sembunyikan detail" : "Lihat detail"}
+                    </span>
+                  </div>
+
+                  {open && o.keyResults?.length > 0 && (
                     <div style={{ marginTop: 14, display: "grid", gap: 10 }}>
                       {o.keyResults.map((kr, idx) => {
                         const w2 = warnaProgres(kr.percent);

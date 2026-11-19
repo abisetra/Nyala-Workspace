@@ -30,6 +30,7 @@ export default function Shell({
   workspaces = [],
   activeId,
   onSelect,
+  onOpenDM,
   halamanAktif = null,
   onToggleTheme,
   darkMode = false,
@@ -221,7 +222,9 @@ export default function Shell({
       const w = workspaces.find((x) => String(x.id) === String(item.id)) || item;
       onSelect?.(w);
     } else if (jenis === "member") {
-      onNavigate?.("settings");
+      // Klik anggota lain = buka Direct Messages dengan orang tersebut.
+      if (String(item?.id) === String(user?.id)) onNavigate?.("settings");
+      else onOpenDM?.(item);
     } else if (jenis === "objective") {
       onNavigate?.("okr");
     }

@@ -1234,6 +1234,7 @@ export default function App() {
       {/* ------------------- POPUP PESAN LANGSUNG MASUK ------------------- */}
       <DMChatPopup
         data={dmPopup}
+        currentUser={currentUser}
         onOpen={() => {
           if (!dmPopup) return;
           dmSeenRef.current[dmPopup.conversationId] = dmPopup.time || Date.now();

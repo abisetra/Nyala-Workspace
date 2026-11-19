@@ -282,6 +282,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   // Popup pesan langsung masuk (sama seperti tampilan klasik).
   const [dmPopup, setDmPopup] = useState(null);
+  const [pendingDMConversation, setPendingDMConversation] = useState(null);
+  const [bukaObjective, setBukaObjective] = useState({});
   const dmSeenRef = React.useRef({});
 
   React.useEffect(() => {
@@ -469,6 +471,24 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       return r.slice(0, -1);
     });
   };
+
+  /** Dari hasil pencarian anggota: buka DM dengan anggota tersebut. */
+  async function bukaDM(member) {
+    if (!member?.id) return;
+    if (String(member.id) === String(currentUser?.id)) {
+      setPage("settings");
+      setWorkspace(null);
+      return;
+    }
+    try {
+      const { id } = await api.createDMConversation({ participant_id: member.id });
+      setPendingDMConversation(id);
+      setPage("dm");
+      setWorkspace(null);
+    } catch (e) {
+      showError("Gagal membuka Direct Messages: " + e.message);
+    }
+  }
 
   let isi = null;
 
@@ -897,6 +917,17 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
                 <Target size={15} color={t.accent} />
                 <span style={{ fontSize: 13, fontWeight: 700 }}>Progres per objective</span>
+                {objectives.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const semua = objectives.every((o) => bukaObjective[o.id]);
+                      setBukaObjective(semua ? {} : Object.fromEntries(objectives.map((o) => [o.id, true])));
+                    }}
+                    style={{ marginLeft: "auto", border: 0, background: "transparent", color: t.accent, fontSize: 10.5, fontWeight: 600, cursor: "pointer", fontFamily: t.font }}>
+                    {objectives.every((o) => bukaObjective[o.id]) ? "Tutup semua" : "Buka semua"}
+                  </button>
+                )}
               </div>
               <div style={{ padding: "6px 16px 14px" }}>
                 {objectives.length === 0 ? (
@@ -905,21 +936,26 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   objectives.map((o) => {
                     const pct = objectivePct(o.id);
                     const daftar = krsByObjective[o.id] || [];
+                    const terbuka = !!bukaObjective[o.id];
                     return (
                       <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${t.border}` }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <button
+                          type="button"
+                          onClick={() => setBukaObjective((v) => ({ ...v, [o.id]: !v[o.id] }))}
+                          style={{ width: "100%", display: "flex", alignItems: "center", gap: 8, padding: 0, border: 0, background: "transparent", cursor: "pointer", textAlign: "left", fontFamily: t.font }}>
                           <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {o.name}
                           </span>
                           <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
-                        </div>
+                          <ChevronDown size={15} style={{ color: t.textMuted, flexShrink: 0, transform: terbuka ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+                        </button>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
                           <TProgress t={t} value={pct} width="100%" height={6} />
                           <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>{daftar.length} KR</span>
                         </div>
 
                         {/* rincian tiap key result */}
-                        {daftar.length > 0 && (
+                        {terbuka && daftar.length > 0 && (
                           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
                             {daftar.map((kr) => {
                               const pKr = krPct(kr);
@@ -1123,7 +1159,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       </div>
     );
   } else if (page === "dm") {
-    isi = <MessagesPage t={t} currentUser={currentUser} />;
+    isi = (
+      <MessagesPage
+        t={t}
+        currentUser={currentUser}
+        openConversationId={pendingDMConversation}
+        onConversationOpened={() => setPendingDMConversation(null)}
+      />
+    );
   } else if (page === "role-management") {
     isi = (
       <Suspense fallback={<div style={{ padding: 24, color: t.textMuted }}>Memuat…</div>}>
@@ -1153,9 +1196,11 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     <>
     <DMChatPopup
       data={dmPopup}
+      currentUser={currentUser}
       onOpen={() => {
+        if (dmPopup) setPendingDMConversation(dmPopup.conversationId);
         setDmPopup(null);
-        window.location.hash = "dm";
+        setPage("dm");
       }}
       onToggleMinimize={() => setDmPopup((p) => (p ? { ...p, minimized: !p.minimized } : p))}
       onClose={() => setDmPopup(null)}
@@ -1165,6 +1210,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       user={currentUser}
       page={page}
       onNavigate={navigasi}
+      onOpenDM={bukaDM}
       halamanAktif={halamanSlug}
       darkMode={mode === "dark"}
       onToggleTheme={() => {
