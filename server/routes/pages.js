@@ -42,6 +42,20 @@ function slugUnik(slug, kecualiId = null) {
 }
 
 /**
+ * Lampiran harus selalu disimpan sebagai path relatif. Konten hasil paste
+ * (mis. dari Google Docs di mesin developer) kadang membawa origin absolut
+ * `http://localhost:5373/...`; saat halaman dibuka dari domain produksi,
+ * browser akan meminta akses ke localhost (Private Network Access) lalu
+ * permintaannya gagal 401 karena cookie sesi tidak ikut ke origin lain.
+ */
+function tautanLampiranNormal(teks) {
+  if (typeof teks !== "string") return teks;
+  return teks
+    .replace(/https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?=\/)/gi, "")
+    .replace(/https?:\/\/workspace\.nyalanesia\.id(?=\/)/gi, "");
+}
+
+/**
  * Editor menyimpan tautan di `data-href` supaya tautan tidak terbuka saat
  * menyunting. Saat disimpan, tautan WAJIB kembali menjadi `href` agar bisa
  * diklik di halaman terbit (gambar/tombol/teks bertaut).
@@ -87,6 +101,8 @@ const bersih = (baris) => {
   }
   return {
     ...baris,
+    content: tautanLampiranNormal(baris.content),
+    cover_url: tautanLampiranNormal(baris.cover_url),
     in_sidebar: Number(baris.in_sidebar) === 1,
     attachments: Array.isArray(lampiran) ? lampiran : [],
     title_style: gayaJudul && typeof gayaJudul === "object" ? gayaJudul : {},
@@ -229,8 +245,8 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
     slugFinal,
     String(title).trim(),
     excerpt || null,
-    tautanNormal(content),
-    cover_url || null,
+    tautanLampiranNormal(tautanNormal(content)),
+    tautanLampiranNormal(cover_url) || null,
     status === "published" ? "published" : "draft",
     in_sidebar === false ? 0 : 1,
     Number(urutan) || 0,
@@ -282,7 +298,11 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   for (const f of ["excerpt", "content", "cover_url"]) {
     if (b[f] !== undefined) {
       updates.push(`${f} = ?`);
-      values.push(f === "content" ? tautanNormal(b[f]) : b[f]);
+      values.push(
+        f === "content"
+          ? tautanLampiranNormal(tautanNormal(b[f]))
+          : tautanLampiranNormal(b[f])
+      );
     }
   }
   if (b.status !== undefined) {
