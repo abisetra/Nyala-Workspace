@@ -122,7 +122,6 @@ export function DashboardPage({ currentUser }) {
   const [division, setDivision] = useState("all");
   const [sortBy, setSortBy] = useState("score");
   const [sortOrder, setSortOrder] = useState("desc");
-  const [detailOpen, setDetailOpen] = useState(false);
   // Mode dashboard: OKR bulanan (default) atau OKR tahunan.
   const [okrMode, setOkrMode] = useState("monthly"); // monthly | yearly
 
@@ -1032,81 +1031,6 @@ export function DashboardPage({ currentUser }) {
           )}
         </div>
 
-        {/* --------------------------- DETAIL OKR --------------------------- */}
-        <div className="ui-card overflow-hidden">
-          <button
-            onClick={() => setDetailOpen((v) => !v)}
-            className="flex w-full items-center justify-between gap-3 px-4 py-3"
-            style={{ borderBottom: detailOpen ? `1px solid ${C.line}` : "none" }}>
-            <div className="flex items-center gap-2">
-              <Target size={13} style={{ color: C.flame }} />
-              <span className="ui-card-title">Detail Key Result</span>
-              <span
-                className="rounded-full px-1.5 py-[1px] text-[9.5px] font-bold"
-                style={{ background: C.paper, color: C.mute }}>
-                {keyResults.length}
-              </span>
-            </div>
-            <span style={{ color: C.mute }}>
-              {detailOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            </span>
-          </button>
-
-          {detailOpen && (
-            <div className="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th className="ui-th">Nama</th>
-                    <th className="ui-th">Objective</th>
-                    <th className="ui-th">Key Result</th>
-                    <th className="ui-th" style={{ textAlign: "right" }}>Result</th>
-                    <th className="ui-th" style={{ textAlign: "right" }}>Bobot</th>
-                    <th className="ui-th" style={{ textAlign: "right" }}>Target</th>
-                    <th className="ui-th" style={{ textAlign: "right" }}>% Result</th>
-                    <th className="ui-th" style={{ textAlign: "right" }}>Skor</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {[...keyResults]
-                    .sort((a, b) => (a.assignee_name || "").localeCompare(b.assignee_name || ""))
-                    .map((kr) => {
-                      const target = Number(kr.qty_target) || 0;
-                      const result = Number(kr.qty_result) || 0;
-                      // Aturan sama dengan dashboard modern (ui/monitoring.js):
-                      // capping, tipe 1 Atau 0, checklist, dan waktu.
-                      const finalPct = persenKr(kr);
-                      const pct = finalPct;
-                      const skor = (finalPct / 100) * Number(kr.bobot || 0);
-                      const empty = result === 0;
-                      return (
-                        <tr key={kr.id} className="ui-row">
-                          <td className="ui-td" style={{ color: C.text }}>
-                            {kr.assignee_name || "-"}
-                          </td>
-                          <td className="ui-td">{kr.objective_name || "-"}</td>
-                          <td className="ui-td">{kr.name}</td>
-                          <td className="ui-td num text-right">{result}</td>
-                          <td className="ui-td num text-right">{kr.bobot}</td>
-                          <td className="ui-td num text-right">{target}</td>
-                          <td className="ui-td num text-right">
-                            {empty ? (
-                              <span style={{ color: C.mute }}>—</span>
-                            ) : (
-                              <b style={{ color: C.text }}>{pct.toFixed(1)}%</b>
-                            )}
-                          </td>
-                          <td className="ui-td num text-right">
-                            <b style={{ color: empty ? C.mute : C.flame }}>{skor.toFixed(2)}</b>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
       </div>
     </div>
   );

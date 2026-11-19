@@ -33,6 +33,38 @@ berbobot
 REVENUE PERIODE
 —
 target periode ini
+Dashboard OKR
+
+Ringkasan performa organisasi · Juli 2026 · penutupan 2026-07-31
+
+OKR Bulanan
+OKR Tahunan
+Semua OKR
+OKR Saya
+Berlaku
+REVENUE BULANAN
+—
+Belum diatur — atur di Pengaturan → Periode OKR
+Sebaran Status
+2 dinilai · 3 belum diisi
+70.0%
+RERATA
+Low
+40%
+2
+Belum diisi
+60%
+3
+OBJECTIVE TERCAPAI
+0
+/2
+0% dari 2 objective
+2 objective masih berjalan
+KEY RESULT TERCAPAI
+0
+/4
+0% target tercapai
+4 dari 4 KR sudah ada progress
 Progres per objective
 2 objective · 4 key result
 Meningkatkan Efisiensi Operasional
@@ -83,38 +115,6 @@ Leader Abiyyu Setrayana
 Bobot 5
 Target 500
 Hasil 350
-Dashboard OKR
-
-Ringkasan performa organisasi · Juli 2026 · penutupan 2026-07-31
-
-OKR Bulanan
-OKR Tahunan
-Semua OKR
-OKR Saya
-Berlaku
-REVENUE BULANAN
-—
-Belum diatur — atur di Pengaturan → Periode OKR
-Sebaran Status
-2 dinilai · 3 belum diisi
-70.0%
-RERATA
-Low
-40%
-2
-Belum diisi
-60%
-3
-OBJECTIVE TERCAPAI
-0
-/2
-0% dari 2 objective
-2 objective masih berjalan
-KEY RESULT TERCAPAI
-0
-/4
-0% target tercapai
-4 dari 4 KR sudah ada progress
 Rangking Performa
 5 anggota
 Target 100%
@@ -174,5 +174,3 @@ Tanpa divisi
 64.2%
 	64.2	
 Low
-Detail Key Result
-4
