@@ -347,6 +347,16 @@ function migrateColumns() {
     db.exec(`UPDATE ${tabel} SET tipe_okr = 'Kuantitas' WHERE tipe_okr = 'Kualitas'`);
     db.exec(`UPDATE ${tabel} SET tipe_okr = '1 Atau 0', qty_target = 1 WHERE tipe_okr = 'Biner'`);
     db.exec(`UPDATE ${tabel} SET tipe_okr = '1 Atau 0', qty_target = 1 WHERE tipe_okr = '1 atau 0'`);
+    // Tipe "1 Atau 0" selalu target 1 dan hasil 0/1 — rapikan data lama/import
+    // yang masih punya target > 1.
+    db.exec(`UPDATE ${tabel} SET qty_target = 1 WHERE tipe_okr = '1 Atau 0' AND (qty_target IS NULL OR qty_target <> 1)`);
+    db.exec(`UPDATE ${tabel}
+                SET qty_result = CASE
+                  WHEN qty_result IS NULL THEN NULL
+                  WHEN qty_result >= 1 THEN 1
+                  ELSE 0
+                END
+              WHERE tipe_okr = '1 Atau 0'`);
   }
 
   // Add restructure date range to okr_periods
