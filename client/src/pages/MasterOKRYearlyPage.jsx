@@ -3,6 +3,7 @@ import { showSuccess, showError, showConfirm } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
+import { ChecklistEditor } from "../components/ChecklistEditor.jsx";
 import { api } from "../api.js";
 import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
@@ -759,26 +760,10 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </div>
             )}
             {newKR.tipe_okr === "%check" && (
-              <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                  Item checklist (satu item per baris)
-                </label>
-                <textarea
-                  className="ui-input"
-                  rows={4}
-                  value={daftarChecklist(newKR).map((x) => x.label).join("\n")}
-                  onChange={(e) =>
-                    setNewKR({
-                      ...newKR,
-                      checklist: e.target.value.split("\n").map((t, i) => ({
-                        id: (daftarChecklist(newKR)[i]?.id) || "c" + i,
-                        label: t,
-                        done: !!daftarChecklist(newKR)[i]?.done,
-                      })),
-                    })
-                  }
-                />
-              </div>
+              <ChecklistEditor
+                items={newKR.checklist}
+                onChange={(checklist) => setNewKR({ ...newKR, checklist })}
+              />
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
