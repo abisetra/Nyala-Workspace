@@ -1,7 +1,7 @@
 // OKR Tahunan (Yearly OKR) Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdminOrHr, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission, restructureStatus } from "../middleware/auth.js";
+import { requireAuth, requireAdminOrHr, requireAdminOrHrOrPermission, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission, restructureStatus } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 import { normalisasiKR } from "../services/okr-tipe.js";
@@ -32,7 +32,7 @@ router.get("/api/okr-yearly/periods/active", requireAuth, requirePermission("okr
   res.json(period || null);
 });
 
-router.post("/api/okr-yearly/periods", requireAdminOrHr, (req, res) => {
+router.post("/api/okr-yearly/periods", requireAdminOrHrOrPermission("okr_yearly", "edit"), (req, res) => {
   const { name, year, start_date, due_date } = req.body;
   const id = "yperiod_" + Date.now();
   const now = Date.now();
@@ -45,7 +45,7 @@ router.post("/api/okr-yearly/periods", requireAdminOrHr, (req, res) => {
   res.json({ id });
 });
 
-router.patch("/api/okr-yearly/periods/:id", requireAdminOrHr, (req, res) => {
+router.patch("/api/okr-yearly/periods/:id", requireAdminOrHrOrPermission("okr_yearly", "edit"), (req, res) => {
   const periode = db.prepare("SELECT * FROM okr_yearly_periods WHERE id = ?").get(req.params.id);
   if (!periode) return res.status(404).json({ error: "Periode tahunan tidak ditemukan" });
 

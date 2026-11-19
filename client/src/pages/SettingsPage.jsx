@@ -3,6 +3,7 @@ import { Settings, User, Bell, Shield, Database, Palette, Target, Users, Zap, Ca
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { bolehModul } from "../lib/izin.js";
 import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
@@ -496,9 +497,10 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
       return isAdminOrHelpdesk || userRole === 'bod';
     }
 
-    // Role-based OKR tabs (HR boleh mengelola master OKR walau level staff)
+    // Role-based OKR tabs (HR/pemegang izin boleh walau level staff)
     if (tab.minRole) {
       if (tab.hr && isHrUser) return true;
+      if (bolehModul(currentUser, "okr_monthly.edit", "okr_yearly.edit", "master_okr.edit")) return true;
       const userLevel = roleHierarchy[userRole] || 0;
       const requiredLevel = roleHierarchy[tab.minRole] || 0;
       return userLevel >= requiredLevel || isAdminOrHelpdesk || userRole === 'bod';
@@ -697,7 +699,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
           )}
 
           {/* OKR Period Tab (Admin Only) */}
-          {activeTab === "okr_period" && (isAdminOrHelpdesk || isHrUser) && (
+          {activeTab === "okr_period" && (isAdminOrHelpdesk || isHrUser || bolehModul(currentUser, "okr_monthly.edit")) && (
             <div className="space-y-3">
               <div>
                 <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
@@ -831,12 +833,12 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
           {/* Master OKR Tahunan Tab */}
           {/* Master OKR Tahunan Tab */}
           {activeTab === "okr_yearly" && (roleHierarchy[userRole] >= roleHierarchy['vp'] || isAdminOrHelpdesk || userRole === 'bod' || isHrUser) && (
-            <MasterOKRYearlyPage currentUser={currentUser} readOnly={userRole === 'staff' && !isHrUser} />
+            <MasterOKRYearlyPage currentUser={currentUser} readOnly={!bolehModul(currentUser, "master_okr.edit", "okr_yearly.edit")} />
           )}
 
           {/* Master OKR Bulanan Tab */}
           {activeTab === "okr_monthly" && (roleHierarchy[userRole] >= roleHierarchy['manager'] || isAdminOrHelpdesk || userRole === 'bod' || isHrUser) && (
-            <MasterOKRPage currentUser={currentUser} readOnly={userRole === 'staff' && !isHrUser} />
+            <MasterOKRPage currentUser={currentUser} readOnly={!bolehModul(currentUser, "master_okr.edit", "okr_monthly.edit")} />
           )}
 
           {/* Team Management Tab */}

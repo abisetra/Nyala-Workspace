@@ -171,6 +171,8 @@ export async function requireOKRMonthlyEdit(req, res, next) {
   if (!win || today < win.start || today > win.end) return denyRestructure(res, win);
 
   if (role === "vp" || role === "manager") return next();
+  // Plotting Level & Hak Akses: izin okr_monthly.edit juga membuka gate ini.
+  if (punyaIzin(req.user, "okr_monthly", "edit")) return next();
   return res.status(403).json({ error: "insufficient permissions for monthly OKR restructure" });
 }
 
@@ -186,6 +188,8 @@ export async function requireOKRYearlyEdit(req, res, next) {
   if (!win || today < win.start || today > win.end) return denyRestructure(res, win);
 
   if (role === "vp") return next();
+  // Plotting Level & Hak Akses: izin okr_yearly.edit juga membuka gate ini.
+  if (punyaIzin(req.user, "okr_yearly", "edit")) return next();
   return res.status(403).json({ error: "insufficient permissions for yearly OKR restructure" });
 }
 
@@ -193,6 +197,8 @@ export async function requireOKRYearlyEdit(req, res, next) {
 export function requireOKRManage(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
   if (isManager(req) || isHr(req.user)) return next();
+  // Plotting Level & Hak Akses menentukan, bukan hanya nama role.
+  if (punyaIzin(req.user, "master_okr", "edit") || punyaIzin(req.user, "okr_monthly", "edit")) return next();
   return res.status(403).json({ error: "insufficient permissions to manage OKR structure" });
 }
 
@@ -203,6 +209,8 @@ export function requireOKRManage(req, res, next) {
 export function requireOKRResultEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
   if (isManager(req) || isHr(req.user)) return next();
+  // Plotting Level & Hak Akses: izin edit bulanan/monitoring ikut berlaku.
+  if (punyaIzin(req.user, "okr_monthly", "edit") || punyaIzin(req.user, "monitoring", "edit")) return next();
   // Hanya LEADER key result yang boleh mengubah; assignee tidak.
   if (isKRLeader(req.user.id, req.params.id)) return next();
   return res.status(403).json({
@@ -212,36 +220,33 @@ export function requireOKRResultEdit(req, res, next) {
 
 // Check if user has specific permission based on role_permissions table
 // Admin and Helpdesk bypass all permission checks
+export function punyaIzin(user, module, action) {
+  if (!user) return false;
+  if (user.is_admin || user.role === "helpdesk") return true;
+  if (isHr(user) && HR_MODULES.includes(module)) return true;
+  const baris = db
+    .prepare(
+      `SELECT 1 FROM role_permissions rp
+         JOIN permissions p ON p.id = rp.permission_id
+         JOIN roles r ON r.id = rp.role_id
+        WHERE r.key = ? AND p.module = ? AND p.action = ?
+        LIMIT 1`
+    )
+    .get(user.role, module, action);
+  return !!baris;
+}
+
 export const requirePermission = (module, action) => (req, res, next) => {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  // punyaIzin() sudah menangani bypass admin/helpdesk dan modul OKR untuk HR.
+  if (punyaIzin(req.user, module, action)) return next();
+  return res.status(403).json({ error: `Tidak punya izin ${module}.${action}` });
+};
 
-  // Admin and Helpdesk bypass all checks
-  if (req.user.is_admin || req.user.role === 'helpdesk') {
-    return next();
-  }
-
-  // Anggota bertanda HR punya akses penuh ke modul OKR.
-  if (isHr(req.user) && HR_MODULES.includes(module)) {
-    return next();
-  }
-
-  // Get user's role_id from roles table
-  const roleRow = db.prepare("SELECT id FROM roles WHERE key = ?").get(req.user.role);
-  if (!roleRow) {
-    return res.status(403).json({ error: "role not found" });
-  }
-
-  // Check if role has the required permission
-  const permission = db.prepare(`
-    SELECT COUNT(*) as count
-    FROM role_permissions rp
-    JOIN permissions p ON rp.permission_id = p.id
-    WHERE rp.role_id = ? AND p.module = ? AND p.action = ?
-  `).get(roleRow.id, module, action);
-
-  if (permission.count === 0) {
-    return res.status(403).json({ error: "insufficient permissions" });
-  }
-
-  next();
+/** Admin/helpdesk/HR ATAU pemegang izin tertentu (hasil plotting Level & Hak Akses). */
+export const requireAdminOrHrOrPermission = (module, action) => (req, res, next) => {
+  if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  if (req.user.is_admin || req.user.role === "helpdesk" || isHr(req.user)) return next();
+  if (punyaIzin(req.user, module, action)) return next();
+  return res.status(403).json({ error: `Butuh izin ${module}.${action}` });
 };

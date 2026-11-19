@@ -70,6 +70,7 @@ export function PageControlUI({ palet: p, onLihat }) {
 
   useEffect(() => {
     muat();
+    muatKategori(); // urutan kategori dipakai untuk menyusun daftar & dropdown
   }, [arsip]);
 
   const baru = () => {
@@ -216,19 +217,26 @@ export function PageControlUI({ palet: p, onLihat }) {
   }
 
   const perKategori = useMemo(() => {
+    // Urutan kategori mengikuti pengaturan helpdesk (page_categories.urutan),
+    // bukan abjad. Nama yang belum ada di daftar kategori ditaruh paling akhir.
+    const urut = new Map(kategoriList.map((k, i) => [String(k.name).trim(), Number(k.urutan) || i + 1]));
     const map = new Map();
     daftar.forEach((row) => {
       const kunci = (row.category || "").trim() || "Tanpa kategori";
       if (!map.has(kunci)) map.set(kunci, []);
       map.get(kunci).push(row);
     });
-    return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [daftar]);
+    return [...map.entries()].sort(
+      (a, b) => (urut.get(a[0]) ?? 9999) - (urut.get(b[0]) ?? 9999) || a[0].localeCompare(b[0])
+    );
+  }, [daftar, kategoriList]);
 
-  const daftarKategori = useMemo(
-    () => [...new Set(daftar.map((r) => (r.category || "").trim()).filter(Boolean))],
-    [daftar]
-  );
+  const daftarKategori = useMemo(() => {
+    const urut = new Map(kategoriList.map((k, i) => [String(k.name).trim(), Number(k.urutan) || i + 1]));
+    return [...new Set(daftar.map((r) => (r.category || "").trim()).filter(Boolean))].sort(
+      (a, b) => (urut.get(a) ?? 9999) - (urut.get(b) ?? 9999) || a.localeCompare(b)
+    );
+  }, [daftar, kategoriList]);
 
   const terbit = daftar.filter((r) => r.status === "published").length;
 
@@ -249,7 +257,7 @@ export function PageControlUI({ palet: p, onLihat }) {
   }
 
   return (
-    <div style={{ padding: "18px 20px 28px", display: "grid", gap: 14, fontFamily: p.font }}>
+    <div style={{ padding: "18px 20px 28px", display: "grid", gap: 14, fontFamily: p.font, height: "100%", overflowY: "auto", boxSizing: "border-box", alignContent: "start", gridAutoRows: "max-content" }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 19, fontWeight: 800, color: p.text }}>

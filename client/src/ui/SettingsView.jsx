@@ -9,6 +9,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, ShieldCheck, Save } from "lucide-react";
 import { api } from "../api.js";
+import { bolehModul } from "../lib/izin.js";
 
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty, TAvatar } from "./kit.jsx";
@@ -32,10 +33,10 @@ const TeamPage = lazy(() =>
 const JENIS = [
   { id: "profil", label: "Profil", icon: User },
   { id: "notifikasi", label: "Notifikasi", icon: Bell },
-  { id: "periode", label: "Periode OKR", icon: Calendar, hr: true },
+  { id: "periode", label: "Periode OKR", icon: Calendar, izin: ["okr_monthly.edit"] },
   { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
-  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, hr: true },
-  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, hr: true },
+  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, izin: ["okr_yearly.edit"] },
+  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, izin: ["okr_monthly.edit", "master_okr.edit"] },
   { id: "tim", label: "Anggota & Tim", icon: Users, hr: true },
   { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
   { id: "data", label: "Data & Privasi", icon: Database, admin: true },
@@ -371,12 +372,13 @@ export default function SettingsView({ t, currentUser }) {
   const terlihat = useMemo(
     () =>
       JENIS.filter((j) => {
+        if (j.izin) return hr || bolehModul(currentUser, ...j.izin); // plotting Level & Hak Akses
         if (j.hr) return hr; // periode & master OKR: HR atau admin
         if (j.admin) return admin || role === "bod";
         if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
         return true;
       }),
-    [admin, role, level]
+    [admin, role, level, hr, currentUser]
   );
 
   const [tab, setTab] = useState(() => {

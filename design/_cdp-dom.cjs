@@ -36,7 +36,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
       if (m.error) rej(new Error(m.error.message)); else res(m.result);
     }
   };
+  await send("Page.enable");
   await send("Runtime.enable");
+  // Ukuran viewport opsional (uji scroll/ responsif).
+  const W = Number(process.env.W || 0);
+  const H = Number(process.env.H || 0);
+  if (W && H) {
+    await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: W < 700 });
+  }
   // Opsi: pasang cookie sesi langsung lewat CDP (tanpa server statis 8099).
   if (process.env.SID && process.env.TO) {
     await send("Network.enable");

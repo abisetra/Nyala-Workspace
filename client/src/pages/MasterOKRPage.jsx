@@ -7,11 +7,12 @@ import { ChecklistEditor } from "../components/ChecklistEditor.jsx";
 import { api } from "../api.js";
 import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
+import { bolehModul } from "../lib/izin.js";
 
 export function MasterOKRPage({ currentUser, readOnly = false }) {
   // HR dan admin/helpdesk boleh menambah/mengubah struktur OKR.
-  const bolehEditStruktur =
-    !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
+  // Admin/helpdesk/HR atau pemegang izin hasil plotting Level & Hak Akses.
+  const bolehEditStruktur = bolehModul(currentUser, "master_okr.edit", "okr_monthly.edit");
   const { config } = useConfig();
   const [periods, setPeriods] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState(null);

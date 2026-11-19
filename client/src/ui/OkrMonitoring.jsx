@@ -8,6 +8,7 @@ import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, T
 import { api } from "../api.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
+import { bolehModul } from "../lib/izin.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -90,8 +91,12 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     return bobot ? Math.round(skor / bobot) : 0;
   };
 
-  /** HR/helpdesk boleh mengedit semua; selain itu hanya leader/assignee KR. */
-  const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
+  /**
+   * Admin/helpdesk/HR atau pemegang izin hasil plotting Level & Hak Akses
+   * (okr_monthly.edit / master_okr.edit / monitoring.edit) boleh mengedit semua KR;
+   * selain itu hanya leader KR.
+   */
+  const isHr = bolehModul(currentUser, "okr_monthly.edit", "master_okr.edit", "monitoring.edit");
   const bolehEditKr = (kr) => {
     if (isHr) return true; // admin/helpdesk/HR
     // Hanya leader KR yang boleh mengubah (assignee tidak).

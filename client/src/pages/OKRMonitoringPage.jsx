@@ -5,6 +5,7 @@ import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
 import { persenKr } from "../ui/monitoring.js";
+import { bolehModul } from "../lib/izin.js";
 
 // ============================================================================
 // Monitoring OKR — tampilan mengikuti design/mockups/6-master-okr.html
@@ -520,10 +521,13 @@ export function OKRMonitoringPage({ currentUser }) {
                             const skorBerbobot = (progressFinal / 100) * kr.bobot;
                             const isEditing = editingKR === kr.id;
                             // Admin/helpdesk/HR boleh mengubah semua KR; lainnya hanya leader.
-                            const bolehSemuaKr =
-                              !!currentUser?.is_admin ||
-                              currentUser?.role === "helpdesk" ||
-                              Number(currentUser?.is_hr) === 1;
+                            // Plotting Level & Hak Akses ikut menentukan.
+                            const bolehSemuaKr = bolehModul(
+                              currentUser,
+                              "okr_monthly.edit",
+                              "master_okr.edit",
+                              "monitoring.edit"
+                            );
                             const canEdit =
                               bolehSemuaKr || String(kr.leader_id) === String(currentUser?.id);
                             const empty = Number(kr.qty_result) === 0;

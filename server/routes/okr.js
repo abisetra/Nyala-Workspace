@@ -1,7 +1,7 @@
 // OKR Performance System Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdmin, requireAdminOrHr, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermission, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
 import { normalisasiKR } from "../services/okr-tipe.js";
@@ -200,7 +200,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ ...restructureStatus(), period: period || null });
   });
 
-  router.post("/api/okr/periods", requireAdminOrHr, (req, res) => {
+  router.post("/api/okr/periods", requireAdminOrHrOrPermission("okr_monthly", "edit"), (req, res) => {
     const { name, month, year, start_date, due_date, yearly_period_id } = req.body || {};
 
     // Tahun periode bulanan SELALU mengikuti periode tahunan induknya.
@@ -247,7 +247,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ id, yearly_period_id: induk.id, year: tahun });
   });
 
-  router.patch("/api/okr/periods/:id", requireAdminOrHr, (req, res) => {
+  router.patch("/api/okr/periods/:id", requireAdminOrHrOrPermission("okr_monthly", "edit"), (req, res) => {
     const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
     if (!periode) return res.status(404).json({ error: "Periode tidak ditemukan" });
 
