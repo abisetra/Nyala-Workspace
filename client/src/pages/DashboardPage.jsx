@@ -22,6 +22,18 @@ const STATUS_TONE = {
   bad: { fg: "#DC2626", light: "#FEF1F1", dark: "rgba(255,107,107,.13)", label: "Bad" },
 };
 
+/** Format rupiah ringkas — sama persis dengan dashboard modern. */
+function rupiahJuta(n) {
+  const v = Number(n) || 0;
+  if (!v) return "—";
+  const jt = v / 1_000_000;
+  if (jt >= 1000) {
+    const m = jt / 1000;
+    return `Rp ${m.toFixed(m % 1 ? 1 : 0).replace(".", ",")} M`;
+  }
+  return `Rp ${jt.toFixed(jt % 1 ? 1 : 0).replace(".", ",")} jt`;
+}
+
 function toneOf(statusLabel) {
   const s = (statusLabel || "").toLowerCase();
   if (s.includes("super")) return "super";
@@ -449,7 +461,7 @@ export function DashboardPage({ currentUser }) {
             { label: "Rata-rata progres", value: ringkasOKR.rata, suffix: "%", foot: "berbobot", icon: TrendingUp },
             {
               label: "Revenue periode",
-              value: ringkasOKR.revenue ? "Rp " + Math.round(ringkasOKR.revenue / 1e6) + " jt" : "—",
+              value: rupiahJuta(ringkasOKR.revenue),
               suffix: "",
               foot: "target periode ini",
               icon: Wallet,
