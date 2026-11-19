@@ -111,7 +111,78 @@ export default function PublicDashboard() {
           />
         </div>
 
-        {/* tren + sebaran status */}
+        {/* strip info periode */}
+        <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <Clock size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Tenggat periode
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {tenggat?.due_date
+                  ? new Date(tenggat.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
+                  : "Belum ditetapkan"}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>
+                {tenggat
+                  ? tenggat.days_left >= 0
+                    ? `${tenggat.days_left} hari lagi`
+                    : `berakhir ${Math.abs(tenggat.days_left)} hari lalu`
+                  : "—"}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <CalendarRange size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Rentang periode
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {ringkas?.period?.start_date
+                  ? new Date(ringkas.period.start_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })
+                  : "—"}
+                {" – "}
+                {ringkas?.period?.due_date
+                  ? new Date(ringkas.period.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
+                  : "—"}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>periode aktif</div>
+            </div>
+          </div>
+
+          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
+            <span style={{
+              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
+              background: t.accentSoft, color: t.accent, flex: "none",
+            }}>
+              <Target size={17} />
+            </span>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
+                Objective tercapai
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
+                {rincian.filter((o) => o.percent >= 100).length} / {rincian.length}
+              </div>
+              <div style={{ fontSize: 10.5, color: t.textMuted }}>objective dengan progres 100%</div>
+            </div>
+          </div>
+        </div>
+
+        {/* tren + ranking performa */}
         <div className="mt-3.5 grid grid-cols-1 items-stretch gap-3.5 xl:grid-cols-[1.7fr_1fr]">
           <TCard t={t} padding={0} style={{ height: 300, display: "flex", flexDirection: "column" }}>
             <div style={{
@@ -341,77 +412,6 @@ export default function PublicDashboard() {
                 </div>
               );
             })}
-          </div>
-        </div>
-
-        {/* strip info periode */}
-        <div className="mt-3.5 grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
-            <span style={{
-              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
-              background: t.accentSoft, color: t.accent, flex: "none",
-            }}>
-              <Clock size={17} />
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
-                Tenggat periode
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
-                {tenggat?.due_date
-                  ? new Date(tenggat.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })
-                  : "Belum ditetapkan"}
-              </div>
-              <div style={{ fontSize: 10.5, color: t.textMuted }}>
-                {tenggat
-                  ? tenggat.days_left >= 0
-                    ? `${tenggat.days_left} hari lagi`
-                    : `berakhir ${Math.abs(tenggat.days_left)} hari lalu`
-                  : "—"}
-              </div>
-            </div>
-          </div>
-
-          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
-            <span style={{
-              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
-              background: t.accentSoft, color: t.accent, flex: "none",
-            }}>
-              <CalendarRange size={17} />
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
-                Rentang periode
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
-                {ringkas?.period?.start_date
-                  ? new Date(ringkas.period.start_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short" })
-                  : "—"}
-                {" – "}
-                {ringkas?.period?.due_date
-                  ? new Date(ringkas.period.due_date).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })
-                  : "—"}
-              </div>
-              <div style={{ fontSize: 10.5, color: t.textMuted }}>periode aktif</div>
-            </div>
-          </div>
-
-          <div style={{ ...kartu, display: "flex", alignItems: "center", gap: 11 }}>
-            <span style={{
-              width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
-              background: t.accentSoft, color: t.accent, flex: "none",
-            }}>
-              <Target size={17} />
-            </span>
-            <div style={{ minWidth: 0 }}>
-              <div style={{ fontSize: 10.5, textTransform: "uppercase", letterSpacing: ".04em", color: t.textMuted }}>
-                Objective tercapai
-              </div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text, marginTop: 2 }}>
-                {rincian.filter((o) => o.percent >= 100).length} / {rincian.length}
-              </div>
-              <div style={{ fontSize: 10.5, color: t.textMuted }}>objective dengan progres 100%</div>
-            </div>
           </div>
         </div>
 
