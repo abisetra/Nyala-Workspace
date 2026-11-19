@@ -451,139 +451,50 @@ export function DashboardPage({ currentUser }) {
         {/* -------------------------- RINGKASAN OKR --------------------------- */}
         <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {[
-            { label: "Objective", value: ringkasOKR.objective, suffix: "", foot: "periode aktif" },
-            { label: "Key Result", value: ringkasOKR.keyResult, suffix: "", foot: "seluruh objective" },
-            { label: "Rata-rata progres", value: ringkasOKR.rata, suffix: "%", foot: "berbobot" },
+            { label: "Objective", value: ringkasOKR.objective, suffix: "", foot: "periode aktif", icon: Target },
+            { label: "Key Result", value: ringkasOKR.keyResult, suffix: "", foot: "seluruh objective", icon: CircleDot },
+            { label: "Rata-rata progres", value: ringkasOKR.rata, suffix: "%", foot: "berbobot", icon: TrendingUp },
             {
               label: "Revenue periode",
               value: ringkasOKR.revenue ? "Rp " + Math.round(ringkasOKR.revenue / 1e6) + " jt" : "—",
               suffix: "",
               foot: "target periode ini",
+              icon: Wallet,
             },
-          ].map((k) => (
-            <div key={k.label} className="ui-card" style={{ padding: "13px 15px" }}>
-              <div className="text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute }}>
-                {k.label}
-              </div>
-              <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-[22px] font-extrabold leading-none" style={{ color: C.text }}>
-                  {k.value}
+          ].map((k) => {
+            const Icon = k.icon;
+            return (
+              <div
+                key={k.label}
+                className="ui-card relative overflow-hidden"
+                style={{ padding: "14px 15px 13px", minHeight: 104 }}>
+                {/* ikon besar transparan seperti kartu statistik di tampilan modern */}
+                <span
+                  aria-hidden
+                  className="pointer-events-none absolute"
+                  style={{ right: 12, top: 10, color: C.flame, opacity: 0.14 }}>
+                  <Icon size={34} strokeWidth={1.5} />
                 </span>
-                {k.suffix ? (
-                  <span className="text-[13px] font-bold" style={{ color: C.flame }}>
-                    {k.suffix}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-1 text-[11px]" style={{ color: C.mute }}>
-                {k.foot}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* -------------------- PROGRES PER OBJECTIVE (modern) ----------------- */}
-        {kelompokObjective.length > 0 && (
-          <div className="ui-card mb-4" style={{ padding: 0, overflow: "hidden" }}>
-            <div
-              className="flex items-center gap-2 border-b px-4 py-3"
-              style={{ borderColor: C.line }}>
-              <span className="text-[12.5px] font-bold" style={{ color: C.text }}>
-                Progres per objective
-              </span>
-              <span className="text-[11px]" style={{ color: C.mute }}>
-                {kelompokObjective.length} objective · {keyResults.length} key result
-              </span>
-            </div>
-
-            <div style={{ padding: "4px 16px 10px" }}>
-              {kelompokObjective.map((o) => (
-                <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${C.line}` }}>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="min-w-0 flex-1 truncate text-[12.5px] font-semibold"
-                      style={{ color: C.text }}>
-                      {o.nama}
-                    </span>
-                    <span className="text-[12px] font-bold" style={{ color: C.flame }}>
-                      {o.persen}%
-                    </span>
-                  </div>
-
-                  <div className="mt-1.5 flex items-center gap-2.5">
-                    <ProgressBar value={o.persen} color={C.flame} height={6} showTarget={false} />
-                    <span className="whitespace-nowrap text-[10.5px]" style={{ color: C.mute }}>
-                      {o.krs.length} KR
-                    </span>
-                  </div>
-
-                  <div className="mt-2.5 space-y-2">
-                    {o.krs.map((kr) => {
-                      const persen = persenKr(kr);
-                      const namaAssignee = String(kr.assignee_names || "")
-                        .split(",")
-                        .map((x) => x.trim())
-                        .filter(Boolean);
-                      const warnaAssignee = String(kr.assignee_colors || "")
-                        .split(",")
-                        .map((x) => x.trim())
-                        .filter(Boolean);
-
-                      return (
-                        <div
-                          key={kr.id}
-                          className="rounded-ui border px-3 py-2"
-                          style={{ borderColor: C.line, background: C.paper }}>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className="min-w-0 flex-1 truncate text-[12px] font-semibold"
-                              style={{ color: C.text }}
-                              title={kr.name}>
-                              {kr.name}
-                            </span>
-                            <span
-                              className="whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold"
-                              style={{
-                                background:
-                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green + "18") ||
-                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red + "18") ||
-                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red + "18") ||
-                                  C.blue + "18",
-                                color:
-                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green) ||
-                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red) ||
-                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red) ||
-                                  C.blue,
-                              }}>
-                              {kr.monitoring || "kick off"}
-                            </span>
-                            <span className="text-[11.5px] font-bold" style={{ color: C.flame }}>
-                              {persen}%
-                            </span>
-                          </div>
-
-                          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px]" style={{ color: C.mute }}>
-                            <span className="flex items-center gap-1.5">
-                              Assignee <AssigneeStack names={namaAssignee} colors={warnaAssignee} />
-                            </span>
-                            <span>Leader <b style={{ color: C.text, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
-                            <span>Bobot <b style={{ color: C.text, fontWeight: 600 }}>{kr.bobot ?? 1}</b></span>
-                            <span>Target <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_target ?? 0}</b></span>
-                            <span>Hasil <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_result ?? 0}</b></span>
-                          </div>
-
-                          <div className="mt-1.5">
-                            <ProgressBar value={persen} color={C.flame} height={5} showTarget={false} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                <div className="text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute }}>
+                  {k.label}
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+                <div className="mt-1 flex items-baseline gap-1">
+                  <span className="text-[22px] font-extrabold leading-none" style={{ color: C.text }}>
+                    {k.value}
+                  </span>
+                  {k.suffix ? (
+                    <span className="text-[13px] font-bold" style={{ color: C.flame }}>
+                      {k.suffix}
+                    </span>
+                  ) : null}
+                </div>
+                <div className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                  {k.foot}
+                </div>
+              </div>
+            );
+          })}
+        </div>
 
         {/* ------------------------------ HEADER ------------------------------ */}
         <div className="mb-5 flex items-start justify-between gap-4">
@@ -840,7 +751,111 @@ export function DashboardPage({ currentUser }) {
           </KpiCard>
         </div>
 
-        {/* ---------------------------- RANKING ----------------------------- */}
+                {/* -------------------- PROGRES PER OBJECTIVE (modern) ----------------- */}
+        {kelompokObjective.length > 0 && (
+          <div className="ui-card mb-4" style={{ padding: 0, overflow: "hidden" }}>
+            <div
+              className="flex items-center gap-2 border-b px-4 py-3"
+              style={{ borderColor: C.line }}>
+              <span className="text-[12.5px] font-bold" style={{ color: C.text }}>
+                Progres per objective
+              </span>
+              <span className="text-[11px]" style={{ color: C.mute }}>
+                {kelompokObjective.length} objective · {keyResults.length} key result
+              </span>
+            </div>
+
+            <div style={{ padding: "4px 16px 10px" }}>
+              {kelompokObjective.map((o) => (
+                <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${C.line}` }}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="min-w-0 flex-1 truncate text-[12.5px] font-semibold"
+                      style={{ color: C.text }}>
+                      {o.nama}
+                    </span>
+                    <span className="text-[12px] font-bold" style={{ color: C.flame }}>
+                      {o.persen}%
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    <ProgressBar value={o.persen} color={C.flame} height={6} showTarget={false} />
+                    <span className="whitespace-nowrap text-[10.5px]" style={{ color: C.mute }}>
+                      {o.krs.length} KR
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 space-y-2">
+                    {o.krs.map((kr) => {
+                      const persen = persenKr(kr);
+                      const namaAssignee = String(kr.assignee_names || "")
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean);
+                      const warnaAssignee = String(kr.assignee_colors || "")
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean);
+
+                      return (
+                        <div
+                          key={kr.id}
+                          className="rounded-ui border px-3 py-2"
+                          style={{ borderColor: C.line, background: C.paper }}>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="min-w-0 flex-1 truncate text-[12px] font-semibold"
+                              style={{ color: C.text }}
+                              title={kr.name}>
+                              {kr.name}
+                            </span>
+                            <span
+                              className="whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold"
+                              style={{
+                                background:
+                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green + "18") ||
+                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red + "18") ||
+                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red + "18") ||
+                                  C.blue + "18",
+                                color:
+                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green) ||
+                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red) ||
+                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red) ||
+                                  C.blue,
+                              }}>
+                              {kr.monitoring || "kick off"}
+                            </span>
+                            <span className="text-[11.5px] font-bold" style={{ color: C.flame }}>
+                              {persen}%
+                            </span>
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px]" style={{ color: C.mute }}>
+                            <span className="flex items-center gap-1.5">
+                              Assignee <AssigneeStack names={namaAssignee} colors={warnaAssignee} />
+                            </span>
+                            <span>Leader <b style={{ color: C.text, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
+                            <span>Bobot <b style={{ color: C.text, fontWeight: 600 }}>{kr.bobot ?? 1}</b></span>
+                            <span>Target <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_target ?? 0}</b></span>
+                            <span>Hasil <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_result ?? 0}</b></span>
+                          </div>
+
+                          <div className="mt-1.5">
+                            <ProgressBar value={persen} color={C.flame} height={5} showTarget={false} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+
+{/* ---------------------------- RANKING ----------------------------- */}
         <div className="ui-card mb-3 overflow-hidden">
           <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
             <div>

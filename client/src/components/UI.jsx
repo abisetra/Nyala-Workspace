@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
 
@@ -505,12 +506,30 @@ export function useFormLabel() {
 
 /* ------------------------------ AssigneeStack ------------------------------ */
 /**
- * Tumpukan avatar assignee seperti pada tampilan modern: hanya avatar yang
- * tampil, klik untuk melihat daftar lengkap nama anggota.
+ * Tumpukan avatar assignee seperti tampilan modern. Popover daftar nama
+ * dirender lewat portal (position: fixed) agar tidak terpotong oleh tabel,
+ * kartu, atau kontainer ber-overflow.
  */
 export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, empty = "—" }) {
-  const [buka, setBuka] = useState(false);
+  const [posisi, setPosisi] = useState(null);
+  const tombolRef = React.useRef(null);
   const daftar = (names || []).filter(Boolean);
+
+  useEffect(() => {
+    if (!posisi) return;
+    const tutup = () => setPosisi(null);
+    const onKey = (e) => {
+      if (e.key === "Escape") tutup();
+    };
+    window.addEventListener("scroll", tutup, true);
+    window.addEventListener("resize", tutup);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("scroll", tutup, true);
+      window.removeEventListener("resize", tutup);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [posisi]);
 
   if (!daftar.length) {
     return <span style={{ fontSize: 11.5, color: C.mute }}>{empty}</span>;
@@ -525,20 +544,33 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
       .join("")
       .toUpperCase();
 
+  const buka = () => {
+    const r = tombolRef.current?.getBoundingClientRect();
+    if (!r) return;
+    const lebar = 200;
+    const tinggiPerkiraan = Math.min(220, 34 + daftar.length * 26);
+    const ruangBawah = window.innerHeight - r.bottom;
+    const atas = ruangBawah < tinggiPerkiraan + 16 ? Math.max(8, r.top - tinggiPerkiraan - 6) : r.bottom + 6;
+    const kiri = Math.min(Math.max(8, r.left), window.innerWidth - lebar - 8);
+    setPosisi({ top: atas, left: kiri, lebar });
+  };
+
   const tampil = daftar.slice(0, max);
   const sisa = daftar.length - tampil.length;
 
   return (
-    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+    <span style={{ display: "inline-flex", alignItems: "center", paddingLeft: 2 }}>
       <button
+        ref={tombolRef}
         onClick={(e) => {
           e.stopPropagation();
-          setBuka((v) => !v);
+          if (posisi) setPosisi(null);
+          else buka();
         }}
         title={daftar.join(", ")}
         style={{
           display: "inline-flex", alignItems: "center", background: "transparent",
-          border: 0, padding: 0, cursor: "pointer",
+          border: 0, padding: 0, cursor: "pointer", overflow: "visible",
         }}>
         {tampil.map((nama, i) => (
           <span
@@ -569,42 +601,45 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
         )}
       </button>
 
-      {buka && (
-        <>
-          <span
-            onClick={() => setBuka(false)}
-            style={{ position: "fixed", inset: 0, zIndex: 60 }}
-          />
-          <div
-            style={{
-              position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 61,
-              minWidth: 190, maxHeight: 220, overflowY: "auto",
-              background: C.card, border: `1px solid ${C.line}`, borderRadius: 10,
-              boxShadow: "0 12px 30px -12px rgba(15,23,42,.35)", padding: 6,
-            }}>
-            {daftar.map((nama, i) => (
-              <div
-                key={nama + i}
-                style={{
-                  display: "flex", alignItems: "center", gap: 8, padding: "5px 6px",
-                  borderRadius: 7, fontSize: 12, color: C.text,
-                }}>
-                <span
+      {posisi &&
+        createPortal(
+          <>
+            <span
+              onClick={() => setPosisi(null)}
+              style={{ position: "fixed", inset: 0, zIndex: 90 }}
+            />
+            <div
+              style={{
+                position: "fixed", top: posisi.top, left: posisi.left, width: posisi.lebar,
+                zIndex: 91, maxHeight: 220, overflowY: "auto",
+                background: C.card, border: `1px solid ${C.line}`, borderRadius: 10,
+                boxShadow: "0 16px 34px -14px rgba(15,23,42,.45)", padding: 6,
+              }}>
+              {daftar.map((nama, i) => (
+                <div
+                  key={nama + i}
                   style={{
-                    width: 20, height: 20, borderRadius: 999, display: "grid",
-                    placeItems: "center", background: colors[i] || C.flame,
-                    color: "#fff", fontSize: 8.5, fontWeight: 700,
+                    display: "flex", alignItems: "center", gap: 8, padding: "5px 6px",
+                    borderRadius: 7, fontSize: 12, color: C.text,
                   }}>
-                  {inisial(nama)}
-                </span>
-                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                  {nama}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
+                  <span
+                    style={{
+                      width: 20, height: 20, borderRadius: 999, display: "grid",
+                      placeItems: "center", background: colors[i] || C.flame,
+                      color: "#fff", fontSize: 8.5, fontWeight: 700, flex: "none",
+                    }}>
+                    {inisial(nama)}
+                  </span>
+                  <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {nama}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </>,
+          document.body
+        )}
     </span>
   );
 }
+
