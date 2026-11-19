@@ -2,13 +2,17 @@ import { Router } from "express";
 import multer from "multer";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "node:url";
 import { uid } from "../utils.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
 
-// Create uploads directory if it doesn't exist
-const uploadsDir = path.join(process.cwd(), "..", "uploads");
+// Folder uploads harus dihitung dari lokasi file ini, bukan process.cwd().
+// Di produksi cwd = /app, sehingga "../uploads" menunjuk ke /uploads (ephemeral,
+// di luar bind-mount) dan lampiran hilang setiap container dibuat ulang.
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const uploadsDir = path.join(__dirname, "..", "..", "uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }

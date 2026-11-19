@@ -4,11 +4,15 @@ import { checkDeadlines } from "./jobs/deadline-notifier.js";
 import { pruneSessions } from "./db/sessions.js";
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "node:url";
 
-// Ensure upload directories exist
+// Ensure upload directories exist. Dihitung dari lokasi file ini supaya tetap
+// benar baik dijalankan dari /app/server (dev) maupun /app (produksi).
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const uploadsRoot = path.join(__dirname, "..", "uploads");
 const uploadDirs = [
-  path.join(process.cwd(), "..", "uploads"),
-  path.join(process.cwd(), "..", "uploads", "pm-attachments")
+  uploadsRoot,
+  path.join(uploadsRoot, "pm-attachments")
 ];
 
 uploadDirs.forEach(dir => {
