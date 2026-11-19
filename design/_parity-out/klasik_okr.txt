@@ -27,6 +27,7 @@ OKR Saya
 Semua OKR
 Bulanan
 Tahunan
+November 2026 (aktif)
 September 2026
 Agustus 2026 (aktif)
 Juli 2026 (aktif)
@@ -84,7 +85,7 @@ Abiyyu
 Problem	—
 
 Reduce operational cost 15%
-	3	Kuantitas	
+	3	%progress	
 67.0%
 10 / 15 · skor 2.01
 	

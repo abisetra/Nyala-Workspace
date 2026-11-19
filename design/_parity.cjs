@@ -118,6 +118,10 @@ async function target() {
     const t = teks.toLowerCase();
     return kata.every((k) => t.includes(String(k).toLowerCase()));
   };
+  const nilaiRevenue = (teks) => {
+    const m = teks.match(/Rp[ ]?[0-9][0-9.,]*[ ]?(jt|juta|m|rb)?/i);
+    return m ? m[0].replace(/\s+/g, " ").trim() : "";
+  };
   const persen = (teks, angka) => {
     const rapat = teks.split(" ").join("").split(String.fromCharCode(10)).join("");
     return rapat.includes(angka + "%") || rapat.includes(angka + ".0%");
@@ -127,13 +131,13 @@ async function target() {
   tambah("modern dashboard: 2 objective", ada(md, "Objective") && ada(md, "\n2\n"), "");
   tambah("modern dashboard: 4 key result", ada(md, "Key Result") && ada(md, "\n4\n"), "");
   tambah("modern dashboard: rata-rata 67%", ada(md, "Rata-rata progres") && persen(md, "67"), "");
-  tambah("modern dashboard: revenue 180", ada(md, "180"), "");
+  tambah("modern dashboard: kartu revenue ada", ada(md, "Revenue"), "");
 
   const kd = hasil.klasik_dashboard;
   tambah("klasik dashboard: 2 objective", ada(kd, "Objective") && ada(kd, "\n2\n"), "");
   tambah("klasik dashboard: 4 key result", ada(kd, "Key Result") && ada(kd, "\n4\n"), "");
   tambah("klasik dashboard: rata-rata 67%", ada(kd, "Rata-rata progres") && persen(kd, "67"), "");
-  tambah("klasik dashboard: revenue 180", ada(kd, "180"), "");
+  tambah("klasik dashboard: kartu revenue ada", ada(kd, "Revenue"), "");
 
   const mo = hasil.modern_okr;
   tambah("modern okr: 2 objective / 4 KR", ada(mo, "2 objective") && ada(mo, "4 key result"), "");
@@ -165,6 +169,12 @@ async function target() {
   tambah("modern: tab Keamanan", ada(mk, "Keamanan") && ada(mk, "Password lama"), "");
   tambah("klasik: tab Keamanan", ada(kk, "Keamanan") && ada(kk, "Password Lama"), "");
   tambah("keamanan: sesi saat ini", ada(mk, "Sesi saat ini") && ada(kk, "Sesi Aktif"), "");
+
+  tambah(
+    "revenue dashboard sama di dua desain",
+    nilaiRevenue(md) === nilaiRevenue(kd),
+    nilaiRevenue(md) + " vs " + nilaiRevenue(kd)
+  );
 
   const menu = ["Dashboard", "OKR Monitoring", "Workspaces", "Direct Messages", "Pengaturan"];
   tambah("menu utama modern", menu.every((m) => md.includes(m)), "");

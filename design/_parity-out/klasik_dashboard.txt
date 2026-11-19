@@ -31,8 +31,58 @@ RATA-RATA PROGRES
 %
 berbobot
 REVENUE PERIODE
-Rp 180 jt
+—
 target periode ini
+Progres per objective
+2 objective · 4 key result
+Meningkatkan Efisiensi Operasional
+60%
+2 KR
+Implementasi sistem automasi
+problem
+52%
+Assignee
+HA
+AB
+Leader Abiyyu Setrayana
+Bobot 3
+Target 90
+Hasil 47
+Reduce operational cost 15%
+on track
+67%
+Assignee
+HA
+AK
+Leader Rendy Langgeng Tri Yusniar
+Bobot 3
+Target 15
+Hasil 10
+Meningkatkan Revenue Perusahaan
+73%
+2 KR
+Closing 20 deals baru
+on track
+75%
+Assignee
+AS
+AC
+AB
++1
+Leader Aqib Wisnu Priatmojo
+Bobot 5
+Target 20
+Hasil 15
+Revenue mencapai 500 juta
+on track
+70%
+Assignee
+HA
+AC
+Leader Abiyyu Setrayana
+Bobot 5
+Target 500
+Hasil 350
 Dashboard OKR
 
 Ringkasan performa organisasi · Juli 2026 · penutupan 2026-07-31
@@ -43,8 +93,8 @@ Semua OKR
 OKR Saya
 Berlaku
 REVENUE BULANAN
-pencapaian periode
-Rp 180 jt
+—
+Belum diatur — atur di Pengaturan → Periode OKR
 Sebaran Status
 2 dinilai · 3 belum diisi
 70.0%

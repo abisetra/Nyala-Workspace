@@ -30,8 +30,8 @@ Rata-rata progres
 67%
 4 key result
 Revenue periode
-Rp 180 jt
-target periode ini
+—
+belum diisi
 Tren rata-rata progres
 2 periode terakhir
 0
@@ -39,8 +39,8 @@ Tren rata-rata progres
 50
 75
 100
-Jul 26
 Agu 26
+Nov 26
 Sebaran monitoring KR
 4
 Key Result
