@@ -5,10 +5,11 @@
  * header), tanpa duplikasi informasi.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange, ChevronDown, Trophy } from "lucide-react";
+import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange, ChevronDown } from "lucide-react";
 import { api } from "../api.js";
 import { themeTokens } from "./tokens.js";
-import { TButton, TCard, TStatCard, TTag, TProgress } from "./kit.jsx";
+import { TButton, TCard, TStatCard, TProgress } from "./kit.jsx";
+import { RankingPerforma } from "./RankingPerforma.jsx";
 import { AreaChart } from "./charts.jsx";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
@@ -70,7 +71,6 @@ export default function PublicDashboard() {
           </span>
         </span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>
-          <span className="hidden sm:inline-flex"><TTag t={t} tone="neutral">Pratinjau publik</TTag></span>
           <TButton t={t} variant="primary" icon={<LogIn size={14} />} onClick={() => { window.location.href = "/login"; }}>
             Masuk
           </TButton>
@@ -200,102 +200,14 @@ export default function PublicDashboard() {
             </div>
           </TCard>
 
-          <TCard t={t} padding={0} style={{ height: 300, display: "flex", flexDirection: "column", minHeight: 0 }}>
-            <div style={{
-              display: "flex", alignItems: "center", gap: 8, padding: "12px 16px",
-              borderBottom: `1px solid ${t.border}`, flexShrink: 0,
-            }}>
-              <Trophy size={15} color={t.accent} />
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 13, fontWeight: 700 }}>Rangking Performa</div>
-                <div style={{ fontSize: 9.5, color: t.textMuted }}>
-                  OKR Bulanan {ranking?.period?.name || ""}
-                </div>
-              </div>
-              <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>
-                {rankings.length} anggota
-              </span>
-            </div>
+          <RankingPerforma
+            t={t}
+            rankings={rankings}
+            periodLabel={`OKR Bulanan ${ranking?.period?.name || ""}`}
+            height={300}
+            sudahTersaring
+          />
 
-            <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-              {gagalRanking ? (
-                <div style={{ padding: 16, fontSize: 11.5, color: t.textMuted }}>
-                  Data performa belum tersedia.
-                </div>
-              ) : rankings.length === 0 ? (
-                <div style={{ padding: 16, fontSize: 11.5, color: t.textMuted }}>
-                  Belum ada data performa.
-                </div>
-              ) : (
-                rankings.map((r, idx) => {
-                  const pct = Number(r.performance_percent || 0);
-                  const color = r.status_color || t.textMuted;
-                  const nomor = idx + 1;
-                  return (
-                    <div
-                      key={`${r.user_name}-${idx}`}
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "24px minmax(0,1fr) 46px 62px",
-                        gap: 8,
-                        alignItems: "center",
-                        padding: "5px 14px",
-                        minHeight: 26,
-                        borderBottom: `1px solid ${t.border}`,
-                      }}>
-                      <span
-                        style={{
-                          display: "grid",
-                          placeItems: "center",
-                          width: 18,
-                          height: 18,
-                          borderRadius: 5,
-                          fontSize: 9,
-                          fontWeight: 800,
-                          background:
-                            nomor === 1
-                              ? "linear-gradient(135deg,#FDE68A,#F59E0B)"
-                              : nomor === 2
-                              ? "linear-gradient(135deg,#E5E7EB,#9CA3AF)"
-                              : nomor === 3
-                              ? "linear-gradient(135deg,#FED7AA,#EA580C)"
-                              : t.subtle,
-                          color: nomor <= 3 ? "#431407" : t.textMuted,
-                        }}>
-                        {nomor}
-                      </span>
-                      <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, fontWeight: 600, color: t.text }}>
-                        {r.user_name}
-                        <span style={{ color: t.textMuted, fontWeight: 400 }}>
-                          {r.division_name ? ` · ${r.division_name}` : ""}
-                        </span>
-                      </div>
-                      <span style={{ fontSize: 10.5, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap", color: pct > 0 ? t.text : t.textMuted }}>
-                        {pct.toFixed(1)}%
-                      </span>
-                      <span
-                        style={{
-                          justifySelf: "end",
-                          maxWidth: 62,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                          fontSize: 8.5,
-                          fontWeight: 700,
-                          padding: "1px 5px",
-                          borderRadius: 999,
-                          color,
-                          background: `${color}18`,
-                          border: `1px solid ${color}40`,
-                        }}>
-                        {String(r.status_label || "-").replace(/\s*Performer$/i, "")}
-                      </span>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </TCard>
         </div>
 
         {/* capaian per objective */}
