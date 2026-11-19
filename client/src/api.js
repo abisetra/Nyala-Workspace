@@ -146,13 +146,22 @@ export const api = {
 
 
   // Page Control (halaman konten ala blog)
-  getPages: () => fetchJson("/api/pages"),
+  getPages: (arsip = false) => fetchJson(`/api/pages${arsip ? "?arsip=1" : ""}`),
+  restorePage: (id) => fetchJson(`/api/pages/${id}/pulihkan`, { method: "POST" }),
   getPage: (id) => fetchJson(`/api/pages/${id}`),
   createPage: (data) => fetchJson("/api/pages", { method: "POST", body: JSON.stringify(data) }),
   updatePage: (id, data) =>
     fetchJson(`/api/pages/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-  deletePage: (id) => fetchJson(`/api/pages/${id}`, { method: "DELETE" }),
+  deletePage: (id, permanen = false) =>
+    fetchJson(`/api/pages/${id}${permanen ? "?permanen=1" : ""}`, { method: "DELETE" }),
   getSidebarPages: () => fetchJson("/api/pages/sidebar"),
+  getPageCategories: () => fetchJson("/api/pages/categories"),
+  addPageCategory: (name) =>
+    fetchJson("/api/pages/categories", { method: "POST", body: JSON.stringify({ name }) }),
+  renamePageCategory: (id, name) =>
+    fetchJson(`/api/pages/categories/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  deletePageCategory: (id) =>
+    fetchJson(`/api/pages/categories/${id}`, { method: "DELETE" }),
   getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),
   getPublicPages: () => fetchJson("/api/public/pages"),
 

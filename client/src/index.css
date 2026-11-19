@@ -375,3 +375,8 @@ html[data-theme="dark"] {
 .isi-halaman[contenteditable="true"] table th { min-width: 80px; }
 .isi-halaman[contenteditable="true"] blockquote { margin-left: 0; }
 .isi-halaman[contenteditable="true"] img { cursor: default; }
+
+
+/* Gambar bisa berdampingan: default inline-block, jarak antar gambar rapi */
+.isi-halaman img { display: inline-block; vertical-align: top; max-width: 100%; height: auto; }
+.isi-halaman p > img + img { margin-left: 6px; }

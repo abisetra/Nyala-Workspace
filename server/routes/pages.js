@@ -62,7 +62,7 @@ router.get("/api/public/pages", (req, res) => {
   const rows = db
     .prepare(
       `SELECT id, slug, title, excerpt, icon, category, cover_url, updated_at
-         FROM content_pages WHERE status = 'published'
+         FROM content_pages WHERE status = 'published' AND deleted_at IS NULL
         ORDER BY urutan ASC, updated_at DESC`
     )
     .all();
@@ -85,7 +85,7 @@ router.get("/api/pages/sidebar", requireAuth, (req, res) => {
   const rows = db
     .prepare(
       `SELECT id, slug, title, icon, category, urutan FROM content_pages
-        WHERE status = 'published' AND in_sidebar = 1
+        WHERE status = 'published' AND in_sidebar = 1 AND deleted_at IS NULL
         ORDER BY urutan ASC, title COLLATE NOCASE ASC`
     )
     .all();
@@ -94,14 +94,76 @@ router.get("/api/pages/sidebar", requireAuth, (req, res) => {
 
 // Semua halaman (kelola) — helpdesk/admin.
 router.get("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
+  const arsip = String(req.query.arsip || "") === "1";
   const rows = db
     .prepare(
       `SELECT p.*, m.name AS author_name
          FROM content_pages p LEFT JOIN members m ON m.id = p.author_id
+        WHERE ${arsip ? "p.deleted_at IS NOT NULL" : "p.deleted_at IS NULL"}
         ORDER BY p.urutan ASC, p.updated_at DESC`
     )
     .all();
   res.json(rows.map(bersih));
+});
+
+// Pulihkan halaman dari sampah.
+router.post("/api/pages/:id/pulihkan", requireAuth, hanyaPengelola, (req, res) => {
+  const hasil = db
+    .prepare("UPDATE content_pages SET deleted_at = NULL, updated_at = ? WHERE id = ?")
+    .run(Date.now(), req.params.id);
+  res.json({ ok: true, dipulihkan: hasil.changes });
+});
+
+/* ------------------------------ kategori ------------------------------- */
+// Daftar kategori + jumlah halaman.
+router.get("/api/pages/categories", requireAuth, hanyaPengelola, (req, res) => {
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.name, c.urutan,
+              (SELECT COUNT(*) FROM content_pages p
+                WHERE p.deleted_at IS NULL AND TRIM(p.category) = c.name) AS jumlah
+         FROM page_categories c
+        ORDER BY c.urutan ASC, c.name COLLATE NOCASE ASC`
+    )
+    .all();
+  res.json(rows);
+});
+
+// Tambah kategori baru.
+router.post("/api/pages/categories", requireAuth, hanyaPengelola, (req, res) => {
+  const nama = String(req.body?.name || "").trim();
+  if (!nama) return res.status(400).json({ error: "Nama kategori wajib diisi" });
+  const ada = db.prepare("SELECT id FROM page_categories WHERE name = ? COLLATE NOCASE").get(nama);
+  if (ada) return res.status(409).json({ error: "Kategori sudah ada" });
+  const urut = (db.prepare("SELECT COALESCE(MAX(urutan),0)+1 AS n FROM page_categories").get() || {}).n || 1;
+  const id = "pcat_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  db.prepare("INSERT INTO page_categories (id, name, urutan, created_at) VALUES (?,?,?,?)").run(id, nama, urut, Date.now());
+  res.status(201).json({ id, name: nama });
+});
+
+// Ubah nama kategori (halaman terkait ikut diperbarui).
+router.patch("/api/pages/categories/:id", requireAuth, hanyaPengelola, (req, res) => {
+  const baru = String(req.body?.name || "").trim();
+  if (!baru) return res.status(400).json({ error: "Nama kategori wajib diisi" });
+  const row = db.prepare("SELECT * FROM page_categories WHERE id = ?").get(req.params.id);
+  if (!row) return res.status(404).json({ error: "Kategori tidak ditemukan" });
+  const bentrok = db
+    .prepare("SELECT id FROM page_categories WHERE name = ? COLLATE NOCASE AND id <> ?")
+    .get(baru, req.params.id);
+  if (bentrok) return res.status(409).json({ error: "Nama kategori sudah dipakai" });
+
+  db.prepare("UPDATE page_categories SET name = ? WHERE id = ?").run(baru, req.params.id);
+  db.prepare("UPDATE content_pages SET category = ? WHERE TRIM(category) = ?").run(baru, row.name);
+  res.json({ ok: true });
+});
+
+// Hapus kategori (halaman tetap ada, kategorinya dikosongkan).
+router.delete("/api/pages/categories/:id", requireAuth, hanyaPengelola, (req, res) => {
+  const row = db.prepare("SELECT * FROM page_categories WHERE id = ?").get(req.params.id);
+  if (!row) return res.status(404).json({ error: "Kategori tidak ditemukan" });
+  db.prepare("UPDATE content_pages SET category = '' WHERE TRIM(category) = ?").run(row.name);
+  db.prepare("DELETE FROM page_categories WHERE id = ?").run(req.params.id);
+  res.json({ ok: true });
 });
 
 // Detail satu halaman untuk editor (boleh draft).
@@ -198,8 +260,16 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
 });
 
 router.delete("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
-  const hasil = db.prepare("DELETE FROM content_pages WHERE id = ?").run(req.params.id);
-  res.json({ ok: true, dihapus: hasil.changes });
+  // Default: pindahkan ke sampah (masih bisa dipulihkan). ?permanen=1 untuk
+  // menghapus benar-benar.
+  if (String(req.query.permanen || "") === "1") {
+    const hasil = db.prepare("DELETE FROM content_pages WHERE id = ?").run(req.params.id);
+    return res.json({ ok: true, dihapus: hasil.changes, permanen: true });
+  }
+  const hasil = db
+    .prepare("UPDATE content_pages SET deleted_at = ?, updated_at = ? WHERE id = ?")
+    .run(Date.now(), Date.now(), req.params.id);
+  res.json({ ok: true, dihapus: hasil.changes, keSampah: true });
 });
 
 export default router;

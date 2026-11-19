@@ -9,7 +9,7 @@ export function PagesAdminPage({ onNavigate }) {
 }
 
 /** Penampil halaman konten (tampilan klasik) — tanpa tombol kembali. */
-export function PageViewPage({ slug }) {
+export function PageViewPage({ slug, onKembali = null, kembaliLabel }) {
   const palet = paletDari(C, "classic");
-  return <PageContentView slug={slug} palet={palet} />;
+  return <PageContentView slug={slug} palet={palet} onKembali={onKembali} kembaliLabel={kembaliLabel} />;
 }

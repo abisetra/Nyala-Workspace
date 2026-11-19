@@ -8,7 +8,7 @@ export function PagesAdmin({ t, onNavigate }) {
 }
 
 /** Penampil halaman konten (tampilan modern) — tanpa tombol kembali. */
-export function PageViewer({ t, slug }) {
+export function PageViewer({ t, slug, onKembali = null, kembaliLabel }) {
   const palet = paletDari(t, "modern");
-  return <PageContentView slug={slug} palet={palet} />;
+  return <PageContentView slug={slug} palet={palet} onKembali={onKembali} kembaliLabel={kembaliLabel} />;
 }

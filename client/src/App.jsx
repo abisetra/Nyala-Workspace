@@ -101,6 +101,14 @@ export default function App() {
     return navPart === "page" ? extra || null : null;
   });
   const [daftarHalaman, setDaftarHalaman] = useState([]);
+  // Riwayat halaman konten untuk tombol "Kembali ke post sebelumnya".
+  const [riwayatHalaman, setRiwayatHalaman] = useState([]);
+  const halamanRef = React.useRef(null);
+
+  // Sinkronkan slug halaman terakhir (untuk riwayat "kembali ke post sebelumnya").
+  React.useEffect(() => {
+    halamanRef.current = halamanSlug;
+  }, [halamanSlug]);
   const [showLogin, setShowLogin] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginError, setLoginError] = useState("");
@@ -175,8 +183,14 @@ export default function App() {
         setSettingsTab(null);
         return;
       }
-      setNav(navPart);
-      if (navPart === "page") setHalamanSlug(wsId || null);
+      const navTarget = navPart === "halaman" ? "page" : navPart;
+      setNav(navTarget);
+      if (navTarget === "page") {
+        const slugBaru = wsId || null;
+        const lama = halamanRef.current;
+        if (lama && slugBaru && lama !== slugBaru) setRiwayatHalaman((r) => [...r, lama]);
+        setHalamanSlug(slugBaru);
+      }
       if (navPart === "pm-workspace-detail" && wsId) {
         setWorkspaceLoading(true);
         // Hash berubah ke workspace lain: lepaskan pilihan lama agar
@@ -507,12 +521,28 @@ export default function App() {
 
   /* ------------------------------- NAV ITEMS ------------------------------- */
   const navigasiHalaman = (id) => {
-    if (String(id).startsWith("page:")) {
-      setHalamanSlug(String(id).slice(5));
+    const teks = String(id);
+    if (teks.startsWith("page:") || teks.startsWith("halaman:")) {
+      const slug = teks.split(":").slice(1).join(":");
+      if (nav === "page" && halamanSlug && halamanSlug !== slug) {
+        setRiwayatHalaman((r) => [...r, halamanSlug]);
+      }
+      setHalamanSlug(slug);
       setNav("page");
       return;
     }
     setNav(id);
+    if (id !== "page") setRiwayatHalaman([]);
+  };
+
+  const kembaliHalaman = () => {
+    setRiwayatHalaman((r) => {
+      if (!r.length) return r;
+      const sebelumnya = r[r.length - 1];
+      setHalamanSlug(sebelumnya);
+      setNav("page");
+      return r.slice(0, -1);
+    });
   };
 
   const navItems = [
@@ -1101,7 +1131,11 @@ export default function App() {
             <PagesAdminPage onNavigate={navigasiHalaman} />
           )}
           {nav === "page" && (
-            <PageViewPage slug={halamanSlug} />
+            <PageViewPage
+              slug={halamanSlug}
+              onKembali={riwayatHalaman.length ? kembaliHalaman : null}
+              kembaliLabel="Kembali ke post sebelumnya"
+            />
           )}
           {nav === "pm-workspace-detail" && !selectedPMWorkspace && (
             <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">

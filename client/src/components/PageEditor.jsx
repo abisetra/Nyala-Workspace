@@ -3,7 +3,7 @@ import {
   X, Save, Bold, Italic, Underline, Heading1, Heading2, Heading3, List,
   ListOrdered, Quote, Code, Link2, Image as ImageIcon, Video, Paperclip,
   Minus, Undo2, Redo2, Eraser, MousePointerClick, AlignLeft, AlignCenter,
-  AlignRight, Table2, Highlighter, ChevronDown, Eye, FileCode2,
+  AlignRight, Table2, Highlighter, ChevronDown, Eye, FileCode2, Maximize2, Trash2, RotateCcw, Lock, Unlock,
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman } from "../lib/pageContent.jsx";
@@ -35,11 +35,15 @@ export default function PageEditor({
   menyimpan = false,
   galat = "",
   daftarKategori = [],
+  daftarHalaman = [],
 }) {
   const [mode, setMode] = useState("tulis");
   const [dialog, setDialog] = useState(null);
   const [unggahNama, setUnggahNama] = useState("");
+  const [gambar, setGambar] = useState(null); // { w, h, rasio, rect }
+  const [jagaRasio, setJagaRasio] = useState(true);
   const editorRef = useRef(null);
+  const imgRef = useRef(null);
   const seleksiRef = useRef(null);
 
   useEffect(() => {
@@ -96,6 +100,133 @@ export default function PageEditor({
     sinkronIsi();
   }
 
+  /* --------------------------- pengaturan gambar --------------------------- */
+  function segarkanRect() {
+    if (!imgRef.current) return;
+    const r = imgRef.current.getBoundingClientRect();
+    setGambar((g) =>
+      g
+        ? { ...g, rect: { top: r.top, left: r.left, width: r.width, height: r.height } }
+        : g
+    );
+  }
+
+  /** Klik gambar di area tulis -> tampilkan bingkai & panel ukuran. */
+  function pilihGambar(e) {
+    const t = e.target;
+    if (t && t.tagName === "IMG" && editorRef.current?.contains(t)) {
+      e.preventDefault();
+      imgRef.current = t;
+      const r = t.getBoundingClientRect();
+      const nw = t.naturalWidth || r.width;
+      const nh = t.naturalHeight || r.height;
+      setGambar({
+        w: Math.round(r.width),
+        h: Math.round(r.height),
+        alamiW: nw,
+        alamiH: nh,
+        rasio: nh ? nw / nh : 1,
+        rect: { top: r.top, left: r.left, width: r.width, height: r.height },
+      });
+    } else if (gambar) {
+      setGambar(null);
+      imgRef.current = null;
+    }
+  }
+
+  /** Terapkan ukuran (piksel) ke gambar terpilih. */
+  function aturGambar(lebar, tinggi) {
+    const img = imgRef.current;
+    if (!img) return;
+    const w = Math.max(24, Math.round(Number(lebar) || 0));
+    const h = tinggi == null ? null : Math.max(24, Math.round(Number(tinggi) || 0));
+    img.style.width = `${w}px`;
+    img.style.height = h ? `${h}px` : "auto";
+    img.style.maxWidth = "100%";
+    const r = img.getBoundingClientRect();
+    setGambar((g) => (g ? { ...g, w, h: h ?? Math.round(r.height), rect: { top: r.top, left: r.left, width: r.width, height: r.height } } : g));
+    sinkronIsi();
+  }
+
+  /** Ubah lebar; tinggi mengikuti rasio bila kunci rasio aktif. */
+  function ubahLebar(nilai) {
+    const w = Number(nilai) || 0;
+    if (jagaRasio && gambar?.rasio) aturGambar(w, w / gambar.rasio);
+    else aturGambar(w, gambar?.h);
+  }
+
+  function ubahTinggi(nilai) {
+    const h = Number(nilai) || 0;
+    if (jagaRasio && gambar?.rasio) aturGambar(h * gambar.rasio, h);
+    else aturGambar(gambar?.w, h);
+  }
+
+  /** Atur cara gambar ditampilkan: sebaris (inline) atau blok sendiri. */
+  function aturTampilan(modeTampil) {
+    const img = imgRef.current;
+    if (!img) return;
+    if (modeTampil === "sebaris") {
+      img.style.display = "inline-block";
+      img.style.verticalAlign = "top";
+      img.style.margin = "0 6px 8px 0";
+    } else {
+      img.style.display = "block";
+      img.style.margin = "6px 0";
+    }
+    sinkronIsi();
+    segarkanRect();
+  }
+
+  function resetUkuran() {
+    const img = imgRef.current;
+    if (!img) return;
+    img.style.width = "";
+    img.style.height = "";
+    img.style.maxWidth = "100%";
+    const r = img.getBoundingClientRect();
+    setGambar((g) => (g ? { ...g, w: Math.round(r.width), h: Math.round(r.height), rect: { top: r.top, left: r.left, width: r.width, height: r.height } } : g));
+    sinkronIsi();
+  }
+
+  function hapusGambar() {
+    const img = imgRef.current;
+    if (!img) return;
+    img.remove();
+    imgRef.current = null;
+    setGambar(null);
+    sinkronIsi();
+  }
+
+  /** Tarik sudut kanan bawah untuk resize bebas. */
+  function mulaiTarik(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    const img = imgRef.current;
+    if (!img) return;
+    const kotak = img.getBoundingClientRect();
+    const awalX = e.clientX;
+    const awalY = e.clientY;
+    const awalW = kotak.width;
+    const awalH = kotak.height;
+    const rasio = awalH ? awalW / awalH : 1;
+
+    const gerak = (ev) => {
+      if (jagaRasio) {
+        const w = Math.max(40, awalW + (ev.clientX - awalX));
+        aturGambar(w, w / rasio);
+      } else {
+        aturGambar(awalW + (ev.clientX - awalX), awalH + (ev.clientY - awalY));
+      }
+    };
+    const lepas = () => {
+      window.removeEventListener("mousemove", gerak);
+      window.removeEventListener("mouseup", lepas);
+      segarkanRect();
+    };
+    window.addEventListener("mousemove", gerak);
+    window.addEventListener("mouseup", lepas);
+  }
+
   function teksTerpilih() {
     try {
       return String(window.getSelection?.()?.toString() || "");
@@ -113,7 +244,9 @@ export default function PageEditor({
       const hasil = await api.uploadAttachment(file);
       const url = `/api/attachments/${hasil.filename}`;
       if (jenis === "gambar") {
-        sisipHtml(`<p><img src="${url}" alt="${hasil.name}" style="max-width:100%;border-radius:10px" /></p>`);
+        sisipHtml(
+          `<img src="${url}" alt="${hasil.name}" style="max-width:100%;display:inline-block;vertical-align:top;margin:0 6px 8px 0;border-radius:10px" />`
+        );
       } else if (jenis === "sampul") {
         setForm((f) => ({ ...f, cover_url: url }));
       } else {
@@ -297,7 +430,7 @@ export default function PageEditor({
           )}
 
           {mode === "tulis" && (
-            <div style={{ flex: 1, overflowY: "auto", background: p.card }}>
+            <div style={{ flex: 1, overflowY: "auto", background: p.card }} onClick={pilihGambar} onScroll={() => setTimeout(segarkanRect, 0)}>
               <div
                 ref={editorRef}
                 className="isi-halaman"
@@ -315,6 +448,144 @@ export default function PageEditor({
                   maxWidth: 860, width: "100%", margin: "0 auto", boxSizing: "border-box",
                 }}
               />
+
+              {gambar && (
+                <>
+                  <div style={{
+                    position: "fixed", top: gambar.rect.top, left: gambar.rect.left,
+                    width: gambar.rect.width, height: gambar.rect.height,
+                    border: `2px solid ${p.accent}`, borderRadius: 6, pointerEvents: "none", zIndex: 250,
+                  }} />
+                  <div
+                    onMouseDown={mulaiTarik}
+                    title="Tarik untuk ubah ukuran"
+                    style={{
+                      position: "fixed",
+                      top: gambar.rect.top + gambar.rect.height - 8,
+                      left: gambar.rect.left + gambar.rect.width - 8,
+                      width: 16, height: 16, borderRadius: 4, background: p.accent,
+                      border: "2px solid #fff", cursor: "nwse-resize", zIndex: 251,
+                      boxShadow: "0 1px 4px rgba(15,23,42,.35)",
+                    }}
+                  />
+                </>
+              )}
+            </div>
+          )}
+
+          {mode === "tulis" && gambar && (
+            <div style={{
+              display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+              padding: "8px 12px", borderTop: `1px solid ${p.border}`, background: p.card,
+            }}>
+              <ImageIcon size={15} style={{ color: p.accent }} />
+              <span style={{ fontSize: 11.5, fontWeight: 700, color: p.text }}>Ukuran gambar</span>
+
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: p.muted }}>
+                Lebar
+                <input
+                  type="number"
+                  value={gambar.w}
+                  min={24}
+                  onChange={(e) => ubahLebar(e.target.value)}
+                  style={{ ...input(p), width: 74, padding: "5px 7px", textAlign: "right" }}
+                />
+                px
+              </label>
+
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: p.muted }}>
+                Tinggi
+                <input
+                  type="number"
+                  value={gambar.h}
+                  min={24}
+                  onChange={(e) => ubahTinggi(e.target.value)}
+                  style={{ ...input(p), width: 74, padding: "5px 7px", textAlign: "right" }}
+                />
+                px
+              </label>
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => setJagaRasio((v) => !v)}
+                title={jagaRasio ? "Rasio terkunci (klik untuk bebas)" : "Rasio bebas (klik untuk kunci)"}
+                style={{
+                  ...tombolKecil(p), display: "inline-flex", alignItems: "center", gap: 4,
+                  background: jagaRasio ? p.accentSoft : p.card,
+                  color: jagaRasio ? p.accent : p.text, borderColor: jagaRasio ? p.accent : p.border,
+                }}>
+                {jagaRasio ? <Lock size={12} /> : <Unlock size={12} />}
+                {jagaRasio ? "Rasio" : "Bebas"}
+              </button>
+
+              <span style={{ display: "inline-flex", gap: 4 }}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => aturTampilan("sebaris")}
+                  style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11 }}
+                  title="Biarkan gambar sebaris dengan gambar lain">
+                  Sebaris
+                </button>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => aturTampilan("blok")}
+                  style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11 }}
+                  title="Gambar memakai baris sendiri">
+                  Blok
+                </button>
+              </span>
+
+              <span style={{ display: "inline-flex", gap: 4 }}>
+                {[25, 50, 75, 100].map((persen) => (
+                  <button
+                    key={persen}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      const ed = editorRef.current;
+                      const lebarArea = ed ? ed.clientWidth - 60 : 700;
+                      const w = Math.max(40, Math.round((lebarArea * persen) / 100));
+                      if (jagaRasio && gambar.rasio) aturGambar(w, w / gambar.rasio);
+                      else aturGambar(w, gambar.h);
+                      if (persen <= 50) aturTampilan("sebaris");
+                    }}
+                    style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11 }}>
+                    {persen}%
+                  </button>
+                ))}
+              </span>
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => aturGambar(gambar.alamiW, gambar.alamiH)}
+                style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11 }}
+                title="Ukuran asli gambar">
+                <RotateCcw size={11} /> Asli
+              </button>
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={resetUkuran}
+                style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11 }}>
+                <Maximize2 size={11} /> Auto
+              </button>
+
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={hapusGambar}
+                style={{ ...tombolKecil(p), padding: "5px 8px", fontSize: 11, color: p.danger }}>
+                <Trash2 size={11} /> Hapus
+              </button>
+
+              <span style={{ marginLeft: "auto", fontSize: 10.5, color: p.muted }}>
+                Tarik sudut kanan-bawah untuk resize bebas
+              </span>
             </div>
           )}
 
@@ -437,10 +708,13 @@ export default function PageEditor({
 
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: p.text }}>
             <input type="checkbox" checked={!!form.in_sidebar} onChange={(e) => setForm((f) => ({ ...f, in_sidebar: e.target.checked }))} />
-            Tampilkan di sidebar
+            Tampilkan di menu sidebar
           </label>
 
           <div style={{ fontSize: 11, color: p.muted, lineHeight: 1.6, borderTop: `1px solid ${p.border}`, paddingTop: 10 }}>
+            Jika “Tampilkan di menu sidebar” dimatikan, halaman <b>disembunyikan dari menu</b> tetapi tetap
+            bisa dibuka lewat tautan langsung (mis. dari tombol atau tulisan yang diberi link).
+            <br /><br />
             Mode <b>HTML</b> untuk menyunting sumber langsung, <b>Pratinjau</b> untuk melihat hasil terbit.
           </div>
         </aside>
@@ -479,6 +753,23 @@ export default function PageEditor({
                       <option value="garis">Tombol garis tepi</option>
                     </select>
                   </label>
+                  {daftarHalaman.length > 0 && (
+                    <label style={label(p)}>
+                      Atau tautkan ke halaman
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                          if (h) setDialog({ ...dialog, url: `#halaman:${h.slug}`, label: dialog.label === "Buka tautan" ? h.title : dialog.label });
+                        }}
+                        style={input(p)}>
+                        <option value="">— pilih halaman —</option>
+                        {daftarHalaman.map((h) => (
+                          <option key={h.slug} value={h.slug}>{h.title}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </>
               )}
 
@@ -488,6 +779,23 @@ export default function PageEditor({
                     URL tujuan
                     <input autoFocus value={dialog.url} onChange={(e) => setDialog({ ...dialog, url: e.target.value })} style={input(p)} />
                   </label>
+                  {daftarHalaman.length > 0 && (
+                    <label style={label(p)}>
+                      Atau pilih halaman
+                      <select
+                        value=""
+                        onChange={(e) => {
+                          const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                          if (h) setDialog({ ...dialog, url: `#halaman:${h.slug}`, teks: dialog.teks || h.title });
+                        }}
+                        style={input(p)}>
+                        <option value="">— pilih halaman —</option>
+                        {daftarHalaman.map((h) => (
+                          <option key={h.slug} value={h.slug}>{h.title}</option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                   <label style={label(p)}>
                     {teksTerpilih() ? "Teks terpilih akan ditautkan" : "Teks tautan"}
                     <input

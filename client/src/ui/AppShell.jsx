@@ -55,6 +55,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   });
 
   // Halaman konten (Page Control) yang sedang dibuka.
+  // Riwayat halaman konten: untuk tombol "Kembali ke post sebelumnya".
+  const [riwayatHalaman, setRiwayatHalaman] = useState([]);
+  const halamanRef = React.useRef(null);
+
   const [halamanSlug, setHalamanSlug] = useState(() => {
     const raw = String(window.location.hash || "").replace("#", "");
     return raw.startsWith("halaman:") ? raw.split(":").slice(1).join(":") : null;
@@ -154,15 +158,27 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     const onHash = () => {
       const raw = String(window.location.hash || "").replace("#", "");
       const h = raw.split(":")[0];
-      if (HALAMAN.includes(h)) {
-        setPage(h);
-        if (h === "halaman") setHalamanSlug(raw.split(":").slice(1).join(":") || null);
-        if (h !== "workspaces") setWorkspace(null);
+      if (HALAMAN.includes(h) || h === "page") {
+        const target = h === "page" ? "halaman" : h;
+        setPage(target);
+        if (target === "halaman") {
+          const slugBaru = raw.split(":").slice(1).join(":") || null;
+          const lama = halamanRef.current;
+          if (lama && slugBaru && lama !== slugBaru) {
+            setRiwayatHalaman((r) => [...r, lama]);
+          }
+          setHalamanSlug(slugBaru);
+        }
+        if (target !== "workspaces") setWorkspace(null);
       }
     };
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
+
+  useEffect(() => {
+    halamanRef.current = halamanSlug;
+  }, [halamanSlug]);
 
   useEffect(() => {
     // Jangan menimpa sub-tab pengaturan (#settings:<tab>).
@@ -297,15 +313,33 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const bolehTema = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
 
   const navigasi = (id) => {
-    if (String(id).startsWith("page:")) {
-      setHalamanSlug(String(id).slice(5));
+    const teks = String(id);
+    if (teks.startsWith("page:") || teks.startsWith("halaman:")) {
+      const slug = teks.split(":").slice(1).join(":");
+      if (page === "halaman" && halamanSlug && halamanSlug !== slug) {
+        setRiwayatHalaman((r) => [...r, halamanSlug]);
+      }
+      setHalamanSlug(slug);
       setPage("halaman");
       setWorkspace(null);
       return;
     }
     setPage(id);
-    if (id !== "halaman") setHalamanSlug(null);
+    if (id !== "halaman") {
+      setHalamanSlug(null);
+      setRiwayatHalaman([]);
+    }
     setWorkspace(null);
+  };
+
+  const kembaliHalaman = () => {
+    setRiwayatHalaman((r) => {
+      if (!r.length) return r;
+      const sebelumnya = r[r.length - 1];
+      setHalamanSlug(sebelumnya);
+      setPage("halaman");
+      return r.slice(0, -1);
+    });
   };
 
   let isi = null;
@@ -695,7 +729,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     isi = <PagesAdmin t={t} onNavigate={navigasi} />;
   } else if (page === "halaman") {
     isi = (
-      <PageViewer t={t} slug={halamanSlug} />
+      <PageViewer
+        t={t}
+        slug={halamanSlug}
+        onKembali={riwayatHalaman.length ? kembaliHalaman : null}
+        kembaliLabel="Kembali ke post sebelumnya"
+      />
     );
   }
 

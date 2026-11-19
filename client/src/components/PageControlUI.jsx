@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, Paperclip, X,
+  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, Paperclip, X, ArrowLeft, RotateCcw, Tag, Check,
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman } from "../lib/pageContent.jsx";
@@ -48,11 +48,19 @@ export function PageControlUI({ palet: p, onLihat }) {
   const [galat, setGalat] = useState("");
   const [tutupKategori, setTutupKategori] = useState({});
   const [hapusTarget, setHapusTarget] = useState(null);
+  const [arsip, setArsip] = useState(false);
+  const [jumlahSampah, setJumlahSampah] = useState(0);
+  const [kategoriBuka, setKategoriBuka] = useState(false);
+  const [kategoriList, setKategoriList] = useState([]);
+  const [kategoriBaru, setKategoriBaru] = useState("");
+  const [kategoriEdit, setKategoriEdit] = useState({});
 
   async function muat() {
     try {
-      const rows = await api.getPages();
+      const rows = await api.getPages(arsip);
       setDaftar(Array.isArray(rows) ? rows : []);
+      const sampah = await api.getPages(true);
+      setJumlahSampah(Array.isArray(sampah) ? sampah.length : 0);
     } catch (e) {
       setGalat(e.message || "Gagal memuat halaman");
     } finally {
@@ -62,7 +70,7 @@ export function PageControlUI({ palet: p, onLihat }) {
 
   useEffect(() => {
     muat();
-  }, []);
+  }, [arsip]);
 
   const baru = () => {
     setForm({
@@ -116,13 +124,67 @@ export function PageControlUI({ palet: p, onLihat }) {
     }
   }
 
-  async function hapus(row) {
+  async function muatKategori() {
     try {
-      await api.deletePage(row.id);
+      const rows = await api.getPageCategories();
+      setKategoriList(Array.isArray(rows) ? rows : []);
+    } catch (e) {
+      setGalat(e.message || "Gagal memuat kategori");
+    }
+  }
+
+  async function tambahKategori() {
+    const nama = kategoriBaru.trim();
+    if (!nama) return;
+    try {
+      await api.addPageCategory(nama);
+      setKategoriBaru("");
+      await muatKategori();
+      await muat();
+    } catch (e) {
+      setGalat(e.message || "Gagal menambah kategori");
+    }
+  }
+
+  async function simpanNamaKategori(row) {
+    const baru = String(kategoriEdit[row.id] ?? row.name).trim();
+    if (!baru || baru === row.name) return;
+    try {
+      await api.renamePageCategory(row.id, baru);
+      setKategoriEdit((m) => ({ ...m, [row.id]: undefined }));
+      await muatKategori();
+      await muat();
+    } catch (e) {
+      setGalat(e.message || "Gagal mengubah nama kategori");
+    }
+  }
+
+  async function hapusKategori(row) {
+    try {
+      await api.deletePageCategory(row.id);
+      await muatKategori();
+      await muat();
+    } catch (e) {
+      setGalat(e.message || "Gagal menghapus kategori");
+    }
+  }
+
+  async function hapus(row, permanen = false) {
+    try {
+      await api.deletePage(row.id, permanen);
       setHapusTarget(null);
       await muat();
     } catch (e) {
       setGalat(e.message || "Gagal menghapus halaman");
+    }
+  }
+
+  async function pulihkan(row) {
+    try {
+      await api.restorePage(row.id);
+      await muat();
+    } catch (e) {
+      setGalat(e.message || "Gagal memulihkan halaman");
     }
   }
 
@@ -163,6 +225,7 @@ export function PageControlUI({ palet: p, onLihat }) {
         menyimpan={menyimpan}
         galat={galat}
         daftarKategori={daftarKategori}
+        daftarHalaman={daftar.filter((r) => r.status === "published")}
       />
     );
   }
@@ -175,18 +238,43 @@ export function PageControlUI({ palet: p, onLihat }) {
             <FileText size={18} style={{ color: p.accent }} /> Page Control
           </div>
           <div style={{ fontSize: 12.5, color: p.muted, marginTop: 3 }}>
-            {daftar.length} halaman · {terbit} terbit · {perKategori.length} kategori
+            {arsip ? `${daftar.length} halaman di sampah` : `${daftar.length} halaman · ${terbit} terbit · ${perKategori.length} kategori`}
           </div>
         </div>
-        <button
-          onClick={baru}
-          style={{
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <button
+            onClick={() => { setKategoriBuka(true); muatKategori(); }}
+            title="Kelola kategori / submenu halaman"
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 11px",
+              borderRadius: 9, border: `1px solid ${p.border}`, background: p.card,
+              color: p.text, fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}>
+            <Tag size={13} /> Kategori
+          </button>
+          <button
+            onClick={() => setArsip((v) => !v)}
+            title={arsip ? "Kembali ke daftar halaman" : "Lihat sampah (halaman terhapus)"}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 11px",
+              borderRadius: 9, border: `1px solid ${arsip ? p.accent : p.border}`,
+              background: arsip ? p.accentSoft : p.card, color: arsip ? p.accent : p.text,
+              fontSize: 12, fontWeight: 700, cursor: "pointer",
+            }}>
+            <RotateCcw size={13} /> {arsip ? "Kembali" : `Sampah${jumlahSampah ? ` (${jumlahSampah})` : ""}`}
+          </button>
+          {!arsip && (
+          <button
+            onClick={baru}
+            style={{
             display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 13px",
             borderRadius: 9, border: 0, background: p.accent, color: "#fff",
             fontSize: 12.5, fontWeight: 700, cursor: "pointer",
           }}>
-          <Plus size={14} /> Halaman baru
-        </button>
+            <Plus size={14} /> Halaman baru
+          </button>
+          )}
+        </div>
       </div>
 
       {galat && (
@@ -262,9 +350,18 @@ export function PageControlUI({ palet: p, onLihat }) {
                         <td style={{ padding: "10px 12px", color: p.muted, fontSize: 11.5 }}>{tanggal(row.updated_at)}</td>
                         <td style={{ padding: "10px 12px", textAlign: "right", whiteSpace: "nowrap" }}>
                           <div style={{ display: "inline-flex", gap: 5 }}>
-                            <button onClick={() => onLihat?.(row.slug)} title="Lihat halaman" style={ikonBtn(p)}><Eye size={13} /></button>
-                            <button onClick={() => edit(row)} title="Edit halaman" style={ikonBtn(p)}><Pencil size={13} /></button>
-                            <button onClick={() => setHapusTarget(row)} title="Hapus halaman" style={{ ...ikonBtn(p), color: p.danger }}><Trash2 size={13} /></button>
+                            {arsip ? (
+                              <>
+                                <button onClick={() => pulihkan(row)} title="Pulihkan halaman" style={ikonBtn(p)}><RotateCcw size={13} /></button>
+                                <button onClick={() => setHapusTarget({ ...row, permanen: true })} title="Hapus permanen" style={{ ...ikonBtn(p), color: p.danger }}><Trash2 size={13} /></button>
+                              </>
+                            ) : (
+                              <>
+                                <button onClick={() => onLihat?.(row.slug)} title="Lihat halaman" style={ikonBtn(p)}><Eye size={13} /></button>
+                                <button onClick={() => edit(row)} title="Edit halaman" style={ikonBtn(p)}><Pencil size={13} /></button>
+                                <button onClick={() => setHapusTarget(row)} title="Pindahkan ke sampah" style={{ ...ikonBtn(p), color: p.danger }}><Trash2 size={13} /></button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -277,19 +374,79 @@ export function PageControlUI({ palet: p, onLihat }) {
         ))
       )}
 
+      {kategoriBuka && (
+        <div onClick={() => setKategoriBuka(false)} style={{ position: "fixed", inset: 0, zIndex: 260, background: "rgba(15,23,42,.45)", display: "grid", placeItems: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "min(520px,96vw)", background: p.card, border: `1px solid ${p.border}`, borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${p.border}`, fontSize: 13.5, fontWeight: 800, color: p.text }}>
+              Kelola kategori (submenu)
+            </div>
+
+            <div style={{ padding: "12px 16px", display: "grid", gap: 8, maxHeight: "52vh", overflowY: "auto" }}>
+              {kategoriList.length === 0 ? (
+                <div style={{ fontSize: 12.5, color: p.muted }}>Belum ada kategori. Tambahkan di bawah.</div>
+              ) : (
+                kategoriList.map((row) => (
+                  <div key={row.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <input
+                      value={kategoriEdit[row.id] ?? row.name}
+                      onChange={(e) => setKategoriEdit((m) => ({ ...m, [row.id]: e.target.value }))}
+                      onKeyDown={(e) => { if (e.key === "Enter") simpanNamaKategori(row); }}
+                      style={{ ...input(p), flex: 1 }}
+                    />
+                    <span style={{ fontSize: 10.5, color: p.muted, width: 62, textAlign: "right" }}>{row.jumlah} halaman</span>
+                    <button
+                      onClick={() => simpanNamaKategori(row)}
+                      title="Simpan nama"
+                      style={{ ...ikonBtn(p), color: p.success }}>
+                      <Check size={13} />
+                    </button>
+                    <button
+                      onClick={() => hapusKategori(row)}
+                      title="Hapus kategori (halaman tetap ada)"
+                      style={{ ...ikonBtn(p), color: p.danger }}>
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div style={{ display: "flex", gap: 6, padding: "10px 16px", borderTop: `1px solid ${p.border}` }}>
+              <input
+                value={kategoriBaru}
+                onChange={(e) => setKategoriBaru(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") tambahKategori(); }}
+                placeholder="Nama kategori baru…"
+                style={{ ...input(p), flex: 1 }}
+              />
+              <button onClick={tambahKategori} style={{ ...tombolKecil(p), background: p.accent, borderColor: p.accent, color: "#fff" }}>
+                Tambah
+              </button>
+              <button onClick={() => setKategoriBuka(false)} style={tombolKecil(p)}>Tutup</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {hapusTarget && (
         <div onClick={() => setHapusTarget(null)} style={{ position: "fixed", inset: 0, zIndex: 260, background: "rgba(15,23,42,.45)", display: "grid", placeItems: "center", padding: 16 }}>
           <div onClick={(e) => e.stopPropagation()} style={{ width: "min(420px,96vw)", background: p.card, border: `1px solid ${p.border}`, borderRadius: 12, overflow: "hidden" }}>
             <div style={{ padding: "12px 16px", borderBottom: `1px solid ${p.border}`, fontSize: 13.5, fontWeight: 800, color: p.text }}>
-              Hapus halaman?
+              {hapusTarget.permanen ? "Hapus permanen?" : "Pindahkan ke sampah?"}
             </div>
             <div style={{ padding: "14px 16px", fontSize: 12.5, color: p.muted }}>
-              Halaman <b style={{ color: p.text }}>{hapusTarget.title}</b> akan dihapus permanen.
+              {hapusTarget.permanen ? (
+                <>Halaman <b style={{ color: p.text }}>{hapusTarget.title}</b> akan dihapus selamanya dan tidak bisa dipulihkan.</>
+              ) : (
+                <>Halaman <b style={{ color: p.text }}>{hapusTarget.title}</b> dipindahkan ke sampah — masih bisa dipulihkan kapan saja.</>
+              )}
             </div>
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: `1px solid ${p.border}` }}>
               <button onClick={() => setHapusTarget(null)} style={tombolKecil(p)}>Batal</button>
-              <button onClick={() => hapus(hapusTarget)} style={{ ...tombolKecil(p), background: p.danger, borderColor: p.danger, color: "#fff" }}>
-                Hapus
+              <button
+                onClick={() => hapus(hapusTarget, !!hapusTarget.permanen)}
+                style={{ ...tombolKecil(p), background: p.danger, borderColor: p.danger, color: "#fff" }}>
+                {hapusTarget.permanen ? "Hapus permanen" : "Pindahkan ke sampah"}
               </button>
             </div>
           </div>
@@ -301,7 +458,7 @@ export function PageControlUI({ palet: p, onLihat }) {
 
 /* --------------------------------- Viewer -------------------------------- */
 
-export function PageContentView({ slug, palet: p }) {
+export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel = "Kembali ke post sebelumnya" }) {
   const [page, setPage] = useState(null);
   const [galat, setGalat] = useState("");
   const [memuat, setMemuat] = useState(true);
@@ -329,6 +486,18 @@ export function PageContentView({ slug, palet: p }) {
 
   return (
     <div style={{ padding: "20px 24px 40px", maxWidth: 880, fontFamily: p.font }}>
+      {onKembali && (
+        <button
+          type="button"
+          onClick={onKembali}
+          style={{
+            display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 14,
+            padding: "6px 11px", borderRadius: 8, border: `1px solid ${p.border}`,
+            background: p.card, color: p.text, fontSize: 12, fontWeight: 650, cursor: "pointer",
+          }}>
+          <ArrowLeft size={13} /> {kembaliLabel}
+        </button>
+      )}
       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: p.muted, marginBottom: 12 }}>
         <FileText size={13} />
         {page.category ? <span style={{ color: p.accent, fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
@@ -381,6 +550,13 @@ const ikonBtn = (p) => ({
   display: "inline-grid", placeItems: "center", minWidth: 27, height: 27, borderRadius: 7,
   border: `1px solid ${p.border}`, background: p.card, color: p.text, cursor: "pointer", padding: "0 4px",
 });
+
+const input = (p) => ({
+  width: "100%", padding: "8px 10px", borderRadius: 8, border: `1px solid ${p.border}`,
+  background: p.card, color: p.text, fontSize: 12.5, outline: "none",
+});
+
+const label = (p) => ({ display: "grid", gap: 5, fontSize: 11.5, fontWeight: 650, color: p.muted });
 
 const tombolKecil = (p) => ({
   padding: "6px 11px", borderRadius: 8, border: `1px solid ${p.border}`,

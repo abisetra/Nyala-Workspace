@@ -581,6 +581,25 @@ function migrateContentPages() {
   if (!kolom.has("icon")) db.exec("ALTER TABLE content_pages ADD COLUMN icon TEXT");
   if (!kolom.has("category")) db.exec("ALTER TABLE content_pages ADD COLUMN category TEXT");
   if (!kolom.has("attachments")) db.exec("ALTER TABLE content_pages ADD COLUMN attachments TEXT");
+  if (!kolom.has("deleted_at")) db.exec("ALTER TABLE content_pages ADD COLUMN deleted_at INTEGER");
+
+  // Kategori (submenu) halaman bisa diubah namanya & ditambah manual.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS page_categories (
+      id TEXT PRIMARY KEY,
+      name TEXT UNIQUE NOT NULL,
+      urutan INTEGER DEFAULT 0,
+      created_at INTEGER
+    );
+  `);
+  const adaKategori = db.prepare("SELECT COUNT(*) c FROM page_categories").get().c;
+  if (!adaKategori) {
+    const nama = db
+      .prepare("SELECT DISTINCT TRIM(category) AS nama FROM content_pages WHERE category IS NOT NULL AND TRIM(category) <> ''")
+      .all();
+    const ins = db.prepare("INSERT OR IGNORE INTO page_categories (id, name, urutan, created_at) VALUES (?, ?, ?, ?)");
+    nama.forEach((r, i) => ins.run("pcat_" + Date.now().toString(36) + i, r.nama, i + 1, Date.now()));
+  }
 }
 
 function migrateActivityLog() {
