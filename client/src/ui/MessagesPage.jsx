@@ -7,7 +7,7 @@ import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check, Arro
 import { api } from "../api.js";
 import { showError } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
-import { TButton, TAvatar, TCard, TEmpty, TTag } from "./kit.jsx";
+import { TButton, TAvatar, TEmpty, TTag } from "./kit.jsx";
 
 const jam = (v) => (v ? new Date(v).toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) : "");
 const tgl = (v) =>

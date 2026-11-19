@@ -1,8 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { showError } from "../utils/alert.js";
-import {
-  Target, ChevronDown, ChevronUp, Edit2, X, Save, Award, Inbox, Info,
-} from "lucide-react";
+import { Target, ChevronDown, ChevronUp, Edit2, X, Save, Award, Inbox, Info } from "lucide-react";
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";

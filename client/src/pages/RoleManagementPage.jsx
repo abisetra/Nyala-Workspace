@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
-import { Shield, Plus, Edit2, Trash2, Save, X, Check } from "lucide-react";
-import { C, FONT_B, FONT_D } from "../constants.js";
+import { showError, showConfirm } from "../utils/alert.js";
+import { Shield, Plus, Edit2, Trash2, Save } from "lucide-react";
+import { C } from "../constants.js";
 import { api } from "../api.js";
 
 export function RoleManagementPage({ currentUser }) {

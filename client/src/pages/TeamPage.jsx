@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
-import { Plus, Trash2, Pencil, Users, Building2, Save, X, Search, ShieldCheck } from "lucide-react";
+import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
+import { Plus, Trash2, Pencil, Users, Building2, X, Search, ShieldCheck } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Drawer, Input, Avatar } from "../components/UI.jsx";
+import { Button, Drawer, Input, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
 
 export function TeamPage({ currentUser, onMemberUpdate }) {
+  // HR boleh menambah & mengubah anggota (hapus anggota tetap admin).
+  const bolehKelolaAnggota =
+    !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
   const [members, setMembers] = useState([]);
   const [divisions, setDivisions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -414,7 +417,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                           )}
                           <div className="flex gap-1 mt-2">
-                            {(currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+                            {bolehKelolaAnggota && (
                             <button
                               onClick={() => toggleHr(m)}
                               className="rounded px-2 py-1 text-xs font-medium transition-colors"
@@ -498,7 +501,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                         )}
                         <div className="flex gap-1 mt-2">
-                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+                          {bolehKelolaAnggota && (
                           <button
                             onClick={() => toggleHr(m)}
                             className="rounded px-2 py-1 text-xs font-medium transition-colors"

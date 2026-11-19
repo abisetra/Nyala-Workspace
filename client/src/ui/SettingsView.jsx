@@ -7,12 +7,9 @@
  * shell baru — komponen itu memakai token tema, jadi warnanya ikut palet global.
  */
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import {
-  User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, ShieldCheck,
-  Check, Moon, Sun, ExternalLink, Save,
-} from "lucide-react";
+import { User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, ShieldCheck, Save } from "lucide-react";
 import { api } from "../api.js";
-import { getTheme, setTheme } from "../theme.js";
+
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty } from "./kit.jsx";
 
@@ -39,7 +36,7 @@ const JENIS = [
   { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
   { id: "tahunan", label: "Master OKR Tahunan", icon: Target, hr: true },
   { id: "bulanan", label: "Master OKR Bulanan", icon: Target, hr: true },
-  { id: "tim", label: "Anggota & Tim", icon: Users, admin: true },
+  { id: "tim", label: "Anggota & Tim", icon: Users, hr: true },
   { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
   { id: "data", label: "Data & Privasi", icon: Database, admin: true },
   { id: "keamanan", label: "Keamanan", icon: Shield },

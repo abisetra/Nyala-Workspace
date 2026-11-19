@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  Trophy, Target, TrendingUp, CircleDot, AlertCircle, Users,
-  ArrowUp, ArrowDown, ChevronDown, ChevronUp, Inbox,
-  Wallet,
-} from "lucide-react";
+import { Trophy, Target, TrendingUp, CircleDot, AlertCircle, Users, ChevronDown, ChevronUp, Inbox, Wallet } from "lucide-react";
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -62,7 +58,6 @@ function ProgressBar({ value, max = 100, color, showTarget = true, height = 6 })
     </div>
   );
 }
-
 
 function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer, className = "" }) {
   const tones = {
@@ -853,7 +848,6 @@ export function DashboardPage({ currentUser }) {
           </div>
         )}
 
-
 {/* ---------------------------- RANKING ----------------------------- */}
         <div className="ui-card mb-3 overflow-hidden">
           <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
@@ -1037,7 +1031,6 @@ export function DashboardPage({ currentUser }) {
 }
 
 /* ------------------------------- sub-komponen ------------------------------ */
-
 
 function Donut({ rows, total, value, empty }) {
   if (empty || total === 0) {

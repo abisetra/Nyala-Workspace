@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import {
-  LayoutDashboard, Target, Users, LogIn, Flame, Box, Settings,
-  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield,
-  Moon, Sun, LogOut, Hash, User, Palette,
-} from "lucide-react";
+import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
 import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";

@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  Save, Plus, Trash2, RotateCcw, Code2, ChevronDown, ChevronUp, Info, AlertTriangle,
-} from "lucide-react";
+import { Save, Plus, Trash2, RotateCcw, Code2, Info, AlertTriangle } from "lucide-react";
 import { C } from "../constants.js";
 import { showSuccess, showError } from "../utils/alert.js";
 import { api } from "../api.js";

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Activity, Filter } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Avatar } from "../components/UI.jsx";
+import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
 
 export function ActivityLogPage({ currentUser }) {

@@ -3,11 +3,7 @@
  * Dipakai seluruh aplikasi versi baru (?design=fresh) — bukan hanya workspace.
  */
 import React from "react";
-import {
-  LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare,
-  Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound,
-  Undo2, ShieldAlert,
-} from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { showError } from "../utils/alert.js";
@@ -730,7 +726,6 @@ export default function Shell({
               </button>
             );
           })}
-
 
           </div>
 

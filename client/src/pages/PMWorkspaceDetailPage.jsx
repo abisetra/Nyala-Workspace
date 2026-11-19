@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
+import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
-import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText, ListChecks, AlertTriangle, Users, Clock, Activity } from "lucide-react";
-import { C, FONT_B, FONT_D } from "../constants.js";
+import { ArrowLeft, Plus, Calendar, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText, ListChecks, AlertTriangle, Users, Clock, Activity } from "lucide-react";
+import { C, FONT_B } from "../constants.js";
 import { api } from "../api.js";
 import { Avatar } from "../components/UI.jsx";
 import { MODE_TAMPILAN, ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";

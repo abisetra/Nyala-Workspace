@@ -5,9 +5,7 @@
  * header), tanpa duplikasi informasi.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange,
-} from "lucide-react";
+import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange } from "lucide-react";
 import { api } from "../api.js";
 import { monitoringMeta, URUTAN_MONITORING } from "./monitoring.js";
 import { themeTokens } from "./tokens.js";
@@ -15,7 +13,6 @@ import { TButton, TCard, TStatCard, TTag, TProgress } from "./kit.jsx";
 import { AreaChart, DonutChart } from "./charts.jsx";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
-
 
 export default function PublicDashboard() {
   const t = useMemo(() => themeTokens("light"), []);

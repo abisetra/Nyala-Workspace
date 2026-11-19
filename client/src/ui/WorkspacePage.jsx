@@ -7,20 +7,12 @@
  * Dipakai saat URL memuat `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle,
-  Calendar, Users, Clock, Activity, AlertTriangle, ListChecks, Bell,
-  Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check,
-  Palette, X,
-} from "lucide-react";
+import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
-import {
-  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarStack,
-  TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty,
-} from "../ui/kit.jsx";
+import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty } from "../ui/kit.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 

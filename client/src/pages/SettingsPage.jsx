@@ -1,9 +1,9 @@
 import React, { useState, useEffect, lazy, Suspense } from "react";
-import { Settings, User, Bell, Shield, Database, Palette, Target, Users, Zap, Calendar, Edit2, Save, X, Sliders } from "lucide-react";
+import { Settings, User, Bell, Shield, Database, Palette, Target, Users, Zap, Calendar, Sliders } from "lucide-react";
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
+import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 // Isi tab dimuat saat tab dibuka. Sebelumnya kelima komponen ini ikut dalam
@@ -463,18 +463,20 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
   const tabs = [
     { id: "profile", icon: User, label: "Profil" },
     { id: "notifications", icon: Bell, label: "Notifikasi" },
-    { id: "okr_period", icon: Calendar, label: "Periode OKR Aktif", adminOnly: true },
+    { id: "okr_period", icon: Calendar, label: "Periode OKR Aktif", adminOnly: true, hr: true },
     { id: "system_config", icon: Sliders, label: "Konfigurasi Sistem", adminOnly: true },
-    { id: "okr_yearly", icon: Target, label: "Master OKR Tahunan", minRole: "vp" },
-    { id: "okr_monthly", icon: Calendar, label: "Master OKR Bulanan", minRole: "manager" },
-    { id: "team", icon: Users, label: "Anggota & Tim", adminOnly: true },
+    { id: "okr_yearly", icon: Target, label: "Master OKR Tahunan", minRole: "vp", hr: true },
+    { id: "okr_monthly", icon: Calendar, label: "Master OKR Bulanan", minRole: "manager", hr: true },
+    { id: "team", icon: Users, label: "Anggota & Tim", adminOnly: true, hr: true },
     // { id: "automations", icon: Zap, label: "Automations", adminOnly: true },
-    { id: "thresholds", icon: Palette, label: "Threshold Performa", adminOnly: true },
+    { id: "thresholds", icon: Palette, label: "Threshold Performa", adminOnly: true, hr: true },
     { id: "data", icon: Database, label: "Data & Privasi", adminOnly: true },
     { id: "security", icon: Shield, label: "Keamanan" },
   ];
 
   const isAdminOrHelpdesk = currentUser?.is_admin || currentUser?.role === 'helpdesk';
+  // HR: boleh mengelola anggota, periode OKR, master OKR, dan threshold.
+  const isHrUser = Number(currentUser?.is_hr) === 1;
   const userRole = currentUser?.role || 'staff';
 
   // Role hierarchy: staff < manager < vp < bod < admin
@@ -489,10 +491,14 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
 
   const visibleTabs = tabs.filter(tab => {
     // Admin-only tabs
-    if (tab.adminOnly) return isAdminOrHelpdesk || userRole === 'bod';
+    if (tab.adminOnly) {
+      if (tab.hr && isHrUser) return true;
+      return isAdminOrHelpdesk || userRole === 'bod';
+    }
 
-    // Role-based OKR tabs
+    // Role-based OKR tabs (HR boleh mengelola master OKR walau level staff)
     if (tab.minRole) {
+      if (tab.hr && isHrUser) return true;
       const userLevel = roleHierarchy[userRole] || 0;
       const requiredLevel = roleHierarchy[tab.minRole] || 0;
       return userLevel >= requiredLevel || isAdminOrHelpdesk || userRole === 'bod';
@@ -691,7 +697,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
           )}
 
           {/* OKR Period Tab (Admin Only) */}
-          {activeTab === "okr_period" && isAdminOrHelpdesk && (
+          {activeTab === "okr_period" && (isAdminOrHelpdesk || isHrUser) && (
             <div className="space-y-3">
               <div>
                 <h2 className="text-[25px] font-extrabold tracking-tight" style={{ color: C.text }}>
@@ -707,7 +713,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
           )}
 
           {/* Thresholds Tab (Admin Only) */}
-          {activeTab === "thresholds" && isAdminOrHelpdesk && (
+          {activeTab === "thresholds" && (isAdminOrHelpdesk || isHrUser) && (
             <div className="space-y-6">
               <div>
                 <h2 className="text-2xl font-bold mb-2" style={{ color: C.text }}>
@@ -824,17 +830,17 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
 
           {/* Master OKR Tahunan Tab */}
           {/* Master OKR Tahunan Tab */}
-          {activeTab === "okr_yearly" && (roleHierarchy[userRole] >= roleHierarchy['vp'] || isAdminOrHelpdesk || userRole === 'bod') && (
-            <MasterOKRYearlyPage currentUser={currentUser} readOnly={userRole === 'staff'} />
+          {activeTab === "okr_yearly" && (roleHierarchy[userRole] >= roleHierarchy['vp'] || isAdminOrHelpdesk || userRole === 'bod' || isHrUser) && (
+            <MasterOKRYearlyPage currentUser={currentUser} readOnly={userRole === 'staff' && !isHrUser} />
           )}
 
           {/* Master OKR Bulanan Tab */}
-          {activeTab === "okr_monthly" && (roleHierarchy[userRole] >= roleHierarchy['manager'] || isAdminOrHelpdesk || userRole === 'bod') && (
-            <MasterOKRPage currentUser={currentUser} readOnly={userRole === 'staff'} />
+          {activeTab === "okr_monthly" && (roleHierarchy[userRole] >= roleHierarchy['manager'] || isAdminOrHelpdesk || userRole === 'bod' || isHrUser) && (
+            <MasterOKRPage currentUser={currentUser} readOnly={userRole === 'staff' && !isHrUser} />
           )}
 
           {/* Team Management Tab */}
-          {activeTab === "team" && isAdminOrHelpdesk && (
+          {activeTab === "team" && (isAdminOrHelpdesk || isHrUser) && (
             <TeamPage currentUser={currentUser} onMemberUpdate={onMemberUpdate} />
           )}
 

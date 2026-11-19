@@ -3,19 +3,10 @@
  * (drawer), seragam dengan halaman workspace.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target, Plus,
-} from "lucide-react";
-import {
-  TCard, TTag, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput,
-  TInput, TTextarea, TSelect,
-} from "./kit.jsx";
+import { ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target, Plus } from "lucide-react";
+import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput, TInput, TTextarea, TSelect } from "./kit.jsx";
 import { api } from "../api.js";
-import {
-  monitoringMeta, persenKr, URUTAN_MONITORING,
-  TIPE_OKR, tipeNormal, tipeAdaCapping,
-  daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai,
-} from "./monitoring.js";
+import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 const labelPeriode = (p) => {

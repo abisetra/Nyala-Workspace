@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
-import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
+import { showSuccess, showError, showConfirm } from "../utils/alert.js";
+import { Plus, Pencil, Trash2, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -8,6 +8,9 @@ import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr } from "../ui/
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRPage({ currentUser, readOnly = false }) {
+  // HR dan admin/helpdesk boleh menambah/mengubah struktur OKR.
+  const bolehEditStruktur =
+    !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
   const { config } = useConfig();
   const [periods, setPeriods] = useState([]);
   const [selectedPeriod, setSelectedPeriod] = useState(null);
@@ -285,7 +288,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             </h1>
           </div>
           <div className="flex gap-2">
-            {!readOnly && currentUser?.is_admin && (
+            {!readOnly && bolehEditStruktur && (
               <Button
                 onClick={() => {
                   window.location.hash = "settings:periode";
@@ -425,7 +428,6 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                             {(() => {
                               // Aturan sama dengan tampilan modern (ui/monitoring.js).
                               const percentFinal = persenKr(kr);
-
 
                               let color = C.mute;
                               if (percentFinal >= 100) color = '#16A34A';

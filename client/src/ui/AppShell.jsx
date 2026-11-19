@@ -3,18 +3,12 @@
  * (bukan hanya halaman workspace). Aktif lewat URL `?design=fresh`.
  */
 import React, { Suspense, useEffect, useMemo, useState } from "react";
-import {
-  LayoutGrid, Target, Box, Settings as SettingsIcon, Bell, ChevronRight,
-  CheckCircle2, Circle, AlertTriangle, TrendingUp, Wallet, Users, Palette,
-  Moon, Sun, ExternalLink, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, X,
-} from "lucide-react";
+import { Target, ChevronRight, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
 import { api } from "../api.js";
-import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
+import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
-import {
-  TButton, TIconButton, TCard, TStatCard, TTag, TTabs, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer,
-} from "./kit.jsx";
+import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer } from "./kit.jsx";
 import Shell from "./Shell.jsx";
 import { AreaChart, DonutChart, BarList } from "./charts.jsx";
 import ThemePanel from "./ThemePanel.jsx";

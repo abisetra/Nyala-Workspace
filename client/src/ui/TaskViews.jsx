@@ -4,9 +4,7 @@
  * dengan daftar task, jadi tidak ada logika baru yang menduplikasi penyimpanan.
  */
 import React, { useState } from "react";
-import {
-  LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2,
-} from "lucide-react";
+import { LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2 } from "lucide-react";
 import { TCard, TTag, TAvatarStack, TEmpty, TIconButton } from "./kit.jsx";
 
 export const MODE_TAMPILAN = [
