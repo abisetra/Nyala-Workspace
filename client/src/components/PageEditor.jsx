@@ -3,7 +3,7 @@ import {
   X, Save, Bold, Italic, Underline, Heading1, Heading2, Heading3, List,
   ListOrdered, Quote, Code, Link2, Image as ImageIcon, Video, Paperclip,
   Minus, Undo2, Redo2, Eraser, MousePointerClick, AlignLeft, AlignCenter,
-  AlignRight, Table2, Highlighter, ChevronDown, Eye, FileCode2, Maximize2, Trash2, RotateCcw, Lock, Unlock,
+  AlignRight, Table2, Highlighter, ChevronDown, Eye, FileCode2, Maximize2, Trash2, RotateCcw, Lock, Unlock, LayoutGrid,
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman } from "../lib/pageContent.jsx";
@@ -13,6 +13,91 @@ const ukuranFile = (n) => {
   if (n < 1024 * 1024) return `${Math.round(n / 1024)} KB`;
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 };
+
+const BLOK_SIAP = [
+  {
+    id: "kartu",
+    nama: "Kartu informasi",
+    ket: "Satu kartu dengan ikon, judul, dan teks.",
+    html:
+      '<div class="blok kartu-info"><div class="kartu-ikon">💡</div><h3>Judul kartu</h3><p>Tulis keterangan kartu di sini.</p></div>',
+  },
+  {
+    id: "grid2",
+    nama: "2 kartu berdampingan",
+    ket: "Dua kartu sejajar (otomatis menumpuk di layar kecil).",
+    html:
+      '<div class="blok blok-grid kolom-2">' +
+      '<div class="kartu-info"><div class="kartu-ikon">🎯</div><h3>Kartu pertama</h3><p>Keterangan kartu pertama.</p></div>' +
+      '<div class="kartu-info"><div class="kartu-ikon">🚀</div><h3>Kartu kedua</h3><p>Keterangan kartu kedua.</p></div>' +
+      "</div>",
+  },
+  {
+    id: "grid3",
+    nama: "3 kartu",
+    ket: "Tiga kartu sejajar untuk keunggulan/fitur.",
+    html:
+      '<div class="blok blok-grid kolom-3">' +
+      '<div class="kartu-info"><div class="kartu-ikon">✅</div><h3>Fitur 1</h3><p>Penjelasan singkat fitur pertama.</p></div>' +
+      '<div class="kartu-info"><div class="kartu-ikon">⚡</div><h3>Fitur 2</h3><p>Penjelasan singkat fitur kedua.</p></div>' +
+      '<div class="kartu-info"><div class="kartu-ikon">🔒</div><h3>Fitur 3</h3><p>Penjelasan singkat fitur ketiga.</p></div>' +
+      "</div>",
+  },
+  {
+    id: "kartu-tombol",
+    nama: "Kartu + tombol",
+    ket: "Kartu informasi dengan tombol tautan di bawahnya.",
+    html:
+      '<div class="blok kartu-info"><div class="kartu-ikon">📄</div><h3>Judul kartu</h3>' +
+      '<p>Keterangan singkat, lalu tombol menuju halaman lain.</p>' +
+      '<a class="tombol-halaman tombol-utama" href="#halaman:benefit-penyala" target="_blank" rel="noreferrer">Lihat detail</a></div>',
+  },
+  {
+    id: "statistik",
+    nama: "Statistik",
+    ket: "Deretan angka besar dengan label.",
+    html:
+      '<div class="blok blok-statistik">' +
+      '<div class="statistik-item"><b>120+</b><span>Anggota aktif</span></div>' +
+      '<div class="statistik-item"><b>24</b><span>Divisi</span></div>' +
+      '<div class="statistik-item"><b>98%</b><span>Kepuasan</span></div>' +
+      "</div>",
+  },
+  {
+    id: "banner",
+    nama: "Banner ajakan",
+    ket: "Banner berwarna dengan judul, teks, dan tombol.",
+    html:
+      '<div class="blok blok-banner"><h2>Judul banner</h2><p>Tulis kalimat ajakan singkat di sini.</p>' +
+      '<a class="tombol-halaman tombol-utama" href="https://nyalanesia.id" target="_blank" rel="noreferrer">Mulai sekarang</a></div>',
+  },
+  {
+    id: "daftar",
+    nama: "Daftar centang",
+    ket: "Daftar poin dengan tanda centang.",
+    html:
+      '<ul class="blok blok-daftar"><li>Poin pertama</li><li>Poin kedua</li><li>Poin ketiga</li></ul>',
+  },
+  {
+    id: "langkah",
+    nama: "Langkah bernomor",
+    ket: "Panduan langkah 1-2-3 dengan nomor.",
+    html:
+      '<div class="blok blok-langkah">' +
+      '<div class="langkah-item"><div class="langkah-nomor">1</div><div><h4>Langkah pertama</h4><p>Penjelasan langkah pertama.</p></div></div>' +
+      '<div class="langkah-item"><div class="langkah-nomor">2</div><div><h4>Langkah kedua</h4><p>Penjelasan langkah kedua.</p></div></div>' +
+      '<div class="langkah-item"><div class="langkah-nomor">3</div><div><h4>Langkah ketiga</h4><p>Penjelasan langkah ketiga.</p></div></div>' +
+      "</div>",
+  },
+  {
+    id: "akordeon",
+    nama: "Akordeon (buka-tutup)",
+    ket: "Pertanyaan/jawaban yang bisa dibuka.",
+    html:
+      '<details class="blok blok-akordeon"><summary>Pertanyaan pertama</summary><p>Jawaban singkat di sini.</p></details>' +
+      '<details class="blok blok-akordeon"><summary>Pertanyaan kedua</summary><p>Jawaban singkat di sini.</p></details>',
+  },
+];
 
 const IKON_PILIHAN = [
   "📄", "📘", "📗", "📙", "📕", "📝", "📌", "📎", "🗂️", "📊",
@@ -41,6 +126,7 @@ export default function PageEditor({
   const [dialog, setDialog] = useState(null);
   const [unggahNama, setUnggahNama] = useState("");
   const [kategoriBaru, setKategoriBaru] = useState(false);
+  const [galeriBlok, setGaleriBlok] = useState(false);
   const [gambar, setGambar] = useState(null); // { w, h, rasio, rect }
   const [jagaRasio, setJagaRasio] = useState(true);
   const editorRef = useRef(null);
@@ -637,6 +723,7 @@ export default function PageEditor({
               <TB p={p} title="Blok kode" onClick={() => perintah("formatBlock", "<pre>")}><Code size={14} /></TB>
               <TB p={p} title="Garis pemisah" onClick={() => sisipHtml("<hr />")}><Minus size={14} /></TB>
               <TB p={p} title="Sisipkan tabel 3x3" onClick={sisipTabel}><Table2 size={14} /></TB>
+              <TB p={p} title="Sisipkan blok / komponen" onClick={() => setGaleriBlok(true)}><LayoutGrid size={14} /></TB>
               <Sep p={p} />
               <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "0 2px" }}>
                 {["#111827", "#DC2626", "#EA580C", "#15803D", "#1D4ED8", "#7C3AED"].map((w) => (
@@ -911,32 +998,30 @@ export default function PageEditor({
                 {(() => {
                   const gaya = form.title_style || {};
                   const rata = gaya.align || "left";
-                  const warna = gaya.color || (form.cover_url ? "#ffffff" : p.text);
+                  const warna = gaya.color || "#ffffff";
                   return (
                     <div style={{
                       position: "relative", borderRadius: 10, overflow: "hidden", marginBottom: 16,
                       background: form.cover_url
                         ? `url(${form.cover_url}) center/cover no-repeat`
-                        : `linear-gradient(135deg, ${p.accentSoft}, color-mix(in srgb, ${p.accent} 22%, transparent))`,
-                      minHeight: form.cover_url ? 100 : 60, display: "flex", alignItems: "flex-end",
+                        : `linear-gradient(135deg, ${p.accent}, color-mix(in srgb, ${p.accent} 55%, #0f172a))`,
+                      minHeight: 120, height: 120, display: "flex", alignItems: "flex-end",
                     }}>
-                      {form.cover_url && (
-                        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
-                      )}
+                      <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
                       <div style={{ position: "relative", width: "100%", padding: "11px 18px 10px", textAlign: rata }}>
-                        <div style={{ fontSize: 11, color: form.cover_url ? "rgba(255,255,255,.86)" : p.muted, marginBottom: 6 }}>
+                        <div style={{ fontSize: 11, color: "rgba(255,255,255,.86)", marginBottom: 6 }}>
                           {form.category || "Halaman"}
                         </div>
                         <div style={{
                           fontSize: Number(gaya.size) || 30, fontWeight: 800, color: warna,
                           display: "flex", alignItems: "center", gap: 8,
                           justifyContent: rata === "center" ? "center" : rata === "right" ? "flex-end" : "flex-start",
-                          textShadow: form.cover_url ? "0 2px 12px rgba(0,0,0,.35)" : "none", lineHeight: 1.15,
+                          textShadow: "0 2px 12px rgba(0,0,0,.35)", lineHeight: 1.15,
                         }}>
                           <span>{form.icon || "📄"}</span> {form.title || "(tanpa judul)"}
                         </div>
                         {form.excerpt ? (
-                          <div style={{ fontSize: 13, color: form.cover_url ? "rgba(255,255,255,.9)" : p.muted, marginTop: 8 }}>{form.excerpt}</div>
+                          <div style={{ fontSize: 13, color: "rgba(255,255,255,.9)", marginTop: 6 }}>{form.excerpt}</div>
                         ) : null}
                       </div>
                     </div>
@@ -1121,6 +1206,40 @@ export default function PageEditor({
           </div>
         </aside>
       </div>
+
+      {/* galeri blok siap pakai */}
+      {galeriBlok && (
+        <div onClick={() => setGaleriBlok(false)} style={{ position: "fixed", inset: 0, zIndex: 262, background: "rgba(15,23,42,.45)", display: "grid", placeItems: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "min(720px,96vw)", maxHeight: "86vh", background: p.card, border: `1px solid ${p.border}`, borderRadius: 12, overflow: "hidden", display: "flex", flexDirection: "column" }}>
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${p.border}`, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: p.text }}>Sisipkan blok / komponen</div>
+              <button type="button" onClick={() => setGaleriBlok(false)} style={ikonBtn(p)}><X size={14} /></button>
+            </div>
+            <div style={{ padding: 14, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10 }}>
+              {BLOK_SIAP.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => {
+                    sisipHtml(b.html);
+                    setGaleriBlok(false);
+                  }}
+                  style={{
+                    textAlign: "left", padding: "12px 13px", borderRadius: 10,
+                    border: `1px solid ${p.border}`, background: p.surface, cursor: "pointer",
+                    display: "grid", gap: 4,
+                  }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 800, color: p.text }}>{b.nama}</span>
+                  <span style={{ fontSize: 11, color: p.muted, lineHeight: 1.5 }}>{b.ket}</span>
+                </button>
+              ))}
+            </div>
+            <div style={{ padding: "10px 16px", borderTop: `1px solid ${p.border}`, fontSize: 11, color: p.muted }}>
+              Setelah disisipkan, klik teksnya untuk mengubah isi. Blok otomatis menyesuaikan lebar layar.
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* dialog dalam aplikasi */}
       {dialog && (

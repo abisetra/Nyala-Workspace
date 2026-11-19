@@ -490,7 +490,7 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
   const gaya = page.title_style && typeof page.title_style === "object" ? page.title_style : {};
   const ukuranJudul = Number(gaya.size) || 30;
   const rataJudul = gaya.align || "left";
-  const warnaJudul = gaya.color || (page.cover_url ? "#ffffff" : p.text);
+  const warnaJudul = gaya.color || "#ffffff";
 
   return (
     <div style={{ padding: "20px 24px 40px", maxWidth: 880, fontFamily: p.font }}>
@@ -512,15 +512,14 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
           position: "relative", borderRadius: 12, overflow: "hidden",
           background: page.cover_url
             ? `url(${page.cover_url}) center/cover no-repeat`
-            : `linear-gradient(135deg, ${p.accentSoft}, color-mix(in srgb, ${p.accent} 22%, transparent))`,
-          minHeight: page.cover_url ? 105 : 64,
+            : `linear-gradient(135deg, ${p.accent}, color-mix(in srgb, ${p.accent} 55%, #0f172a))`,
+          minHeight: 120,
+          height: 120,
           display: "flex", alignItems: "flex-end",
         }}>
-          {page.cover_url && (
-            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
-          )}
-          <div style={{ position: "relative", width: "100%", padding: "12px 20px 11px", textAlign: rataJudul }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start", color: page.cover_url ? "rgba(255,255,255,.86)" : p.muted, marginBottom: 8 }}>
+          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
+          <div style={{ position: "relative", width: "100%", padding: "12px 20px 12px", textAlign: rataJudul }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start", color: "rgba(255,255,255,.86)", marginBottom: 6 }}>
               <FileText size={13} />
               {page.category ? <span style={{ fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
               <span>·</span>
@@ -531,12 +530,12 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
               justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start",
               fontSize: ukuranJudul, fontWeight: 800, letterSpacing: "-.02em",
               color: warnaJudul, margin: 0, lineHeight: 1.15,
-              textShadow: page.cover_url ? "0 2px 12px rgba(0,0,0,.35)" : "none",
+              textShadow: "0 2px 12px rgba(0,0,0,.35)",
             }}>
               <span>{page.icon || "📄"}</span> {page.title}
             </h1>
             {page.excerpt ? (
-              <div style={{ fontSize: 13.5, color: page.cover_url ? "rgba(255,255,255,.9)" : p.muted, margin: "8px 0 0", lineHeight: 1.6 }}>
+              <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.9)", margin: "6px 0 0", lineHeight: 1.55 }}>
                 {page.excerpt}
               </div>
             ) : null}
