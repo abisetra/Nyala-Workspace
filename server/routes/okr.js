@@ -3,6 +3,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireAdminOrHr, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
+import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
 import { normalisasiKR } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
@@ -133,6 +134,44 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   router.get("/api/public/okr-summary", (req, res) => {
     try {
       res.json(buildActiveDashboard());
+    } catch (e) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  /**
+   * GET /api/public/okr-performance
+   * Rangking performa periode aktif untuk landing page. Hanya memuat nama,
+   * divisi, skor, dan status — tanpa data KR per anggota.
+   */
+  router.get("/api/public/okr-performance", (req, res) => {
+    try {
+      const period = resolveActivePeriod();
+      if (!period) return res.json({ period: null, average: 0, rankings: [] });
+
+      const hasil = buildPerformanceRankings(period.id);
+      const rankings = hasil.rankings
+        .filter(punyaProgres)
+        .map((r) => ({
+          user_name: r.user_name,
+          user_short: r.user_short,
+          user_color: r.user_color,
+          division_name: r.division_name,
+          performance_percent: r.performance_percent,
+          status_label: r.status_label,
+          status_color: r.status_color,
+        }));
+
+      res.json({
+        period: {
+          id: period.id,
+          name: period.name,
+          month: period.month,
+          year: period.year,
+        },
+        average: hasil.average,
+        rankings,
+      });
     } catch (e) {
       res.status(500).json({ error: e.message });
     }
@@ -639,147 +678,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
   router.get("/api/okr/dashboard/performance", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
     const { period_id, user_id } = req.query;
-
-    if (!period_id) {
-      return res.status(400).json({ error: "period_id required" });
-    }
-
-    // Get all key results for the period with their assignees
-    let query = `
-      SELECT
-        kr.*,
-        obj.owner_id as objective_owner_id,
-        GROUP_CONCAT(DISTINCT a.member_id) as assignee_ids
-      FROM okr_key_results kr
-      JOIN okr_objectives obj ON kr.objective_id = obj.id
-      LEFT JOIN okr_kr_assignees a ON kr.id = a.kr_id
-      WHERE obj.period_id = ?
-      GROUP BY kr.id
-    `;
-
-    const params = [period_id];
-    const keyResults = db.prepare(query).all(...params);
-
-    // Get all members for lookup
-    const members = db.prepare(`
-      SELECT m.id, m.name, m.short, m.color, m.division_id, d.name as division_name
-      FROM members m
-      LEFT JOIN divisions d ON m.division_id = d.id
-      WHERE m.is_bot = 0
-    `).all();
-
-    const memberMap = {};
-    members.forEach(m => {
-      memberMap[m.id] = m;
-    });
-
-    // Calculate performance for each user
-    const userPerformance = {};
-
-    keyResults.forEach(kr => {
-      // Parse assignee_ids from GROUP_CONCAT result
-      const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
-
-      // Calculate % result
-      const percentResult = (kr.qty_target > 0) ? (kr.qty_result / kr.qty_target) : 0;
-
-      // Calculate % final result based on capping_point
-      let percentFinal = percentResult;
-      if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
-      else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
-      else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
-      else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
-      else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 1 : 0;
-
-      // Calculate total skor berbobot
-      // Rumus: IF(%result < %final result, %result * bobot, %final result * bobot)
-      const totalSkor = (percentResult < percentFinal ? percentResult : percentFinal) * kr.bobot;
-
-      // Apply performance to each assignee
-      assigneeIds.forEach(assigneeId => {
-        if (!assigneeId) return;
-
-        // Filter by user_id if specified
-        if (user_id && assigneeId !== user_id) return;
-
-        const member = memberMap[assigneeId];
-        if (!member) return;
-
-        if (!userPerformance[assigneeId]) {
-          userPerformance[assigneeId] = {
-            user_id: assigneeId,
-            user_name: member.name,
-            user_short: member.short,
-            user_color: member.color,
-            division_name: member.division_name,
-            total_bobot: 0,
-            total_skor: 0,
-            key_results: []
-          };
-        }
-
-        userPerformance[assigneeId].total_bobot += kr.bobot;
-        userPerformance[assigneeId].total_skor += totalSkor;
-        userPerformance[assigneeId].key_results.push({
-          ...kr,
-          percent_result: percentResult * 100,
-          percent_final: percentFinal * 100,
-          total_skor: totalSkor
-        });
-      });
-    });
-
-    // Calculate final performance percentage for each user
-    const thresholds = db.prepare("SELECT * FROM performance_thresholds ORDER BY min_percent").all();
-
-    const rankings = Object.values(userPerformance).map(up => {
-      const performancePercent = up.total_bobot > 0 ? (up.total_skor / up.total_bobot) * 100 : 0;
-
-      // Determine status
-      let status = thresholds[0];
-      for (const t of thresholds) {
-        if (performancePercent >= t.min_percent && performancePercent <= t.max_percent) {
-          status = t;
-          break;
-        }
-      }
-
-      return {
-        ...up,
-        performance_percent: performancePercent,
-        status: status.status,
-        status_label: status.label,
-        status_color: status.color
-      };
-    }).sort((a, b) => b.performance_percent - a.performance_percent);
-
-    const average = rankings.length > 0
-      ? rankings.reduce((sum, r) => sum + r.performance_percent, 0) / rankings.length
-      : 0;
-
-    // Count status distribution
-    const statusDistribution = {};
-    thresholds.forEach(t => {
-      statusDistribution[t.status] = {
-        label: t.label,
-        color: t.color,
-        count: 0
-      };
-    });
-
-    rankings.forEach(r => {
-      if (statusDistribution[r.status]) {
-        statusDistribution[r.status].count++;
-      }
-    });
-
-    res.json({
-      rankings,
-      average,
-      period_id,
-      total_users: rankings.length,
-      status_distribution: statusDistribution
-    });
+    if (!period_id) return res.status(400).json({ error: "period_id required" });
+    res.json(buildPerformanceRankings(period_id, { userId: user_id || null }));
   });
 
   // ============================================================

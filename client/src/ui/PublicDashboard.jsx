@@ -1,16 +1,15 @@
 /**
  * Landing publik = dashboard OKR ringkas dari data agregat.
- * Susunan: kartu statistik → tren + sebaran status → capaian per objective →
+ * Susunan: kartu statistik → tren + rangking performa → capaian per objective →
  * strip info periode. Tanpa ajakan login di tengah konten (tombol Masuk ada di
  * header), tanpa duplikasi informasi.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange, ChevronDown } from "lucide-react";
+import { Target, TrendingUp, CheckCircle2, Wallet, LogIn, Clock, CalendarRange, ChevronDown, Trophy } from "lucide-react";
 import { api } from "../api.js";
-import { monitoringMeta, URUTAN_MONITORING } from "./monitoring.js";
 import { themeTokens } from "./tokens.js";
 import { TButton, TCard, TStatCard, TTag, TProgress } from "./kit.jsx";
-import { AreaChart, DonutChart } from "./charts.jsx";
+import { AreaChart } from "./charts.jsx";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
 
@@ -20,6 +19,8 @@ export default function PublicDashboard() {
     pct >= 100 ? t.success : pct >= 85 ? t.primary400 : pct >= 60 ? t.coral : t.danger;
   const [ringkas, setRingkas] = useState(null);
   const [gagal, setGagal] = useState(false);
+  const [ranking, setRanking] = useState(null);
+  const [gagalRanking, setGagalRanking] = useState(false);
   // Objective mana yang detailnya sedang dibuka (accordion per objective).
   const [terbuka, setTerbuka] = useState({});
 
@@ -28,17 +29,14 @@ export default function PublicDashboard() {
       .getPublicOkrSummary()
       .then(setRingkas)
       .catch(() => setGagal(true));
+    api
+      .getPublicOkrPerformance()
+      .then(setRanking)
+      .catch(() => setGagalRanking(true));
   }, []);
 
-  const dist = ringkas?.monitoring || { "kick off": 0, "on track": 0, problem: 0, tertinggal: 0 };
-  const sebaran = URUTAN_MONITORING.map((m) => ({
-    label: monitoringMeta(m).label,
-    value: dist[m] || 0,
-    color: monitoringMeta(m).warna,
-  })).filter((x) => x.value > 0);
-  const donut = sebaran;
-
   const rincian = ringkas?.rincian || [];
+  const rankings = ranking?.rankings || [];
   const trend = ringkas?.trend || [];
   const tenggat = ringkas?.deadline;
   const revenue = ringkas?.revenue?.month || Number(ringkas?.period?.revenue_target) || 0;
@@ -115,30 +113,116 @@ export default function PublicDashboard() {
 
         {/* tren + sebaran status */}
         <div className="mt-3.5 grid grid-cols-1 items-stretch gap-3.5 xl:grid-cols-[1.7fr_1fr]">
-          <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
+          <TCard t={t} padding={0} style={{ height: 300, display: "flex", flexDirection: "column" }}>
             <div style={{
               display: "flex", alignItems: "center", gap: 8, padding: "12px 16px",
-              borderBottom: `1px solid ${t.border}`,
+              borderBottom: `1px solid ${t.border}`, flexShrink: 0,
             }}>
               <TrendingUp size={15} color={t.accent} />
               <span style={{ fontSize: 13, fontWeight: 700 }}>Tren rata-rata progres</span>
               <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>6 periode terakhir</span>
             </div>
-            <div style={{ padding: "12px 14px 8px", flex: 1, display: "flex", alignItems: "center" }}>
+            <div style={{ padding: "12px 14px 8px", flex: 1, display: "flex", alignItems: "center", minHeight: 0 }}>
               {trend.length
                 ? <AreaChart t={t} data={trend} height={210} width={680} />
                 : <div style={{ fontSize: 12, color: t.textMuted, padding: 10 }}>Data tren belum tersedia.</div>}
             </div>
           </TCard>
 
-          <TCard t={t} padding={0} style={{ display: "flex", flexDirection: "column" }}>
-            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, fontSize: 13, fontWeight: 700 }}>
-              Sebaran monitoring key result
+          <TCard t={t} padding={0} style={{ height: 300, display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <div style={{
+              display: "flex", alignItems: "center", gap: 8, padding: "12px 16px",
+              borderBottom: `1px solid ${t.border}`, flexShrink: 0,
+            }}>
+              <Trophy size={15} color={t.accent} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13, fontWeight: 700 }}>Rangking Performa</div>
+                <div style={{ fontSize: 9.5, color: t.textMuted }}>
+                  OKR Bulanan {ranking?.period?.name || ""}
+                </div>
+              </div>
+              <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>
+                {rankings.length} anggota
+              </span>
             </div>
-            <div style={{ padding: 16, flex: 1, display: "flex", alignItems: "center", justifyContent: "center" }}>
-              {donut.length
-                ? <DonutChart t={t} segments={donut} centerValue={ringkas?.keyResults ?? 0} centerLabel="Key Result" />
-                : <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada key result.</div>}
+
+            <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+              {gagalRanking ? (
+                <div style={{ padding: 16, fontSize: 11.5, color: t.textMuted }}>
+                  Data performa belum tersedia.
+                </div>
+              ) : rankings.length === 0 ? (
+                <div style={{ padding: 16, fontSize: 11.5, color: t.textMuted }}>
+                  Belum ada data performa.
+                </div>
+              ) : (
+                rankings.map((r, idx) => {
+                  const pct = Number(r.performance_percent || 0);
+                  const color = r.status_color || t.textMuted;
+                  const nomor = idx + 1;
+                  return (
+                    <div
+                      key={`${r.user_name}-${idx}`}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "24px minmax(0,1fr) 46px 62px",
+                        gap: 8,
+                        alignItems: "center",
+                        padding: "5px 14px",
+                        minHeight: 26,
+                        borderBottom: `1px solid ${t.border}`,
+                      }}>
+                      <span
+                        style={{
+                          display: "grid",
+                          placeItems: "center",
+                          width: 18,
+                          height: 18,
+                          borderRadius: 5,
+                          fontSize: 9,
+                          fontWeight: 800,
+                          background:
+                            nomor === 1
+                              ? "linear-gradient(135deg,#FDE68A,#F59E0B)"
+                              : nomor === 2
+                              ? "linear-gradient(135deg,#E5E7EB,#9CA3AF)"
+                              : nomor === 3
+                              ? "linear-gradient(135deg,#FED7AA,#EA580C)"
+                              : t.subtle,
+                          color: nomor <= 3 ? "#431407" : t.textMuted,
+                        }}>
+                        {nomor}
+                      </span>
+                      <div style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 11, fontWeight: 600, color: t.text }}>
+                        {r.user_name}
+                        <span style={{ color: t.textMuted, fontWeight: 400 }}>
+                          {r.division_name ? ` · ${r.division_name}` : ""}
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 10.5, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap", color: pct > 0 ? t.text : t.textMuted }}>
+                        {pct.toFixed(1)}%
+                      </span>
+                      <span
+                        style={{
+                          justifySelf: "end",
+                          maxWidth: 62,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          fontSize: 8.5,
+                          fontWeight: 700,
+                          padding: "1px 5px",
+                          borderRadius: 999,
+                          color,
+                          background: `${color}18`,
+                          border: `1px solid ${color}40`,
+                        }}>
+                        {String(r.status_label || "-").replace(/\s*Performer$/i, "")}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
             </div>
           </TCard>
         </div>

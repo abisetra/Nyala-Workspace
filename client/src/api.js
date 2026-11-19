@@ -25,6 +25,8 @@ export const api = {
 
   getPublicOkrSummary: () => fetchJson("/api/public/okr-summary"),
 
+  getPublicOkrPerformance: () => fetchJson("/api/public/okr-performance"),
+
   getSession: () => fetchJson("/api/session"),
 
   logout: () => fetchJson("/api/session", { method: "DELETE" }),
