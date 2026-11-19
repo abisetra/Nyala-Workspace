@@ -6,6 +6,7 @@ import {
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { persenKr } from "../ui/monitoring.js";
 
 // ============================================================================
 // Monitoring OKR — tampilan mengikuti design/mockups/6-master-okr.html
@@ -37,7 +38,9 @@ export function OKRMonitoringPage({ currentUser }) {
   const [selectedPeriod, setSelectedPeriod] = useState(null);
   const [periods, setPeriods] = useState([]);
   const [objectives, setObjectives] = useState([]);
-  const [keyResults, setKeyResults] = useState([]);
+  const [allKRs, setAllKRs] = useState([]);
+  // Lingkup tampilan: "semua" (default, sama dengan tampilan modern) atau "saya".
+  const [lingkup, setLingkup] = useState("semua");
   const [loading, setLoading] = useState(true);
   const [expandedObjectives, setExpandedObjectives] = useState({});
   const [editingKR, setEditingKR] = useState(null);
@@ -102,24 +105,13 @@ export function OKRMonitoringPage({ currentUser }) {
         ]);
       }
 
-      // Hanya KR milik user (leader atau assignee) — perilaku lama dipertahankan.
-      const myKRs = krData.filter((kr) => {
-        if (kr.leader_id === currentUser.id) return true;
-        if (!kr.assignee_ids) return false;
-        try {
-          const assignees =
-            typeof kr.assignee_ids === "string" ? JSON.parse(kr.assignee_ids) : kr.assignee_ids;
-          return Array.isArray(assignees) && assignees.includes(currentUser.id);
-        } catch {
-          return false;
-        }
-      });
-
       setObjectives(objData);
-      setKeyResults(myKRs);
+      // Semua KR disimpan; penyaringan "OKR saya" dilakukan saat render agar
+      // perilakunya sama dengan tampilan modern (default: semua OKR).
+      setAllKRs(krData);
 
       const expanded = {};
-      myKRs.forEach((kr) => {
+      krData.forEach((kr) => {
         expanded[kr.objective_id] = true;
       });
       setExpandedObjectives(expanded);
@@ -127,6 +119,27 @@ export function OKRMonitoringPage({ currentUser }) {
       console.error("Failed to load period data:", e);
     }
   }
+
+  /** KR milik pengguna: sebagai leader atau assignee. */
+  const krMilikSaya = (kr) => {
+    const uid = String(currentUser?.id || "");
+    if (!uid) return false;
+    if (String(kr.leader_id || "") === uid) return true;
+    let assignees = kr.assignee_ids;
+    if (typeof assignees === "string") {
+      try {
+        assignees = JSON.parse(assignees);
+      } catch {
+        assignees = String(assignees).split(",");
+      }
+    }
+    return Array.isArray(assignees) && assignees.map((x) => String(x).trim()).includes(uid);
+  };
+
+  const keyResults = React.useMemo(
+    () => (lingkup === "saya" ? allKRs.filter(krMilikSaya) : allKRs),
+    [allKRs, lingkup, currentUser?.id]
+  );
 
   function calculateTotals() {
     let totalBobot = 0;
@@ -137,14 +150,9 @@ export function OKRMonitoringPage({ currentUser }) {
     let countKRs = 0;
 
     keyResults.forEach((kr) => {
-      const progress = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
-      let progressFinal = progress;
-
-      if (kr.capping_point === "Cap 100%" && progress > 100) progressFinal = 100;
-      else if (kr.capping_point === "Cap 125%" && progress > 125) progressFinal = 125;
-      else if (kr.capping_point === "Cap 150%" && progress > 150) progressFinal = 150;
-      else if (kr.capping_point === "Cap 200%" && progress > 200) progressFinal = 200;
-      else if (kr.tipe_okr === "1 Atau 0") progressFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
+      // Aturan sama dengan OKR Monitoring modern (ui/monitoring.js).
+      const progressFinal = persenKr(kr);
+      const progress = progressFinal;
 
       const skorBerbobot = (progressFinal / 100) * kr.bobot;
 
@@ -306,6 +314,31 @@ export function OKRMonitoringPage({ currentUser }) {
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
+            {/* lingkup: semua OKR / OKR saya (sama dengan tampilan modern) */}
+            <div
+              className="flex items-center rounded-ui border p-[2px]"
+              style={{ background: C.paper, borderColor: C.line }}>
+              {[
+                { id: "saya", label: "OKR Saya" },
+                { id: "semua", label: "Semua OKR" },
+              ].map((opt) => {
+                const on = lingkup === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    onClick={() => setLingkup(opt.id)}
+                    className="rounded-[7px] px-2.5 py-[5px] text-[11.5px] font-semibold transition-all"
+                    style={
+                      on
+                        ? { background: C.card, color: C.text, boxShadow: "var(--sd-1)" }
+                        : { color: C.mute }
+                    }>
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+
             <div
               className="flex items-center rounded-ui border p-[2px]"
               style={{ background: C.paper, borderColor: C.line }}>
@@ -410,7 +443,7 @@ export function OKRMonitoringPage({ currentUser }) {
             <EmptyState
               icon={<Inbox size={20} />}
               title="Belum ada Key Result untuk Anda"
-              description="Anda belum ditunjuk sebagai leader atau assignee pada periode ini."
+              description={lingkup === "saya" ? "Anda belum ditunjuk sebagai leader atau assignee pada periode ini. Pilih “Semua OKR” untuk melihat keseluruhan." : "Belum ada key result pada periode ini."}
             />
           </div>
         ) : (
@@ -482,15 +515,9 @@ export function OKRMonitoringPage({ currentUser }) {
                         </thead>
                         <tbody>
                           {objKRs.map((kr) => {
-                            const progress =
-                              kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
-                            let progressFinal = progress;
-                            if (kr.capping_point === "Cap 100%" && progress > 100) progressFinal = 100;
-                            else if (kr.capping_point === "Cap 125%" && progress > 125) progressFinal = 125;
-                            else if (kr.capping_point === "Cap 150%" && progress > 150) progressFinal = 150;
-                            else if (kr.capping_point === "Cap 200%" && progress > 200) progressFinal = 200;
-                            else if (kr.tipe_okr === "1 Atau 0")
-                              progressFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
+                            // Aturan sama dengan tampilan modern (ui/monitoring.js).
+                            const progressFinal = persenKr(kr);
+                            const progress = progressFinal;
 
                             const skorBerbobot = (progressFinal / 100) * kr.bobot;
                             const isEditing = editingKR === kr.id;

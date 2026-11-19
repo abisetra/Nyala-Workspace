@@ -1,0 +1,149 @@
+Nyala
+WORKSPACE
+⌘K
+2
+KB
+Khabib Bima Setiyawan
+Helpdesk
+MENU UTAMA
+Dashboard
+OKR Monitoring
+Workspaces
+Direct Messages
+Pengaturan
+Level & Hak Akses
+Tema & Desain
+WORKSPACE AKTIF
+1
+Prodev & Tech
+Dashboard OKR
+
+Periode aktif Juli 2026 · penutupan 31 Juli
+
+Objective
+2
+0 tercapai
+Key Result
+4
+seluruh objective
+Rata-rata progres
+67%
+4 key result
+Revenue periode
+Rp 180 jt
+target periode ini
+Tren rata-rata progres
+2 periode terakhir
+0
+25
+50
+75
+100
+Jul 26
+Agu 26
+Sebaran monitoring KR
+4
+Key Result
+On track
+3
+75%
+Problem
+1
+25%
+Progres per objective
+Meningkatkan Revenue Perusahaan
+73%
+2 KR
+Closing 20 deals baru
+On track
+75%
+AS
+AC
+AB
++1
+Leader:
+Aqib Wisnu Priatmojo
+Bobot
+5
+Target
+20
+Hasil
+15
+Revenue mencapai 500 juta
+On track
+70%
+HA
+AC
+Leader:
+Abiyyu Setrayana
+Bobot
+5
+Target
+500
+Hasil
+350
+Meningkatkan Efisiensi Operasional
+60%
+2 KR
+Implementasi sistem automasi
+Problem
+52%
+HA
+AB
+Leader:
+Abiyyu Setrayana
+Bobot
+3
+Target
+90
+Hasil
+47
+Reduce operational cost 15%
+On track
+67%
+HA
+AK
+Leader:
+Rendy Langgeng Tri Yusniar
+Bobot
+3
+Target
+15
+Hasil
+10
+Performa anggota
+5 anggota
+AS
+Abiyyu Setrayana
+Product · bobot 5
+75%
+AC
+Achmadef Chakim
+Creative · bobot 10
+73%
+AK
+Aditya Kusuma Putra
+Supply Chain & Operation · bobot 8
+72%
+AB
+Adelia Bayumurti
+Creative · bobot 8
+66%
+HA
+Helpdesk Account
+- · bobot 11
+64%
+Rata-rata progres divisi
+
+Rata-rata skor KR anggota per divisi (skor = progres KR berbobot bobot KR).
+
+Product
+75%
+Supply Chain & Operation
+72%
+Creative
+70%
+Tanpa divisi
+64%
+
+Sumber: skor KR tiap anggota (okr_kr_assignees) dikelompokkan menurut divisi anggota.

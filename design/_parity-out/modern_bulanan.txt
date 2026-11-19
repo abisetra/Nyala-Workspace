@@ -1,0 +1,68 @@
+Nyala
+WORKSPACE
+⌘K
+2
+KB
+Khabib Bima Setiyawan
+Helpdesk
+MENU UTAMA
+Dashboard
+OKR Monitoring
+Workspaces
+Direct Messages
+Pengaturan
+Level & Hak Akses
+Tema & Desain
+WORKSPACE AKTIF
+1
+Prodev & Tech
+Pengaturan
+Profil
+Notifikasi
+Periode OKR
+Konfigurasi Sistem
+Master OKR Tahunan
+Master OKR Bulanan
+Anggota & Tim
+Threshold Performa
+Data & Privasi
+MASTER OKR BULANAN
+Manajemen OKR Bulanan
+Kelola Periode
+Pilih periode
+September 2026
+Agustus 2026 ⭐
+Juli 2026 ⭐
+Tambah Objective
+Meningkatkan Revenue Perusahaan
+Target revenue naik 25% dibanding bulan sebelumnya
+Tambah KR
+Key Result	Leader	Assignee	Start	Due	Bobot	Tipe	Target	Result	% Result	Monitoring	Approval	Aksi
+Closing 20 deals baru	Aqib	
+Abiyyu
+Achmadef
+Adelia
+Aditya
+	2026-07-01	2026-07-18	5	Kuantitas
+unlimited	20	15	75%	On Track	Disetujui	
+
+Revenue mencapai 500 juta	Abiyyu	
+Helpdesk
+Achmadef
+	2026-07-01	2026-07-31	5	Kuantitas
+Cap 100%	500	350	70%	On Track	Disetujui	
+Meningkatkan Efisiensi Operasional
+Optimasi proses kerja untuk mengurangi waste 20%
+Tambah KR
+Key Result	Leader	Assignee	Start	Due	Bobot	Tipe	Target	Result	% Result	Monitoring	Approval	Aksi
+Implementasi sistem automasi	Abiyyu	
+Helpdesk
+Adelia
+	2026-07-01	2026-07-31	3	Kuantitas
+Cap 100%	90	47	52%	Problem	Disetujui	
+
+Reduce operational cost 15%	Rendy	
+Helpdesk
+Aditya
+	2026-07-01	2026-07-31	3	Kuantitas
+unlimited	15	10	67%	On Track	Disetujui	

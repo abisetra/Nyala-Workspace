@@ -1,0 +1,107 @@
+Nyala Workspace
+Workspace bersama
+MENU UTAMA
+Dashboard
+OKR Monitoring
+Workspaces
+Direct Messages
+Pengaturan
+Level & Hak Akses
+Tema & Desain
+ACTIVE WORKSPACES
+📁
+Prodev & Tech
+1
+KB
+Khabib Bima Setiyawan
+Helpdesk
+Workspace
+/
+OKR Monitoring
+2
+KB
+Monitoring OKR
+Khabib Bima Setiyawan · @Khabib
+Low Performer
+OKR Saya
+Semua OKR
+Bulanan
+Tahunan
+September 2026
+Agustus 2026 (aktif)
+Juli 2026 (aktif)
+BOBOT
+16.0
+QTY TARGET
+625
+QTY RESULT
+422
+% RESULT
+66.0%
+SKOR BERBOBOT
+10.82
+TOTAL NILAI
+67.6%
+O1
+Meningkatkan Revenue Perusahaan
+Target revenue naik 25% dibanding bulan sebelumnya
+2 KR
+KEY RESULT	BOBOT	TIPE	PROGRESS	LEADER	MONITORING	AKSI
+
+Closing 20 deals baru
+	5	Kuantitas	
+75.0%
+15 / 20 · skor 3.75
+	
+AW
+Aqib
+	
+On Track	—
+
+Revenue mencapai 500 juta
+	5	Kuantitas	
+70.0%
+350 / 500 · skor 3.50
+	
+AS
+Abiyyu
+	
+On Track	—
+O2
+Meningkatkan Efisiensi Operasional
+Optimasi proses kerja untuk mengurangi waste 20%
+2 KR
+KEY RESULT	BOBOT	TIPE	PROGRESS	LEADER	MONITORING	AKSI
+
+Implementasi sistem automasi
+	3	Kuantitas	
+52.0%
+47 / 90 · skor 1.56
+	
+AS
+Abiyyu
+	
+Problem	—
+
+Reduce operational cost 15%
+	3	Kuantitas	
+67.0%
+10 / 15 · skor 2.01
+	
+RL
+Rendy
+	
+On Track	—
+GRAND TOTAL
+BOBOT
+16.0
+TARGET
+625
+RESULT
+422
+% RESULT
+66.0%
+SKOR
+10.82
+TOTAL NILAI
+67.6%

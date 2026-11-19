@@ -2,7 +2,7 @@
  * Aplikasi versi baru: seluruh menu utama memakai design system internal
  * (bukan hanya halaman workspace). Aktif lewat URL `?design=fresh`.
  */
-import React, { useEffect, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import {
   LayoutGrid, Target, Box, Settings as SettingsIcon, Bell, ChevronRight,
   CheckCircle2, Circle, AlertTriangle, TrendingUp, Wallet, Users, Palette,
@@ -20,6 +20,11 @@ import { AreaChart, DonutChart, BarList } from "./charts.jsx";
 import ThemePanel from "./ThemePanel.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
+import DMChatPopup from "../components/DMChatPopup.jsx";
+
+const RoleManagementPage = React.lazy(() =>
+  import("../pages/RoleManagementPage.jsx").then((m) => ({ default: m.RoleManagementPage }))
+);
 import { WorkspacePage } from "./WorkspacePage.jsx";
 import { OkrMonitoring } from "./OkrMonitoring.jsx";
 import { monitoringMeta, persenKr, URUTAN_MONITORING } from "./monitoring.js";
@@ -179,6 +184,47 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   }, []);
 
   const [muatUlangOkr, setMuatUlangOkr] = useState(0);
+
+  // Popup pesan langsung masuk (sama seperti tampilan klasik).
+  const [dmPopup, setDmPopup] = useState(null);
+  const dmSeenRef = React.useRef({});
+
+  React.useEffect(() => {
+    let batal = false;
+
+    async function cekDM() {
+      if (page === "dm") return; // sedang membuka halaman pesan
+      try {
+        const daftar = await api.getDMConversations();
+        const belum = (daftar || []).find(
+          (c) =>
+            Number(c.unread_count) > 0 &&
+            (c.last_message_at || 0) > (dmSeenRef.current[c.id] || 0)
+        );
+        if (!belum || batal) return;
+        dmSeenRef.current[belum.id] = belum.last_message_at || Date.now();
+        setDmPopup({
+          conversationId: belum.id,
+          name: belum.participant_name || "Anggota",
+          init: belum.participant_init,
+          color: belum.participant_color,
+          message: belum.last_message || "",
+          time: belum.last_message_at,
+          count: belum.unread_count || 1,
+          minimized: false,
+        });
+      } catch {
+        /* diamkan bila gagal */
+      }
+    }
+
+    cekDM();
+    const timer = setInterval(cekDM, 15000);
+    return () => {
+      batal = true;
+      clearInterval(timer);
+    };
+  }, [page]);
 
   useEffect(() => {
     let batal = false;
@@ -618,25 +664,31 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     );
   } else if (page === "dm") {
     isi = <MessagesPage t={t} currentUser={currentUser} />;
+  } else if (page === "role-management") {
+    isi = (
+      <Suspense fallback={<div style={{ padding: 24, color: t.textMuted }}>Memuat…</div>}>
+        <RoleManagementPage currentUser={currentUser} />
+      </Suspense>
+    );
   } else if (page === "theme-design") {
     isi = <ThemePanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
-      <SettingsView
-        t={t}
-        currentUser={currentUser}
-        bolehTema={bolehTema}
-        mode={mode}
-        onModeChange={() => {
-          const next = getTheme() === "dark" ? "light" : "dark";
-          setTheme(next);
-          setMode(next);
-        }}
-      />
+      <SettingsView t={t} currentUser={currentUser} />
     );
   }
 
   return (
+    <>
+    <DMChatPopup
+      data={dmPopup}
+      onOpen={() => {
+        setDmPopup(null);
+        window.location.hash = "dm";
+      }}
+      onToggleMinimize={() => setDmPopup((p) => (p ? { ...p, minimized: !p.minimized } : p))}
+      onClose={() => setDmPopup(null)}
+    />
     <Shell
       t={t}
       user={currentUser}
@@ -708,5 +760,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         isi
       )}
     </Shell>
+    </>
   );
 }

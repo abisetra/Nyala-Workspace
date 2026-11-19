@@ -1,0 +1,80 @@
+Nyala
+WORKSPACE
+⌘K
+2
+KB
+Khabib Bima Setiyawan
+Helpdesk
+MENU UTAMA
+Dashboard
+OKR Monitoring
+Workspaces
+Direct Messages
+Pengaturan
+Level & Hak Akses
+Tema & Desain
+WORKSPACE AKTIF
+1
+Prodev & Tech
+OKR Monitoring
+
+Periode Juli 2026 · 2 objective · 4 key result
+
+OKR saya
+Semua OKR
+Kick off
+0
+On track
+3
+Problem
+1
+Tertinggal
+0
+Meningkatkan Revenue Perusahaan
+2 key result
+73%
+Closing 20 deals baru
+AS
+AC
+AB
++1
+Leader: Aqib Wisnu Priatmojo
+Bobot 5
+Target 20
+Hasil 15
+· 2026-07-18
+On track
+75%
+Revenue mencapai 500 juta
+HA
+AC
+Leader: Abiyyu Setrayana
+Bobot 5
+Target 500
+Hasil 350
+· 2026-07-31
+On track
+70%
+Meningkatkan Efisiensi Operasional
+2 key result
+60%
+Implementasi sistem automasi
+HA
+AB
+Leader: Abiyyu Setrayana
+Bobot 3
+Target 90
+Hasil 47
+· 2026-07-31
+Problem
+52%
+Reduce operational cost 15%
+HA
+AK
+Leader: Rendy Langgeng Tri Yusniar
+Bobot 3
+Target 15
+Hasil 10
+· 2026-07-31
+On track
+67%

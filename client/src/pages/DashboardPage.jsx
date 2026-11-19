@@ -7,6 +7,7 @@ import {
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { persenKr } from "../ui/monitoring.js";
 
 // ============================================================================
 // Dashboard OKR — mengikuti mockup design/mockups/5-clean-saas-v2.html
@@ -371,6 +372,35 @@ export function DashboardPage({ currentUser }) {
     );
   }
 
+  // Ringkasan OKR — angka sama dengan dashboard tampilan modern.
+  const ringkasOKR = (() => {
+    const krs = Array.isArray(keyResults) ? keyResults : [];
+    const perObjective = new Map();
+    krs.forEach((kr) => {
+      const kunci = kr.objective_id || kr.objective_name || "lain";
+      if (!perObjective.has(kunci)) perObjective.set(kunci, []);
+      perObjective.get(kunci).push(kr);
+    });
+
+    const persenObjective = [...perObjective.values()].map((daftar) => {
+      const bobot = daftar.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
+      const skor = daftar.reduce((n, kr) => n + persenKr(kr) * (Number(kr.bobot) || 1), 0);
+      // dibulatkan per objective agar sama dengan dashboard modern
+      return bobot ? Math.round(skor / bobot) : 0;
+    });
+
+    const rata = persenObjective.length
+      ? Math.round(persenObjective.reduce((a, b) => a + b, 0) / persenObjective.length)
+      : 0;
+
+    return {
+      objective: perObjective.size,
+      keyResult: krs.length,
+      rata,
+      revenue: Number(activePeriod?.revenue_target) || 0,
+    };
+  })();
+
   // Sebaran status dihitung ulang dari baris ranking agar konsisten dengan badge
   // di tabel: yang belum mengisi dipisah, tidak dicampur ke "Bad Performer".
   const buckets = new Map();
@@ -396,6 +426,40 @@ export function DashboardPage({ currentUser }) {
   return (
     <div className="h-full overflow-y-auto bg-canvas">
       <div className="px-6 py-5">
+        {/* -------------------------- RINGKASAN OKR --------------------------- */}
+        <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {[
+            { label: "Objective", value: ringkasOKR.objective, suffix: "", foot: "periode aktif" },
+            { label: "Key Result", value: ringkasOKR.keyResult, suffix: "", foot: "seluruh objective" },
+            { label: "Rata-rata progres", value: ringkasOKR.rata, suffix: "%", foot: "berbobot" },
+            {
+              label: "Revenue periode",
+              value: ringkasOKR.revenue ? "Rp " + Math.round(ringkasOKR.revenue / 1e6) + " jt" : "—",
+              suffix: "",
+              foot: "target periode ini",
+            },
+          ].map((k) => (
+            <div key={k.label} className="ui-card" style={{ padding: "13px 15px" }}>
+              <div className="text-[10.5px] font-semibold uppercase tracking-wide" style={{ color: C.mute }}>
+                {k.label}
+              </div>
+              <div className="mt-1 flex items-baseline gap-1">
+                <span className="text-[22px] font-extrabold leading-none" style={{ color: C.text }}>
+                  {k.value}
+                </span>
+                {k.suffix ? (
+                  <span className="text-[13px] font-bold" style={{ color: C.flame }}>
+                    {k.suffix}
+                  </span>
+                ) : null}
+              </div>
+              <div className="mt-1 text-[11px]" style={{ color: C.mute }}>
+                {k.foot}
+              </div>
+            </div>
+          ))}
+        </div>
+
         {/* ------------------------------ HEADER ------------------------------ */}
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
@@ -869,14 +933,11 @@ export function DashboardPage({ currentUser }) {
                     .map((kr) => {
                       const target = Number(kr.qty_target) || 0;
                       const result = Number(kr.qty_result) || 0;
-                      const pct = target > 0 ? (result / target) * 100 : 0;
-                      let finalPct = pct;
-                      if (kr.capping_point === "Cap 100%" && pct > 100) finalPct = 100;
-                      else if (kr.capping_point === "Cap 125%" && pct > 125) finalPct = 125;
-                      else if (kr.capping_point === "Cap 150%" && pct > 150) finalPct = 150;
-                      else if (kr.capping_point === "Cap 200%" && pct > 200) finalPct = 200;
-                      else if (kr.tipe_okr === "1 Atau 0") finalPct = result >= target ? 100 : 0;
-                      const skor = (Math.min(pct, finalPct) / 100) * Number(kr.bobot || 0);
+                      // Aturan sama dengan dashboard modern (ui/monitoring.js):
+                      // capping, tipe 1 Atau 0, checklist, dan waktu.
+                      const finalPct = persenKr(kr);
+                      const pct = finalPct;
+                      const skor = (finalPct / 100) * Number(kr.bobot || 0);
                       const empty = result === 0;
                       return (
                         <tr key={kr.id} className="ui-row">

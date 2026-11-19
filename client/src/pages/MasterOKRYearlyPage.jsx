@@ -4,7 +4,7 @@ import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr } from "../ui/monitoring.js";
+import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 
 export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
@@ -431,21 +431,15 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2 text-right font-semibold">
                             {(() => {
-                              const percentResult = kr.qty_target > 0 ? (kr.qty_result / kr.qty_target) * 100 : 0;
-                              let percentFinal = percentResult;
+                              // Aturan sama dengan tampilan modern (ui/monitoring.js).
+                              const percentFinal = persenKr(kr);
 
-                              // Apply capping based on capping_point
-                              if (kr.capping_point === "Cap 100%" && percentResult > 100) percentFinal = 100;
-                              else if (kr.capping_point === "Cap 125%" && percentResult > 125) percentFinal = 125;
-                              else if (kr.capping_point === "Cap 150%" && percentResult > 150) percentFinal = 150;
-                              else if (kr.capping_point === "Cap 200%" && percentResult > 200) percentFinal = 200;
-                              else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 100 : 0;
 
                               let color = C.mute;
                               if (percentFinal >= 100) color = '#16A34A';
                               else if (percentFinal >= 50) color = '#F59E0B';
                               else color = '#DC2626';
-                              return <span style={{ color }}>{percentFinal.toFixed(1)}%</span>;
+                              return <span style={{ color }}>{Math.round(percentFinal)}%</span>;
                             })()}
                           </td>
                           <td className="px-2 py-2">

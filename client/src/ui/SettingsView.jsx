@@ -8,11 +8,11 @@
  */
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
-  User, Palette, Bell, Calendar, Sliders, Target, Users, Gauge, Database,
+  User, Bell, Calendar, Sliders, Target, Users, Gauge, Database,
   Check, Moon, Sun, ExternalLink, Save,
 } from "lucide-react";
 import { api } from "../api.js";
-import { getVariant, setVariant, getTheme, setTheme } from "../theme.js";
+import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty } from "./kit.jsx";
 
@@ -34,7 +34,6 @@ const TeamPage = lazy(() =>
 
 const JENIS = [
   { id: "profil", label: "Profil", icon: User },
-  { id: "tampilan", label: "Tampilan", icon: Palette },
   { id: "notifikasi", label: "Notifikasi", icon: Bell },
   { id: "periode", label: "Periode OKR", icon: Calendar, hr: true },
   { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
@@ -67,7 +66,7 @@ const ALIAS_TAB = {
   profile: "profil",
 };
 
-export default function SettingsView({ t, currentUser, mode, onModeChange, bolehTema }) {
+export default function SettingsView({ t, currentUser }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
   // HR: boleh mengelola periode OKR, master OKR tahunan, dan bulanan.
   const hr = admin || Number(currentUser?.is_hr) === 1;
@@ -77,7 +76,6 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
   const terlihat = useMemo(
     () =>
       JENIS.filter((j) => {
-        if (j.id === "tampilan") return admin; // tema global hanya helpdesk
         if (j.hr) return hr; // periode & master OKR: HR atau admin
         if (j.admin) return admin || role === "bod";
         if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
@@ -141,9 +139,6 @@ export default function SettingsView({ t, currentUser, mode, onModeChange, boleh
       {/* isi */}
       <div style={{ overflowY: "auto", minWidth: 0 }}>
         {tab === "profil" && <ProfilTab t={t} currentUser={currentUser} />}
-        {tab === "tampilan" && (
-          <TampilanTab t={t} mode={mode} onModeChange={onModeChange} bolehTema={bolehTema} />
-        )}
         {tab === "notifikasi" && <NotifikasiTab t={t} currentUser={currentUser} />}
         {tab === "threshold" && <ThresholdTab t={t} />}
 
@@ -233,91 +228,6 @@ function ProfilTab({ t, currentUser }) {
           <div>
             <TButton t={t} variant="primary" icon={<Save size={14} />} onClick={simpan} disabled={busy || !form.name.trim()}>
               Simpan
-            </TButton>
-          </div>
-        </div>
-      </TCard>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ tampilan */
-function TampilanTab({ t, mode, onModeChange, bolehTema }) {
-  const variant = getVariant();
-  const [busy, setBusy] = useState(false);
-
-  async function pilih(v) {
-    if (v === variant) return;
-    try {
-      setBusy(true);
-      // Perubahan tema adalah pengaturan global: hanya helpdesk yang boleh.
-      await api.updateUIDesign({ variant: v });
-      setVariant(v);
-      showSuccess("Palet disimpan untuk seluruh pengguna");
-      setTimeout(() => window.location.reload(), 400);
-    } catch (e) {
-      showError("Gagal menyimpan palet: " + e.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
-      <TCard t={t}>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-          <Palette size={15} color={t.accent} />
-          <span style={{ fontSize: 13, fontWeight: 700 }}>Tampilan</span>
-        </div>
-        <div style={{ padding: 16, display: "grid", gap: 14 }}>
-          {bolehTema ? (
-            <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 8 }}>
-                Palet warna (berlaku untuk semua pengguna)
-              </div>
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                {[
-                  { id: "navy", nama: "Navy", swatch: ["#11267d", "#3e5bd6"] },
-                  { id: "nyala", nama: "Nyala (Flame)", swatch: ["#E8590C", "#F59E0B"] },
-                ].map((o) => {
-                  const on = variant === o.id;
-                  return (
-                    <button
-                      key={o.id}
-                      onClick={() => pilih(o.id)}
-                      disabled={busy}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
-                        borderRadius: t.radius.md, cursor: "pointer", fontFamily: t.font,
-                        border: `1px solid ${on ? t.accent : t.border}`,
-                        background: on ? t.accentSoft : t.card,
-                      }}>
-                      <span style={{ display: "flex", overflow: "hidden", borderRadius: 999 }}>
-                        {o.swatch.map((w) => <span key={w} style={{ width: 12, height: 26, background: w }} />)}
-                      </span>
-                      <span style={{ fontSize: 12.5, fontWeight: 700, color: on ? t.accent : t.text }}>{o.nama}</span>
-                      {on && <Check size={13} color={t.accent} />}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div style={{
-              padding: "10px 12px", borderRadius: t.radius.md, background: t.subtle,
-              border: `1px solid ${t.border}`, fontSize: 11.5, lineHeight: 1.6, color: t.textSecondary,
-            }}>
-              Tema &amp; desain aplikasi diatur oleh <b>helpdesk</b>. Anda tetap bisa memilih mode terang/gelap.
-            </div>
-          )}
-
-          <div style={{ display: "flex", alignItems: "center", gap: 10, borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>Mode gelap</div>
-              <div style={{ fontSize: 11.5, color: t.textMuted }}>Saat ini: {mode === "dark" ? "gelap" : "terang"}</div>
-            </div>
-            <TButton t={t} icon={mode === "dark" ? <Sun size={14} /> : <Moon size={14} />} onClick={onModeChange}>
-              {mode === "dark" ? "Terang" : "Gelap"}
             </TButton>
           </div>
         </div>

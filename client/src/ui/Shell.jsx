@@ -20,7 +20,10 @@ const MENU = [
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
-const MENU_ADMIN = [{ id: "theme-design", label: "Tema & Desain", icon: Palette }];
+const MENU_ADMIN = [
+  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
+  { id: "theme-design", label: "Tema & Desain", icon: Palette },
+];
 
 export default function Shell({
   t,

@@ -5,7 +5,6 @@ import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
-import { getVariant, setVariant } from "../theme.js";
 
 // Isi tab dimuat saat tab dibuka. Sebelumnya kelima komponen ini ikut dalam
 // bundel Pengaturan (191 kB) padahal hanya satu tab yang terlihat.
@@ -559,75 +558,6 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
                   Informasi akun dan preferensi personal Anda
                 </p>
               </div>
-
-              {/* Varian tema warna: hanya palet, font, dan radius */}
-              <Card>
-                <div className="mb-1 flex items-center gap-2">
-                  <Palette size={16} style={{ color: C.flame }} />
-                  <h3 className="text-[15px] font-bold" style={{ color: C.text }}>
-                    Tema Warna
-                  </h3>
-                </div>
-                <p className="mb-4 text-[12px]" style={{ color: C.mute }}>
-                  Mengubah palet, font, dan sudut komponen. Struktur dan isi halaman tetap sama.
-                </p>
-                <div className="flex flex-wrap gap-3">
-                  {[
-                    {
-                      id: "nyala",
-                      name: "Nyala (Flame)",
-                      desc: "Oranye — tampilan bawaan",
-                      swatch: ["#E8590C", "#F59E0B"],
-                    },
-                    {
-                      id: "navy",
-                      name: "Navy",
-                      desc: "Navy #11267D · Roboto",
-                      swatch: ["#11267D", "#3E5BD6"],
-                    },
-                  ].map((opt) => {
-                    const active = getVariant() === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        onClick={() => {
-                          if (active) return;
-                          setVariant(opt.id);
-                          // font ikut berganti saat modul dimuat ulang
-                          window.location.reload();
-                        }}
-                        className="flex min-w-[220px] flex-1 items-center gap-3 rounded-ui border px-3 py-2.5 text-left transition"
-                        style={{
-                          background: active ? C.flame + "12" : C.surface2,
-                          borderColor: active ? C.flame : C.line,
-                        }}>
-                        <span className="flex shrink-0 overflow-hidden rounded-full">
-                          {opt.swatch.map((w) => (
-                            <span key={w} style={{ background: w, width: 14, height: 28 }} />
-                          ))}
-                        </span>
-                        <span className="min-w-0">
-                          <span
-                            className="block text-[12.5px] font-bold"
-                            style={{ color: active ? C.flame : C.text }}>
-                            {opt.name}
-                          </span>
-                          <span className="block text-[11px]" style={{ color: C.mute }}>
-                            {opt.desc}
-                          </span>
-                        </span>
-                        {active && (
-                          <span
-                            className="ml-auto rounded-full px-2 py-0.5 text-[10px] font-bold"
-                            style={{ background: C.flame, color: "#fff" }}>
-                            Aktif
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </Card>
 
               <Card>
                 <div className="flex items-center gap-4 mb-6">
