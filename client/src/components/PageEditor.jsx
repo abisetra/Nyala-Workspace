@@ -122,6 +122,11 @@ export default function PageEditor({
       const nh = t.naturalHeight || r.height;
       const fig = t.closest("figure.gambar-halaman");
       const cap = fig?.querySelector("figcaption")?.textContent || t.getAttribute("data-caption") || "";
+      const tautan =
+        t.closest("a")?.getAttribute("href") ||
+        t.getAttribute("data-href") ||
+        fig?.querySelector("figcaption a")?.getAttribute("href") ||
+        "";
       setGambar({
         w: Math.round(r.width),
         h: Math.round(r.height),
@@ -129,6 +134,7 @@ export default function PageEditor({
         alamiH: nh,
         rasio: nh ? nw / nh : 1,
         caption: cap,
+        link: tautan,
         rect: { top: r.top, left: r.left, width: r.width, height: r.height },
       });
     } else if (gambar) {
@@ -212,6 +218,61 @@ export default function PageEditor({
     }
   }
 
+  /** Pasang/lepas tautan pada gambar (caption ikut tertaut). */
+  function aturTautanGambar(url) {
+    const img = imgRef.current;
+    if (!img) return;
+    let fig = img.closest("figure.gambar-halaman");
+    if (!fig) {
+      fig = document.createElement("figure");
+      fig.className = "gambar-halaman";
+      img.parentNode.insertBefore(fig, img);
+      fig.appendChild(img);
+      fig.appendChild(document.createElement("figcaption"));
+    }
+
+    img.setAttribute("data-href", url || "");
+
+    // ----- gambar -----
+    const tautanLama = fig.querySelector("a.gambar-link") || (img.parentElement?.tagName === "A" ? img.parentElement : null);
+    if (!url) {
+      if (tautanLama) tautanLama.replaceWith(img);
+    } else {
+      let a = tautanLama;
+      if (!a) {
+        a = document.createElement("a");
+        a.className = "gambar-link";
+        img.parentNode.insertBefore(a, img);
+        a.appendChild(img);
+      }
+      a.className = "gambar-link";
+      a.setAttribute("href", url);
+      a.setAttribute("target", "_blank");
+      a.setAttribute("rel", "noreferrer");
+    }
+
+    // ----- caption -----
+    const cap = fig.querySelector("figcaption");
+    if (cap) {
+      const teks = cap.textContent || "";
+      cap.innerHTML = "";
+      if (url) {
+        const ca = document.createElement("a");
+        ca.setAttribute("href", url);
+        ca.setAttribute("target", "_blank");
+        ca.setAttribute("rel", "noreferrer");
+        ca.textContent = teks;
+        cap.appendChild(ca);
+      } else {
+        cap.textContent = teks;
+      }
+    }
+
+    setGambar((g) => (g ? { ...g, link: url } : g));
+    sinkronIsi();
+    segarkanRect();
+  }
+
   /** Tambah/ubah caption gambar (dibungkus <figure> + <figcaption>). */
   function aturCaption(teks) {
     const img = imgRef.current;
@@ -230,7 +291,17 @@ export default function PageEditor({
       cap = document.createElement("figcaption");
       fig.appendChild(cap);
     }
-    cap.textContent = teks;
+    if (gambar?.link) {
+      cap.innerHTML = "";
+      const ca = document.createElement("a");
+      ca.setAttribute("href", gambar.link);
+      ca.setAttribute("target", "_blank");
+      ca.setAttribute("rel", "noreferrer");
+      ca.textContent = teks;
+      cap.appendChild(ca);
+    } else {
+      cap.textContent = teks;
+    }
     img.setAttribute("data-caption", teks);
     setGambar((g) => (g ? { ...g, caption: teks } : g));
     sinkronIsi();
@@ -635,6 +706,33 @@ export default function PageEditor({
                   style={{ ...input(p), width: 200, padding: "5px 8px" }}
                 />
               </label>
+
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: p.muted }}>
+                Tautan
+                <input
+                  type="text"
+                  value={gambar.link || ""}
+                  onChange={(e) => aturTautanGambar(e.target.value)}
+                  placeholder="https://… atau #halaman:slug"
+                  style={{ ...input(p), width: 220, padding: "5px 8px" }}
+                />
+              </label>
+
+              {daftarHalaman.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                    if (h) aturTautanGambar(`#halaman:${h.slug}`);
+                  }}
+                  title="Tautkan gambar ke halaman"
+                  style={{ ...input(p), width: 150, padding: "5px 7px" }}>
+                  <option value="">Pilih halaman…</option>
+                  {daftarHalaman.map((h) => (
+                    <option key={h.slug} value={h.slug}>{h.title}</option>
+                  ))}
+                </select>
+              )}
 
               <button
                 type="button"
