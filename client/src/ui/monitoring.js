@@ -113,7 +113,11 @@ export function persenKr(kr) {
 
   if (tipe === "%check") {
     const { total, selesai } = ringkasChecklist(kr);
-    return total ? Math.round((selesai / total) * 100) : 0;
+    if (total) return Math.round((selesai / total) * 100);
+    // Data lama/import: checklist kosong, tetapi target/hasil terisi.
+    const target = Number(kr?.qty_target) || 0;
+    const hasil = Number(kr?.qty_result) || 0;
+    return target ? Math.max(0, Math.min(100, Math.round((hasil / target) * 100))) : 0;
   }
 
   if (tipe === "waktu") {
@@ -139,7 +143,12 @@ export function ringkasNilai(kr) {
   const tipe = tipeNormal(kr?.tipe_okr);
   if (tipe === "%check") {
     const { total, selesai } = ringkasChecklist(kr);
-    return { target: total, hasil: selesai, satuan: "item" };
+    if (total) return { target: total, hasil: selesai, satuan: "item" };
+    return {
+      target: Number(kr?.qty_target) || 0,
+      hasil: Number(kr?.qty_result) || 0,
+      satuan: "",
+    };
   }
   if (tipe === "waktu") {
     const durasi = Number(kr?.durasi_hari) || 0;
@@ -180,8 +189,14 @@ export function normalisasiKr(masukan = {}) {
     keluaran.qty_result = Number(masukan.qty_result) >= 1 ? 1 : 0;
   } else if (tipe === "%check") {
     const item = Array.isArray(masukan.checklist) ? masukan.checklist : daftarChecklist(masukan);
-    keluaran.qty_target = item.length;
-    keluaran.qty_result = item.filter((x) => x && x.done).length;
+    if (item.length) {
+      keluaran.qty_target = item.length;
+      keluaran.qty_result = item.filter((x) => x && x.done).length;
+    } else {
+      // Pertahankan data lama yang belum punya checklist.
+      keluaran.qty_target = Number(masukan.qty_target) || 0;
+      keluaran.qty_result = Number(masukan.qty_result) || 0;
+    }
     keluaran.checklist = item;
   } else if (tipe === "waktu") {
     const durasi = Number(masukan.durasi_hari) || 0;

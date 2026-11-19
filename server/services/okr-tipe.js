@@ -70,8 +70,14 @@ export function persenKR(kr) {
 
   if (tipe === "%check") {
     const item = daftarChecklist(kr);
-    if (!item.length) return 0;
-    return Math.round((item.filter((x) => x && x.done).length / item.length) * 100);
+    if (item.length) {
+      return Math.round((item.filter((x) => x && x.done).length / item.length) * 100);
+    }
+    // Data lama/import: tipe "%check" tetapi checklist kosong sementara
+    // target/hasil tetap terisi. Pakai rasio target/hasil agar tidak tampil 0%.
+    const target = Number(kr?.qty_target) || 0;
+    const hasil = Number(kr?.qty_result) || 0;
+    return target ? Math.max(0, Math.min(100, Math.round((hasil / target) * 100))) : 0;
   }
 
   if (tipe === "waktu") {
@@ -116,8 +122,14 @@ export function normalisasiKR(masukan = {}) {
     keluaran.qty_result = Number(masukan.qty_result) >= 1 ? 1 : 0;
   } else if (tipe === "%check") {
     const item = daftarChecklist(masukan);
-    keluaran.qty_target = item.length;
-    keluaran.qty_result = item.filter((x) => x && x.done).length;
+    if (item.length) {
+      keluaran.qty_target = item.length;
+      keluaran.qty_result = item.filter((x) => x && x.done).length;
+    } else {
+      // Pertahankan data lama yang belum punya checklist.
+      keluaran.qty_target = Number(masukan.qty_target) || 0;
+      keluaran.qty_result = Number(masukan.qty_result) || 0;
+    }
   } else if (tipe === "waktu") {
     const durasi = Number(masukan.durasi_hari) || 0;
     keluaran.qty_target = durasi;
