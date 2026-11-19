@@ -582,6 +582,7 @@ function migrateContentPages() {
   if (!kolom.has("category")) db.exec("ALTER TABLE content_pages ADD COLUMN category TEXT");
   if (!kolom.has("attachments")) db.exec("ALTER TABLE content_pages ADD COLUMN attachments TEXT");
   if (!kolom.has("deleted_at")) db.exec("ALTER TABLE content_pages ADD COLUMN deleted_at INTEGER");
+  if (!kolom.has("title_style")) db.exec("ALTER TABLE content_pages ADD COLUMN title_style TEXT");
 
   // Kategori (submenu) halaman bisa diubah namanya & ditambah manual.
   db.exec(`

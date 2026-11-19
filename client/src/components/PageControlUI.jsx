@@ -76,6 +76,7 @@ export function PageControlUI({ palet: p, onLihat }) {
     setForm({
       id: null, title: "", slug: "", excerpt: "", content: "", cover_url: "",
       status: "draft", in_sidebar: true, urutan: 0, icon: "📄", category: "", attachments: [],
+      title_style: { size: 30, align: "left", color: "" },
     });
     setGalat("");
   };
@@ -87,6 +88,7 @@ export function PageControlUI({ palet: p, onLihat }) {
       attachments: Array.isArray(row.attachments) ? row.attachments : [],
       icon: row.icon || "📄",
       category: row.category || "",
+      title_style: row.title_style && typeof row.title_style === "object" ? row.title_style : { size: 30, align: "left", color: "" },
     });
     setGalat("");
   };
@@ -112,6 +114,7 @@ export function PageControlUI({ palet: p, onLihat }) {
         icon: form.icon || "📄",
         category: form.category || "",
         attachments: form.attachments || [],
+        title_style: form.title_style || {},
       };
       if (form.id) await api.updatePage(form.id, data);
       else await api.createPage(data);
@@ -484,6 +487,11 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
     );
   }
 
+  const gaya = page.title_style && typeof page.title_style === "object" ? page.title_style : {};
+  const ukuranJudul = Number(gaya.size) || 30;
+  const rataJudul = gaya.align || "left";
+  const warnaJudul = gaya.color || (page.cover_url ? "#ffffff" : p.text);
+
   return (
     <div style={{ padding: "20px 24px 40px", maxWidth: 880, fontFamily: p.font }}>
       {onKembali && (
@@ -498,30 +506,49 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
           <ArrowLeft size={13} /> {kembaliLabel}
         </button>
       )}
+      <div style={{ marginBottom: 14 }}>
+        {/* Hero: gambar sampul menjadi latar judul */}
+        <div style={{
+          position: "relative", borderRadius: 12, overflow: "hidden",
+          background: page.cover_url
+            ? `url(${page.cover_url}) center/cover no-repeat`
+            : `linear-gradient(135deg, ${p.accentSoft}, color-mix(in srgb, ${p.accent} 22%, transparent))`,
+          minHeight: page.cover_url ? 105 : 64,
+          display: "flex", alignItems: "flex-end",
+        }}>
+          {page.cover_url && (
+            <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
+          )}
+          <div style={{ position: "relative", width: "100%", padding: "12px 20px 11px", textAlign: rataJudul }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start", color: page.cover_url ? "rgba(255,255,255,.86)" : p.muted, marginBottom: 8 }}>
+              <FileText size={13} />
+              {page.category ? <span style={{ fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
+              <span>·</span>
+              <span>Diperbarui {tanggal(page.updated_at)}</span>
+            </div>
+            <h1 style={{
+              display: "flex", alignItems: "center", gap: 10,
+              justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start",
+              fontSize: ukuranJudul, fontWeight: 800, letterSpacing: "-.02em",
+              color: warnaJudul, margin: 0, lineHeight: 1.15,
+              textShadow: page.cover_url ? "0 2px 12px rgba(0,0,0,.35)" : "none",
+            }}>
+              <span>{page.icon || "📄"}</span> {page.title}
+            </h1>
+            {page.excerpt ? (
+              <div style={{ fontSize: 13.5, color: page.cover_url ? "rgba(255,255,255,.9)" : p.muted, margin: "8px 0 0", lineHeight: 1.6 }}>
+                {page.excerpt}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
       <div style={{
         background: p.card, border: `1px solid ${p.border}`, borderRadius: 12,
         padding: "20px 22px 24px",
       }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: p.muted, marginBottom: 12 }}>
-        <FileText size={13} />
-        {page.category ? <span style={{ color: p.accent, fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
-        <span>·</span>
-        <span>Diperbarui {tanggal(page.updated_at)}</span>
-      </div>
-
-      <h1 style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 27, fontWeight: 800, letterSpacing: "-.02em", color: p.text, margin: 0 }}>
-        <span>{page.icon || "📄"}</span> {page.title}
-      </h1>
-
-      {page.excerpt ? (
-        <div style={{ fontSize: 13.5, color: p.muted, margin: "10px 0 4px", lineHeight: 1.7 }}>{page.excerpt}</div>
-      ) : null}
-
-      {page.cover_url ? (
-        <img src={page.cover_url} alt="" style={{ width: "100%", maxHeight: 280, objectFit: "cover", borderRadius: 12, margin: "16px 0" }} />
-      ) : null}
-
-      <div style={{ marginTop: 8 }}>
+      <div style={{ marginTop: 0 }}>
         <IsiHalaman isi={page.content} palet={p} />
       </div>
 

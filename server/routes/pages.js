@@ -48,10 +48,17 @@ const bersih = (baris) => {
   } catch {
     lampiran = [];
   }
+  let gayaJudul = {};
+  try {
+    gayaJudul = baris.title_style ? JSON.parse(baris.title_style) : {};
+  } catch {
+    gayaJudul = {};
+  }
   return {
     ...baris,
     in_sidebar: Number(baris.in_sidebar) === 1,
     attachments: Array.isArray(lampiran) ? lampiran : [],
+    title_style: gayaJudul && typeof gayaJudul === "object" ? gayaJudul : {},
   };
 };
 
@@ -174,7 +181,7 @@ router.get("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
 });
 
 router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
-  const { title, slug, excerpt, content, cover_url, status, in_sidebar, urutan, icon, category, attachments } = req.body || {};
+  const { title, slug, excerpt, content, cover_url, status, in_sidebar, urutan, icon, category, attachments, title_style } = req.body || {};
   if (!title || !String(title).trim()) {
     return res.status(400).json({ error: "Judul halaman wajib diisi" });
   }
@@ -183,8 +190,8 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
   const slugFinal = slugUnik(slug || title);
   db.prepare(
     `INSERT INTO content_pages
-       (id, slug, title, excerpt, content, cover_url, status, in_sidebar, urutan, author_id, created_at, updated_at, icon, category, attachments)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, slug, title, excerpt, content, cover_url, status, in_sidebar, urutan, author_id, created_at, updated_at, icon, category, attachments, title_style)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).run(
     id,
     slugFinal,
@@ -200,7 +207,8 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
     now,
     icon || "📄",
     category || null,
-    JSON.stringify(Array.isArray(attachments) ? attachments : [])
+    JSON.stringify(Array.isArray(attachments) ? attachments : []),
+    JSON.stringify(title_style && typeof title_style === "object" ? title_style : {})
   );
   res.status(201).json({ id, slug: slugFinal });
 });
@@ -231,6 +239,10 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   if (b.attachments !== undefined) {
     updates.push("attachments = ?");
     values.push(JSON.stringify(Array.isArray(b.attachments) ? b.attachments : []));
+  }
+  if (b.title_style !== undefined) {
+    updates.push("title_style = ?");
+    values.push(JSON.stringify(b.title_style && typeof b.title_style === "object" ? b.title_style : {}));
   }
   for (const f of ["excerpt", "content", "cover_url"]) {
     if (b[f] !== undefined) {

@@ -111,11 +111,10 @@ export default function PageEditor({
     );
   }
 
-  /** Klik gambar di area tulis -> tampilkan bingkai & panel ukuran. */
-  function pilihGambar(e) {
-    const t = e.target;
-    if (t && t.tagName === "IMG" && editorRef.current?.contains(t)) {
-      e.preventDefault();
+  /** Pilih sebuah <img> di editor (dipakai klik langsung maupun lewat <a>). */
+  function pilihGambarEl(t) {
+    if (!t) return;
+    if (t.tagName === "IMG" && editorRef.current?.contains(t)) {
       imgRef.current = t;
       const r = t.getBoundingClientRect();
       const nw = t.naturalWidth || r.width;
@@ -141,6 +140,19 @@ export default function PageEditor({
       setGambar(null);
       imgRef.current = null;
     }
+  }
+
+  /** Klik di area tulis: pilih gambar, dan cegah tautan terbuka saat mengedit. */
+  function tanganiKlikEditor(e) {
+    const a = e.target.closest?.("a");
+    const imgDiTautan = a?.querySelector?.("img");
+    if (a && editorRef.current?.contains(a)) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (imgDiTautan) pilihGambarEl(imgDiTautan);
+      return;
+    }
+    pilihGambarEl(e.target);
   }
 
   /** Terapkan ukuran (piksel) ke gambar terpilih. */
@@ -615,7 +627,7 @@ export default function PageEditor({
           )}
 
           {mode === "tulis" && (
-            <div style={{ flex: 1, overflowY: "auto", background: p.surface, padding: "18px 18px 26px" }} onClick={pilihGambar} onScroll={() => setTimeout(segarkanRect, 0)}>
+            <div style={{ flex: 1, overflowY: "auto", background: p.surface, padding: "18px 18px 26px" }} onClickCapture={tanganiKlikEditor} onScroll={() => setTimeout(segarkanRect, 0)}>
               <div style={{
                 maxWidth: 900, margin: "0 auto", background: p.card,
                 border: `1px solid ${p.border}`, borderRadius: 12,
@@ -840,18 +852,40 @@ export default function PageEditor({
           {mode === "pratinjau" && (
             <div style={{ flex: 1, overflowY: "auto", padding: "24px 26px" }}>
               <div style={{ maxWidth: 760, margin: "0 auto" }}>
-                {form.cover_url ? (
-                  <img src={form.cover_url} alt="" style={{ width: "100%", maxHeight: 240, objectFit: "cover", borderRadius: 10, marginBottom: 16 }} />
-                ) : null}
-                <div style={{ fontSize: 28, fontWeight: 800, color: p.text, display: "flex", alignItems: "center", gap: 10 }}>
-                  <span>{form.icon || "📄"}</span> {form.title || "(tanpa judul)"}
-                </div>
-                {form.category ? (
-                  <div style={{ fontSize: 11.5, color: p.accent, marginTop: 6, fontWeight: 700 }}>{form.category}</div>
-                ) : null}
-                {form.excerpt ? (
-                  <div style={{ fontSize: 13.5, color: p.muted, margin: "10px 0" }}>{form.excerpt}</div>
-                ) : null}
+                {(() => {
+                  const gaya = form.title_style || {};
+                  const rata = gaya.align || "left";
+                  const warna = gaya.color || (form.cover_url ? "#ffffff" : p.text);
+                  return (
+                    <div style={{
+                      position: "relative", borderRadius: 10, overflow: "hidden", marginBottom: 16,
+                      background: form.cover_url
+                        ? `url(${form.cover_url}) center/cover no-repeat`
+                        : `linear-gradient(135deg, ${p.accentSoft}, color-mix(in srgb, ${p.accent} 22%, transparent))`,
+                      minHeight: form.cover_url ? 100 : 60, display: "flex", alignItems: "flex-end",
+                    }}>
+                      {form.cover_url && (
+                        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
+                      )}
+                      <div style={{ position: "relative", width: "100%", padding: "11px 18px 10px", textAlign: rata }}>
+                        <div style={{ fontSize: 11, color: form.cover_url ? "rgba(255,255,255,.86)" : p.muted, marginBottom: 6 }}>
+                          {form.category || "Halaman"}
+                        </div>
+                        <div style={{
+                          fontSize: Number(gaya.size) || 30, fontWeight: 800, color: warna,
+                          display: "flex", alignItems: "center", gap: 8,
+                          justifyContent: rata === "center" ? "center" : rata === "right" ? "flex-end" : "flex-start",
+                          textShadow: form.cover_url ? "0 2px 12px rgba(0,0,0,.35)" : "none", lineHeight: 1.15,
+                        }}>
+                          <span>{form.icon || "📄"}</span> {form.title || "(tanpa judul)"}
+                        </div>
+                        {form.excerpt ? (
+                          <div style={{ fontSize: 13, color: form.cover_url ? "rgba(255,255,255,.9)" : p.muted, marginTop: 8 }}>{form.excerpt}</div>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })()}
                 <IsiHalaman isi={form.content} palet={p} />
               </div>
             </div>
@@ -869,6 +903,53 @@ export default function PageEditor({
               {daftarKategori.map((k) => <option key={k} value={k} />)}
             </datalist>
           </label>
+
+          <div style={label(p)}>
+            Gaya judul
+            <div style={{ display: "grid", gap: 6 }}>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <select
+                  value={form.title_style?.size || 30}
+                  onChange={(e) => setForm((f) => ({ ...f, title_style: { ...(f.title_style || {}), size: Number(e.target.value) } }))}
+                  style={{ ...input(p), width: 96 }}>
+                  {[22, 26, 30, 34, 38, 42, 48, 56].map((px) => (
+                    <option key={px} value={px}>{px} px</option>
+                  ))}
+                </select>
+                <div style={{ display: "inline-flex", gap: 3 }}>
+                  {[["left", "Kiri"], ["center", "Tengah"], ["right", "Kanan"]].map(([v, t]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, title_style: { ...(f.title_style || {}), align: v } }))}
+                      style={{
+                        ...tombolKecil(p), padding: "5px 8px", fontSize: 11,
+                        background: (form.title_style?.align || "left") === v ? p.accentSoft : p.card,
+                        color: (form.title_style?.align || "left") === v ? p.accent : p.text,
+                      }}>
+                      {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div style={{ display: "inline-flex", gap: 4, alignItems: "center" }}>
+                <span style={{ fontSize: 10.5, color: p.muted }}>Warna</span>
+                {[["", "Auto"], ["#ffffff", "Putih"], ["#111827", "Gelap"], ["#11267d", "Brand"]].map(([w, t]) => (
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, title_style: { ...(f.title_style || {}), color: w } }))}
+                    title={t}
+                    style={{
+                      width: 22, height: 22, borderRadius: 6, cursor: "pointer",
+                      border: `1px solid ${(form.title_style?.color || "") === w ? p.accent : p.border}`,
+                      background: w || `linear-gradient(135deg, ${p.text} 50%, ${p.card} 50%)`,
+                    }}
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
 
           <div style={label(p)}>
             Ikon halaman
