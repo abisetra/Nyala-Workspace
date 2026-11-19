@@ -76,7 +76,8 @@ export function requireWorkspaceOwner(req, res, next) {
 
   const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
-  if (!access || !access.isOwner) {
+  // Admin/helpdesk boleh bertindak seperti owner (pengawas global).
+  if (!access || (!access.isOwner && !access.privileged)) {
     return res.status(403).json({ error: "Owner access required" });
   }
 
