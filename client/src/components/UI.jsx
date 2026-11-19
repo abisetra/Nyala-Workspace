@@ -53,39 +53,24 @@ export function initialsOf(user) {
 export function Avatar({ user, size = 36 }) {
   if (!user) return null;
 
-  const initials = initialsOf(user);
   const bg = user.color || C.slate;
   const fg = readableOn(bg);
 
-  // Render sebagai ikon SVG (bukan span teks) agar konsisten di seluruh app.
+  // Ikon silhouette (path SVG), bukan teks inisial yang bisa diseleksi.
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${size} ${size}`}
+      viewBox="0 0 24 24"
       role="img"
       aria-label={user.name || "Avatar"}
-      style={{ flex: "none", display: "block" }}>
+      style={{ flex: "none", display: "block", userSelect: "none" }}>
       <title>{user.name || "Avatar"}</title>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={Math.max(1, size / 2 - 1)}
-        fill={bg}
-        stroke="var(--c-card)"
-        strokeWidth={2}
-      />
-      <text
-        x="50%"
-        y="50%"
-        textAnchor="middle"
-        dominantBaseline="central"
+      <circle cx="12" cy="12" r="11" fill={bg} stroke="var(--c-card)" strokeWidth="1.5" />
+      <path
+        d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 1.5c-4.14 0-7.5 2.06-7.5 4.6V19h15v-.9c0-2.54-3.36-4.6-7.5-4.6Z"
         fill={fg}
-        fontSize={size * 0.4}
-        fontWeight="700"
-        fontFamily="Roboto, ui-sans-serif, system-ui, sans-serif">
-        {initials}
-      </text>
+      />
     </svg>
   );
 }

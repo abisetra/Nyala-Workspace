@@ -11,7 +11,7 @@ import { User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, 
 import { api } from "../api.js";
 
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
-import { TButton, TCard, TInput, TTag, TEmpty } from "./kit.jsx";
+import { TButton, TCard, TInput, TTag, TEmpty, TAvatar } from "./kit.jsx";
 
 const OkrPeriodSettings = lazy(() =>
   import("../components/OkrPeriodSettings.jsx").then((m) => ({ default: m.OkrPeriodSettings }))
@@ -487,12 +487,7 @@ function ProfilTab({ t, currentUser }) {
         </div>
         <div style={{ padding: 16, display: "grid", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{
-              width: 44, height: 44, borderRadius: "50%", display: "grid", placeItems: "center",
-              background: t.accentSoft, color: t.accent, fontWeight: 700,
-            }}>
-              {(form.name || "?").slice(0, 2).toUpperCase()}
-            </span>
+            <TAvatar t={t} name={form.name || "?"} size={44} />
             <div>
               <div style={{ fontSize: 14, fontWeight: 700, color: t.text }}>{form.name || "-"}</div>
               <div style={{ fontSize: 11.5, color: t.textMuted }}>

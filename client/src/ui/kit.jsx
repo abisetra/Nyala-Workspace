@@ -6,7 +6,7 @@
 import React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
-import { avatarColor, initials } from "./tokens.js";
+import { avatarColor } from "./tokens.js";
 
 /* ------------------------------------------------------------------ tombol */
 export function TButton({ t, variant = "default", size = "md", icon, children, ...rest }) {
@@ -254,35 +254,21 @@ export function TTabs({ t, items, value, onChange }) {
 /* ------------------------------------------------------------------ avatar */
 export function TAvatar({ t, name, size = 28, title }) {
   const c = avatarColor(name || "");
-  // Ikon SVG, bukan span teks, supaya avatar konsisten di semua halaman.
+  // Ikon silhouette (path SVG), bukan teks inisial yang bisa diseleksi.
   return (
     <svg
       width={size}
       height={size}
-      viewBox={`0 0 ${size} ${size}`}
+      viewBox="0 0 24 24"
       role="img"
       aria-label={title || name || "Avatar"}
-      style={{ flex: "none", display: "block" }}>
+      style={{ flex: "none", display: "block", userSelect: "none" }}>
       <title>{title || name || "Avatar"}</title>
-      <circle
-        cx={size / 2}
-        cy={size / 2}
-        r={Math.max(1, size / 2 - 1)}
-        fill={c.bg}
-        stroke={t.card}
-        strokeWidth={2}
-      />
-      <text
-        x="50%"
-        y="50%"
-        textAnchor="middle"
-        dominantBaseline="central"
+      <circle cx="12" cy="12" r="11" fill={c.bg} stroke={t.card} strokeWidth="1.5" />
+      <path
+        d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 1.5c-4.14 0-7.5 2.06-7.5 4.6V19h15v-.9c0-2.54-3.36-4.6-7.5-4.6Z"
         fill={c.fg}
-        fontSize={Math.max(9, Math.round(size * 0.38))}
-        fontWeight="700"
-        fontFamily={t.font}>
-        {initials(name)}
-      </text>
+      />
     </svg>
   );
 }
