@@ -49,6 +49,7 @@ export default function PageEditor({
   useEffect(() => {
     if (mode === "tulis" && editorRef.current) {
       editorRef.current.innerHTML = form.content || "";
+      netralkanTautan(editorRef.current);
     }
   }, [mode, form.id]);
 
@@ -105,6 +106,30 @@ export default function PageEditor({
     }
   }
 
+  /** Di editor: simpan href ke data-href lalu lepas atribut href supaya
+   *  tautan tidak pernah bisa membuka tab/halaman saat diklik. */
+  function netralkanTautan(root) {
+    if (!root) return;
+    root.querySelectorAll("a").forEach((a) => {
+      const href = a.getAttribute("href") || a.getAttribute("data-href");
+      if (href) {
+        a.setAttribute("data-href", href);
+        a.removeAttribute("href");
+      }
+    });
+  }
+
+  /** HTML yang disimpan: kembalikan href dari data-href. */
+  function htmlTersimpan() {
+    const ed = editorRef.current;
+    if (!ed) return "";
+    const klon = ed.cloneNode(true);
+    klon.querySelectorAll("a[data-href]").forEach((a) => {
+      a.setAttribute("href", a.getAttribute("data-href"));
+    });
+    return klon.innerHTML;
+  }
+
   const sinkronIsi = () => {
     if (editorRef.current) {
       setForm((f) => ({ ...f, content: editorRef.current.innerHTML }));
@@ -125,6 +150,7 @@ export default function PageEditor({
   function sisipHtml(html) {
     pulihkanSeleksi();
     document.execCommand("insertHTML", false, html);
+    netralkanTautan(editorRef.current);
     sinkronIsi();
   }
 
@@ -308,6 +334,7 @@ export default function PageEditor({
       }
     }
 
+    netralkanTautan(editorRef.current);
     setGambar((g) => (g ? { ...g, link: url } : g));
     sinkronIsi();
     segarkanRect();
