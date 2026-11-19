@@ -14,12 +14,6 @@ Pengaturan
 Level & Hak Akses
 Tema & Desain
 Page Control
-PANDUAN
-📘
-Panduan Penggunaan OKR
-PENGUMUMAN
-📢
-Pengumuman Rilis v2
 WORKSPACE AKTIF
 3
 Abi

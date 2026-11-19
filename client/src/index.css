@@ -366,3 +366,12 @@ html[data-theme="dark"] {
   color: var(--c-mute, #94a3b8);
   pointer-events: none;
 }
+
+
+/* WYSIWYG: area tulis memakai tipografi yang sama dengan halaman terbit */
+.isi-halaman[contenteditable="true"] { caret-color: var(--c-flame); }
+.isi-halaman[contenteditable="true"]:focus { outline: none; }
+.isi-halaman[contenteditable="true"] table td,
+.isi-halaman[contenteditable="true"] table th { min-width: 80px; }
+.isi-halaman[contenteditable="true"] blockquote { margin-left: 0; }
+.isi-halaman[contenteditable="true"] img { cursor: default; }

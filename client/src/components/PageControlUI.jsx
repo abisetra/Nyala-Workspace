@@ -3,6 +3,7 @@ import {
   FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, X, Save, Bold, Italic,
   Underline, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code,
   Link2, Image as ImageIcon, Video, Paperclip, Minus, Undo2, Redo2, Eraser, ChevronDown, MousePointerClick,
+  AlignLeft, AlignCenter, AlignRight, Table2, Highlighter,
 } from "lucide-react";
 import { api } from "../api.js";
 import { Markdown } from "../lib/markdown.jsx";
@@ -83,6 +84,7 @@ export function PageControlUI({ palet: p, onLihat }) {
   const [galat, setGalat] = useState("");
   const [tutupKategori, setTutupKategori] = useState({});
   const editorRef = useRef(null);
+  const seleksiRef = useRef(null);
 
   async function muat() {
     try {
@@ -126,6 +128,33 @@ export function PageControlUI({ palet: p, onLihat }) {
     setGalat("");
   };
 
+  /** Simpan posisi kursor/seleksi di dalam editor (agar tidak hilang saat
+   *  tombol toolbar diklik). */
+  function catatSeleksi() {
+    const sel = window.getSelection?.();
+    if (!sel || sel.rangeCount === 0) return;
+    const r = sel.getRangeAt(0);
+    if (editorRef.current && editorRef.current.contains(r.commonAncestorContainer)) {
+      seleksiRef.current = r.cloneRange();
+    }
+  }
+
+  /** Kembalikan seleksi terakhir ke dalam editor. */
+  function pulihkanSeleksi() {
+    const ed = editorRef.current;
+    if (!ed) return;
+    ed.focus();
+    const r = seleksiRef.current;
+    if (!r) return;
+    try {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(r);
+    } catch {
+      /* range sudah tidak valid */
+    }
+  }
+
   const sinkronIsi = () => {
     if (editorRef.current) {
       const html = editorRef.current.innerHTML;
@@ -134,19 +163,27 @@ export function PageControlUI({ palet: p, onLihat }) {
   };
 
   function perintah(cmd, nilai = null) {
-    editorRef.current?.focus();
+    pulihkanSeleksi();
+    // WYSIWYG: hasil format disimpan sebagai CSS (bukan tag <font>), sehingga
+    // tampilan di editor identik dengan halaman yang sudah terbit.
+    try {
+      document.execCommand("styleWithCSS", false, true);
+    } catch {
+      /* browser lama */
+    }
     document.execCommand(cmd, false, nilai);
     sinkronIsi();
   }
 
   function sisipHtml(html) {
-    editorRef.current?.focus();
+    pulihkanSeleksi();
     document.execCommand("insertHTML", false, html);
     sinkronIsi();
   }
 
   async function unggah(file, jenis) {
     if (!file) return;
+    catatSeleksi();
     try {
       setGalat("");
       const hasil = await api.uploadAttachment(file);
@@ -187,6 +224,24 @@ export function PageControlUI({ palet: p, onLihat }) {
       return;
     }
     sisipHtml(`<p><video src="${url}" controls style="max-width:100%;border-radius:10px"></video></p>`);
+  }
+
+  /** Sisipkan tabel 3x3 siap isi. */
+  function sisipTabel() {
+    const baris = Array.from({ length: 3 })
+      .map(() => "<tr>" + Array.from({ length: 3 }).map(() => "<td>&nbsp;</td>").join("") + "</tr>")
+      .join("");
+    sisipHtml(`<table><tbody>${baris}</tbody></table><p><br/></p>`);
+  }
+
+  /** Warnai teks terpilih. */
+  function warnaiTeks(warna) {
+    perintah("foreColor", warna);
+  }
+
+  /** Sorot teks terpilih. */
+  function sorotTeks(warna) {
+    perintah("hiliteColor", warna);
   }
 
   /** Sisipkan tombol CTA (tautan bergaya tombol) ke dalam isi halaman. */
@@ -323,6 +378,10 @@ export function PageControlUI({ palet: p, onLihat }) {
                 <ToolbarBtn p={p} title="Miring" onClick={() => perintah("italic")}><Italic size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Garis bawah" onClick={() => perintah("underline")}><Underline size={14} /></ToolbarBtn>
                 <Pemisah p={p} />
+                <ToolbarBtn p={p} title="Rata kiri" onClick={() => perintah("justifyLeft")}><AlignLeft size={14} /></ToolbarBtn>
+                <ToolbarBtn p={p} title="Rata tengah" onClick={() => perintah("justifyCenter")}><AlignCenter size={14} /></ToolbarBtn>
+                <ToolbarBtn p={p} title="Rata kanan" onClick={() => perintah("justifyRight")}><AlignRight size={14} /></ToolbarBtn>
+                <Pemisah p={p} />
                 <ToolbarBtn p={p} title="Judul besar" onClick={() => perintah("formatBlock", "<h1>")}><Heading1 size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Sub judul" onClick={() => perintah("formatBlock", "<h2>")}><Heading2 size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Judul kecil" onClick={() => perintah("formatBlock", "<h3>")}><Heading3 size={14} /></ToolbarBtn>
@@ -333,6 +392,34 @@ export function PageControlUI({ palet: p, onLihat }) {
                 <ToolbarBtn p={p} title="Kutipan" onClick={() => perintah("formatBlock", "<blockquote>")}><Quote size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Blok kode" onClick={() => perintah("formatBlock", "<pre>")}><Code size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Garis pemisah" onClick={() => sisipHtml("<hr />")}><Minus size={14} /></ToolbarBtn>
+                <ToolbarBtn p={p} title="Sisipkan tabel 3x3" onClick={sisipTabel}><Table2 size={14} /></ToolbarBtn>
+                <Pemisah p={p} />
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 3, padding: "0 2px" }} title="Warna teks">
+                  {["#111827", "#DC2626", "#EA580C", "#15803D", "#1D4ED8", "#7C3AED"].map((w) => (
+                    <button
+                      key={w}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => warnaiTeks(w)}
+                      title={`Warna teks ${w}`}
+                      style={{
+                        width: 14, height: 14, borderRadius: 4, border: `1px solid ${p.border}`,
+                        background: w, cursor: "pointer", padding: 0,
+                      }}
+                    />
+                  ))}
+                  <button
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => sorotTeks("#FEF08A")}
+                    title="Sorot kuning"
+                    style={{
+                      width: 24, height: 20, borderRadius: 5, border: `1px solid ${p.border}`,
+                      background: p.card, color: p.text, cursor: "pointer", display: "grid", placeItems: "center",
+                    }}>
+                    <Highlighter size={11} />
+                  </button>
+                </span>
                 <Pemisah p={p} />
                 <ToolbarBtn p={p} title="Tautan" onClick={sisipTautan}><Link2 size={14} /></ToolbarBtn>
                 <ToolbarBtn p={p} title="Sisipkan tombol" onClick={sisipTombol}><MousePointerClick size={14} /></ToolbarBtn>
@@ -371,18 +458,25 @@ export function PageControlUI({ palet: p, onLihat }) {
                 </div>
               </div>
             ) : (
-              <div
-                ref={editorRef}
-                contentEditable
-                suppressContentEditableWarning
-                onInput={sinkronIsi}
-                onBlur={sinkronIsi}
-                data-placeholder="Mulai tulis isi halaman…"
-                style={{
-                  flex: 1, overflowY: "auto", padding: "24px 28px", outline: "none",
-                  color: p.text, fontSize: 14.5, lineHeight: 1.75, maxWidth: 920, width: "100%",
-                }}
-              />
+              <div style={{ flex: 1, overflowY: "auto", background: p.card }}>
+                <div
+                  ref={editorRef}
+                  className="isi-halaman"
+                  contentEditable
+                  suppressContentEditableWarning
+                  onInput={sinkronIsi}
+                  onBlur={() => { catatSeleksi(); sinkronIsi(); }}
+                  onMouseUp={catatSeleksi}
+                  onKeyUp={catatSeleksi}
+                  onFocus={catatSeleksi}
+                  data-placeholder="Mulai tulis isi halaman…"
+                  style={{
+                    minHeight: 420, padding: "26px 30px 80px", outline: "none",
+                    color: p.text, fontSize: 14.5, lineHeight: 1.75,
+                    maxWidth: 860, width: "100%", margin: "0 auto", boxSizing: "border-box",
+                  }}
+                />
+              </div>
             )}
           </div>
 
@@ -740,7 +834,16 @@ export function PageContentView({ slug, palet: p }) {
 /* -------------------------------- gaya kecil ------------------------------ */
 
 const ToolbarBtn = ({ p, title, onClick, children }) => (
-  <button onClick={onClick} title={title} style={ikonBtn(p)}>{children}</button>
+  <button
+    type="button"
+    // WYSIWYG: jangan pindahkan fokus dari area tulis, supaya seleksi tetap
+    // hidup dan klik tidak dibatalkan oleh re-render saat editor blur.
+    onMouseDown={(e) => e.preventDefault()}
+    onClick={onClick}
+    title={title}
+    style={ikonBtn(p)}>
+    {children}
+  </button>
 );
 
 const Pemisah = ({ p }) => <span style={{ width: 1, background: p.border, margin: "2px 4px" }} />;
