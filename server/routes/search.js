@@ -17,16 +17,13 @@ router.get("/api/search", requireAuth, (req, res) => {
   }
 
   const like = `%${q}%`;
-  // Admin/helpdesk adalah pengawas global. Pengguna lain hanya boleh melihat
-  // workspace tempat ia owner/member — jangan bocorkan task workspace orang lain.
-  const privileged = !!(req.user?.is_admin || req.user?.role === "helpdesk");
-  const aksesWorkspace = privileged
-    ? ""
-    : " AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM pm_workspace_members wm WHERE wm.workspace_id = w.id AND wm.member_id = ?))";
+  // Semua pengguna (termasuk admin/helpdesk) hanya melihat task/workspace
+  // tempat ia owner/member. Jangan bocorkan workspace privat orang lain.
+  const aksesWorkspace =
+    " AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM pm_workspace_members wm WHERE wm.workspace_id = w.id AND wm.member_id = ?))";
 
   try {
-    const paramsTask = [like, like];
-    if (!privileged) paramsTask.push(req.user.id, req.user.id);
+    const paramsTask = [like, like, req.user.id, req.user.id];
     const tasks = db
       .prepare(
         `SELECT t.id, t.name, t.status, t.due_date, t.workspace_id,
@@ -41,8 +38,7 @@ router.get("/api/search", requireAuth, (req, res) => {
       )
       .all(...paramsTask);
 
-    const paramsWorkspace = [like];
-    if (!privileged) paramsWorkspace.push(req.user.id, req.user.id);
+    const paramsWorkspace = [like, req.user.id, req.user.id];
     const workspaces = db
       .prepare(
         `SELECT w.id, w.name, w.description
