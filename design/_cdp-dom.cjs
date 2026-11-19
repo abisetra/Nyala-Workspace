@@ -37,6 +37,14 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     }
   };
   await send("Runtime.enable");
+  // Opsi: pasang cookie sesi langsung lewat CDP (tanpa server statis 8099).
+  if (process.env.SID && process.env.TO) {
+    await send("Network.enable");
+    await send("Network.setCookie", {
+      name: "nyalaos_session", value: process.env.SID, domain: "localhost", path: "/",
+    });
+    await send("Page.navigate", { url: process.env.TO });
+  }
   await sleep(Number(process.env.WAIT || 9000));
   const r = await send("Runtime.evaluate", { expression: EXPR, returnByValue: true, awaitPromise: true });
   const v = r.result?.value;

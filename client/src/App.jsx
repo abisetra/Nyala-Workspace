@@ -33,6 +33,7 @@ const PublicDashboard = lazyPage(() => import("./ui/PublicDashboard.jsx"), "defa
 const LoginPage = lazyPage(() => import("./ui/LoginPage.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
+import { kelompokHalaman } from "./lib/pageGroups.js";
 import { ErrorBoundary as FreshBoundary } from "./ui/kit.jsx";
 const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
 
@@ -741,15 +742,12 @@ export default function App() {
         {/* Halaman konten (Page Control) — hanya yang terbit & tampil di sidebar */}
         {currentUser && !sidebarCollapsed && daftarHalaman.length > 0 && (
           <div className="mt-1 border-t px-2.5 pb-1 pt-2" style={{ borderColor: "rgba(255,255,255,.06)" }}>
-            {[...new Set(daftarHalaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
-              .sort((a, b) => a.localeCompare(b))
-              .map((kategori) => (
+            {kelompokHalaman(daftarHalaman).map(({ kategori, halaman }) => (
                 <div key={kategori}>
                   <div className="px-2 pb-0.5 pt-1.5 text-[9.5px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".08em" }}>
                     {kategori}
                   </div>
-                  {daftarHalaman
-                    .filter((h) => ((h.category || "").trim() || "Tanpa kategori") === kategori)
+                  {halaman
                     .map((h) => {
                       const on = nav === "page" && String(halamanSlug) === String(h.slug);
                       return (

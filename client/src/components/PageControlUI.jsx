@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, Paperclip, X, ArrowLeft, RotateCcw, Tag, Check,
+  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, ChevronUp, Paperclip, X, ArrowLeft, RotateCcw, Tag, Check,
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman } from "../lib/pageContent.jsx";
@@ -159,6 +159,21 @@ export function PageControlUI({ palet: p, onLihat }) {
       await muat();
     } catch (e) {
       setGalat(e.message || "Gagal mengubah nama kategori");
+    }
+  }
+
+  /** Geser kategori naik/turun lalu simpan seluruh urutan sekaligus. */
+  async function geserKategori(row, arah) {
+    const idx = kategoriList.findIndex((k) => k.id === row.id);
+    const target = idx + arah;
+    if (idx < 0 || target < 0 || target >= kategoriList.length) return;
+    const baru = [...kategoriList];
+    [baru[idx], baru[target]] = [baru[target], baru[idx]];
+    try {
+      await api.urutPageCategories(baru.map((k, i) => ({ id: k.id, urutan: i + 1 })));
+      await muatKategori();
+    } catch (e) {
+      setGalat(e.message || "Gagal mengubah urutan kategori");
     }
   }
 
@@ -388,8 +403,23 @@ export function PageControlUI({ palet: p, onLihat }) {
               {kategoriList.length === 0 ? (
                 <div style={{ fontSize: 12.5, color: p.muted }}>Belum ada kategori. Tambahkan di bawah.</div>
               ) : (
-                kategoriList.map((row) => (
+                kategoriList.map((row, i) => (
                   <div key={row.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: 10.5, fontWeight: 800, color: p.muted, width: 14, textAlign: "center" }}>{i + 1}</span>
+                    <button
+                      onClick={() => geserKategori(row, -1)}
+                      disabled={i === 0}
+                      title="Naikkan urutan"
+                      style={{ ...ikonBtn(p), opacity: i === 0 ? 0.35 : 1, cursor: i === 0 ? "default" : "pointer" }}>
+                      <ChevronUp size={13} />
+                    </button>
+                    <button
+                      onClick={() => geserKategori(row, 1)}
+                      disabled={i === kategoriList.length - 1}
+                      title="Turunkan urutan"
+                      style={{ ...ikonBtn(p), opacity: i === kategoriList.length - 1 ? 0.35 : 1, cursor: i === kategoriList.length - 1 ? "default" : "pointer" }}>
+                      <ChevronDown size={13} />
+                    </button>
                     <input
                       value={kategoriEdit[row.id] ?? row.name}
                       onChange={(e) => setKategoriEdit((m) => ({ ...m, [row.id]: e.target.value }))}

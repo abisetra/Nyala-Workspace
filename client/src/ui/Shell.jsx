@@ -7,6 +7,7 @@ import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, 
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { showError } from "../utils/alert.js";
+import { kelompokHalaman } from "../lib/pageGroups.js";
 
 const MENU = [
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -690,9 +691,7 @@ export default function Shell({
 
           {halaman.length > 0 && (
             <>
-              {[...new Set(halaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
-                  .sort((a, b) => a.localeCompare(b))
-                  .map((kategori) => (
+              {kelompokHalaman(halaman).map(({ kategori, halaman: isiKategori }) => (
                     <div key={kategori}>
                       <div style={{
                         padding: "14px 12px 6px", fontSize: 12, fontWeight: 700,
@@ -700,8 +699,7 @@ export default function Shell({
                       }}>
                         {kategori}
                       </div>
-                      {halaman
-                        .filter((h) => ((h.category || "").trim() || "Tanpa kategori") === kategori)
+                      {isiKategori
                         .map((h) => {
                           const aktif = page === "halaman" && String(halamanAktif) === String(h.slug);
                           return (

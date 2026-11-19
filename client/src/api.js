@@ -162,6 +162,8 @@ export const api = {
     fetchJson("/api/pages/categories", { method: "POST", body: JSON.stringify({ name }) }),
   renamePageCategory: (id, name) =>
     fetchJson(`/api/pages/categories/${id}`, { method: "PATCH", body: JSON.stringify({ name }) }),
+  urutPageCategories: (urutan) =>
+    fetchJson("/api/pages/categories/urutan", { method: "POST", body: JSON.stringify({ urutan }) }),
   deletePageCategory: (id) =>
     fetchJson(`/api/pages/categories/${id}`, { method: "DELETE" }),
   getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),

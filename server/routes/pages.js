@@ -138,9 +138,12 @@ router.get("/api/public/pages/:slug", (req, res) => {
 router.get("/api/pages/sidebar", requireAuth, (req, res) => {
   const rows = db
     .prepare(
-      `SELECT id, slug, title, icon, category, urutan FROM content_pages
-        WHERE status = 'published' AND in_sidebar = 1 AND deleted_at IS NULL
-        ORDER BY urutan ASC, title COLLATE NOCASE ASC`
+      `SELECT p.id, p.slug, p.title, p.icon, p.category, p.urutan,
+              COALESCE(c.urutan, 9999) AS category_urutan
+         FROM content_pages p
+         LEFT JOIN page_categories c ON c.name = p.category
+        WHERE p.status = 'published' AND p.in_sidebar = 1 AND p.deleted_at IS NULL
+        ORDER BY COALESCE(c.urutan, 9999) ASC, p.urutan ASC, p.title COLLATE NOCASE ASC`
     )
     .all();
   res.json(rows);
@@ -195,20 +198,49 @@ router.post("/api/pages/categories", requireAuth, hanyaPengelola, (req, res) => 
   res.status(201).json({ id, name: nama });
 });
 
-// Ubah nama kategori (halaman terkait ikut diperbarui).
+// Ubah nama kategori dan/atau urutannya (halaman terkait ikut diperbarui).
 router.patch("/api/pages/categories/:id", requireAuth, hanyaPengelola, (req, res) => {
-  const baru = String(req.body?.name || "").trim();
-  if (!baru) return res.status(400).json({ error: "Nama kategori wajib diisi" });
   const row = db.prepare("SELECT * FROM page_categories WHERE id = ?").get(req.params.id);
   if (!row) return res.status(404).json({ error: "Kategori tidak ditemukan" });
-  const bentrok = db
-    .prepare("SELECT id FROM page_categories WHERE name = ? COLLATE NOCASE AND id <> ?")
-    .get(baru, req.params.id);
-  if (bentrok) return res.status(409).json({ error: "Nama kategori sudah dipakai" });
 
-  db.prepare("UPDATE page_categories SET name = ? WHERE id = ?").run(baru, req.params.id);
-  db.prepare("UPDATE content_pages SET category = ? WHERE TRIM(category) = ?").run(baru, row.name);
+  const adaNama = req.body?.name !== undefined;
+  const adaUrutan = req.body?.urutan !== undefined;
+  if (!adaNama && !adaUrutan) return res.status(400).json({ error: "Tidak ada perubahan" });
+
+  if (adaNama) {
+    const baru = String(req.body?.name || "").trim();
+    if (!baru) return res.status(400).json({ error: "Nama kategori wajib diisi" });
+    const bentrok = db
+      .prepare("SELECT id FROM page_categories WHERE name = ? COLLATE NOCASE AND id <> ?")
+      .get(baru, req.params.id);
+    if (bentrok) return res.status(409).json({ error: "Nama kategori sudah dipakai" });
+
+    db.prepare("UPDATE page_categories SET name = ? WHERE id = ?").run(baru, req.params.id);
+    db.prepare("UPDATE content_pages SET category = ? WHERE TRIM(category) = ?").run(baru, row.name);
+  }
+
+  if (adaUrutan) {
+    db.prepare("UPDATE page_categories SET urutan = ? WHERE id = ?").run(
+      Number(req.body.urutan) || 0,
+      req.params.id
+    );
+  }
+
   res.json({ ok: true });
+});
+
+// Simpan urutan kategori sekaligus (dipakai tombol naik/turun).
+router.post("/api/pages/categories/urutan", requireAuth, hanyaPengelola, (req, res) => {
+  const daftar = Array.isArray(req.body?.urutan) ? req.body.urutan : null;
+  if (!daftar) return res.status(400).json({ error: "Payload urutan tidak valid" });
+  const ubah = db.prepare("UPDATE page_categories SET urutan = ? WHERE id = ?");
+  const jalankan = db.transaction((rows) => {
+    rows.forEach((r, i) => {
+      if (r && r.id) ubah.run(Number(r.urutan ?? i + 1) || i + 1, r.id);
+    });
+  });
+  jalankan(daftar);
+  res.json({ ok: true, jumlah: daftar.length });
 });
 
 // Hapus kategori (halaman tetap ada, kategorinya dikosongkan).
