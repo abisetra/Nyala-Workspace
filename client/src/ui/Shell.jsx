@@ -38,13 +38,6 @@ export default function Shell({
 }) {
   const [menuUser, setMenuUser] = React.useState(false);
   const [halaman, setHalaman] = React.useState([]);
-  const [bukaHalaman, setBukaHalaman] = React.useState(() => {
-    try {
-      return localStorage.getItem("nyala-sidebar-halaman") !== "tutup";
-    } catch {
-      return true;
-    }
-  });
   const [kecil, setKecil] = React.useState(() => (typeof window !== "undefined" ? window.innerWidth < 1024 : false));
   const [menuMobil, setMenuMobil] = React.useState(false);
   const [bukaWs, setBukaWs] = React.useState(() => {
@@ -694,48 +687,13 @@ export default function Shell({
 
           {halaman.length > 0 && (
             <>
-              <button
-                onClick={() => {
-                  const berikut = !bukaHalaman;
-                  setBukaHalaman(berikut);
-                  try {
-                    localStorage.setItem("nyala-sidebar-halaman", berikut ? "buka" : "tutup");
-                  } catch {
-                    /* abaikan */
-                  }
-                }}
-                aria-expanded={bukaHalaman}
-                title={bukaHalaman ? "Sembunyikan halaman" : "Tampilkan halaman"}
-                style={{
-                  width: "100%", display: "flex", alignItems: "center", gap: 6,
-                  padding: "14px 12px 6px", background: "transparent", border: 0,
-                  cursor: "pointer", fontFamily: t.font, textAlign: "left",
-                  fontSize: 12, fontWeight: 700, letterSpacing: ".04em",
-                  textTransform: "uppercase", color: t.textMuted,
-                }}>
-                Halaman
-                <span style={{
-                  marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 4,
-                  fontSize: 10.5, fontWeight: 700, letterSpacing: 0, textTransform: "none",
-                  color: t.textMuted, background: t.accentSoft, borderRadius: 999, padding: "1px 6px",
-                }}>
-                  {halaman.length}
-                </span>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"
-                  style={{ transition: "transform .18s", transform: bukaHalaman ? "rotate(90deg)" : "rotate(0deg)" }}>
-                  <path d="m9 18 6-6-6-6" />
-                </svg>
-              </button>
-
-              {bukaHalaman &&
-                [...new Set(halaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
+              {[...new Set(halaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
                   .sort((a, b) => a.localeCompare(b))
                   .map((kategori) => (
                     <div key={kategori}>
                       <div style={{
-                        padding: "5px 12px 2px 30px", fontSize: 10, fontWeight: 700,
-                        letterSpacing: ".06em", textTransform: "uppercase", color: t.textMuted,
+                        padding: "14px 12px 6px", fontSize: 12, fontWeight: 700,
+                        letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted,
                       }}>
                         {kategori}
                       </div>
@@ -748,7 +706,7 @@ export default function Shell({
                               key={h.id}
                               onClick={() => { onNavigate?.(`page:${h.slug}`); setMenuMobil(false); }}
                               title={h.title}
-                              style={{ ...itemStyle(aktif), paddingLeft: 34, fontSize: 13 }}>
+                              style={{ ...itemStyle(aktif), fontSize: 13 }}>
                               <span style={{ fontSize: 13, lineHeight: 1 }}>{h.icon || "📄"}</span>
                               <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                 {h.title}

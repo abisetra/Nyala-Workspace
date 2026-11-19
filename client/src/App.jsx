@@ -678,15 +678,12 @@ export default function App() {
 
         {/* Halaman konten (Page Control) — hanya yang terbit & tampil di sidebar */}
         {currentUser && !sidebarCollapsed && daftarHalaman.length > 0 && (
-          <div className="mt-1 border-t px-2.5 pb-1 pt-3" style={{ borderColor: "rgba(255,255,255,.06)" }}>
-            <div className="px-1 pb-1 text-[9.5px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".08em" }}>
-              Halaman
-            </div>
+          <div className="mt-1 border-t px-2.5 pb-1 pt-2" style={{ borderColor: "rgba(255,255,255,.06)" }}>
             {[...new Set(daftarHalaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
               .sort((a, b) => a.localeCompare(b))
               .map((kategori) => (
                 <div key={kategori}>
-                  <div className="px-2 pb-0.5 pt-1.5 text-[9px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".06em" }}>
+                  <div className="px-2 pb-0.5 pt-1.5 text-[9.5px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".08em" }}>
                     {kategori}
                   </div>
                   {daftarHalaman

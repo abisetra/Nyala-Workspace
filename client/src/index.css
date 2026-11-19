@@ -322,3 +322,47 @@ html[data-theme="dark"] {
     line-height: 1.35;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Isi halaman (Page Control): tipografi konten & tombol sisipan.
+   --------------------------------------------------------------------------- */
+.isi-halaman > *:first-child { margin-top: 0; }
+.isi-halaman h1 { font-size: 24px; font-weight: 800; letter-spacing: -.01em; margin: 22px 0 8px; }
+.isi-halaman h2 { font-size: 19px; font-weight: 800; margin: 20px 0 8px; }
+.isi-halaman h3 { font-size: 16px; font-weight: 700; margin: 16px 0 6px; }
+.isi-halaman p { margin: 10px 0; }
+.isi-halaman ul, .isi-halaman ol { margin: 10px 0; padding-left: 22px; display: grid; gap: 5px; }
+.isi-halaman li { line-height: 1.7; }
+.isi-halaman blockquote {
+  margin: 14px 0; padding: 10px 14px; border-left: 3px solid var(--c-flame);
+  background: color-mix(in srgb, var(--c-flame) 8%, transparent); border-radius: 0 8px 8px 0;
+}
+.isi-halaman pre {
+  background: color-mix(in srgb, var(--c-text) 8%, transparent); padding: 12px 14px;
+  border-radius: 10px; overflow-x: auto; font-size: 12.5px; line-height: 1.6;
+}
+.isi-halaman code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .93em; }
+.isi-halaman img { max-width: 100%; border-radius: 10px; }
+.isi-halaman iframe { max-width: 100%; border-radius: 10px; border: 0; }
+.isi-halaman hr { border: 0; border-top: 1px solid var(--c-line); margin: 22px 0; }
+.isi-halaman a { color: var(--c-flame); text-decoration: underline; }
+.isi-halaman table { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 13px; }
+.isi-halaman th, .isi-halaman td { border: 1px solid var(--c-line); padding: 7px 10px; text-align: left; }
+
+/* Tombol yang disisipkan lewat editor */
+.isi-halaman .tombol-halaman {
+  display: inline-flex; align-items: center; gap: 7px; padding: 9px 16px;
+  border-radius: 9px; font-size: 13.5px; font-weight: 700; text-decoration: none;
+  line-height: 1.2; cursor: pointer; margin: 4px 6px 4px 0;
+}
+.isi-halaman .tombol-utama { background: var(--c-flame); color: #fff; }
+.isi-halaman .tombol-garis { border: 1px solid var(--c-line); color: var(--c-text); background: transparent; }
+.isi-halaman .tombol-utama:hover { filter: brightness(1.06); }
+.isi-halaman .tombol-garis:hover { background: color-mix(in srgb, var(--c-text) 6%, transparent); }
+
+/* Placeholder area tulis editor */
+[contenteditable="true"]:empty:before {
+  content: attr(data-placeholder);
+  color: var(--c-mute, #94a3b8);
+  pointer-events: none;
+}

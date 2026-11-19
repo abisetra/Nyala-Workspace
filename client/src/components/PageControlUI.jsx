@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, X, Save, Bold, Italic,
   Underline, Heading1, Heading2, Heading3, List, ListOrdered, Quote, Code,
-  Link2, Image as ImageIcon, Video, Paperclip, Minus, Undo2, Redo2, Eraser, ChevronDown,
+  Link2, Image as ImageIcon, Video, Paperclip, Minus, Undo2, Redo2, Eraser, ChevronDown, MousePointerClick,
 } from "lucide-react";
 import { api } from "../api.js";
 import { Markdown } from "../lib/markdown.jsx";
@@ -189,6 +189,18 @@ export function PageControlUI({ palet: p, onLihat }) {
     sisipHtml(`<p><video src="${url}" controls style="max-width:100%;border-radius:10px"></video></p>`);
   }
 
+  /** Sisipkan tombol CTA (tautan bergaya tombol) ke dalam isi halaman. */
+  function sisipTombol() {
+    const label = window.prompt("Teks tombol:", "Buka tautan");
+    if (!label) return;
+    const url = window.prompt("URL tujuan tombol:", "https://");
+    if (!url) return;
+    const utama = window.confirm("Tombol utama (berwarna)? OK = utama, Batal = garis tepi.");
+    sisipHtml(
+      `<p><a class="tombol-halaman ${utama ? "tombol-utama" : "tombol-garis"}" href="${url}" target="_blank" rel="noreferrer">${label}</a></p>`
+    );
+  }
+
   function sisipTautan() {
     const url = window.prompt("URL tautan:", "https://");
     if (!url) return;
@@ -323,6 +335,7 @@ export function PageControlUI({ palet: p, onLihat }) {
                 <ToolbarBtn p={p} title="Garis pemisah" onClick={() => sisipHtml("<hr />")}><Minus size={14} /></ToolbarBtn>
                 <Pemisah p={p} />
                 <ToolbarBtn p={p} title="Tautan" onClick={sisipTautan}><Link2 size={14} /></ToolbarBtn>
+                <ToolbarBtn p={p} title="Sisipkan tombol" onClick={sisipTombol}><MousePointerClick size={14} /></ToolbarBtn>
                 <label title="Sisipkan gambar" style={{ ...ikonBtn(p), cursor: "pointer" }}>
                   <ImageIcon size={14} />
                   <input type="file" accept="image/*" hidden onChange={(e) => { unggah(e.target.files?.[0], "gambar"); e.target.value = ""; }} />
