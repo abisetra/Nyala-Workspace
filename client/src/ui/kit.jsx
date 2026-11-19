@@ -254,25 +254,36 @@ export function TTabs({ t, items, value, onChange }) {
 /* ------------------------------------------------------------------ avatar */
 export function TAvatar({ t, name, size = 28, title }) {
   const c = avatarColor(name || "");
+  // Ikon SVG, bukan span teks, supaya avatar konsisten di semua halaman.
   return (
-    <span
-      title={title || name}
-      style={{
-        width: size,
-        height: size,
-        flex: "none",
-        borderRadius: "50%",
-        background: c.bg,
-        color: c.fg,
-        display: "grid",
-        placeItems: "center",
-        fontSize: Math.max(9, Math.round(size * 0.38)),
-        fontWeight: 700,
-        border: `2px solid ${t.card}`,
-        fontFamily: t.font,
-      }}>
-      {initials(name)}
-    </span>
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={title || name || "Avatar"}
+      style={{ flex: "none", display: "block" }}>
+      <title>{title || name || "Avatar"}</title>
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={Math.max(1, size / 2 - 1)}
+        fill={c.bg}
+        stroke={t.card}
+        strokeWidth={2}
+      />
+      <text
+        x="50%"
+        y="50%"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={c.fg}
+        fontSize={Math.max(9, Math.round(size * 0.38))}
+        fontWeight="700"
+        fontFamily={t.font}>
+        {initials(name)}
+      </text>
+    </svg>
   );
 }
 

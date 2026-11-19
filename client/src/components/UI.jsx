@@ -54,21 +54,39 @@ export function Avatar({ user, size = 36 }) {
   if (!user) return null;
 
   const initials = initialsOf(user);
+  const bg = user.color || C.slate;
+  const fg = readableOn(bg);
 
+  // Render sebagai ikon SVG (bukan span teks) agar konsisten di seluruh app.
   return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full font-bold ring-2 ring-[var(--c-card)]"
-      style={{
-        width: size,
-        height: size,
-        background: user.color || C.slate,
-        color: readableOn(user.color || C.slate),
-        fontSize: size * 0.4,
-        letterSpacing: ".01em",
-      }}
-      title={user.name}>
-      {initials}
-    </div>
+    <svg
+      width={size}
+      height={size}
+      viewBox={`0 0 ${size} ${size}`}
+      role="img"
+      aria-label={user.name || "Avatar"}
+      style={{ flex: "none", display: "block" }}>
+      <title>{user.name || "Avatar"}</title>
+      <circle
+        cx={size / 2}
+        cy={size / 2}
+        r={Math.max(1, size / 2 - 1)}
+        fill={bg}
+        stroke="var(--c-card)"
+        strokeWidth={2}
+      />
+      <text
+        x="50%"
+        y="50%"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fill={fg}
+        fontSize={size * 0.4}
+        fontWeight="700"
+        fontFamily="Roboto, ui-sans-serif, system-ui, sans-serif">
+        {initials}
+      </text>
+    </svg>
   );
 }
 
@@ -534,15 +552,6 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
     return <span style={{ fontSize: 11.5, color: C.mute }}>{empty}</span>;
   }
 
-  const inisial = (nama) =>
-    String(nama)
-      .split(" ")
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((x) => x[0])
-      .join("")
-      .toUpperCase();
-
   const buka = () => {
     const r = tombolRef.current?.getBoundingClientRect();
     if (!r) return;
@@ -575,15 +584,11 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
           <span
             key={nama + i}
             style={{
-              width: size, height: size, borderRadius: 999,
               marginLeft: i === 0 ? 0 : -7,
-              display: "grid", placeItems: "center",
-              background: colors[i] || C.flame,
-              color: "#fff", fontSize: size <= 22 ? 9 : 10, fontWeight: 700,
-              border: `2px solid ${C.card}`,
+              display: "inline-flex",
               zIndex: tampil.length - i,
             }}>
-            {inisial(nama)}
+            <Avatar user={{ name: nama, color: colors[i] || C.flame }} size={size} />
           </span>
         ))}
         {sisa > 0 && (
@@ -621,14 +626,7 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
                     display: "flex", alignItems: "center", gap: 8, padding: "5px 6px",
                     borderRadius: 7, fontSize: 12, color: C.text,
                   }}>
-                  <span
-                    style={{
-                      width: 20, height: 20, borderRadius: 999, display: "grid",
-                      placeItems: "center", background: colors[i] || C.flame,
-                      color: "#fff", fontSize: 8.5, fontWeight: 700, flex: "none",
-                    }}>
-                    {inisial(nama)}
-                  </span>
+                  <Avatar user={{ name: nama, color: colors[i] || C.flame }} size={20} />
                   <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                     {nama}
                   </span>

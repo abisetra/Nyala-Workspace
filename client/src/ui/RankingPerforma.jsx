@@ -243,9 +243,33 @@ export function RankingPerforma({
             }}>
             <ChevronLeft size={12} />
           </button>
-          <span style={{ fontSize: 9.5, fontWeight: 700, color: t.text }}>
-            {currentPage}/{totalPages}
-          </span>
+          {totalPages > 1 ? (
+            <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((n) => (
+                <button
+                  key={n}
+                  type="button"
+                  onClick={() => setPage(n)}
+                  style={{
+                    minWidth: 18,
+                    height: 18,
+                    padding: "0 4px",
+                    border: 0,
+                    borderRadius: 4,
+                    background: n === currentPage ? t.accent : "transparent",
+                    color: n === currentPage ? t.onAccent : t.textMuted,
+                    fontSize: 9,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                    fontFamily: t.font,
+                  }}>
+                  {n}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span style={{ fontSize: 9.5, fontWeight: 700, color: t.text }}>1/1</span>
+          )}
           <button
             type="button"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
