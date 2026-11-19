@@ -133,10 +133,24 @@ router.patch("/api/members/:id", requireAdminOrHr, async (req, res) => {
   res.json({ ok: true });
 });
 
-router.delete("/api/members/:id", requireAdmin, (req, res) => {
+router.delete("/api/members/:id", requireAdminOrHr, (req, res) => {
   if (req.params.id === "bot") return res.status(400).json({ error: "cannot delete bot" });
 
-  const member = db.prepare("SELECT name FROM members WHERE id = ?").get(req.params.id);
+  const member = db
+    .prepare("SELECT name, role, is_admin FROM members WHERE id = ?")
+    .get(req.params.id);
+
+  // HR boleh menambah & menghapus anggota, tetapi bukan akun admin/helpdesk
+  // dan bukan akunnya sendiri.
+  const aktorAdmin = !!req.user.is_admin || req.user.role === "helpdesk";
+  if (!aktorAdmin && member) {
+    if (req.params.id === req.user.id) {
+      return res.status(403).json({ error: "Tidak bisa menghapus akun sendiri" });
+    }
+    if (member.is_admin || member.role === "helpdesk") {
+      return res.status(403).json({ error: "Hanya admin yang dapat menghapus admin/helpdesk" });
+    }
+  }
   db.prepare("DELETE FROM members WHERE id=?").run(req.params.id);
 
   if (member) {

@@ -117,6 +117,8 @@ export function DashboardPage({ currentUser }) {
   const [division, setDivision] = useState("all");
   const [sortBy, setSortBy] = useState("score");
   const [sortOrder, setSortOrder] = useState("desc");
+  const [halRank, setHalRank] = useState(1);
+  const PER_HAL_RANK = 10;
   // Mode dashboard: OKR bulanan (default) atau OKR tahunan.
   const [okrMode, setOkrMode] = useState("monthly"); // monthly | yearly
 
@@ -283,6 +285,16 @@ export function DashboardPage({ currentUser }) {
     });
     return rows;
   }, [rankings, division, sortBy, sortOrder, usersWithData]);
+
+  useEffect(() => {
+    setHalRank(1);
+  }, [division, sortBy, sortOrder]);
+
+  const totalHalamanRank = Math.max(1, Math.ceil(visibleRankings.length / PER_HAL_RANK));
+  const rankTampil = visibleRankings.slice(
+    (halRank - 1) * PER_HAL_RANK,
+    halRank * PER_HAL_RANK
+  );
 
   const previousAverage = useMemo(() => {
     const rows = (history || []).filter(
@@ -745,7 +757,221 @@ export function DashboardPage({ currentUser }) {
           </KpiCard>
         </div>
 
-                {/* -------------------- PROGRES PER OBJECTIVE (modern) ----------------- */}
+        {/* ---------------------------- RANKING ----------------------------- */}
+        <div className="ui-card mb-3 overflow-hidden">
+          <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
+            <div>
+              <div className="ui-card-title flex items-center gap-1.5">
+                <Trophy size={13} style={{ color: C.flame }} />
+                Rangking Performa
+              </div>
+              <div className="ui-card-sub">
+                {visibleRankings.length} anggota
+                {division !== "all" ? ` · divisi ${division}` : ""}
+              </div>
+            </div>
+            <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: C.mute }}>
+              <i
+                className="inline-block h-[7px] w-[7px] rounded-[1px]"
+                style={{ background: C.mute, transform: "rotate(45deg)" }}
+              />
+              Target 100%
+            </div>
+          </div>
+
+          {divisions.length > 0 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 overflow-x-auto border-b px-4 py-2.5"
+              style={{ borderColor: C.line }}>
+              <button
+                onClick={() => setDivision("all")}
+                className={`ui-chip shrink-0 ${division === "all" ? "ui-chip-active" : ""}`}>
+                Semua divisi
+              </button>
+              {divisions.map((d) => (
+                <button
+                  key={d}
+                  onClick={() => setDivision(d)}
+                  className={`ui-chip shrink-0 ${division === d ? "ui-chip-active" : ""}`}>
+                  {d}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {visibleRankings.length === 0 ? (
+            <EmptyState
+              icon={<Users size={20} />}
+              title="Belum ada data performa"
+              description="Angka muncul setelah Key Result diisi dan disetujui."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table>
+                <thead>
+                  <tr>
+                    <th className="ui-th" style={{ width: 46 }}>
+                      #
+                    </th>
+                    <th className="ui-th">
+                      <button
+                        onClick={() => handleSort("name")}
+                        className="inline-flex items-center gap-1"
+                        style={{ color: "inherit" }}>
+                        Nama &amp; Divisi
+                        {sortBy === "name" &&
+                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
+                      </button>
+                    </th>
+                    <th className="ui-th" style={{ width: 200 }}>
+                      <button
+                        onClick={() => handleSort("score")}
+                        className="inline-flex items-center gap-1"
+                        style={{ color: "inherit" }}>
+                        Progress
+                        {sortBy === "score" &&
+                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
+                      </button>
+                    </th>
+                    <th className="ui-th" style={{ width: 92, textAlign: "right" }}>
+                      Skor
+                    </th>
+                    <th className="ui-th" style={{ width: 118 }}>
+                      Status
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rankTampil.map((r, idx) => {
+                    const pct = Number(r.performance_percent || 0);
+                    const st = displayStatus(r);
+                    const nomor = (halRank - 1) * PER_HAL_RANK + idx + 1;
+                    const medal =
+                      division === "all" && sortBy === "score" && sortOrder === "desc" ? nomor : null;
+                    return (
+                      <tr key={r.user_id} className="ui-row">
+                        <td className="ui-td">
+                          <div
+                            className="grid h-[22px] w-[22px] place-items-center rounded-[7px] text-[10px] font-extrabold"
+                            style={
+                              medal === 1
+                                ? { background: "linear-gradient(135deg,#FDE68A,#F59E0B)", color: "#7C2D12" }
+                                : medal === 2
+                                ? { background: "linear-gradient(135deg,#E5E7EB,#9CA3AF)", color: "#1F2937" }
+                                : medal === 3
+                                ? { background: "linear-gradient(135deg,#FED7AA,#EA580C)", color: "#431407" }
+                                : { background: C.paper, color: C.mute }
+                            }>
+                            {medal ?? nomor}
+                          </div>
+                        </td>
+                        <td className="ui-td">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar
+                              user={{
+                                name: r.user_name,
+                                short: r.user_short,
+                                color: r.user_color,
+                                init: (r.user_short || "").slice(0, 2).toUpperCase(),
+                              }}
+                              size={30}
+                            />
+                            <div className="min-w-0">
+                              <div
+                                className="truncate text-[12px] font-semibold leading-tight"
+                                style={{ color: C.text }}>
+                                {r.user_name}
+                              </div>
+                              <div
+                                className="mt-1 text-[10.5px] leading-none"
+                                style={{ color: C.mute }}>
+                                {r.division_name || "Tanpa divisi"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="ui-td">
+                          <div className="flex items-center gap-2">
+                            <ProgressBar
+                              value={Math.min(pct, 100)}
+                              color={pct >= 100 ? C.green : pct > 0 ? C.flame : C.line}
+                              height={7}
+                            />
+                            <em
+                              className="num shrink-0 text-[10.5px] font-bold not-italic"
+                              style={{ color: C.text, minWidth: 38, textAlign: "right" }}>
+                              {pct.toFixed(1)}%
+                            </em>
+                          </div>
+                        </td>
+                        <td className="ui-td text-right">
+                          <b
+                            className="num text-[12.5px] font-bold"
+                            style={{ color: pct > 0 ? C.text : C.mute }}>
+                            {pct.toFixed(1)}
+                          </b>
+                        </td>
+                        <td className="ui-td">
+                          <span
+                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-bold"
+                            style={{
+                              color: st.fg,
+                              background: st.bg,
+                              boxShadow: `inset 0 0 0 1px ${st.fg}45`,
+                            }}>
+                            <span
+                              className="h-[5px] w-[5px] rounded-full"
+                              style={{ background: st.fg }}
+                            />
+                            {st.label}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+            {visibleRankings.length > PER_HAL_RANK && (
+              <div
+                className="flex flex-wrap items-center justify-between gap-2 border-t px-4 py-2.5"
+                style={{ borderColor: C.line }}>
+                <span className="text-[11px]" style={{ color: C.mute }}>
+                  {(halRank - 1) * PER_HAL_RANK + 1}–
+                  {Math.min(halRank * PER_HAL_RANK, visibleRankings.length)} dari{" "}
+                  {visibleRankings.length} anggota
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    onClick={() => setHalRank((p) => Math.max(1, p - 1))}
+                    disabled={halRank <= 1}
+                    className="ui-chip"
+                    style={{
+                      opacity: halRank <= 1 ? 0.45 : 1,
+                      cursor: halRank <= 1 ? "default" : "pointer",
+                    }}>
+                    Sebelumnya
+                  </button>
+                  <span className="num px-1 text-[11px] font-bold" style={{ color: C.text }}>
+                    {halRank} / {totalHalamanRank}
+                  </span>
+                  <button
+                    onClick={() => setHalRank((p) => Math.min(totalHalamanRank, p + 1))}
+                    disabled={halRank >= totalHalamanRank}
+                    className="ui-chip"
+                    style={{
+                      opacity: halRank >= totalHalamanRank ? 0.45 : 1,
+                      cursor: halRank >= totalHalamanRank ? "default" : "pointer",
+                    }}>
+                    Berikutnya
+                  </button>
+                </div>
+              </div>
+            )}
+        </div>
+
+{/* -------------------- PROGRES PER OBJECTIVE (modern) ----------------- */}
         {kelompokObjective.length > 0 && (
           <div className="ui-card mb-4" style={{ padding: 0, overflow: "hidden" }}>
             <div
@@ -847,184 +1073,6 @@ export function DashboardPage({ currentUser }) {
             </div>
           </div>
         )}
-
-{/* ---------------------------- RANKING ----------------------------- */}
-        <div className="ui-card mb-3 overflow-hidden">
-          <div className="flex items-start justify-between gap-3" style={{ padding: "14px 16px 0" }}>
-            <div>
-              <div className="ui-card-title flex items-center gap-1.5">
-                <Trophy size={13} style={{ color: C.flame }} />
-                Rangking Performa
-              </div>
-              <div className="ui-card-sub">
-                {visibleRankings.length} anggota
-                {division !== "all" ? ` · divisi ${division}` : ""}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: C.mute }}>
-              <i
-                className="inline-block h-[7px] w-[7px] rounded-[1px]"
-                style={{ background: C.mute, transform: "rotate(45deg)" }}
-              />
-              Target 100%
-            </div>
-          </div>
-
-          {divisions.length > 0 && (
-            <div
-              className="flex flex-wrap items-center gap-1.5 overflow-x-auto border-b px-4 py-2.5"
-              style={{ borderColor: C.line }}>
-              <button
-                onClick={() => setDivision("all")}
-                className={`ui-chip shrink-0 ${division === "all" ? "ui-chip-active" : ""}`}>
-                Semua divisi
-              </button>
-              {divisions.map((d) => (
-                <button
-                  key={d}
-                  onClick={() => setDivision(d)}
-                  className={`ui-chip shrink-0 ${division === d ? "ui-chip-active" : ""}`}>
-                  {d}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {visibleRankings.length === 0 ? (
-            <EmptyState
-              icon={<Users size={20} />}
-              title="Belum ada data performa"
-              description="Angka muncul setelah Key Result diisi dan disetujui."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table>
-                <thead>
-                  <tr>
-                    <th className="ui-th" style={{ width: 46 }}>
-                      #
-                    </th>
-                    <th className="ui-th">
-                      <button
-                        onClick={() => handleSort("name")}
-                        className="inline-flex items-center gap-1"
-                        style={{ color: "inherit" }}>
-                        Nama &amp; Divisi
-                        {sortBy === "name" &&
-                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                    </th>
-                    <th className="ui-th" style={{ width: 200 }}>
-                      <button
-                        onClick={() => handleSort("score")}
-                        className="inline-flex items-center gap-1"
-                        style={{ color: "inherit" }}>
-                        Progress
-                        {sortBy === "score" &&
-                          (sortOrder === "asc" ? <ChevronUp size={10} /> : <ChevronDown size={10} />)}
-                      </button>
-                    </th>
-                    <th className="ui-th" style={{ width: 92, textAlign: "right" }}>
-                      Skor
-                    </th>
-                    <th className="ui-th" style={{ width: 118 }}>
-                      Status
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleRankings.map((r, idx) => {
-                    const pct = Number(r.performance_percent || 0);
-                    const st = displayStatus(r);
-                    const medal =
-                      division === "all" && sortBy === "score" && sortOrder === "desc" ? idx + 1 : null;
-                    return (
-                      <tr key={r.user_id} className="ui-row">
-                        <td className="ui-td">
-                          <div
-                            className="grid h-[22px] w-[22px] place-items-center rounded-[7px] text-[10px] font-extrabold"
-                            style={
-                              medal === 1
-                                ? { background: "linear-gradient(135deg,#FDE68A,#F59E0B)", color: "#7C2D12" }
-                                : medal === 2
-                                ? { background: "linear-gradient(135deg,#E5E7EB,#9CA3AF)", color: "#1F2937" }
-                                : medal === 3
-                                ? { background: "linear-gradient(135deg,#FED7AA,#EA580C)", color: "#431407" }
-                                : { background: C.paper, color: C.mute }
-                            }>
-                            {medal ?? idx + 1}
-                          </div>
-                        </td>
-                        <td className="ui-td">
-                          <div className="flex items-center gap-2.5">
-                            <Avatar
-                              user={{
-                                name: r.user_name,
-                                short: r.user_short,
-                                color: r.user_color,
-                                init: (r.user_short || "").slice(0, 2).toUpperCase(),
-                              }}
-                              size={30}
-                            />
-                            <div className="min-w-0">
-                              <div
-                                className="truncate text-[12px] font-semibold leading-tight"
-                                style={{ color: C.text }}>
-                                {r.user_name}
-                              </div>
-                              <div
-                                className="mt-1 text-[10.5px] leading-none"
-                                style={{ color: C.mute }}>
-                                {r.division_name || "Tanpa divisi"}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="ui-td">
-                          <div className="flex items-center gap-2">
-                            <ProgressBar
-                              value={Math.min(pct, 100)}
-                              color={pct >= 100 ? C.green : pct > 0 ? C.flame : C.line}
-                              height={7}
-                            />
-                            <em
-                              className="num shrink-0 text-[10.5px] font-bold not-italic"
-                              style={{ color: C.text, minWidth: 38, textAlign: "right" }}>
-                              {pct.toFixed(1)}%
-                            </em>
-                          </div>
-                        </td>
-                        <td className="ui-td text-right">
-                          <b
-                            className="num text-[12.5px] font-bold"
-                            style={{ color: pct > 0 ? C.text : C.mute }}>
-                            {pct.toFixed(1)}
-                          </b>
-                        </td>
-                        <td className="ui-td">
-                          <span
-                            className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10.5px] font-bold"
-                            style={{
-                              color: st.fg,
-                              background: st.bg,
-                              boxShadow: `inset 0 0 0 1px ${st.fg}45`,
-                            }}>
-                            <span
-                              className="h-[5px] w-[5px] rounded-full"
-                              style={{ background: st.fg }}
-                            />
-                            {st.label}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-
       </div>
     </div>
   );

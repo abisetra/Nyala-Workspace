@@ -431,7 +431,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                               {m.is_hr ? "HR" : "Set HR"}
                             </button>
                           )}
-                          {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
+                          {bolehKelolaAnggota && m.id !== currentUser.id && (
                               <button
                                 onClick={() => handleImpersonate(m)}
                                 className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"
@@ -515,7 +515,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             {m.is_hr ? "HR" : "Set HR"}
                           </button>
                         )}
-                        {(currentUser?.is_admin || currentUser?.role === "helpdesk") && m.id !== currentUser.id && (
+                        {bolehKelolaAnggota && m.id !== currentUser.id && (
                             <button
                               onClick={() => handleImpersonate(m)}
                               className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"

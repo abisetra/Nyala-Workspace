@@ -65,56 +65,6 @@ KEY RESULT TERCAPAI
 /4
 0% target tercapai
 4 dari 4 KR sudah ada progress
-Progres per objective
-2 objective · 4 key result
-Meningkatkan Efisiensi Operasional
-60%
-2 KR
-Implementasi sistem automasi
-problem
-52%
-Assignee
-HA
-AB
-Leader Abiyyu Setrayana
-Bobot 3
-Target 90
-Hasil 47
-Reduce operational cost 15%
-on track
-67%
-Assignee
-HA
-AK
-Leader Rendy Langgeng Tri Yusniar
-Bobot 3
-Target 15
-Hasil 10
-Meningkatkan Revenue Perusahaan
-73%
-2 KR
-Closing 20 deals baru
-on track
-75%
-Assignee
-AS
-AC
-AB
-+1
-Leader Aqib Wisnu Priatmojo
-Bobot 5
-Target 20
-Hasil 15
-Revenue mencapai 500 juta
-on track
-70%
-Assignee
-HA
-AC
-Leader Abiyyu Setrayana
-Bobot 5
-Target 500
-Hasil 350
 Rangking Performa
 5 anggota
 Target 100%
@@ -174,3 +124,53 @@ Tanpa divisi
 64.2%
 	64.2	
 Low
+Progres per objective
+2 objective · 4 key result
+Meningkatkan Efisiensi Operasional
+60%
+2 KR
+Implementasi sistem automasi
+problem
+52%
+Assignee
+HA
+AB
+Leader Abiyyu Setrayana
+Bobot 3
+Target 90
+Hasil 47
+Reduce operational cost 15%
+on track
+67%
+Assignee
+HA
+AK
+Leader Rendy Langgeng Tri Yusniar
+Bobot 3
+Target 15
+Hasil 10
+Meningkatkan Revenue Perusahaan
+73%
+2 KR
+Closing 20 deals baru
+on track
+75%
+Assignee
+AS
+AC
+AB
++1
+Leader Aqib Wisnu Priatmojo
+Bobot 5
+Target 20
+Hasil 15
+Revenue mencapai 500 juta
+on track
+70%
+Assignee
+HA
+AC
+Leader Abiyyu Setrayana
+Bobot 5
+Target 500
+Hasil 350

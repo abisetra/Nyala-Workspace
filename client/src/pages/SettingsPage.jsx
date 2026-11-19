@@ -469,7 +469,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
     { id: "okr_monthly", icon: Calendar, label: "Master OKR Bulanan", minRole: "manager", hr: true },
     { id: "team", icon: Users, label: "Anggota & Tim", adminOnly: true, hr: true },
     // { id: "automations", icon: Zap, label: "Automations", adminOnly: true },
-    { id: "thresholds", icon: Palette, label: "Threshold Performa", adminOnly: true, hr: true },
+    { id: "thresholds", icon: Palette, label: "Threshold Performa", adminOnly: true },
     { id: "data", icon: Database, label: "Data & Privasi", adminOnly: true },
     { id: "security", icon: Shield, label: "Keamanan" },
   ];
@@ -713,7 +713,7 @@ export function SettingsPage({ currentUser, onMemberUpdate, initialTab }) {
           )}
 
           {/* Thresholds Tab (Admin Only) */}
-          {activeTab === "thresholds" && (isAdminOrHelpdesk || isHrUser) && (
+          {activeTab === "thresholds" && isAdminOrHelpdesk && (
             <div className="space-y-6">
               <div>
                 <h2 className="text-2xl font-bold mb-2" style={{ color: C.text }}>
