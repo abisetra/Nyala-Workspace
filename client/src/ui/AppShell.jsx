@@ -3,7 +3,7 @@
  * (bukan hanya halaman workspace). Aktif lewat URL `?design=fresh`.
  */
 import React, { Suspense, useEffect, useMemo, useState } from "react";
-import { Target, ChevronRight, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2 } from "lucide-react";
+import { Target, ChevronRight, ChevronLeft, ChevronUp, ChevronDown, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, Trophy, CircleDot } from "lucide-react";
 import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -57,6 +57,47 @@ const toneOfDash = (statusLabel) => {
   if (s.includes("bad")) return "bad";
   return null;
 };
+
+/** Kontrol segmented kecil untuk switcher dashboard modern. */
+function DashToggle({ t, value, onChange, options }) {
+  return (
+    <div
+      style={{
+        display: "inline-flex",
+        gap: 2,
+        padding: 2,
+        borderRadius: t.radius.md,
+        background: t.subtle,
+        border: `1px solid ${t.border}`,
+      }}>
+      {options.map((o) => {
+        const on = value === o.id;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => onChange(o.id)}
+            style={{
+              height: 26,
+              padding: "0 10px",
+              border: 0,
+              borderRadius: t.radius.sm,
+              cursor: "pointer",
+              fontFamily: t.font,
+              fontSize: 11,
+              fontWeight: 600,
+              whiteSpace: "nowrap",
+              background: on ? t.card : "transparent",
+              color: on ? t.accent : t.textSecondary,
+              boxShadow: on ? t.shadow.card : "none",
+            }}>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function AppShell({ currentUser, workspaces = [] }) {
   const [mode, setMode] = useState(() =>
@@ -212,6 +253,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState(null);
+  // Periode bulanan tetap dipakai untuk Rangking Performa walau dashboard
+  // sedang menampilkan OKR tahunan (performa anggota = OKR bulanan).
+  const [monthlyPeriod, setMonthlyPeriod] = useState(null);
   const [objectives, setObjectives] = useState([]);
   const [krs, setKrs] = useState([]);
   const [performance, setPerformance] = useState([]);
@@ -282,7 +326,36 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     (async () => {
       try {
         setLoading(true);
-        // ---- Mode tahunan: periode & KR tahunan, ranking per assignee ----
+
+        // ---- Rangking performa SELALU dari OKR bulanan ----
+        const p = await api.getActiveOKRPeriod().catch(() => null);
+        if (batal) return;
+        setMonthlyPeriod(p);
+
+        let perf = null;
+        if (p?.id) {
+          const perfParams = { period_id: p.id };
+          if (viewModeDash === "self" && currentUser) perfParams.user_id = currentUser.id;
+          perf = await api.getDashboardPerformance(perfParams).catch(() => null);
+        }
+        if (batal) return;
+        const rankings = Array.isArray(perf) ? perf : perf?.rankings || [];
+        setPerformance(
+          rankings.map((r) => ({
+            ...r,
+            persen: r.total_bobot ? Math.round((r.total_skor / r.total_bobot) * 100) : 0,
+            performance_percent: Number(
+              r.performance_percent ?? (r.total_bobot ? (r.total_skor / r.total_bobot) * 100 : 0)
+            ),
+          }))
+        );
+
+        // Tren juga selalu bulanan (endpoint /api/okr/trend).
+        const hist = await api.getOKRTrend(6).catch(() => null);
+        if (batal) return;
+        setHistory(Array.isArray(hist) ? hist : hist?.trend || []);
+
+        // ---- Mode tahunan ----
         if (okrModeDash === "yearly") {
           const yp = await api.getActiveYearlyPeriod().catch(() => null);
           if (batal) return;
@@ -290,12 +363,16 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             setPeriod(null);
             setObjectives([]);
             setKrs([]);
-            setPerformance([]);
-            setHistory([]);
             return;
           }
-          const krTahun = await api.getYearlyKeyResults({ period_id: yp.id }).catch(() => []);
-          const mapped = (krTahun || []).map((k) => ({
+          const krParams = { period_id: yp.id };
+          if (viewModeDash === "self" && currentUser) krParams.assignee_id = currentUser.id;
+          const [objs, kr] = await Promise.all([
+            api.getYearlyObjectives({ period_id: yp.id }).catch(() => []),
+            api.getYearlyKeyResults(krParams).catch(() => []),
+          ]);
+          if (batal) return;
+          const mapped = (kr || []).map((k) => ({
             ...k,
             qty_result: Number(k.qty_result || 0),
             qty_target: Number(k.qty_target || 0),
@@ -304,60 +381,31 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               k.leader_name ||
               "Tanpa assignee",
           }));
-          // Ranking tahunan dihitung per assignee (logika sama dengan klasik).
-          const perOrang = new Map();
-          mapped.forEach((kr) => {
-            const kunci = kr.assignee_name;
-            if (!perOrang.has(kunci)) {
-              perOrang.set(kunci, { user_name: kunci, division_name: null, total: 0, nilai: 0, diisi: 0 });
-            }
-            const r = perOrang.get(kunci);
-            r.total += 1;
-            if (kr.qty_result > 0) r.diisi += 1;
-            if (kr.qty_target > 0) r.nilai += Math.min(100, (kr.qty_result / kr.qty_target) * 100);
-          });
-          const rankingsTahunan = [...perOrang.values()].map((r) => ({
-            user_name: r.user_name,
-            division_name: r.division_name,
-            performance_percent: r.total ? r.nilai / r.total : 0,
-            filled_count: r.diisi,
-          }));
+          const ids = new Set(mapped.map((k) => k.objective_id));
           setPeriod({ ...yp, status: yp.status || "active" });
-          setObjectives([]);
+          setObjectives((objs || []).filter((o) => ids.has(o.id)));
           setKrs(mapped);
-          setPerformance(rankingsTahunan);
-          setHistory([]);
           return;
         }
-        // ---- Mode bulanan (sumber sama dengan klasik: active_okr_period) ----
-        const p = await api.getActiveOKRPeriod().catch(() => null);
-        if (batal) return;
-        setPeriod(p);
-        if (p?.id) {
-          const params = { period_id: p.id };
-          if (viewModeDash === "self" && currentUser) params.user_id = currentUser.id;
-          const [objs, kr, perf, hist] = await Promise.all([
-            api.getObjectives({ period_id: p.id }).catch(() => []),
-            api.getKeyResults(params).catch(() => []),
-            api.getDashboardPerformance(params).catch(() => null),
-            api.getOKRTrend(6).catch(() => null),
-          ]);
-          if (batal) return;
-          setObjectives(objs || []);
-          setKrs(kr || []);
-          // Endpoint performa mengembalikan { rankings: [...] }
-          const rankings = Array.isArray(perf) ? perf : perf?.rankings || [];
-          setPerformance(
-            rankings.map((r) => ({
-              ...r,
-              persen: r.total_bobot ? Math.round((r.total_skor / r.total_bobot) * 100) : 0,
-              performance_percent: Number(
-                r.performance_percent ?? (r.total_bobot ? (r.total_skor / r.total_bobot) * 100 : 0)
-              ),
-            }))
-          );
-          setHistory(Array.isArray(hist) ? hist : hist?.trend || []);
+
+        // ---- Mode bulanan ----
+        if (!p?.id) {
+          setPeriod(null);
+          setObjectives([]);
+          setKrs([]);
+          return;
         }
+        const krParams = { period_id: p.id };
+        if (viewModeDash === "self" && currentUser) krParams.user_id = currentUser.id;
+        const [objs, kr] = await Promise.all([
+          api.getObjectives({ period_id: p.id }).catch(() => []),
+          api.getKeyResults(krParams).catch(() => []),
+        ]);
+        if (batal) return;
+        const ids = new Set((kr || []).map((k) => k.objective_id));
+        setPeriod(p);
+        setObjectives((objs || []).filter((o) => ids.has(o.id)));
+        setKrs(kr || []);
       } catch (e) {
         showError("Gagal memuat data OKR: " + e.message);
       } finally {
@@ -367,7 +415,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     return () => {
       batal = true;
     };
-  }, [muatUlangOkr, okrModeDash, viewModeDash]);
+  }, [muatUlangOkr, okrModeDash, viewModeDash, currentUser]);
 
   const krsByObjective = useMemo(() => {
     const map = {};
@@ -388,7 +436,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const rataRata = objectives.length
     ? Math.round(objectives.reduce((s, o) => s + objectivePct(o.id), 0) / objectives.length)
     : 0;
-  const selesai = objectives.filter((o) => objectivePct(o.id) >= 100).length;
 
   /* ------------------------------------------------------------- halaman */
   const bolehTema = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
@@ -462,20 +509,146 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
 
+    // --- statistik capaian (definisi sama dengan dashboard klasik) ---
+    const totalKR = krs.length;
+    const filledKR = krs.filter((kr) => Number(kr.qty_result) > 0).length;
+    const achievedKR = krs.filter(
+      (kr) => Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)
+    ).length;
+    const krStats = { total: totalKR, filled: filledKR, achieved: achievedKR, empty: totalKR - filledKR };
+
+    const capaianObjective = new Map();
+    krs.forEach((kr) => {
+      const key = kr.objective_id;
+      if (!key) return;
+      if (!capaianObjective.has(key)) capaianObjective.set(key, { total: 0, done: 0 });
+      const o = capaianObjective.get(key);
+      o.total += 1;
+      if (Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)) o.done += 1;
+    });
+    const objectiveStats = {
+      total: capaianObjective.size,
+      achieved: [...capaianObjective.values()].filter((o) => o.total > 0 && o.done === o.total).length,
+    };
+    const pctObjective = objectiveStats.total
+      ? Math.round((objectiveStats.achieved / objectiveStats.total) * 100)
+      : 0;
+    const pctKR = krStats.total ? Math.round((krStats.achieved / krStats.total) * 100) : 0;
+
+    // --- ranking performa (sumber: OKR bulanan, sama dengan klasik) ---
+    const punyaDataRank = (r) =>
+      Number(r.performance_percent) > 0 ||
+      (Array.isArray(r.key_results) && r.key_results.some((k) => Number(k.qty_result) > 0));
+    const daftarDivisi = [...new Set(performance.map((r) => r.division_name).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b)
+    );
+    let rankingTampil = performance.filter(punyaDataRank);
+    if (divisionDash !== "all") rankingTampil = rankingTampil.filter((r) => r.division_name === divisionDash);
+    rankingTampil = [...rankingTampil].sort((a, b) => {
+      if (sortByDash === "name") {
+        return sortOrderDash === "asc"
+          ? String(a.user_name || "").localeCompare(String(b.user_name || ""))
+          : String(b.user_name || "").localeCompare(String(a.user_name || ""));
+      }
+      const av = Number(a.performance_percent || 0);
+      const bv = Number(b.performance_percent || 0);
+      return sortOrderDash === "asc" ? av - bv : bv - av;
+    });
+    const totalHalamanRank = Math.max(1, Math.ceil(rankingTampil.length / PER_HAL_RANK));
+    const halamanRankAktif = Math.min(halRankDash, totalHalamanRank);
+    const rankTampil = rankingTampil.slice(
+      (halamanRankAktif - 1) * PER_HAL_RANK,
+      halamanRankAktif * PER_HAL_RANK
+    );
+
+    const urutRanking = (kolom) => {
+      if (sortByDash === kolom) setSortOrderDash((o) => (o === "asc" ? "desc" : "asc"));
+      else {
+        setSortByDash(kolom);
+        setSortOrderDash(kolom === "name" ? "asc" : "desc");
+      }
+      setHalRankDash(1);
+    };
+
+    const statusRank = (r) => {
+      if (!punyaDataRank(r)) return { label: "Belum diisi", fg: t.textMuted, bg: t.subtle };
+      const meta = STATUS_TONE_DASH[toneOfDash(r.status_label)];
+      if (!meta) return { label: r.status_label || "-", fg: r.status_color || t.textMuted, bg: t.subtle };
+      return { label: meta.label, fg: meta.fg, bg: mode === "dark" ? meta.dark : meta.light };
+    };
+
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>
-        <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
-          Dashboard OKR
-        </h1>
-        <p style={{ margin: "6px 0 16px", fontSize: 13, color: t.textSecondary }}>
-          {`Periode aktif ${labelPeriode(period)}`}
-          {period?.due_date ? ` · penutupan ${new Date(period.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "long" })}` : ""}
-        </p>
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>
+              Dashboard OKR
+            </h1>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
+              {viewModeDash === "self" ? "Performa Anda" : "Ringkasan performa organisasi"} ·{" "}
+              {okrModeDash === "yearly" ? null : "OKR Bulanan "}
+              <b style={{ color: t.text }}>{labelPeriode(period)}</b>
+              {period?.due_date
+                ? ` · ${okrModeDash === "yearly" ? "berakhir" : "penutupan"} ${new Date(period.due_date).toLocaleDateString("id-ID", { day: "numeric", month: "long" })}`
+                : ""}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <DashToggle
+              t={t}
+              value={okrModeDash}
+              onChange={(v) => {
+                setOkrModeDash(v);
+                setHalRankDash(1);
+              }}
+              options={[
+                { id: "monthly", label: "OKR Bulanan" },
+                { id: "yearly", label: "OKR Tahunan" },
+              ]}
+            />
+            <DashToggle
+              t={t}
+              value={viewModeDash}
+              onChange={(v) => {
+                setViewModeDash(v);
+                setHalRankDash(1);
+              }}
+              options={[
+                { id: "all", label: "Semua OKR" },
+                { id: "self", label: "OKR Saya" },
+              ]}
+            />
+            <div
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                padding: "0 10px",
+                height: 30,
+                borderRadius: t.radius.md,
+                border: `1px solid ${t.border}`,
+                background: t.card,
+                color: t.textMuted,
+                fontSize: 11,
+                fontWeight: 600,
+              }}>
+              <span
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: "50%",
+                  background: period?.status === "active" ? t.success : t.textMuted,
+                }}
+              />
+              {period?.status === "active" ? "Berlaku" : "Ditutup"}
+            </div>
+          </div>
+        </div>
 
         <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-          <TStatCard t={t} label="Objective" value={objectives.length} foot={`${selesai} tercapai`} icon={<Target size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Objective" value={objectives.length} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot={`${krs.length} key result`} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -485,21 +658,239 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           />
         </div>
 
-        {/* baris grafik */}
-        <div className="mb-4">
-          <TCard t={t}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+        <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <TStatCard
+            t={t}
+            label="Objective Tercapai"
+            value={objectiveStats.achieved}
+            suffix={`/${objectiveStats.total}`}
+            icon={<Target size={30} strokeWidth={1.6} />}
+            foot={
+              <div style={{ width: "100%" }}>
+                <TProgress t={t} value={pctObjective} width="100%" height={6} color={t.info} />
+                <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600 }}>
+                  {pctObjective}% dari {objectiveStats.total} objective
+                </div>
+              </div>
+            }
+          />
+          <TStatCard
+            t={t}
+            label="Key Result Tercapai"
+            value={krStats.achieved}
+            suffix={`/${krStats.total}`}
+            icon={<CircleDot size={30} strokeWidth={1.6} />}
+            foot={
+              <div style={{ width: "100%" }}>
+                <TProgress t={t} value={pctKR} width="100%" height={6} color={t.success} />
+                <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600 }}>
+                  {pctKR}% target tercapai · {krStats.filled} dari {krStats.total} KR terisi
+                </div>
+              </div>
+            }
+          />
+        </div>
+
+        {/* 70% tren + 30% ranking performa (tinggi kedua kartu sama) */}
+        <div className="mb-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-[7fr_3fr]">
+          <TCard t={t} style={{ height: 380, display: "flex", flexDirection: "column" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
               <TrendingUp size={15} color={t.accent} />
               <span style={{ fontSize: 13, fontWeight: 700 }}>Tren rata-rata progres</span>
               <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{tren.length} periode terakhir</span>
             </div>
-            <div style={{ padding: "8px 12px 12px" }}>
-              <AreaChart t={t} data={tren} />
+            <div style={{ padding: "8px 12px 12px", flex: 1, minHeight: 0 }}>
+              <AreaChart t={t} data={tren} height={300} />
+            </div>
+          </TCard>
+
+          <TCard t={t} style={{ height: 380, display: "flex", flexDirection: "column", minHeight: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
+              <Trophy size={15} color={t.accent} />
+              <span style={{ fontSize: 13, fontWeight: 700 }}>Rangking Performa</span>
+              <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>{rankingTampil.length} anggota</span>
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 16px", borderBottom: `1px solid ${t.border}`, flexShrink: 0 }}>
+              <select
+                value={divisionDash}
+                onChange={(e) => {
+                  setDivisionDash(e.target.value);
+                  setHalRankDash(1);
+                }}
+                style={{
+                  height: 24,
+                  maxWidth: 150,
+                  padding: "0 4px",
+                  borderRadius: t.radius.sm,
+                  border: `1px solid ${t.border}`,
+                  background: t.card,
+                  color: t.textSecondary,
+                  fontFamily: t.font,
+                  fontSize: 10,
+                }}>
+                <option value="all">Semua divisi</option>
+                {daftarDivisi.map((d) => (
+                  <option key={d} value={d}>{d}</option>
+                ))}
+              </select>
+              <span style={{ marginLeft: "auto", fontSize: 9.5, color: t.textMuted, whiteSpace: "nowrap" }}>
+                OKR Bulanan {monthlyPeriod?.name || ""}
+              </span>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "24px minmax(0,1fr) 44px 64px", gap: 6, padding: "5px 16px", borderBottom: `1px solid ${t.border}`, flexShrink: 0, fontSize: 9.5, fontWeight: 700, color: t.textMuted }}>
+              <span>#</span>
+              <button
+                type="button"
+                onClick={() => urutRanking("name")}
+                style={{ display: "inline-flex", alignItems: "center", gap: 2, padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                Nama
+                {sortByDash === "name" && (sortOrderDash === "asc" ? <ChevronUp size={9} /> : <ChevronDown size={9} />)}
+              </button>
+              <button
+                type="button"
+                onClick={() => urutRanking("score")}
+                style={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: 2, padding: 0, border: 0, background: "transparent", color: "inherit", font: "inherit", cursor: "pointer" }}>
+                Skor
+                {sortByDash === "score" && (sortOrderDash === "asc" ? <ChevronUp size={9} /> : <ChevronDown size={9} />)}
+              </button>
+              <span style={{ textAlign: "right" }}>Status</span>
+            </div>
+
+            <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+              {rankTampil.length === 0 ? (
+                <div style={{ padding: 16, fontSize: 11.5, color: t.textMuted }}>Belum ada data performa.</div>
+              ) : (
+                rankTampil.map((r, idx) => {
+                  const pct = Number(r.performance_percent || 0);
+                  const st = statusRank(r);
+                  const nomor = (halamanRankAktif - 1) * PER_HAL_RANK + idx + 1;
+                  const medal =
+                    divisionDash === "all" && sortByDash === "score" && sortOrderDash === "desc" ? nomor : null;
+                  return (
+                    <div
+                      key={r.user_id || r.user_name}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "24px minmax(0,1fr) 44px 64px",
+                        gap: 6,
+                        alignItems: "center",
+                        padding: "3px 16px",
+                        minHeight: 24,
+                        borderBottom: `1px solid ${t.border}`,
+                      }}>
+                      <span
+                        style={{
+                          display: "grid",
+                          placeItems: "center",
+                          width: 18,
+                          height: 18,
+                          borderRadius: 5,
+                          fontSize: 9,
+                          fontWeight: 800,
+                          background:
+                            medal === 1
+                              ? "linear-gradient(135deg,#FDE68A,#F59E0B)"
+                              : medal === 2
+                              ? "linear-gradient(135deg,#E5E7EB,#9CA3AF)"
+                              : medal === 3
+                              ? "linear-gradient(135deg,#FED7AA,#EA580C)"
+                              : t.subtle,
+                          color: medal ? "#431407" : t.textMuted,
+                        }}>
+                        {medal ?? nomor}
+                      </span>
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                        <TAvatar t={t} name={r.user_name || "-"} size={20} />
+                        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10.5, fontWeight: 600, color: t.text }}>
+                          {r.user_name || "-"}
+                          <span style={{ color: t.textMuted, fontWeight: 400 }}>
+                            {r.division_name ? ` · ${r.division_name}` : ""}
+                          </span>
+                        </span>
+                      </div>
+                      <span style={{ fontSize: 10.5, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap", color: pct > 0 ? t.text : t.textMuted }}>
+                        {pct.toFixed(1)}%
+                      </span>
+                      <span
+                        style={{
+                          justifySelf: "end",
+                          maxWidth: 64,
+                          overflow: "hidden",
+                          textOverflow: "ellipsis",
+                          whiteSpace: "nowrap",
+                          fontSize: 9,
+                          fontWeight: 700,
+                          padding: "1px 5px",
+                          borderRadius: 999,
+                          color: st.fg,
+                          background: st.bg,
+                          border: `1px solid ${st.fg}45`,
+                        }}>
+                        {st.label}
+                      </span>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, padding: "5px 16px", borderTop: `1px solid ${t.border}`, flexShrink: 0 }}>
+              <span style={{ fontSize: 9.5, color: t.textMuted }}>
+                {rankingTampil.length
+                  ? `${(halamanRankAktif - 1) * PER_HAL_RANK + 1}–${Math.min(
+                      halamanRankAktif * PER_HAL_RANK,
+                      rankingTampil.length
+                    )} dari ${rankingTampil.length}`
+                  : "0 anggota"}
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                <button
+                  type="button"
+                  onClick={() => setHalRankDash((p) => Math.max(1, p - 1))}
+                  disabled={halamanRankAktif <= 1}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    display: "grid",
+                    placeItems: "center",
+                    border: `1px solid ${t.border}`,
+                    borderRadius: 5,
+                    background: t.card,
+                    color: t.textSecondary,
+                    cursor: halamanRankAktif <= 1 ? "default" : "pointer",
+                    opacity: halamanRankAktif <= 1 ? 0.4 : 1,
+                  }}>
+                  <ChevronLeft size={12} />
+                </button>
+                <span style={{ fontSize: 9.5, fontWeight: 700, color: t.text }}>
+                  {halamanRankAktif}/{totalHalamanRank}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHalRankDash((p) => Math.min(totalHalamanRank, p + 1))}
+                  disabled={halamanRankAktif >= totalHalamanRank}
+                  style={{
+                    width: 20,
+                    height: 20,
+                    display: "grid",
+                    placeItems: "center",
+                    border: `1px solid ${t.border}`,
+                    borderRadius: 5,
+                    background: t.card,
+                    color: t.textSecondary,
+                    cursor: halamanRankAktif >= totalHalamanRank ? "default" : "pointer",
+                    opacity: halamanRankAktif >= totalHalamanRank ? 0.4 : 1,
+                  }}>
+                  <ChevronRight size={12} />
+                </button>
+              </div>
             </div>
           </TCard>
         </div>
 
-        {/* baris detail: kiri = objective + performa anggota, kanan = divisi */}
+        {/* baris detail: kiri = objective, kanan = divisi */}
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[1.6fr_1fr]">
           <div style={{ display: "grid", gap: 16 }}>
             <TCard t={t}>
@@ -598,45 +989,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               </div>
             </TCard>
 
-            <TCard t={t}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-                <Users size={15} color={t.accent} />
-                <span style={{ fontSize: 13, fontWeight: 700 }}>Performa anggota</span>
-                <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>
-                  {performance.length} anggota
-                </span>
-              </div>
-              <div style={{ padding: "8px 16px 14px" }}>
-                {performance.length === 0 ? (
-                  <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data performa</div>
-                ) : (
-                  performance.slice(0, 6).map((perfItem, i) => (
-                    <div
-                      key={perfItem.user_id || i}
-                      style={{
-                        display: "flex", alignItems: "center", gap: 9, padding: "8px 0",
-                        borderBottom: i < Math.min(5, performance.length - 1) ? `1px solid ${t.border}` : "none",
-                      }}>
-                      <TAvatar t={t} name={perfItem.user_name || "-"} size={26} />
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontSize: 12, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {perfItem.user_name || "-"}
-                        </div>
-                        <div style={{ fontSize: 10.5, color: t.textMuted }}>
-                          {perfItem.division_name || "-"} · bobot {perfItem.total_bobot || 0}
-                        </div>
-                      </div>
-                      <span style={{ width: 90 }}>
-                        <TProgress t={t} value={perfItem.persen || 0} width={90} height={5} />
-                      </span>
-                      <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>
-                        {perfItem.persen}%
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </TCard>
+
           </div>
 
           <TCard t={t}>

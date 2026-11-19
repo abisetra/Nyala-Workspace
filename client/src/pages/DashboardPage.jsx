@@ -109,6 +109,9 @@ function KpiCard({ label, value, suffix, children, icon, tone = "brand", footer,
 
 export function DashboardPage({ currentUser }) {
   const [activePeriod, setActivePeriod] = useState(null);
+  // Periode bulanan tetap dipakai untuk Rangking Performa meski dashboard
+  // sedang menampilkan OKR tahunan (performa anggota = OKR bulanan).
+  const [monthlyPeriod, setMonthlyPeriod] = useState(null);
   const [performance, setPerformance] = useState(null);
   const [keyResults, setKeyResults] = useState([]);
   const [history, setHistory] = useState([]);
@@ -143,7 +146,9 @@ export function DashboardPage({ currentUser }) {
         }
         setActivePeriod(yp);
 
-        const krs = await api.getYearlyKeyResults({ period_id: yp.id }).catch(() => []);
+        const krParams = { period_id: yp.id };
+        if (viewMode === "self" && currentUser) krParams.assignee_id = currentUser.id;
+        const krs = await api.getYearlyKeyResults(krParams).catch(() => []);
         const mapped = (krs || []).map((kr) => {
           const nama =
             String(kr.assignee_names || "").split(",")[0].trim() ||
@@ -156,31 +161,18 @@ export function DashboardPage({ currentUser }) {
             assignee_name: nama,
           };
         });
-
-        // Ranking tahunan dihitung per assignee.
-        const perOrang = new Map();
-        mapped.forEach((kr) => {
-          const k = kr.assignee_name;
-          if (!perOrang.has(k)) {
-            perOrang.set(k, { user_name: k, division_name: null, total: 0, nilai: 0, diisi: 0 });
-          }
-          const r = perOrang.get(k);
-          r.total += 1;
-          if (kr.qty_result > 0) r.diisi += 1;
-          if (kr.qty_target > 0) r.nilai += Math.min(100, (kr.qty_result / kr.qty_target) * 100);
-        });
-        const rankingsTahunan = [...perOrang.values()].map((r) => ({
-          user_name: r.user_name,
-          division_name: r.division_name,
-          performance_percent: r.total ? r.nilai / r.total : 0,
-          filled_count: r.diisi,
-        }));
-        const rata = rankingsTahunan.length
-          ? rankingsTahunan.reduce((a, b) => a + b.performance_percent, 0) / rankingsTahunan.length
-          : 0;
-
         setKeyResults(mapped);
-        setPerformance({ rankings: rankingsTahunan, average: rata, status_distribution: {} });
+
+        // Rangking performa selalu dari OKR bulanan, bukan KR tahunan.
+        const mp = await api.getActiveOKRPeriod().catch(() => null);
+        setMonthlyPeriod(mp);
+        let perf = null;
+        if (mp?.id) {
+          const params = { period_id: mp.id };
+          if (viewMode === "self" && currentUser) params.user_id = currentUser.id;
+          perf = await api.getDashboardPerformance(params).catch(() => null);
+        }
+        setPerformance(perf || { rankings: [], average: 0, status_distribution: {} });
         setHistory([]);
       } catch (e) {
         console.error("Failed to load yearly dashboard:", e);
@@ -197,6 +189,7 @@ export function DashboardPage({ currentUser }) {
         return;
       }
       setActivePeriod(period);
+      setMonthlyPeriod(period);
 
       const params = { period_id: period.id };
       if (viewMode === "self" && currentUser) params.user_id = currentUser.id;
@@ -223,13 +216,11 @@ export function DashboardPage({ currentUser }) {
   const statusDist = performance?.status_distribution || {};
 
   // Siapa yang sudah mengisi angka — untuk membedakan "belum ada data" vs 0%.
-  const usersWithData = useMemo(() => {
-    const s = new Set();
-    keyResults.forEach((kr) => {
-      if (Number(kr.qty_result) > 0) s.add(kr.assignee_name);
-    });
-    return s;
-  }, [keyResults]);
+  // Sumbernya ranking performa (OKR bulanan) supaya status di tabel konsisten
+  // dengan skor yang ditampilkan, termasuk saat dashboard dalam mode tahunan.
+  const punyaData = (r) =>
+    Number(r?.performance_percent) > 0 ||
+    (Array.isArray(r?.key_results) && r.key_results.some((k) => Number(k.qty_result) > 0));
 
   const krStats = useMemo(() => {
     const total = keyResults.length;
@@ -267,12 +258,7 @@ export function DashboardPage({ currentUser }) {
     let rows = [...rankings];
     if (division !== "all") rows = rows.filter((r) => r.division_name === division);
     // Sembunyikan anggota yang OKR-nya belum diatur / belum diisi sama sekali.
-    rows = rows.filter(
-      (r) =>
-        Number(r.performance_percent) > 0 ||
-        Number(r.filled_count || 0) > 0 ||
-        usersWithData.has(r.user_name)
-    );
+    rows = rows.filter(punyaData);
     rows.sort((a, b) => {
       if (sortBy === "name") {
         return sortOrder === "asc"
@@ -284,7 +270,7 @@ export function DashboardPage({ currentUser }) {
       return sortOrder === "asc" ? av - bv : bv - av;
     });
     return rows;
-  }, [rankings, division, sortBy, sortOrder, usersWithData]);
+  }, [rankings, division, sortBy, sortOrder]);
 
   useEffect(() => {
     setHalRank(1);
@@ -323,7 +309,7 @@ export function DashboardPage({ currentUser }) {
 
   // User tanpa data tidak boleh divonis "Bad Performer".
   function displayStatus(r) {
-    if (!usersWithData.has(r.user_name)) {
+    if (!punyaData(r)) {
       return { label: "Belum diisi", fg: C.mute, bg: C.paper };
     }
     const t = STATUS_TONE[toneOf(r.status_label)];
@@ -434,7 +420,7 @@ export function DashboardPage({ currentUser }) {
   const buckets = new Map();
   let unfilledCount = 0;
   rankings.forEach((r) => {
-    if (!usersWithData.has(r.user_name)) {
+    if (!punyaData(r)) {
       unfilledCount += 1;
       return;
     }
@@ -768,6 +754,7 @@ export function DashboardPage({ currentUser }) {
               <div className="ui-card-sub">
                 {visibleRankings.length} anggota
                 {division !== "all" ? ` · divisi ${division}` : ""}
+                {monthlyPeriod?.name ? ` · OKR Bulanan ${monthlyPeriod.name}` : " · OKR Bulanan"}
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-[10px] font-semibold" style={{ color: C.mute }}>
