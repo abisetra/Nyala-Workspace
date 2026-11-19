@@ -10,7 +10,7 @@ import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
 import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer } from "./kit.jsx";
 import Shell from "./Shell.jsx";
-import { AreaChart, DonutChart, BarList } from "./charts.jsx";
+import { AreaChart, BarList } from "./charts.jsx";
 import ThemePanel from "./ThemePanel.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
@@ -22,7 +22,7 @@ const RoleManagementPage = React.lazy(() =>
 import { WorkspacePage } from "./WorkspacePage.jsx";
 import { OkrMonitoring } from "./OkrMonitoring.jsx";
 import { PagesAdmin, PageViewer } from "./PagesAdmin.jsx";
-import { monitoringMeta, persenKr, URUTAN_MONITORING } from "./monitoring.js";
+import { monitoringMeta, persenKr } from "./monitoring.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -39,6 +39,24 @@ const rupiahJuta = (n) => {
 };
 
 const krPct = (kr) => persenKr(kr);
+
+// Nada status performa anggota (sama dengan dashboard klasik).
+const STATUS_TONE_DASH = {
+  super: { fg: "#7C3AED", light: "#F5F0FF", dark: "rgba(167,139,250,.14)", label: "Super" },
+  high: { fg: "#059669", light: "#E9FBF3", dark: "rgba(52,211,153,.13)", label: "High" },
+  middle: { fg: "#2563EB", light: "#EEF0FF", dark: "rgba(139,139,255,.14)", label: "Middle" },
+  low: { fg: "#D97706", light: "#FFF7E6", dark: "rgba(251,191,36,.13)", label: "Low" },
+  bad: { fg: "#DC2626", light: "#FEF1F1", dark: "rgba(255,107,107,.13)", label: "Bad" },
+};
+const toneOfDash = (statusLabel) => {
+  const s = (statusLabel || "").toLowerCase();
+  if (s.includes("super")) return "super";
+  if (s.includes("high")) return "high";
+  if (s.includes("middle")) return "middle";
+  if (s.includes("low")) return "low";
+  if (s.includes("bad")) return "bad";
+  return null;
+};
 
 export default function AppShell({ currentUser, workspaces = [] }) {
   const [mode, setMode] = useState(() =>
@@ -198,6 +216,15 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const [krs, setKrs] = useState([]);
   const [performance, setPerformance] = useState([]);
   const [history, setHistory] = useState([]);
+  // Integrasi dashboard dengan klasik: mode (bulanan/tahunan) & cakupan
+  // (semua/OKR saya) sama, angka pun wajib sama.
+  const [okrModeDash, setOkrModeDash] = useState("monthly"); // monthly | yearly
+  const [viewModeDash, setViewModeDash] = useState("all"); // all | self
+  const [divisionDash, setDivisionDash] = useState("all");
+  const [sortByDash, setSortByDash] = useState("score");
+  const [sortOrderDash, setSortOrderDash] = useState("desc");
+  const [halRankDash, setHalRankDash] = useState(1);
+  const PER_HAL_RANK = 10;
 
   useEffect(() => {
     const m = new MutationObserver(() =>
@@ -254,14 +281,65 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     let batal = false;
     (async () => {
       try {
+        setLoading(true);
+        // ---- Mode tahunan: periode & KR tahunan, ranking per assignee ----
+        if (okrModeDash === "yearly") {
+          const yp = await api.getActiveYearlyPeriod().catch(() => null);
+          if (batal) return;
+          if (!yp) {
+            setPeriod(null);
+            setObjectives([]);
+            setKrs([]);
+            setPerformance([]);
+            setHistory([]);
+            return;
+          }
+          const krTahun = await api.getYearlyKeyResults({ period_id: yp.id }).catch(() => []);
+          const mapped = (krTahun || []).map((k) => ({
+            ...k,
+            qty_result: Number(k.qty_result || 0),
+            qty_target: Number(k.qty_target || 0),
+            assignee_name:
+              String(k.assignee_names || "").split(",")[0].trim() ||
+              k.leader_name ||
+              "Tanpa assignee",
+          }));
+          // Ranking tahunan dihitung per assignee (logika sama dengan klasik).
+          const perOrang = new Map();
+          mapped.forEach((kr) => {
+            const kunci = kr.assignee_name;
+            if (!perOrang.has(kunci)) {
+              perOrang.set(kunci, { user_name: kunci, division_name: null, total: 0, nilai: 0, diisi: 0 });
+            }
+            const r = perOrang.get(kunci);
+            r.total += 1;
+            if (kr.qty_result > 0) r.diisi += 1;
+            if (kr.qty_target > 0) r.nilai += Math.min(100, (kr.qty_result / kr.qty_target) * 100);
+          });
+          const rankingsTahunan = [...perOrang.values()].map((r) => ({
+            user_name: r.user_name,
+            division_name: r.division_name,
+            performance_percent: r.total ? r.nilai / r.total : 0,
+            filled_count: r.diisi,
+          }));
+          setPeriod({ ...yp, status: yp.status || "active" });
+          setObjectives([]);
+          setKrs(mapped);
+          setPerformance(rankingsTahunan);
+          setHistory([]);
+          return;
+        }
+        // ---- Mode bulanan (sumber sama dengan klasik: active_okr_period) ----
         const p = await api.getActiveOKRPeriod().catch(() => null);
         if (batal) return;
         setPeriod(p);
         if (p?.id) {
+          const params = { period_id: p.id };
+          if (viewModeDash === "self" && currentUser) params.user_id = currentUser.id;
           const [objs, kr, perf, hist] = await Promise.all([
             api.getObjectives({ period_id: p.id }).catch(() => []),
-            api.getKeyResults({ period_id: p.id }).catch(() => []),
-            api.getDashboardPerformance({ period_id: p.id }).catch(() => null),
+            api.getKeyResults(params).catch(() => []),
+            api.getDashboardPerformance(params).catch(() => null),
             api.getOKRTrend(6).catch(() => null),
           ]);
           if (batal) return;
@@ -273,6 +351,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             rankings.map((r) => ({
               ...r,
               persen: r.total_bobot ? Math.round((r.total_skor / r.total_bobot) * 100) : 0,
+              performance_percent: Number(
+                r.performance_percent ?? (r.total_bobot ? (r.total_skor / r.total_bobot) * 100 : 0)
+              ),
             }))
           );
           setHistory(Array.isArray(hist) ? hist : hist?.trend || []);
@@ -286,7 +367,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     return () => {
       batal = true;
     };
-  }, [muatUlangOkr]);
+  }, [muatUlangOkr, okrModeDash, viewModeDash]);
 
   const krsByObjective = useMemo(() => {
     const map = {};
@@ -368,19 +449,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       }))
       .sort((a, b) => a.kunci - b.kunci);
 
-    const kelompok = { tercapai: 0, sehat: 0, perlu: 0, berisiko: 0, kosong: 0 };
-    // Sebaran dihitung dari kolom monitoring (status yang diisi leader).
-    const kelompokMonitoring = URUTAN_MONITORING.reduce((acc, m) => {
-      acc[m] = krs.filter((kr) => String(kr.monitoring || "kick off").toLowerCase() === m).length;
-      return acc;
-    }, {});
-
-    const donut = URUTAN_MONITORING.map((m) => ({
-      label: monitoringMeta(m).label,
-      value: kelompokMonitoring[m],
-      color: monitoringMeta(m).warna,
-    })).filter((x) => x.value > 0);
-
     const perDivisi = Object.values(
       performance.reduce((acc, perfItem) => {
         const key = perfItem.division_name || "Tanpa divisi";
@@ -418,7 +486,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         </div>
 
         {/* baris grafik */}
-        <div className="mb-4 grid grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr]">
+        <div className="mb-4">
           <TCard t={t}>
             <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
               <TrendingUp size={15} color={t.accent} />
@@ -427,16 +495,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             </div>
             <div style={{ padding: "8px 12px 12px" }}>
               <AreaChart t={t} data={tren} />
-            </div>
-          </TCard>
-
-          <TCard t={t}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
-              <Target size={15} color={t.accent} />
-              <span style={{ fontSize: 13, fontWeight: 700 }}>Sebaran monitoring KR</span>
-            </div>
-            <div style={{ padding: 16 }}>
-              <DonutChart t={t} segments={donut} centerValue={krs.length} centerLabel="Key Result" />
             </div>
           </TCard>
         </div>
