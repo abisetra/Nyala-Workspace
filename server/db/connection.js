@@ -371,6 +371,7 @@ function migrateColumns() {
 
   // Activity log table
   migrateActivityLog();
+  migrateContentPages();
 }
 
 function migrateStandaloneWorkspace() {
@@ -554,6 +555,32 @@ function migrateStandaloneWorkspace() {
     console.log("[db] Adding is_private column to pm_workspaces...");
     db.exec("ALTER TABLE pm_workspaces ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0");
   }
+}
+
+function migrateContentPages() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS content_pages (
+      id TEXT PRIMARY KEY,
+      slug TEXT UNIQUE NOT NULL,
+      title TEXT NOT NULL,
+      excerpt TEXT,
+      content TEXT,
+      cover_url TEXT,
+      status TEXT DEFAULT 'draft',
+      in_sidebar INTEGER DEFAULT 1,
+      urutan INTEGER DEFAULT 0,
+      author_id TEXT,
+      created_at INTEGER,
+      updated_at INTEGER
+    );
+  `);
+  // Kolom tambahan untuk editor kaya & pengelompokan.
+  const kolom = new Set(
+    db.prepare("SELECT name FROM pragma_table_info('content_pages')").all().map((r) => r.name)
+  );
+  if (!kolom.has("icon")) db.exec("ALTER TABLE content_pages ADD COLUMN icon TEXT");
+  if (!kolom.has("category")) db.exec("ALTER TABLE content_pages ADD COLUMN category TEXT");
+  if (!kolom.has("attachments")) db.exec("ALTER TABLE content_pages ADD COLUMN attachments TEXT");
 }
 
 function migrateActivityLog() {

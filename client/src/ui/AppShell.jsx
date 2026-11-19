@@ -21,6 +21,7 @@ const RoleManagementPage = React.lazy(() =>
 );
 import { WorkspacePage } from "./WorkspacePage.jsx";
 import { OkrMonitoring } from "./OkrMonitoring.jsx";
+import { PagesAdmin, PageViewer } from "./PagesAdmin.jsx";
 import { monitoringMeta, persenKr, URUTAN_MONITORING } from "./monitoring.js";
 
 const labelPeriode = (p) => {
@@ -45,12 +46,18 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => themeTokens(mode), [mode]);
 
-  const HALAMAN = ["dashboard", "okr", "workspaces", "dm", "settings", "theme-design"];
+  const HALAMAN = ["dashboard", "okr", "workspaces", "dm", "settings", "theme-design", "pages", "halaman"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
     const h = String(window.location.hash || "").replace("#", "").split(":")[0];
     return HALAMAN.includes(h) ? h : "dashboard";
+  });
+
+  // Halaman konten (Page Control) yang sedang dibuka.
+  const [halamanSlug, setHalamanSlug] = useState(() => {
+    const raw = String(window.location.hash || "").replace("#", "");
+    return raw.startsWith("halaman:") ? raw.split(":").slice(1).join(":") : null;
   });
 
   /* ------------------------------------------------- pengelolaan workspace */
@@ -145,9 +152,11 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   useEffect(() => {
     const onHash = () => {
-      const h = String(window.location.hash || "").replace("#", "").split(":")[0];
+      const raw = String(window.location.hash || "").replace("#", "");
+      const h = raw.split(":")[0];
       if (HALAMAN.includes(h)) {
         setPage(h);
+        if (h === "halaman") setHalamanSlug(raw.split(":").slice(1).join(":") || null);
         if (h !== "workspaces") setWorkspace(null);
       }
     };
@@ -158,9 +167,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   useEffect(() => {
     // Jangan menimpa sub-tab pengaturan (#settings:<tab>).
     if (page === "settings" && String(window.location.hash).startsWith("#settings:")) return;
-    const target = workspace && page === "workspaces" ? `#workspaces:${workspace.id}` : `#${page}`;
+    const target =
+      page === "halaman" && halamanSlug
+        ? `#halaman:${halamanSlug}`
+        : workspace && page === "workspaces"
+        ? `#workspaces:${workspace.id}`
+        : `#${page}`;
     if (window.location.hash !== target) window.location.hash = target;
-  }, [page, workspace]);
+  }, [page, workspace, halamanSlug]);
 
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState(null);
@@ -283,7 +297,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const bolehTema = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
 
   const navigasi = (id) => {
+    if (String(id).startsWith("page:")) {
+      setHalamanSlug(String(id).slice(5));
+      setPage("halaman");
+      setWorkspace(null);
+      return;
+    }
     setPage(id);
+    if (id !== "halaman") setHalamanSlug(null);
     setWorkspace(null);
   };
 
@@ -670,6 +691,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     isi = (
       <SettingsView t={t} currentUser={currentUser} />
     );
+  } else if (page === "pages") {
+    isi = <PagesAdmin t={t} onNavigate={navigasi} />;
+  } else if (page === "halaman") {
+    isi = (
+      <PageViewer t={t} slug={halamanSlug} />
+    );
   }
 
   return (
@@ -688,6 +715,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       user={currentUser}
       page={page}
       onNavigate={navigasi}
+      halamanAktif={halamanSlug}
       darkMode={mode === "dark"}
       onToggleTheme={() => {
         const next = getTheme() === "dark" ? "light" : "dark";

@@ -144,6 +144,18 @@ export const api = {
   deleteKeyResult: (id) =>
     fetchJson(`/api/okr/key-results/${id}`, { method: "DELETE" }),
 
+
+  // Page Control (halaman konten ala blog)
+  getPages: () => fetchJson("/api/pages"),
+  getPage: (id) => fetchJson(`/api/pages/${id}`),
+  createPage: (data) => fetchJson("/api/pages", { method: "POST", body: JSON.stringify(data) }),
+  updatePage: (id, data) =>
+    fetchJson(`/api/pages/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deletePage: (id) => fetchJson(`/api/pages/${id}`, { method: "DELETE" }),
+  getSidebarPages: () => fetchJson("/api/pages/sidebar"),
+  getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),
+  getPublicPages: () => fetchJson("/api/public/pages"),
+
   // Dashboard Performance
   getDashboardPerformance: (params = {}) => {
     const query = new URLSearchParams(params).toString();

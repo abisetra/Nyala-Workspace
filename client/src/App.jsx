@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette } from "lucide-react";
+import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette, FileText } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
 import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
@@ -16,6 +16,8 @@ const ActivityLogPage = lazyPage(() => import("./pages/ActivityLogPage.jsx"), "A
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.jsx"), "SettingsPage");
 const OKRMonitoringPage = lazyPage(() => import("./pages/OKRMonitoringPage.jsx"), "OKRMonitoringPage");
 const PMWorkspacesPage = lazyPage(() => import("./pages/PMWorkspacesPage.jsx"), "PMWorkspacesPage");
+const PagesAdminPage = lazyPage(() => import("./pages/PagesAdminPage.jsx"), "PagesAdminPage");
+const PageViewPage = lazyPage(() => import("./pages/PagesAdminPage.jsx"), "PageViewPage");
 const PMWorkspaceDetailPage = lazyPage(
   () => import("./pages/PMWorkspaceDetailPage.jsx"),
   "PMWorkspaceDetailPage"
@@ -61,6 +63,8 @@ const NAV_IDS = new Set([
   "settings",
   "role-management",
   "theme-design",
+  "pages",
+  "page",
 ]);
 
 /** ?design=fresh / ?design=classic menimpa pengaturan global (untuk pratinjau). */
@@ -91,6 +95,12 @@ export default function App() {
     const [navPart, extra] = hash.split(":");
     return navPart === "settings" ? extra || null : null;
   });
+  // Halaman konten (Page Control): slug aktif + daftar untuk submenu sidebar.
+  const [halamanSlug, setHalamanSlug] = useState(() => {
+    const [navPart, extra] = window.location.hash.slice(1).split(":");
+    return navPart === "page" ? extra || null : null;
+  });
+  const [daftarHalaman, setDaftarHalaman] = useState([]);
   const [showLogin, setShowLogin] = useState(false);
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
   const [loginError, setLoginError] = useState("");
@@ -137,10 +147,20 @@ export default function App() {
     }
     if (nav === "settings" && settingsTab) {
       window.location.hash = `settings:${settingsTab}`;
+    } else if (nav === "page" && halamanSlug) {
+      window.location.hash = `page:${halamanSlug}`;
     } else {
       window.location.hash = nav;
     }
-  }, [nav, selectedPMWorkspace, settingsTab]);
+  }, [nav, selectedPMWorkspace, settingsTab, halamanSlug]);
+
+  useEffect(() => {
+    let batal = false;
+    api.getSidebarPages()
+      .then((rows) => { if (!batal) setDaftarHalaman(Array.isArray(rows) ? rows : []); })
+      .catch(() => { if (!batal) setDaftarHalaman([]); });
+    return () => { batal = true; };
+  }, [nav]);
 
   // Dukung tombol back/forward browser & URL yang dibuka langsung.
   useEffect(() => {
@@ -156,6 +176,7 @@ export default function App() {
         return;
       }
       setNav(navPart);
+      if (navPart === "page") setHalamanSlug(wsId || null);
       if (navPart === "pm-workspace-detail" && wsId) {
         setWorkspaceLoading(true);
         // Hash berubah ke workspace lain: lepaskan pilihan lama agar
@@ -485,6 +506,15 @@ export default function App() {
   }
 
   /* ------------------------------- NAV ITEMS ------------------------------- */
+  const navigasiHalaman = (id) => {
+    if (String(id).startsWith("page:")) {
+      setHalamanSlug(String(id).slice(5));
+      setNav("page");
+      return;
+    }
+    setNav(id);
+  };
+
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
     { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
@@ -501,11 +531,12 @@ export default function App() {
       ? [
           { id: "role-management", icon: Shield, label: "Level & Hak Akses" },
           { id: "theme-design", icon: Palette, label: "Tema & Desain" },
+          { id: "pages", icon: FileText, label: "Page Control" },
         ]
       : []),
   ].filter((it) => {
     if (currentUser?.permissions?.includes("*")) return true;
-    if (it.id === "role-management" || it.id === "theme-design") return true;
+    if (["role-management", "theme-design", "pages"].includes(it.id)) return true;
     if (it.permission) return currentUser?.permissions?.includes(it.permission);
     return true;
   });
@@ -643,6 +674,42 @@ export default function App() {
               );
             })}
           </nav>
+        )}
+
+        {/* Halaman konten (Page Control) — hanya yang terbit & tampil di sidebar */}
+        {currentUser && !sidebarCollapsed && daftarHalaman.length > 0 && (
+          <div className="mt-1 border-t px-2.5 pb-1 pt-3" style={{ borderColor: "rgba(255,255,255,.06)" }}>
+            <div className="px-1 pb-1 text-[9.5px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".08em" }}>
+              Halaman
+            </div>
+            {[...new Set(daftarHalaman.map((h) => (h.category || "").trim() || "Tanpa kategori"))]
+              .sort((a, b) => a.localeCompare(b))
+              .map((kategori) => (
+                <div key={kategori}>
+                  <div className="px-2 pb-0.5 pt-1.5 text-[9px] font-bold uppercase" style={{ color: "#6B7688", letterSpacing: ".06em" }}>
+                    {kategori}
+                  </div>
+                  {daftarHalaman
+                    .filter((h) => ((h.category || "").trim() || "Tanpa kategori") === kategori)
+                    .map((h) => {
+                      const on = nav === "page" && String(halamanSlug) === String(h.slug);
+                      return (
+                        <button
+                          key={h.id}
+                          onClick={() => {
+                            setHalamanSlug(h.slug);
+                            setNav("page");
+                          }}
+                          className={`ui-nav-item ${on ? "ui-nav-item-active" : ""}`}
+                          title={h.title}>
+                          <span style={{ fontSize: 13, lineHeight: 1 }}>{h.icon || "📄"}</span>
+                          <span className="flex-1 truncate text-left">{h.title}</span>
+                        </button>
+                      );
+                    })}
+                </div>
+              ))}
+          </div>
         )}
 
         {/* Active workspaces */}
@@ -1032,6 +1099,12 @@ export default function App() {
                 setNav("pm-workspace-detail");
               }}
             />
+          )}
+          {nav === "pages" && (
+            <PagesAdminPage onNavigate={navigasiHalaman} />
+          )}
+          {nav === "page" && (
+            <PageViewPage slug={halamanSlug} />
           )}
           {nav === "pm-workspace-detail" && !selectedPMWorkspace && (
             <div className="flex min-h-[40vh] flex-col items-center justify-center gap-3">
