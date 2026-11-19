@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
-import { showError, showSuccess } from "../utils/alert.js";
+import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty } from "./kit.jsx";
 
 const OkrPeriodSettings = lazy(() =>
@@ -68,6 +68,182 @@ const ALIAS_TAB = {
   security: "keamanan",
   keamanan_akun: "keamanan",
 };
+
+/* --------------------------------------------------------------------- data */
+function DataTab({ t, currentUser }) {
+  const [busy, setBusy] = useState("");
+  const [anggota, setAnggota] = useState([]);
+  const [pilihUser, setPilihUser] = useState("");
+
+  useEffect(() => {
+    api
+      .members()
+      .then((d) => setAnggota(Array.isArray(d) ? d : d?.members || []))
+      .catch(() => setAnggota([]));
+  }, []);
+
+  /** Unduh blob dari endpoint (butuh cookie sesi). */
+  async function unduh(url, namaBerkas) {
+    const res = await fetch(url, { credentials: "include" });
+    if (!res.ok) throw new Error("Permintaan gagal (" + res.status + ")");
+    const blob = await res.blob();
+    const tautan = document.createElement("a");
+    tautan.href = window.URL.createObjectURL(blob);
+    tautan.download = namaBerkas;
+    document.body.appendChild(tautan);
+    tautan.click();
+    tautan.remove();
+    window.URL.revokeObjectURL(tautan.href);
+  }
+
+  async function backup() {
+    const ok = await showConfirm("Unduh backup database SQLite lengkap sekarang?");
+    if (!ok.isConfirmed) return;
+    try {
+      setBusy("backup");
+      const tanggal = new Date().toISOString().slice(0, 10);
+      await unduh("/api/admin/backup-database", "nyalaos-backup-" + tanggal + ".sqlite");
+      showSuccess("Backup database diunduh");
+    } catch (e) {
+      showError("Gagal backup: " + e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function impor(e) {
+    const berkas = e.target.files?.[0];
+    if (!berkas) return;
+    const ok = await showConfirm(
+      "Import akan MENGGANTI seluruh data yang ada. Backup otomatis dibuat sebelum import dan server dimulai ulang. Lanjutkan?"
+    );
+    if (!ok.isConfirmed) {
+      e.target.value = "";
+      return;
+    }
+    try {
+      setBusy("impor");
+      const data = new FormData();
+      data.append("database", berkas);
+      const res = await fetch("/api/admin/import-database", {
+        method: "POST",
+        credentials: "include",
+        body: data,
+      });
+      if (!res.ok) throw new Error("Server menolak berkas (" + res.status + ")");
+      showSuccess("Database diimport. Muat ulang halaman beberapa saat lagi.");
+    } catch (err) {
+      showError("Gagal import: " + err.message);
+    } finally {
+      setBusy("");
+      e.target.value = "";
+    }
+  }
+
+  async function ekspor(userId) {
+    const pesan = userId ? "Export data untuk anggota terpilih?" : "Export SEMUA data sistem (JSON)?";
+    const ok = await showConfirm(pesan);
+    if (!ok.isConfirmed) return;
+    try {
+      setBusy(userId ? "user" : "semua");
+      const url = userId ? "/api/admin/export-data?user_id=" + encodeURIComponent(userId) : "/api/admin/export-data";
+      const tanggal = new Date().toISOString().slice(0, 10);
+      await unduh(url, (userId ? "nyala-data-" : "nyala-semua-data-") + tanggal + ".json");
+      showSuccess("Export selesai diunduh");
+    } catch (e) {
+      showError("Gagal export: " + e.message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  const kartu = {
+    padding: 16, display: "grid", gap: 10,
+  };
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 760 }}>
+      <TCard t={t}>
+        <div style={{ ...kartu }}>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Backup database</div>
+            <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>
+              Unduh file SQLite lengkap sebagai cadangan.
+            </div>
+          </div>
+          <div>
+            <TButton t={t} icon={<Database size={14} />} onClick={backup} disabled={!!busy}>
+              {busy === "backup" ? "Memproses…" : "Backup database"}
+            </TButton>
+          </div>
+        </div>
+      </TCard>
+
+      <TCard t={t}>
+        <div style={{ ...kartu }}>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Import database</div>
+            <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>
+              Memulihkan dari berkas .sqlite. Seluruh data saat ini akan diganti; backup otomatis
+              dibuat lebih dahulu dan server dimulai ulang.
+            </div>
+          </div>
+          <input
+            type="file"
+            accept=".sqlite,.db"
+            onChange={impor}
+            disabled={!!busy}
+            style={{ fontSize: 12, color: t.text }}
+          />
+        </div>
+      </TCard>
+
+      <TCard t={t}>
+        <div style={{ ...kartu }}>
+          <div>
+            <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Export data (JSON)</div>
+            <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>
+              Seluruh data sistem atau hanya data satu anggota.
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <TButton t={t} onClick={() => ekspor(null)} disabled={!!busy}>
+              {busy === "semua" ? "Memproses…" : "Export semua data"}
+            </TButton>
+          </div>
+
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+            <select
+              value={pilihUser}
+              onChange={(e) => setPilihUser(e.target.value)}
+              style={{
+                height: 38, padding: "0 10px", borderRadius: t.radius.md, minWidth: 220,
+                border: `1px solid ${t.border}`, background: t.subtle, color: t.text,
+                fontSize: 12.5, fontFamily: t.font, outline: "none",
+              }}>
+              <option value="">Pilih anggota…</option>
+              {anggota.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+            <TButton t={t} onClick={() => ekspor(pilihUser)} disabled={!!busy || !pilihUser}>
+              {busy === "user" ? "Memproses…" : "Export anggota"}
+            </TButton>
+          </div>
+
+          <div style={{
+            padding: "9px 11px", borderRadius: t.radius.sm, background: t.subtle,
+            border: `1px solid ${t.border}`, fontSize: 11.5, color: t.textSecondary, lineHeight: 1.6,
+          }}>
+            Data pribadi hanya diunduh atas permintaan pemilik data atau helpdesk. Simpan berkas
+            hasil export di tempat yang aman.
+          </div>
+        </div>
+      </TCard>
+    </div>
+  );
+}
 
 /* ------------------------------------------------------------------ keamanan */
 function KeamananTab({ t, currentUser }) {
@@ -278,26 +454,7 @@ export default function SettingsView({ t, currentUser }) {
 
         {tab === "keamanan" && <KeamananTab t={t} currentUser={currentUser} />}
 
-        {tab === "data" && (
-          <div style={{ padding: 18 }}>
-            <TCard t={t} padding={18}>
-              <div style={{ fontSize: 14, fontWeight: 700, color: t.text }}>Data &amp; Privasi</div>
-              <p style={{ margin: "6px 0 14px", fontSize: 12.5, lineHeight: 1.6, color: t.textSecondary }}>
-                Pencadangan dan pemulihan database masih berada di halaman pengaturan lama karena
-                melibatkan unggah berkas besar. Buka sebentar tampilan lama untuk mengelola data.
-              </p>
-              <a
-                href={`${window.location.pathname}?design=classic#settings:data`}
-                style={{
-                  display: "inline-flex", alignItems: "center", gap: 7, padding: "8px 12px",
-                  borderRadius: t.radius.sm, background: t.accent, color: t.onAccent,
-                  fontSize: 12.5, fontWeight: 600, textDecoration: "none",
-                }}>
-                <ExternalLink size={13} /> Buka Data &amp; Privasi (tampilan lama)
-              </a>
-            </TCard>
-          </div>
-        )}
+        {tab === "data" && <DataTab t={t} currentUser={currentUser} />}
       </div>
     </div>
   );

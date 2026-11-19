@@ -57,3 +57,6 @@ client/src/pages/MasterOKRPage.jsx.bak
 
 # Hasil build klien (dibuat saat build image / dev)
 client/dist/
+
+# salinan database produksi untuk audit (jangan di-commit)
+db_backup/

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
 
@@ -501,4 +501,110 @@ export function Skeleton({ h = 12, w = "100%", radius = 6, className = "" }) {
 export const FormLabelContext = createContext(null);
 export function useFormLabel() {
   return useContext(FormLabelContext);
+}
+
+/* ------------------------------ AssigneeStack ------------------------------ */
+/**
+ * Tumpukan avatar assignee seperti pada tampilan modern: hanya avatar yang
+ * tampil, klik untuk melihat daftar lengkap nama anggota.
+ */
+export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, empty = "—" }) {
+  const [buka, setBuka] = useState(false);
+  const daftar = (names || []).filter(Boolean);
+
+  if (!daftar.length) {
+    return <span style={{ fontSize: 11.5, color: C.mute }}>{empty}</span>;
+  }
+
+  const inisial = (nama) =>
+    String(nama)
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((x) => x[0])
+      .join("")
+      .toUpperCase();
+
+  const tampil = daftar.slice(0, max);
+  const sisa = daftar.length - tampil.length;
+
+  return (
+    <span style={{ position: "relative", display: "inline-flex", alignItems: "center" }}>
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          setBuka((v) => !v);
+        }}
+        title={daftar.join(", ")}
+        style={{
+          display: "inline-flex", alignItems: "center", background: "transparent",
+          border: 0, padding: 0, cursor: "pointer",
+        }}>
+        {tampil.map((nama, i) => (
+          <span
+            key={nama + i}
+            style={{
+              width: size, height: size, borderRadius: 999,
+              marginLeft: i === 0 ? 0 : -7,
+              display: "grid", placeItems: "center",
+              background: colors[i] || C.flame,
+              color: "#fff", fontSize: size <= 22 ? 9 : 10, fontWeight: 700,
+              border: `2px solid ${C.card}`,
+              zIndex: tampil.length - i,
+            }}>
+            {inisial(nama)}
+          </span>
+        ))}
+        {sisa > 0 && (
+          <span
+            style={{
+              width: size, height: size, borderRadius: 999, marginLeft: -7,
+              display: "grid", placeItems: "center",
+              background: C.surface3, color: C.text,
+              fontSize: size <= 22 ? 9 : 10, fontWeight: 700,
+              border: `2px solid ${C.card}`,
+            }}>
+            +{sisa}
+          </span>
+        )}
+      </button>
+
+      {buka && (
+        <>
+          <span
+            onClick={() => setBuka(false)}
+            style={{ position: "fixed", inset: 0, zIndex: 60 }}
+          />
+          <div
+            style={{
+              position: "absolute", top: "calc(100% + 6px)", left: 0, zIndex: 61,
+              minWidth: 190, maxHeight: 220, overflowY: "auto",
+              background: C.card, border: `1px solid ${C.line}`, borderRadius: 10,
+              boxShadow: "0 12px 30px -12px rgba(15,23,42,.35)", padding: 6,
+            }}>
+            {daftar.map((nama, i) => (
+              <div
+                key={nama + i}
+                style={{
+                  display: "flex", alignItems: "center", gap: 8, padding: "5px 6px",
+                  borderRadius: 7, fontSize: 12, color: C.text,
+                }}>
+                <span
+                  style={{
+                    width: 20, height: 20, borderRadius: 999, display: "grid",
+                    placeItems: "center", background: colors[i] || C.flame,
+                    color: "#fff", fontSize: 8.5, fontWeight: 700,
+                  }}>
+                  {inisial(nama)}
+                </span>
+                <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {nama}
+                </span>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+    </span>
+  );
 }

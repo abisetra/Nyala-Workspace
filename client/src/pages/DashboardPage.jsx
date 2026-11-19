@@ -7,6 +7,7 @@ import {
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { AssigneeStack } from "../components/UI.jsx";
 import { persenKr } from "../ui/monitoring.js";
 
 // ============================================================================
@@ -401,6 +402,27 @@ export function DashboardPage({ currentUser }) {
     };
   })();
 
+  // Kelompokkan KR per objective untuk blok "Progres per objective" (gaya modern).
+  const kelompokObjective = (() => {
+    const peta = new Map();
+    (Array.isArray(keyResults) ? keyResults : []).forEach((kr) => {
+      const kunci = kr.objective_id || kr.objective_name || "lain";
+      if (!peta.has(kunci)) {
+        peta.set(kunci, { id: kunci, nama: kr.objective_name || "Objective", krs: [] });
+      }
+      peta.get(kunci).krs.push(kr);
+    });
+
+    return [...peta.values()].map((o) => {
+      const bobot = o.krs.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
+      const skor = o.krs.reduce((n, kr) => n + persenKr(kr) * (Number(kr.bobot) || 1), 0);
+      return {
+        ...o,
+        persen: bobot ? Math.round(skor / bobot) : 0,
+      };
+    });
+  })();
+
   // Sebaran status dihitung ulang dari baris ranking agar konsisten dengan badge
   // di tabel: yang belum mengisi dipisah, tidak dicampur ke "Bad Performer".
   const buckets = new Map();
@@ -459,6 +481,109 @@ export function DashboardPage({ currentUser }) {
             </div>
           ))}
         </div>
+
+        {/* -------------------- PROGRES PER OBJECTIVE (modern) ----------------- */}
+        {kelompokObjective.length > 0 && (
+          <div className="ui-card mb-4" style={{ padding: 0, overflow: "hidden" }}>
+            <div
+              className="flex items-center gap-2 border-b px-4 py-3"
+              style={{ borderColor: C.line }}>
+              <span className="text-[12.5px] font-bold" style={{ color: C.text }}>
+                Progres per objective
+              </span>
+              <span className="text-[11px]" style={{ color: C.mute }}>
+                {kelompokObjective.length} objective · {keyResults.length} key result
+              </span>
+            </div>
+
+            <div style={{ padding: "4px 16px 10px" }}>
+              {kelompokObjective.map((o) => (
+                <div key={o.id} style={{ padding: "10px 0", borderBottom: `1px solid ${C.line}` }}>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="min-w-0 flex-1 truncate text-[12.5px] font-semibold"
+                      style={{ color: C.text }}>
+                      {o.nama}
+                    </span>
+                    <span className="text-[12px] font-bold" style={{ color: C.flame }}>
+                      {o.persen}%
+                    </span>
+                  </div>
+
+                  <div className="mt-1.5 flex items-center gap-2.5">
+                    <ProgressBar value={o.persen} color={C.flame} height={6} showTarget={false} />
+                    <span className="whitespace-nowrap text-[10.5px]" style={{ color: C.mute }}>
+                      {o.krs.length} KR
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 space-y-2">
+                    {o.krs.map((kr) => {
+                      const persen = persenKr(kr);
+                      const namaAssignee = String(kr.assignee_names || "")
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean);
+                      const warnaAssignee = String(kr.assignee_colors || "")
+                        .split(",")
+                        .map((x) => x.trim())
+                        .filter(Boolean);
+
+                      return (
+                        <div
+                          key={kr.id}
+                          className="rounded-ui border px-3 py-2"
+                          style={{ borderColor: C.line, background: C.paper }}>
+                          <div className="flex items-center gap-2">
+                            <span
+                              className="min-w-0 flex-1 truncate text-[12px] font-semibold"
+                              style={{ color: C.text }}
+                              title={kr.name}>
+                              {kr.name}
+                            </span>
+                            <span
+                              className="whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold"
+                              style={{
+                                background:
+                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green + "18") ||
+                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red + "18") ||
+                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red + "18") ||
+                                  C.blue + "18",
+                                color:
+                                  (String(kr.monitoring).toLowerCase() === "on track" && C.green) ||
+                                  (String(kr.monitoring).toLowerCase() === "problem" && C.red) ||
+                                  (String(kr.monitoring).toLowerCase() === "tertinggal" && C.red) ||
+                                  C.blue,
+                              }}>
+                              {kr.monitoring || "kick off"}
+                            </span>
+                            <span className="text-[11.5px] font-bold" style={{ color: C.flame }}>
+                              {persen}%
+                            </span>
+                          </div>
+
+                          <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px]" style={{ color: C.mute }}>
+                            <span className="flex items-center gap-1.5">
+                              Assignee <AssigneeStack names={namaAssignee} colors={warnaAssignee} />
+                            </span>
+                            <span>Leader <b style={{ color: C.text, fontWeight: 600 }}>{kr.leader_name || "—"}</b></span>
+                            <span>Bobot <b style={{ color: C.text, fontWeight: 600 }}>{kr.bobot ?? 1}</b></span>
+                            <span>Target <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_target ?? 0}</b></span>
+                            <span>Hasil <b style={{ color: C.text, fontWeight: 600 }}>{kr.qty_result ?? 0}</b></span>
+                          </div>
+
+                          <div className="mt-1.5">
+                            <ProgressBar value={persen} color={C.flame} height={5} showTarget={false} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* ------------------------------ HEADER ------------------------------ */}
         <div className="mb-5 flex items-start justify-between gap-4">

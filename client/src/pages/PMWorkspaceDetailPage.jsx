@@ -5,8 +5,10 @@ import { ArrowLeft, Plus, MoreVertical, Calendar, User, Paperclip, CheckCircle2,
 import { C, FONT_B, FONT_D } from "../constants.js";
 import { api } from "../api.js";
 import { Avatar } from "../components/UI.jsx";
+import { MODE_TAMPILAN, ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 
 export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
+  const [tampilan, setTampilan] = useState("list"); // list | board | timeline | box
   const [categories, setCategories] = useState([]);
   const [lists, setLists] = useState([]);
   const [tasks, setTasks] = useState([]);
@@ -453,6 +455,45 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
 
   // ---- Ringkasan angka untuk kartu statistik ----
   const totalTasks = tasks.length;
+  // Token warna untuk komponen mode tampilan (dipakai bersama tampilan modern).
+  const tKlasik = {
+    font: "inherit",
+    accent: C.flame,
+    accentSoft: C.flame + "18",
+    card: C.card,
+    subtle: C.paper,
+    border: C.line,
+    text: C.text,
+    textSecondary: C.mute,
+    textMuted: C.mute,
+    success: C.green,
+    danger: C.red,
+    gray400: C.mute,
+    radius: { sm: 8, md: 10, lg: 12 },
+    shadow: { card: "var(--sd-1)", pop: "0 12px 30px -12px rgba(15,23,42,.35)" },
+  };
+
+  const STATUS_PM = {
+    todo: { label: "To Do", color: C.mute },
+    in_progress: { label: "In Progress", color: C.blue },
+    blocked: { label: "Blocked", color: C.red },
+    on_hold: { label: "On Hold", color: C.flame },
+    done: { label: "Done", color: C.green },
+  };
+
+  const fmtTanggal = (d) =>
+    d ? new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "—";
+
+  const terlambat = (task) =>
+    task.status !== "done" && task.due_date && new Date(task.due_date).getTime() < Date.now();
+
+  const namaKategoriTask = (task) => {
+    const list = lists.find((l) => l.id === task.list_id);
+    if (!list) return "Tanpa list";
+    const kategori = categories.find((c) => c.id === list.category_id);
+    return kategori ? kategori.name + " · " + list.name : list.name;
+  };
+
   const doneTasks = tasks.filter(t => t.status === "done").length;
   const overdueTasks = tasks.filter(
     t => t.status !== "done" && t.due_date && new Date(t.due_date).getTime() < Date.now()
@@ -612,6 +653,14 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
               Category mengelompokkan list · list menampung task
             </span>
           </div>
+
+          {/* Mode tampilan (list / board / timeline / kotak) */}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <ViewSwitcher t={tKlasik} value={tampilan} onChange={setTampilan} />
+            <span className="text-[10.5px]" style={{ color: C.mute }}>
+              {MODE_TAMPILAN.find((m) => m.id === tampilan)?.label} · {tasks.length} task
+            </span>
+          </div>
         </div>
       </div>
 
@@ -636,6 +685,45 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
               <Plus size={14} />
               Buat Category
             </button>
+          </div>
+        ) : tampilan !== "list" ? (
+          <div>
+            {tampilan === "board" && (
+              <TaskBoard
+                t={tKlasik}
+                tasks={tasks}
+                STATUS={STATUS_PM}
+                fmtDate={fmtTanggal}
+                isLate={terlambat}
+                onOpen={openTaskDetail}
+                onToggle={(task) => handleUpdateTaskStatus(task, task.status === "done" ? "todo" : "done")}
+                onStatusChange={(task, status) => handleUpdateTaskStatus(task, status)}
+                namaKategori={namaKategoriTask}
+              />
+            )}
+            {tampilan === "timeline" && (
+              <TaskTimeline
+                t={tKlasik}
+                tasks={tasks}
+                STATUS={STATUS_PM}
+                fmtDate={fmtTanggal}
+                isLate={terlambat}
+                onOpen={openTaskDetail}
+                namaKategori={namaKategoriTask}
+              />
+            )}
+            {tampilan === "box" && (
+              <TaskKotak
+                t={tKlasik}
+                tasks={tasks}
+                STATUS={STATUS_PM}
+                fmtDate={fmtTanggal}
+                isLate={terlambat}
+                onOpen={openTaskDetail}
+                onToggle={(task) => handleUpdateTaskStatus(task, task.status === "done" ? "todo" : "done")}
+                namaKategori={namaKategoriTask}
+              />
+            )}
           </div>
         ) : (
           <>

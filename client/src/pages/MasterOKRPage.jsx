@@ -2,7 +2,7 @@ import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showAlert, showConfirm } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Drawer, Input, NumberInput, Select, Avatar } from "../components/UI.jsx";
+import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
 import { api } from "../api.js";
 import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
@@ -396,17 +396,10 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                             {kr.leader_short || "-"}
                           </td>
                           <td className="px-2 py-2">
-                            <div className="flex flex-wrap gap-1">
-                              {(kr.assignees || []).map((a) => (
-                                <span
-                                  key={a.id}
-                                  className="rounded-full px-2 py-0.5 text-xs font-medium"
-                                  style={{ background: a.color + "15", color: a.color }}>
-                                  {a.short}
-                                </span>
-                              ))}
-                              {(!kr.assignees || kr.assignees.length === 0) && "-"}
-                            </div>
+                            <AssigneeStack
+                              names={(kr.assignees || []).map((a) => a.name || a.short)}
+                              colors={(kr.assignees || []).map((a) => a.color)}
+                            />
                           </td>
                           <td className="px-2 py-2">
                             {kr.start_date || "-"}
