@@ -17,8 +17,16 @@ router.get("/api/search", requireAuth, (req, res) => {
   }
 
   const like = `%${q}%`;
+  // Admin/helpdesk adalah pengawas global. Pengguna lain hanya boleh melihat
+  // workspace tempat ia owner/member — jangan bocorkan task workspace orang lain.
+  const privileged = !!(req.user?.is_admin || req.user?.role === "helpdesk");
+  const aksesWorkspace = privileged
+    ? ""
+    : " AND (w.owner_id = ? OR EXISTS (SELECT 1 FROM pm_workspace_members wm WHERE wm.workspace_id = w.id AND wm.member_id = ?))";
 
   try {
+    const paramsTask = [like, like];
+    if (!privileged) paramsTask.push(req.user.id, req.user.id);
     const tasks = db
       .prepare(
         `SELECT t.id, t.name, t.status, t.due_date, t.workspace_id,
@@ -26,22 +34,24 @@ router.get("/api/search", requireAuth, (req, res) => {
            FROM pm_tasks t
            LEFT JOIN pm_workspaces w ON w.id = t.workspace_id
            LEFT JOIN pm_lists l ON l.id = t.list_id
-          WHERE t.name LIKE ? OR COALESCE(t.description, '') LIKE ?
+          WHERE (t.name LIKE ? OR COALESCE(t.description, '') LIKE ?)${aksesWorkspace}
           ORDER BY CASE WHEN t.status = 'done' THEN 1 ELSE 0 END,
                    COALESCE(t.updated_at, t.created_at) DESC
           LIMIT 8`
       )
-      .all(like, like);
+      .all(...paramsTask);
 
+    const paramsWorkspace = [like];
+    if (!privileged) paramsWorkspace.push(req.user.id, req.user.id);
     const workspaces = db
       .prepare(
-        `SELECT id, name, description
-           FROM pm_workspaces
-          WHERE name LIKE ? AND COALESCE(status, 'active') = 'active'
-          ORDER BY name
+        `SELECT w.id, w.name, w.description
+           FROM pm_workspaces w
+          WHERE w.name LIKE ? AND COALESCE(w.status, 'active') = 'active'${aksesWorkspace}
+          ORDER BY w.name
           LIMIT 5`
       )
-      .all(like);
+      .all(...paramsWorkspace);
 
     const members = db
       .prepare(
