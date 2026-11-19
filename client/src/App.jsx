@@ -114,6 +114,10 @@ export default function App() {
   // Riwayat halaman konten untuk tombol "Kembali ke post sebelumnya".
   const [riwayatHalaman, setRiwayatHalaman] = useState([]);
   const halamanRef = React.useRef(null);
+  // Nilai freshMode TERKINI untuk listener yang dipasang sekali (deps []):
+  // closure biasa akan menangkap nilai saat mount ("fresh" dari state awal)
+  // sehingga klik tautan hash di mode klasik diabaikan selamanya.
+  const freshModeRef = React.useRef(false);
 
   // Sinkronkan slug halaman terakhir (untuk riwayat "kembali ke post sebelumnya").
   React.useEffect(() => {
@@ -183,7 +187,7 @@ export default function App() {
   // Dukung tombol back/forward browser & URL yang dibuka langsung.
   useEffect(() => {
     function onHashChange() {
-      if (freshMode) return; // ditangani AppShell
+      if (freshModeRef.current) return; // ditangani AppShell (nilai terkini, bukan stale)
       const hash = window.location.hash.slice(1);
       const [navMentah, wsId] = hash.split(":");
       if (!navMentah) return;
@@ -521,6 +525,8 @@ export default function App() {
   const freshMode =
     DESIGN_PARAM === "fresh" ||
     (DESIGN_PARAM !== "classic" && uiConfig.design === "fresh");
+  // Selalu simpan nilai terakhir agar listener ber-deps [] membaca yang benar.
+  freshModeRef.current = freshMode;
 
   if (!authChecked) {
     return (

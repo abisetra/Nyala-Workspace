@@ -505,21 +505,6 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
 
   return (
     <div style={{ height: "100%", overflowY: "auto", background: p.page || p.surface, fontFamily: p.font, boxSizing: "border-box" }}>
-      {onKembali && (
-        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "14px 22px 0" }}>
-          <button
-            type="button"
-            onClick={onKembali}
-            style={{
-              display: "inline-flex", alignItems: "center", gap: 6,
-              padding: "6px 11px", borderRadius: 8, border: `1px solid ${p.border}`,
-              background: p.card, color: p.text, fontSize: 12, fontWeight: 650, cursor: "pointer",
-            }}>
-            <ArrowLeft size={13} /> {kembaliLabel}
-          </button>
-        </div>
-      )}
-
       {/* Hero: melebar penuh dari tepi kiri ke tepi kanan area konten */}
       <div style={{
         position: "relative", width: "100%", overflow: "hidden",
@@ -586,6 +571,22 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
           </div>
         </div>
       </div>
+
+      {/* Kembali ke post sebelumnya: di paling bawah, setelah kartu body */}
+      {onKembali && (
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 22px 44px", display: "flex", justifyContent: "center" }}>
+          <button
+            type="button"
+            onClick={onKembali}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 6,
+              padding: "8px 14px", borderRadius: 8, border: `1px solid ${p.border}`,
+              background: p.card, color: p.text, fontSize: 12, fontWeight: 650, cursor: "pointer",
+            }}>
+            <ArrowLeft size={13} /> {kembaliLabel}
+          </button>
+        </div>
+      )}
     </div>
   );
 }
