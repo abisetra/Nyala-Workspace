@@ -519,7 +519,13 @@ export function OKRMonitoringPage({ currentUser }) {
 
                             const skorBerbobot = (progressFinal / 100) * kr.bobot;
                             const isEditing = editingKR === kr.id;
-                            const canEdit = kr.leader_id === currentUser.id;
+                            // Admin/helpdesk/HR boleh mengubah semua KR; lainnya hanya leader.
+                            const bolehSemuaKr =
+                              !!currentUser?.is_admin ||
+                              currentUser?.role === "helpdesk" ||
+                              Number(currentUser?.is_hr) === 1;
+                            const canEdit =
+                              bolehSemuaKr || String(kr.leader_id) === String(currentUser?.id);
                             const empty = Number(kr.qty_result) === 0;
                             const monitorTone =
                               MONITORING_META[(kr.monitoring || "kick off").toLowerCase()]?.tone ||
@@ -631,15 +637,25 @@ export function OKRMonitoringPage({ currentUser }) {
                                       <option value="tertinggal">Tertinggal</option>
                                     </select>
                                   ) : (
-                                    <span
-                                      className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10px] font-bold capitalize"
-                                      style={{ ...mColors, boxShadow: `inset 0 0 0 1px ${mColors.fg}40` }}>
+                                    <>
                                       <span
-                                        className="h-[5px] w-[5px] rounded-full"
-                                        style={{ background: mColors.fg }}
-                                      />
-                                      {kr.monitoring || "kick off"}
-                                    </span>
+                                        className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10px] font-bold capitalize"
+                                        style={{ ...mColors, boxShadow: `inset 0 0 0 1px ${mColors.fg}40` }}>
+                                        <span
+                                          className="h-[5px] w-[5px] rounded-full"
+                                          style={{ background: mColors.fg }}
+                                        />
+                                        {kr.monitoring || "kick off"}
+                                      </span>
+                                      {kr.restructure_approval === "restructured" && (
+                                        <span
+                                          title="Diubah saat periode restrukturisasi"
+                                          className="ml-1 rounded-full px-1.5 py-[1px] text-[9px] font-bold"
+                                          style={{ background: "#D9770618", color: "#B45309" }}>
+                                          Restructured
+                                        </span>
+                                      )}
+                                    </>
                                   )}
                                 </td>
                                 <td className="ui-td" style={{ textAlign: "center" }}>

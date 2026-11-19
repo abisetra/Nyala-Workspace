@@ -10,8 +10,12 @@ Level & Hak Akses
 Tema & Desain
 ACTIVE WORKSPACES
 📁
+Platform TKA
+📁
 Prodev & Tech
 1
+📁
+Abi
 KB
 Khabib Bima Setiyawan
 Helpdesk
@@ -57,7 +61,8 @@ Closing 20 deals baru
 AW
 Aqib
 	
-On Track	—
+On Track	
+
 
 Revenue mencapai 500 juta
 	5	Kuantitas	
@@ -67,7 +72,7 @@ Revenue mencapai 500 juta
 AS
 Abiyyu
 	
-On Track	—
+On Track	
 O2
 Meningkatkan Efisiensi Operasional
 Optimasi proses kerja untuk mengurangi waste 20%
@@ -82,7 +87,8 @@ Implementasi sistem automasi
 AS
 Abiyyu
 	
-Problem	—
+Problem	
+
 
 Reduce operational cost 15%
 	3	%progress	
@@ -92,7 +98,7 @@ Reduce operational cost 15%
 RL
 Rendy
 	
-On Track	—
+On Track	
 GRAND TOTAL
 BOBOT
 16.0

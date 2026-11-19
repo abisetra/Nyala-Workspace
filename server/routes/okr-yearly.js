@@ -1,7 +1,7 @@
 // OKR Tahunan (Yearly OKR) Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdminOrHr, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdminOrHr, requireOKRYearlyEdit, requireOKRManage, requireOKRResultEdit, requirePermission, restructureStatus } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 import { normalisasiKR } from "../services/okr-tipe.js";
@@ -377,6 +377,21 @@ router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res)
       values.push(req.body[field]);
     }
   });
+
+
+  // Restrukturisasi: perubahan struktur OKR saat jendela restrukturisasi
+  // ditandai "restructured" agar bisa diaudit setelahnya.
+  const BIDANG_STRUKTUR = [
+    "name", "leader_id", "assignee_id", "assignee_ids", "start_date", "due_date",
+    "bobot", "tipe_okr", "qty_target", "capping_point", "checklist", "durasi_hari"
+  ];
+  const ubahStruktur = BIDANG_STRUKTUR.some((f) => req.body[f] !== undefined);
+  const sudahDitandai =
+    req.body.restructure_approval !== undefined || !!kini.restructure_approval;
+  if (ubahStruktur && !sudahDitandai && restructureStatus().isRestructurePeriod) {
+    updates.push("restructure_approval = ?");
+    values.push("restructured");
+  }
 
   if (updates.length > 0) {
     values.push(req.params.id);

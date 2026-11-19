@@ -154,8 +154,8 @@ router.get("/api/pm/attachments/:id/download", requireAuth, async (req, res) => 
   }
 
   // Check workspace access
-  const { checkWorkspaceAccess } = await import("../middleware/pm-access.js");
-  const access = checkWorkspaceAccess(attachment.workspace_id, req.user.id);
+  const { checkWorkspaceAccess, isPrivilegedUser } = await import("../middleware/pm-access.js");
+  const access = checkWorkspaceAccess(attachment.workspace_id, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
@@ -192,8 +192,8 @@ router.delete("/api/pm/attachments/:id", requireAuth, async (req, res) => {
   }
 
   // Check workspace access
-  const { checkWorkspaceAccess } = await import("../middleware/pm-access.js");
-  const access = checkWorkspaceAccess(attachment.workspace_id, req.user.id);
+  const { checkWorkspaceAccess, isPrivilegedUser } = await import("../middleware/pm-access.js");
+  const access = checkWorkspaceAccess(attachment.workspace_id, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });

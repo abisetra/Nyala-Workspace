@@ -7,7 +7,11 @@ import { db } from "../db/connection.js";
  * @param {string} userId
  * @returns {object|null} { role, isOwner } or null if no access
  */
-export function checkWorkspaceAccess(workspaceId, userId) {
+export function isPrivilegedUser(user) {
+  return !!(user && (user.is_admin || user.role === "helpdesk"));
+}
+
+export function checkWorkspaceAccess(workspaceId, userId, privileged = false) {
   const access = db.prepare(`
     SELECT w.owner_id, wm.role
     FROM pm_workspaces w
@@ -17,6 +21,11 @@ export function checkWorkspaceAccess(workspaceId, userId) {
   `).get(userId, workspaceId);
 
   if (!access) return null;
+
+  // Admin/helpdesk boleh membuka semua workspace (pengawas global).
+  if (privileged) {
+    return { role: 'admin', isOwner: access.owner_id === userId, privileged: true };
+  }
 
   // Owner always has full access
   if (access.owner_id === userId) {
@@ -42,7 +51,7 @@ export function requireWorkspaceAccess(req, res, next) {
     return res.status(400).json({ error: "Workspace ID required" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
@@ -65,7 +74,7 @@ export function requireWorkspaceOwner(req, res, next) {
     return res.status(400).json({ error: "Workspace ID required" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access || !access.isOwner) {
     return res.status(403).json({ error: "Owner access required" });
@@ -111,7 +120,7 @@ export function requireListAccess(req, res, next) {
     return res.status(404).json({ error: "List not found" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
@@ -133,7 +142,7 @@ export function requireTaskAccess(req, res, next) {
     return res.status(404).json({ error: "Task not found" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
@@ -155,7 +164,7 @@ export function requireCategoryAccess(req, res, next) {
     return res.status(404).json({ error: "Category not found" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
@@ -198,7 +207,7 @@ export function requireCommentAccess(req, res, next) {
     return res.status(404).json({ error: "Comment not found" });
   }
 
-  const access = checkWorkspaceAccess(workspaceId, req.user.id);
+  const access = checkWorkspaceAccess(workspaceId, req.user.id, isPrivilegedUser(req.user));
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });

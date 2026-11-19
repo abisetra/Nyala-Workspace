@@ -377,6 +377,17 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                         }}>
                           {monMeta.label}
                         </span>
+                        {kr.restructure_approval === "restructured" && (
+                          <span
+                            title="Diubah saat periode restrukturisasi"
+                            style={{
+                              fontSize: 10, fontWeight: 700, padding: "2px 7px", borderRadius: 999,
+                              background: `color-mix(in srgb, ${t.warning || "#D97706"} 16%, transparent)`,
+                              color: t.warning || "#D97706", whiteSpace: "nowrap",
+                            }}>
+                            Restructured
+                          </span>
+                        )}
                         <span className="hidden sm:block" style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
                         <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
                         {bolehEditKr(kr) && (

@@ -10,7 +10,7 @@ import {
   requireTaskAccess,
   requireCategoryAccess,
   requireCommentAccess
-} from "../middleware/pm-access.js";
+, isPrivilegedUser } from "../middleware/pm-access.js";
 
 const router = Router();
 
@@ -23,6 +23,13 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
   const { status } = req.query; // 'active' or 'archived'
   const statusFilter = status === 'archived' ? 'archived' : 'active';
 
+  // Admin/helpdesk adalah pengawas global: melihat semua workspace.
+  const privileged = !!(req.user.is_admin || req.user.role === "helpdesk");
+  const filterAkses = privileged ? "1 = 1" : "(w.owner_id = ? OR wm.member_id IS NOT NULL)";
+  const params = [req.user.id, req.user.id];
+  if (!privileged) params.push(req.user.id);
+  params.push(statusFilter, statusFilter);
+
   const workspaces = db.prepare(`
     SELECT w.*,
       w.owner_id as created_by,
@@ -33,11 +40,11 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
     LEFT JOIN members m ON w.owner_id = m.id
     LEFT JOIN pm_workspace_members wm ON w.id = wm.workspace_id AND wm.member_id = ?
     LEFT JOIN notifications n ON n.user_id = ? AND n.link LIKE ('/pm/workspace/' || w.id || '%') AND n.is_read = 0
-    WHERE (w.owner_id = ? OR wm.member_id IS NOT NULL)
+    WHERE ${filterAkses}
       AND (w.status = ? OR (w.status IS NULL AND ? = 'active'))
     GROUP BY w.id
     ORDER BY w.updated_at DESC
-  `).all(req.user.id, req.user.id, req.user.id, statusFilter, statusFilter);
+  `).all(...params);
 
   res.json(workspaces);
 });
@@ -61,7 +68,7 @@ router.get("/api/pm/workspaces/:id", requireAuth, requirePermission("pm_workspac
     SELECT role FROM pm_workspace_members WHERE workspace_id = ? AND member_id = ?
   `).get(req.params.id, req.user.id);
 
-  if (workspace.owner_id !== req.user.id && !access) {
+  if (!isPrivilegedUser(req.user) && workspace.owner_id !== req.user.id && !access) {
     return res.status(403).json({ error: "Access denied" });
   }
 
@@ -94,7 +101,7 @@ router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
 
   // Check ownership
   const workspace = db.prepare("SELECT owner_id FROM pm_workspaces WHERE id = ?").get(req.params.id);
-  if (!workspace || workspace.owner_id !== req.user.id) {
+  if (!workspace || (!isPrivilegedUser(req.user) && workspace.owner_id !== req.user.id)) {
     return res.status(403).json({ error: "Access denied" });
   }
 
@@ -121,7 +128,7 @@ router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
 // Delete workspace
 router.delete("/api/pm/workspaces/:id", requireAuth, (req, res) => {
   const workspace = db.prepare("SELECT owner_id FROM pm_workspaces WHERE id = ?").get(req.params.id);
-  if (!workspace || workspace.owner_id !== req.user.id) {
+  if (!workspace || (!isPrivilegedUser(req.user) && workspace.owner_id !== req.user.id)) {
     return res.status(403).json({ error: "Access denied" });
   }
 
