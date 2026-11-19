@@ -380,3 +380,15 @@ html[data-theme="dark"] {
 /* Gambar bisa berdampingan: default inline-block, jarak antar gambar rapi */
 .isi-halaman img { display: inline-block; vertical-align: top; max-width: 100%; height: auto; }
 .isi-halaman p > img + img { margin-left: 6px; }
+
+
+/* Gambar bercaption: figure bisa berdampingan seperti gambar biasa */
+.isi-halaman figure.gambar-halaman {
+  display: inline-block; vertical-align: top; margin: 0 12px 12px 0; max-width: 100%;
+}
+.isi-halaman figure.gambar-halaman img { display: block; max-width: 100%; height: auto; }
+.isi-halaman figcaption {
+  font-size: 11.5px; line-height: 1.5; color: var(--c-mute, #7f8a9e);
+  text-align: center; margin-top: 6px; font-style: italic;
+}
+.isi-halaman figcaption:empty { display: none; }

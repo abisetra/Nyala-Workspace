@@ -498,6 +498,10 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
           <ArrowLeft size={13} /> {kembaliLabel}
         </button>
       )}
+      <div style={{
+        background: p.card, border: `1px solid ${p.border}`, borderRadius: 12,
+        padding: "20px 22px 24px",
+      }}>
       <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, color: p.muted, marginBottom: 12 }}>
         <FileText size={13} />
         {page.category ? <span style={{ color: p.accent, fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
@@ -540,6 +544,7 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

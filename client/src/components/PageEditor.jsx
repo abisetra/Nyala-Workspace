@@ -120,12 +120,15 @@ export default function PageEditor({
       const r = t.getBoundingClientRect();
       const nw = t.naturalWidth || r.width;
       const nh = t.naturalHeight || r.height;
+      const fig = t.closest("figure.gambar-halaman");
+      const cap = fig?.querySelector("figcaption")?.textContent || t.getAttribute("data-caption") || "";
       setGambar({
         w: Math.round(r.width),
         h: Math.round(r.height),
         alamiW: nw,
         alamiH: nh,
         rasio: nh ? nw / nh : 1,
+        caption: cap,
         rect: { top: r.top, left: r.left, width: r.width, height: r.height },
       });
     } else if (gambar) {
@@ -159,6 +162,79 @@ export default function PageEditor({
     const h = Number(nilai) || 0;
     if (jagaRasio && gambar?.rasio) aturGambar(h * gambar.rasio, h);
     else aturGambar(gambar?.w, h);
+  }
+
+  /** Seleksi yang sedang aktif bila berada di dalam area tulis. */
+  function seleksiDiEditor() {
+    try {
+      const sel = window.getSelection?.();
+      if (!sel || sel.rangeCount === 0) return null;
+      const r = sel.getRangeAt(0);
+      if (editorRef.current && editorRef.current.contains(r.commonAncestorContainer)) return r;
+      return null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Ubah ukuran font teks terpilih (px). */
+  function ubahUkuranFont(px) {
+    // Prioritaskan seleksi yang masih hidup di editor, lalu seleksi tersimpan.
+    const r = seleksiDiEditor() || seleksiRef.current;
+    if (!r) return;
+    if (r.collapsed) return;
+    const sel = window.getSelection?.();
+    if (!sel) return;
+    const span = document.createElement("span");
+    if (px) span.style.fontSize = `${px}px`;
+    try {
+      r.surroundContents(span);
+    } catch {
+      const frag = r.extractContents();
+      span.appendChild(frag);
+      r.insertNode(span);
+    }
+    const baru = document.createRange();
+    baru.selectNodeContents(span);
+    sel.removeAllRanges();
+    sel.addRange(baru);
+    sinkronIsi();
+  }
+
+  /** Ambil ukuran font dari teks terpilih (untuk indikator dropdown). */
+  function ukuranSaatIni() {
+    try {
+      const el = window.getSelection?.()?.anchorNode?.parentElement;
+      if (!el) return "";
+      return String(Math.round(parseFloat(getComputedStyle(el).fontSize) || 0) || "");
+    } catch {
+      return "";
+    }
+  }
+
+  /** Tambah/ubah caption gambar (dibungkus <figure> + <figcaption>). */
+  function aturCaption(teks) {
+    const img = imgRef.current;
+    if (!img) return;
+    let fig = img.closest("figure.gambar-halaman");
+    if (!fig) {
+      fig = document.createElement("figure");
+      fig.className = "gambar-halaman";
+      img.parentNode.insertBefore(fig, img);
+      fig.appendChild(img);
+      const cap = document.createElement("figcaption");
+      fig.appendChild(cap);
+    }
+    let cap = fig.querySelector("figcaption");
+    if (!cap) {
+      cap = document.createElement("figcaption");
+      fig.appendChild(cap);
+    }
+    cap.textContent = teks;
+    img.setAttribute("data-caption", teks);
+    setGambar((g) => (g ? { ...g, caption: teks } : g));
+    sinkronIsi();
+    segarkanRect();
   }
 
   /** Atur cara gambar ditampilkan: sebaris (inline) atau blok sendiri. */
@@ -245,7 +321,7 @@ export default function PageEditor({
       const url = `/api/attachments/${hasil.filename}`;
       if (jenis === "gambar") {
         sisipHtml(
-          `<img src="${url}" alt="${hasil.name}" style="max-width:100%;display:inline-block;vertical-align:top;margin:0 6px 8px 0;border-radius:10px" />`
+          `<figure class="gambar-halaman"><img src="${url}" alt="${hasil.name}" style="max-width:100%;display:inline-block;vertical-align:top;border-radius:10px" /><figcaption></figcaption></figure>`
         );
       } else if (jenis === "sampul") {
         setForm((f) => ({ ...f, cover_url: url }));
@@ -378,6 +454,44 @@ export default function PageEditor({
               <TB p={p} title="Judul kecil" onClick={() => perintah("formatBlock", "<h3>")}><Heading3 size={14} /></TB>
               <TB p={p} title="Paragraf" onClick={() => perintah("formatBlock", "<p>")}>¶</TB>
               <Sep p={p} />
+              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    const kini = parseInt(ukuranSaatIni() || "14", 10);
+                    ubahUkuranFont(Math.max(10, kini - 2));
+                  }}
+                  title="Perkecil ukuran font"
+                  style={{ ...ikonBtn(p), padding: "0 6px", fontSize: 11, fontWeight: 700 }}>
+                  A−
+                </button>
+                <select
+                  value=""
+                  onChange={(e) => ubahUkuranFont(Number(e.target.value))}
+                  title="Ukuran font teks terpilih"
+                  style={{
+                    height: 27, borderRadius: 7, border: `1px solid ${p.border}`,
+                    background: p.card, color: p.text, fontSize: 11.5, padding: "0 4px",
+                  }}>
+                  <option value="">Ukuran</option>
+                  {[10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48].map((px) => (
+                    <option key={px} value={px}>{px} px</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    const kini = parseInt(ukuranSaatIni() || "14", 10);
+                    ubahUkuranFont(Math.min(72, kini + 2));
+                  }}
+                  title="Perbesar ukuran font"
+                  style={{ ...ikonBtn(p), padding: "0 6px", fontSize: 11, fontWeight: 700 }}>
+                  A+
+                </button>
+              </span>
+              <Sep p={p} />
               <TB p={p} title="Daftar poin" onClick={() => perintah("insertUnorderedList")}><List size={14} /></TB>
               <TB p={p} title="Daftar nomor" onClick={() => perintah("insertOrderedList")}><ListOrdered size={14} /></TB>
               <TB p={p} title="Kutipan" onClick={() => perintah("formatBlock", "<blockquote>")}><Quote size={14} /></TB>
@@ -430,7 +544,12 @@ export default function PageEditor({
           )}
 
           {mode === "tulis" && (
-            <div style={{ flex: 1, overflowY: "auto", background: p.card }} onClick={pilihGambar} onScroll={() => setTimeout(segarkanRect, 0)}>
+            <div style={{ flex: 1, overflowY: "auto", background: p.surface, padding: "18px 18px 26px" }} onClick={pilihGambar} onScroll={() => setTimeout(segarkanRect, 0)}>
+              <div style={{
+                maxWidth: 900, margin: "0 auto", background: p.card,
+                border: `1px solid ${p.border}`, borderRadius: 12,
+                boxShadow: "0 1px 2px rgba(18,26,51,.04), 0 8px 24px -18px rgba(18,26,51,.28)",
+              }}>
               <div
                 ref={editorRef}
                 className="isi-halaman"
@@ -443,11 +562,12 @@ export default function PageEditor({
                 onFocus={catatSeleksi}
                 data-placeholder="Mulai tulis isi halaman…"
                 style={{
-                  minHeight: 420, padding: "26px 30px 80px", outline: "none",
+                  minHeight: 420, padding: "26px 30px 60px", outline: "none",
                   color: p.text, fontSize: 14.5, lineHeight: 1.75,
-                  maxWidth: 860, width: "100%", margin: "0 auto", boxSizing: "border-box",
+                  width: "100%", boxSizing: "border-box",
                 }}
               />
+              </div>
 
               {gambar && (
                 <>
@@ -503,6 +623,17 @@ export default function PageEditor({
                   style={{ ...input(p), width: 74, padding: "5px 7px", textAlign: "right" }}
                 />
                 px
+              </label>
+
+              <label style={{ display: "inline-flex", alignItems: "center", gap: 5, fontSize: 11.5, color: p.muted }}>
+                Caption
+                <input
+                  type="text"
+                  value={gambar.caption || ""}
+                  onChange={(e) => aturCaption(e.target.value)}
+                  placeholder="Teks keterangan gambar…"
+                  style={{ ...input(p), width: 200, padding: "5px 8px" }}
+                />
               </label>
 
               <button
