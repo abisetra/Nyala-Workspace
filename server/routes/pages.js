@@ -41,6 +41,24 @@ function slugUnik(slug, kecualiId = null) {
   return calon;
 }
 
+/**
+ * Editor menyimpan tautan di `data-href` supaya tautan tidak terbuka saat
+ * menyunting. Saat disimpan, tautan WAJIB kembali menjadi `href` agar bisa
+ * diklik di halaman terbit (gambar/tombol/teks bertaut).
+ */
+function tautanNormal(html) {
+  const teks = String(html || "");
+  if (!teks.includes("data-href")) return teks;
+  return teks
+    .replace(/<a\b[^>]*>/gi, (tag) => {
+      const cocok = tag.match(/\sdata-href="([^"]*)"/i);
+      if (!cocok) return tag;
+      const tanpaHref = tag.replace(/\shref="[^"]*"/gi, "");
+      return tanpaHref.replace(/>$/, ` href="${cocok[1]}">`);
+    })
+    .replace(/<img\b[^>]*>/gi, (tag) => tag.replace(/\sdata-href="[^"]*"/gi, ""));
+}
+
 /** Pastikan kategori dengan nama ini ada di page_categories. */
 function pastikanKategori(nama) {
   const bersihNama = String(nama || "").trim();
@@ -211,7 +229,7 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
     slugFinal,
     String(title).trim(),
     excerpt || null,
-    content || "",
+    tautanNormal(content),
     cover_url || null,
     status === "published" ? "published" : "draft",
     in_sidebar === false ? 0 : 1,
@@ -264,7 +282,7 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   for (const f of ["excerpt", "content", "cover_url"]) {
     if (b[f] !== undefined) {
       updates.push(`${f} = ?`);
-      values.push(b[f]);
+      values.push(f === "content" ? tautanNormal(b[f]) : b[f]);
     }
   }
   if (b.status !== undefined) {

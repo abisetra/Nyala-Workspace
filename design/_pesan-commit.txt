@@ -1,0 +1,40 @@
+Page Control: kartu tunjangan lengkap + tautan internal, tombol bisa diedit, layout penuh & responsif
+
+Konten
+- Halaman "Tunjangan Peralatan" dilengkapi sesuai sumbernya: 3 kartu manfaat
+  (Device Support, Peralatan Kerja Rutin, Tunjangan Kacamata) dengan baris
+  Status / Masa kerja / Manfaat + tombol "Lihat Detail Manfaat", 3 langkah
+  pengajuan, banner DIPSY, 3 FAQ, dan baris acuan SK.
+- CSS baru: kartu-fakta, blok-catatan, lencana-halaman, kicker-halaman,
+  sumber-halaman, tombol-lebar.
+
+Tautan tidak bisa diklik (akar masalah)
+- Editor menetralkan tautan jadi `data-href` agar tidak terbuka saat menyunting,
+  tetapi `htmlTersimpan()` tidak pernah dipakai saat menyimpan -> href hilang
+  dan gambar/teks bertaut mati di halaman terbit.
+- Simpan sekarang memakai `htmlTersimpan()` (dikirim ke `simpan(konten)`), dan
+  server menormalkan `data-href` -> `href` sebagai jaring pengaman
+  (`tautanNormal` di routes/pages.js).
+- Konten lama diperbaiki: 6 tautan di "Panduan Penyala" kembali ber-href.
+
+Tautan internal satu tab
+- `bersihkanHtml()` melepas `target`/`rel` untuk tautan `#...`, jadi gambar atau
+  tombol yang menuju halaman lain berpindah di tab yang sama.
+- Editor menulis target hanya untuk tautan eksternal (`atributTautan`), termasuk
+  tautan gambar + caption.
+
+Edit tombol di editor
+- Klik tombol yang sudah ada membuka dialog "Edit tombol" berisi teks, URL, dan
+  gaya; tersedia "Hapus tombol" dan tombol "Simpan".
+- Dipasang native pada `mousedown` karena Chrome tidak meneruskan event `click`
+  pada tautan di dalam contentEditable.
+- Toolbar "Sisipkan tombol" diperbaiki (sebelumnya menerima objek event sebagai
+  parameter sehingga `getAttribute` gagal).
+
+Layout & navigasi
+- Hero halaman melebar penuh dari tepi kiri ke kanan; kartu body terpusat
+  (maks 1120px) dengan blok teks 880px di tengah kartu.
+- Halaman konten kini bisa di-scroll (sebelumnya terpotong oleh overflow hidden).
+- Judul topbar klasik memakai nama halaman, bukan "Dashboard".
+- Hash konsisten `#halaman:<slug>` di kedua desain (alias `#page:` tetap jalan).
+- Sidebar klasik otomatis menciut di layar <1000px agar konten tidak terjepit.

@@ -704,7 +704,7 @@ export default function Shell({
                           return (
                             <button
                               key={h.id}
-                              onClick={() => { onNavigate?.(`page:${h.slug}`); setMenuMobil(false); }}
+                              onClick={() => { onNavigate?.(`halaman:${h.slug}`); setMenuMobil(false); }}
                               title={h.title}
                               style={{ ...itemStyle(aktif), fontSize: 13 }}>
                               <span style={{ fontSize: 13, lineHeight: 1 }}>{h.icon || "📄"}</span>

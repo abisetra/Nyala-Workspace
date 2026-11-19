@@ -14,6 +14,14 @@ export function bersihkanHtml(html) {
         if ((nama === "href" || nama === "src") && nilai.startsWith("javascript:")) el.removeAttribute(a.name);
       });
     });
+    // Tautan ke halaman internal (mis. #halaman:slug / #page:slug) harus
+    // berpindah di tab yang sama, bukan membuka tab baru.
+    doc.body.querySelectorAll("a[href]").forEach((a) => {
+      if (String(a.getAttribute("href") || "").trim().startsWith("#")) {
+        a.removeAttribute("target");
+        a.removeAttribute("rel");
+      }
+    });
     return doc.body.innerHTML;
   } catch {
     return "";

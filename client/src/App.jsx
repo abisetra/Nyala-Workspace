@@ -67,6 +67,12 @@ const NAV_IDS = new Set([
   "page",
 ]);
 
+/**
+ * Alias hash: tautan dari editor (Page Control) memakai `#halaman:<slug>`,
+ * shell klasik memakai `#page:<slug>`. Keduanya harus sama-sama jalan.
+ */
+const normNav = (navPart) => (navPart === "halaman" ? "page" : navPart);
+
 /** ?design=fresh / ?design=classic menimpa pengaturan global (untuk pratinjau). */
 const DESIGN_PARAM =
   typeof window !== "undefined"
@@ -81,7 +87,8 @@ export default function App() {
   const [nav, setNav] = useState(() => {
     const hash = window.location.hash.slice(1); // Remove #
     const [navPart] = hash.split(":");
-    return NAV_IDS.has(navPart) ? navPart : "dashboard";
+    const target = normNav(navPart);
+    return NAV_IDS.has(target) ? target : "dashboard";
   });
   const [pendingWorkspaceId, setPendingWorkspaceId] = useState(() => {
     const hash = window.location.hash.slice(1); // Remove #
@@ -98,9 +105,12 @@ export default function App() {
   // Halaman konten (Page Control): slug aktif + daftar untuk submenu sidebar.
   const [halamanSlug, setHalamanSlug] = useState(() => {
     const [navPart, extra] = window.location.hash.slice(1).split(":");
-    return navPart === "page" ? extra || null : null;
+    return normNav(navPart) === "page" ? extra || null : null;
   });
   const [daftarHalaman, setDaftarHalaman] = useState([]);
+  // Judul halaman konten yang sedang dibuka (dilaporkan oleh penampil halaman),
+  // dipakai topbar klasik supaya tidak menampilkan "Dashboard".
+  const [judulHalaman, setJudulHalaman] = useState("");
   // Riwayat halaman konten untuk tombol "Kembali ke post sebelumnya".
   const [riwayatHalaman, setRiwayatHalaman] = useState([]);
   const halamanRef = React.useRef(null);
@@ -156,7 +166,7 @@ export default function App() {
     if (nav === "settings" && settingsTab) {
       window.location.hash = `settings:${settingsTab}`;
     } else if (nav === "page" && halamanSlug) {
-      window.location.hash = `page:${halamanSlug}`;
+      window.location.hash = `halaman:${halamanSlug}`;
     } else {
       window.location.hash = nav;
     }
@@ -175,17 +185,17 @@ export default function App() {
     function onHashChange() {
       if (freshMode) return; // ditangani AppShell
       const hash = window.location.hash.slice(1);
-      const [navPart, wsId] = hash.split(":");
-      if (!navPart) return;
+      const [navMentah, wsId] = hash.split(":");
+      if (!navMentah) return;
+      const navPart = normNav(navMentah);
       if (!NAV_IDS.has(navPart)) {
         setNav("dashboard");
         setPendingWorkspaceId(null);
         setSettingsTab(null);
         return;
       }
-      const navTarget = navPart === "halaman" ? "page" : navPart;
-      setNav(navTarget);
-      if (navTarget === "page") {
+      setNav(navPart);
+      if (navPart === "page") {
         const slugBaru = wsId || null;
         const lama = halamanRef.current;
         if (lama && slugBaru && lama !== slugBaru) setRiwayatHalaman((r) => [...r, lama]);
@@ -208,6 +218,17 @@ export default function App() {
 
   useEffect(() => {
     checkSession();
+  }, []);
+
+  // Layar sempit: sidebar otomatis menciut jadi rail ikon supaya isi halaman
+  // tidak terjepit (sebelumnya sidebar 252px memakan hampir seluruh layar HP).
+  useEffect(() => {
+    const ciutkanBilaSempit = () => {
+      if (window.innerWidth < 1000) setSidebarCollapsed(true);
+    };
+    ciutkanBilaSempit();
+    window.addEventListener("resize", ciutkanBilaSempit);
+    return () => window.removeEventListener("resize", ciutkanBilaSempit);
   }, []);
 
   useEffect(() => {
@@ -572,7 +593,12 @@ export default function App() {
   });
 
   const activeItem = navItems.find((i) => i.id === nav);
-  const pageTitle = activeItem?.label || "Dashboard";
+  // Halaman konten (Page Control) tidak ada di navItems: judulnya diambil dari
+  // daftar halaman agar topbar menampilkan nama halaman, bukan "Dashboard".
+  const halamanAktif = daftarHalaman.find((h) => String(h.slug) === String(halamanSlug));
+  const pageTitle = nav === "page"
+    ? (judulHalaman || halamanAktif?.title || "Halaman")
+    : (activeItem?.label || "Dashboard");
 
   /* --------------------------------- SHELL --------------------------------- */
   // Tampilan baru: memakai shell sendiri, chrome lama dilewati.
@@ -1133,6 +1159,7 @@ export default function App() {
           {nav === "page" && (
             <PageViewPage
               slug={halamanSlug}
+              onJudul={setJudulHalaman}
               onKembali={riwayatHalaman.length ? kembaliHalaman : null}
               kembaliLabel="Kembali ke post sebelumnya"
             />

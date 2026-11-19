@@ -465,6 +465,42 @@ html[data-theme="dark"] {
 .isi-halaman details.blok-akordeon summary { cursor: pointer; font-weight: 700; font-size: 13.5px; }
 .isi-halaman details.blok-akordeon p { margin: 8px 0 0; font-size: 13px; color: var(--c-mute); }
 
+/* Halaman konten: kartu manfaat + fakta, catatan, lencana, sumber acuan */
+.isi-halaman .kicker-halaman {
+  font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; font-weight: 800;
+  color: var(--c-flame); margin: 22px 0 0;
+}
+.isi-halaman .lencana-halaman {
+  display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+  background: color-mix(in srgb, var(--c-flame) 13%, transparent); color: var(--c-flame);
+}
+.isi-halaman .kartu-manfaat .kartu-fakta {
+  margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--c-line);
+  display: grid; gap: 2px;
+}
+.isi-halaman .fakta-baris {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  gap: 12px; font-size: 12px; padding: 3px 0;
+}
+.isi-halaman .fakta-baris span { color: var(--c-mute); flex: none; }
+.isi-halaman .fakta-baris strong { text-align: right; font-weight: 700; }
+.isi-halaman .kartu-info .tombol-halaman.tombol-lebar {
+  width: 100%; justify-content: center; align-self: stretch; margin: 12px 0 0;
+}
+.isi-halaman .blok-catatan {
+  border-left: 4px solid var(--c-flame); border-radius: 10px; margin: 14px 0;
+  background: color-mix(in srgb, var(--c-flame) 7%, transparent);
+  padding: 12px 15px; font-size: 13px; line-height: 1.65;
+}
+.isi-halaman .blok-catatan strong { color: var(--c-flame); }
+.isi-halaman .blok-banner .catatan-kecil {
+  margin: 10px 0 0; font-size: 12px; color: rgba(255, 255, 255, .74);
+}
+.isi-halaman .sumber-halaman {
+  margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--c-line);
+  font-size: 12px; line-height: 1.6; color: var(--c-mute);
+}
+
 @media (max-width: 640px) {
   .isi-halaman .blok-grid, .isi-halaman .blok-statistik { grid-template-columns: 1fr; }
 }

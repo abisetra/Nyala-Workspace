@@ -214,6 +214,8 @@ export default function PageEditor({
     klon.querySelectorAll("a[data-href]").forEach((a) => {
       a.setAttribute("href", a.getAttribute("data-href"));
     });
+    // data-href hanya alat bantu editor: jangan ikut tersimpan.
+    klon.querySelectorAll("[data-href]").forEach((el) => el.removeAttribute("data-href"));
     return klon.innerHTML;
   }
 
@@ -295,6 +297,25 @@ export default function PageEditor({
     }
     pilihGambarEl(e.target);
   }
+
+  /**
+   * Tombol di dalam area tulis: klik = buka dialog edit (teks, URL, gaya).
+   * Dipasang native pada mousedown karena Chrome menelan event `click` pada
+   * tautan di dalam contentEditable (click tidak pernah sampai ke React).
+   */
+  React.useEffect(() => {
+    const ed = editorRef.current;
+    if (!ed || mode !== "tulis") return undefined;
+    const onDown = (ev) => {
+      const a = ev.target?.closest?.("a.tombol-halaman");
+      if (!a || !ed.contains(a)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      bukaTombol(a);
+    };
+    ed.addEventListener("mousedown", onDown, true);
+    return () => ed.removeEventListener("mousedown", onDown, true);
+  }, [mode]);
 
   /** Terapkan ukuran (piksel) ke gambar terpilih. */
   function aturGambar(lebar, tinggi) {
@@ -400,8 +421,13 @@ export default function PageEditor({
       }
       a.className = "gambar-link";
       a.setAttribute("href", url);
-      a.setAttribute("target", "_blank");
-      a.setAttribute("rel", "noreferrer");
+      if (atributTautan(url)) {
+        a.setAttribute("target", "_blank");
+        a.setAttribute("rel", "noreferrer");
+      } else {
+        a.removeAttribute("target");
+        a.removeAttribute("rel");
+      }
     }
 
     // ----- caption -----
@@ -412,8 +438,10 @@ export default function PageEditor({
       if (url) {
         const ca = document.createElement("a");
         ca.setAttribute("href", url);
-        ca.setAttribute("target", "_blank");
-        ca.setAttribute("rel", "noreferrer");
+        if (atributTautan(url)) {
+          ca.setAttribute("target", "_blank");
+          ca.setAttribute("rel", "noreferrer");
+        }
         ca.textContent = teks;
         cap.appendChild(ca);
       } else {
@@ -567,8 +595,25 @@ export default function PageEditor({
   }
 
   /* --------------------------------- dialog -------------------------------- */
-  const bukaTombol = () =>
-    setDialog({ jenis: "tombol", label: "Buka tautan", url: "https://", gaya: "utama" });
+  /** Tautan internal (#halaman:… / #page:…) dibuka di tab yang sama. */
+  const atributTautan = (url) =>
+    String(url || "").trim().startsWith("#") ? "" : ' target="_blank" rel="noreferrer"';
+
+  // Tanpa argumen = sisip tombol baru. Dengan elemen = edit tombol yang sudah ada.
+  const bukaTombol = (el = null) => {
+    if (el) {
+      const kelas = String(el.className || "");
+      setDialog({
+        jenis: "tombol",
+        label: String(el.textContent || "").trim(),
+        url: el.getAttribute("data-href") || el.getAttribute("href") || "https://",
+        gaya: kelas.includes("tombol-garis") ? "garis" : "utama",
+        node: el,
+      });
+      return;
+    }
+    setDialog({ jenis: "tombol", label: "Buka tautan", url: "https://", gaya: "utama", node: null });
+  };
 
   const bukaTautan = () =>
     setDialog({ jenis: "tautan", url: "https://", teks: teksTerpilih() || "", target: "_blank" });
@@ -581,9 +626,27 @@ export default function PageEditor({
       const label = String(dialog.label || "").trim();
       const url = String(dialog.url || "").trim();
       if (!label || !url) return;
-      sisipHtml(
-        `<p><a class="tombol-halaman ${dialog.gaya === "utama" ? "tombol-utama" : "tombol-garis"}" href="${url}" target="_blank" rel="noreferrer">${label}</a></p>`
-      );
+      const kelas = `tombol-halaman ${dialog.gaya === "utama" ? "tombol-utama" : "tombol-garis"}`;
+      const target = atributTautan(url);
+      if (dialog.node && dialog.node.isConnected) {
+        // Edit tombol yang sudah ada: perbarui teks, tautan, dan gaya di tempat.
+        // Di editor tautan disimpan di data-href (href dilepas agar tidak
+        // terbuka saat menyunting); htmlTersimpan mengembalikannya saat simpan.
+        dialog.node.setAttribute("data-href", url);
+        dialog.node.removeAttribute("href");
+        if (target) {
+          dialog.node.setAttribute("target", "_blank");
+          dialog.node.setAttribute("rel", "noopener noreferrer");
+        } else {
+          dialog.node.removeAttribute("target");
+          dialog.node.removeAttribute("rel");
+        }
+        dialog.node.className = kelas;
+        dialog.node.textContent = label;
+        sinkronIsi();
+      } else {
+        sisipHtml(`<p><a class="${kelas}" href="${url}"${target}>${label}</a></p>`);
+      }
     } else if (dialog.jenis === "tautan") {
       const url = String(dialog.url || "").trim();
       if (!url) return;
@@ -591,7 +654,7 @@ export default function PageEditor({
         perintah("createLink", url);
       } else {
         const label = String(dialog.teks || "").trim() || url;
-        sisipHtml(`<a href="${url}" target="${dialog.target || "_blank"}" rel="noreferrer">${label}</a>`);
+        sisipHtml(`<a href="${url}"${atributTautan(url)}>${label}</a>`);
       }
     } else if (dialog.jenis === "video") {
       const url = String(dialog.url || "").trim();
@@ -605,6 +668,18 @@ export default function PageEditor({
       } else {
         sisipHtml(`<p><video src="${url}" controls style="max-width:100%;border-radius:10px"></video></p>`);
       }
+    }
+    setDialog(null);
+  }
+
+  /** Hapus tombol yang sedang diedit (dari dialog edit tombol). */
+  function hapusTombol() {
+    const el = dialog?.node;
+    if (el && el.isConnected) {
+      const induk = el.parentElement;
+      el.remove();
+      if (induk && induk.tagName === "P" && !induk.textContent.trim() && !induk.querySelector("img")) induk.remove();
+      sinkronIsi();
     }
     setDialog(null);
   }
@@ -653,7 +728,7 @@ export default function PageEditor({
         </select>
         <button
           type="button"
-          onClick={onSimpan}
+          onClick={() => onSimpan?.(htmlTersimpan())}
           disabled={menyimpan}
           style={{ ...tombolKecil(p), background: p.accent, borderColor: p.accent, color: "#fff", display: "inline-flex", alignItems: "center", gap: 6, opacity: menyimpan ? 0.7 : 1 }}>
           <Save size={14} /> {menyimpan ? "Menyimpan…" : "Simpan"}
@@ -747,7 +822,7 @@ export default function PageEditor({
               </span>
               <Sep p={p} />
               <TB p={p} title="Tautan" onClick={bukaTautan}><Link2 size={14} /></TB>
-              <TB p={p} title="Sisipkan tombol" onClick={bukaTombol}><MousePointerClick size={14} /></TB>
+              <TB p={p} title="Sisipkan tombol" onClick={() => bukaTombol()}><MousePointerClick size={14} /></TB>
               <label title="Sisipkan gambar" style={{ ...ikonBtn(p), cursor: "pointer" }}>
                 <ImageIcon size={14} />
                 <input type="file" accept="image/*" hidden onChange={(e) => { unggah(e.target.files?.[0], "gambar"); e.target.value = ""; }} />
@@ -1250,7 +1325,7 @@ export default function PageEditor({
             onClick={(e) => e.stopPropagation()}
             style={{ width: "min(460px, 96vw)", background: p.card, border: `1px solid ${p.border}`, borderRadius: 12, boxShadow: "0 24px 50px -22px rgba(15,23,42,.55)", overflow: "hidden" }}>
             <div style={{ padding: "12px 16px", borderBottom: `1px solid ${p.border}`, fontSize: 13.5, fontWeight: 800, color: p.text }}>
-              {dialog.jenis === "tombol" && "Sisipkan tombol"}
+              {dialog.jenis === "tombol" && (dialog.node ? "Edit tombol" : "Sisipkan tombol")}
               {dialog.jenis === "tautan" && "Tautkan teks"}
               {dialog.jenis === "video" && "Sisipkan video"}
               {dialog.jenis === "info" && dialog.judul}
@@ -1343,13 +1418,19 @@ export default function PageEditor({
             </div>
 
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, padding: "10px 16px", borderTop: `1px solid ${p.border}` }}>
+              {dialog.jenis === "tombol" && dialog.node && (
+                <button type="button" onClick={hapusTombol}
+                  style={{ ...tombolKecil(p), marginRight: "auto", color: p.danger, borderColor: p.danger }}>
+                  Hapus tombol
+                </button>
+              )}
               <button type="button" onClick={() => setDialog(null)} style={tombolKecil(p)}>
                 {dialog.jenis === "info" ? "Tutup" : "Batal"}
               </button>
               {dialog.jenis !== "info" && (
                 <button type="button" onClick={terapkanDialog}
                   style={{ ...tombolKecil(p), background: p.accent, borderColor: p.accent, color: "#fff" }}>
-                  Sisipkan
+                  {dialog.jenis === "tombol" && dialog.node ? "Simpan" : "Sisipkan"}
                 </button>
               )}
             </div>

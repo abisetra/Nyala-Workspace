@@ -93,7 +93,7 @@ export function PageControlUI({ palet: p, onLihat }) {
     setGalat("");
   };
 
-  async function simpan() {
+  async function simpan(kontenKustom = null) {
     if (!form) return;
     if (!form.title.trim()) {
       setGalat("Judul halaman wajib diisi");
@@ -106,7 +106,7 @@ export function PageControlUI({ palet: p, onLihat }) {
         title: form.title,
         slug: form.slug || slugify(form.title),
         excerpt: form.excerpt,
-        content: form.content,
+        content: typeof kontenKustom === "string" ? kontenKustom : form.content,
         cover_url: form.cover_url,
         status: form.status,
         in_sidebar: form.in_sidebar,
@@ -461,7 +461,7 @@ export function PageControlUI({ palet: p, onLihat }) {
 
 /* --------------------------------- Viewer -------------------------------- */
 
-export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel = "Kembali ke post sebelumnya" }) {
+export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel = "Kembali ke post sebelumnya", onJudul = null }) {
   const [page, setPage] = useState(null);
   const [galat, setGalat] = useState("");
   const [memuat, setMemuat] = useState(true);
@@ -470,8 +470,17 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
     let batal = false;
     setMemuat(true);
     api.getPublicPage(slug)
-      .then((d) => { if (!batal) setPage(d); })
-      .catch((e) => { if (!batal) setGalat(e.message || "Halaman tidak ditemukan"); })
+      .then((d) => {
+        if (batal) return;
+        setPage(d);
+        onJudul?.(d?.title || "");
+        if (d?.title) document.title = `${d.title} · Nyala Workspace`;
+      })
+      .catch((e) => {
+        if (batal) return;
+        setGalat(e.message || "Halaman tidak ditemukan");
+        onJudul?.("");
+      })
       .finally(() => { if (!batal) setMemuat(false); });
     return () => { batal = true; };
   }, [slug]);
@@ -492,84 +501,90 @@ export function PageContentView({ slug, palet: p, onKembali = null, kembaliLabel
   const rataJudul = gaya.align || "left";
   const warnaJudul = gaya.color || "#ffffff";
 
+  const lebarIsi = 880; // lebar baca yang nyaman untuk teks
+
   return (
-    <div style={{ padding: "20px 24px 40px", maxWidth: 880, fontFamily: p.font }}>
+    <div style={{ height: "100%", overflowY: "auto", background: p.page || p.surface, fontFamily: p.font, boxSizing: "border-box" }}>
       {onKembali && (
-        <button
-          type="button"
-          onClick={onKembali}
-          style={{
-            display: "inline-flex", alignItems: "center", gap: 6, marginBottom: 14,
-            padding: "6px 11px", borderRadius: 8, border: `1px solid ${p.border}`,
-            background: p.card, color: p.text, fontSize: 12, fontWeight: 650, cursor: "pointer",
-          }}>
-          <ArrowLeft size={13} /> {kembaliLabel}
-        </button>
-      )}
-      <div style={{ marginBottom: 14 }}>
-        {/* Hero: gambar sampul menjadi latar judul */}
-        <div style={{
-          position: "relative", borderRadius: 12, overflow: "hidden",
-          background: page.cover_url
-            ? `url(${page.cover_url}) center/cover no-repeat`
-            : `linear-gradient(135deg, ${p.accent}, color-mix(in srgb, ${p.accent} 55%, #0f172a))`,
-          minHeight: 120,
-          height: 120,
-          display: "flex", alignItems: "flex-end",
-        }}>
-          <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
-          <div style={{ position: "relative", width: "100%", padding: "12px 20px 12px", textAlign: rataJudul }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start", color: "rgba(255,255,255,.86)", marginBottom: 6 }}>
-              <FileText size={13} />
-              {page.category ? <span style={{ fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
-              <span>·</span>
-              <span>Diperbarui {tanggal(page.updated_at)}</span>
-            </div>
-            <h1 style={{
-              display: "flex", alignItems: "center", gap: 10,
-              justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start",
-              fontSize: ukuranJudul, fontWeight: 800, letterSpacing: "-.02em",
-              color: warnaJudul, margin: 0, lineHeight: 1.15,
-              textShadow: "0 2px 12px rgba(0,0,0,.35)",
+        <div style={{ maxWidth: 1120, margin: "0 auto", padding: "14px 22px 0" }}>
+          <button
+            type="button"
+            onClick={onKembali}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 6,
+              padding: "6px 11px", borderRadius: 8, border: `1px solid ${p.border}`,
+              background: p.card, color: p.text, fontSize: 12, fontWeight: 650, cursor: "pointer",
             }}>
-              <span>{page.icon || "📄"}</span> {page.title}
-            </h1>
-            {page.excerpt ? (
-              <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.9)", margin: "6px 0 0", lineHeight: 1.55 }}>
-                {page.excerpt}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      <div style={{
-        background: p.card, border: `1px solid ${p.border}`, borderRadius: 12,
-        padding: "20px 22px 24px",
-      }}>
-      <div style={{ marginTop: 0 }}>
-        <IsiHalaman isi={page.content} palet={p} />
-      </div>
-
-      {Array.isArray(page.attachments) && page.attachments.length > 0 && (
-        <div style={{ marginTop: 26, borderTop: `1px solid ${p.border}`, paddingTop: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: p.text, marginBottom: 8 }}>Lampiran</div>
-          <div style={{ display: "grid", gap: 6 }}>
-            {page.attachments.map((a, i) => (
-              <a key={a.filename + i} href={`/api/attachments/${a.filename}`} target="_blank" rel="noreferrer"
-                style={{
-                  display: "flex", alignItems: "center", gap: 8, textDecoration: "none",
-                  border: `1px solid ${p.border}`, borderRadius: 8, padding: "8px 10px",
-                  fontSize: 12.5, color: p.text, background: p.card,
-                }}>
-                <Paperclip size={13} style={{ color: p.muted }} />
-                <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
-                <span style={{ fontSize: 10.5, color: p.muted }}>{ukuranFile(a.size)}</span>
-              </a>
-            ))}
-          </div>
+            <ArrowLeft size={13} /> {kembaliLabel}
+          </button>
         </div>
       )}
+
+      {/* Hero: melebar penuh dari tepi kiri ke tepi kanan area konten */}
+      <div style={{
+        position: "relative", width: "100%", overflow: "hidden",
+        background: page.cover_url
+          ? `url(${page.cover_url}) center/cover no-repeat`
+          : `linear-gradient(135deg, ${p.accent}, color-mix(in srgb, ${p.accent} 55%, #0f172a))`,
+        height: 120, minHeight: 120,
+        display: "flex", alignItems: "flex-end",
+      }}>
+        <div style={{ position: "absolute", inset: 0, background: "linear-gradient(to top, rgba(15,23,42,.82) 8%, rgba(15,23,42,.28) 55%, rgba(15,23,42,.05) 100%)" }} />
+        <div style={{ position: "relative", width: "100%", maxWidth: 1120, margin: "0 auto", padding: "12px 22px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 11.5, justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start", color: "rgba(255,255,255,.86)", marginBottom: 6 }}>
+            <FileText size={13} />
+            {page.category ? <span style={{ fontWeight: 700 }}>{page.category}</span> : <span>Halaman</span>}
+            <span>·</span>
+            <span>Diperbarui {tanggal(page.updated_at)}</span>
+          </div>
+          <h1 style={{
+            display: "flex", alignItems: "center", gap: 10,
+            justifyContent: rataJudul === "center" ? "center" : rataJudul === "right" ? "flex-end" : "flex-start",
+            fontSize: ukuranJudul, fontWeight: 800, letterSpacing: "-.02em",
+            color: warnaJudul, margin: 0, lineHeight: 1.15,
+            textShadow: "0 2px 12px rgba(0,0,0,.35)",
+          }}>
+            <span>{page.icon || "📄"}</span> {page.title}
+          </h1>
+          {page.excerpt ? (
+            <div style={{ fontSize: 13.5, color: "rgba(255,255,255,.9)", margin: "6px 0 0", lineHeight: 1.55, maxWidth: lebarIsi }}>
+              {page.excerpt}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Body: kartu konten di tengah, teks tetap pada lebar baca nyaman */}
+      <div style={{ maxWidth: 1120, margin: "0 auto", padding: "18px 22px 44px" }}>
+        <div style={{
+          background: p.card, border: `1px solid ${p.border}`, borderRadius: 14,
+          padding: "22px 26px 26px",
+          boxShadow: "0 1px 2px rgba(18,26,51,.05), 0 12px 32px -24px rgba(18,26,51,.4)",
+        }}>
+          <div style={{ maxWidth: lebarIsi, margin: "0 auto" }}>
+            <IsiHalaman isi={page.content} palet={p} />
+
+            {Array.isArray(page.attachments) && page.attachments.length > 0 && (
+              <div style={{ marginTop: 26, borderTop: `1px solid ${p.border}`, paddingTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: p.text, marginBottom: 8 }}>Lampiran</div>
+                <div style={{ display: "grid", gap: 6 }}>
+                  {page.attachments.map((a, i) => (
+                    <a key={a.filename + i} href={`/api/attachments/${a.filename}`} target="_blank" rel="noreferrer"
+                      style={{
+                        display: "flex", alignItems: "center", gap: 8, textDecoration: "none",
+                        border: `1px solid ${p.border}`, borderRadius: 8, padding: "8px 10px",
+                        fontSize: 12.5, color: p.text, background: p.card,
+                      }}>
+                      <Paperclip size={13} style={{ color: p.muted }} />
+                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{a.name}</span>
+                      <span style={{ fontSize: 10.5, color: p.muted }}>{ukuranFile(a.size)}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
