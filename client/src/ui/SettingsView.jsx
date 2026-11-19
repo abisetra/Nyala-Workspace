@@ -8,7 +8,7 @@
  */
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import {
-  User, Bell, Calendar, Sliders, Target, Users, Gauge, Database,
+  User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, ShieldCheck,
   Check, Moon, Sun, ExternalLink, Save,
 } from "lucide-react";
 import { api } from "../api.js";
@@ -42,6 +42,7 @@ const JENIS = [
   { id: "tim", label: "Anggota & Tim", icon: Users, admin: true },
   { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
   { id: "data", label: "Data & Privasi", icon: Database, admin: true },
+  { id: "keamanan", label: "Keamanan", icon: Shield },
 ];
 
 const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, helpdesk: 5 };
@@ -64,7 +65,128 @@ const ALIAS_TAB = {
   privasi: "data",
   notif: "notifikasi",
   profile: "profil",
+  security: "keamanan",
+  keamanan_akun: "keamanan",
 };
+
+/* ------------------------------------------------------------------ keamanan */
+function KeamananTab({ t, currentUser }) {
+  const [form, setForm] = useState({ lama: "", baru: "", konfirmasi: "" });
+  const [busy, setBusy] = useState(false);
+  const [lihat, setLihat] = useState(false);
+
+  async function simpan() {
+    if (!form.lama || !form.baru || !form.konfirmasi) {
+      showError("Semua kolom password harus diisi");
+      return;
+    }
+    if (form.baru !== form.konfirmasi) {
+      showError("Password baru dan konfirmasi tidak cocok");
+      return;
+    }
+    if (form.baru.length < 6) {
+      showError("Password baru minimal 6 karakter");
+      return;
+    }
+    try {
+      setBusy(true);
+      await api.changePassword({ old_password: form.lama, new_password: form.baru });
+      showSuccess("Password berhasil diubah");
+      setForm({ lama: "", baru: "", konfirmasi: "" });
+    } catch (e) {
+      showError("Gagal mengubah password: " + e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const peramban = (() => {
+    const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
+    if (ua.includes("Edg/")) return "Microsoft Edge";
+    if (ua.includes("Chrome/")) return "Chrome";
+    if (ua.includes("Safari/")) return "Safari";
+    if (ua.includes("Firefox/")) return "Firefox";
+    return "Peramban";
+  })();
+
+  return (
+    <div style={{ padding: 18, display: "grid", gap: 14, maxWidth: 720 }}>
+      <TCard t={t}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
+          <Shield size={15} color={t.accent} />
+          <span style={{ fontSize: 13, fontWeight: 700 }}>Keamanan akun</span>
+        </div>
+
+        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+          <TInput
+            t={t}
+            label="Password lama"
+            type={lihat ? "text" : "password"}
+            value={form.lama}
+            onChange={(e) => setForm((p) => ({ ...p, lama: e.target.value }))}
+          />
+          <TInput
+            t={t}
+            label="Password baru"
+            type={lihat ? "text" : "password"}
+            value={form.baru}
+            onChange={(e) => setForm((p) => ({ ...p, baru: e.target.value }))}
+          />
+          <TInput
+            t={t}
+            label="Konfirmasi password baru"
+            type={lihat ? "text" : "password"}
+            value={form.konfirmasi}
+            onChange={(e) => setForm((p) => ({ ...p, konfirmasi: e.target.value }))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") simpan();
+            }}
+          />
+
+          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: t.textSecondary, cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={lihat}
+              onChange={(e) => setLihat(e.target.checked)}
+              style={{ width: 15, height: 15, accentColor: t.accent }}
+            />
+            Tampilkan password
+          </label>
+
+          <div>
+            <TButton t={t} variant="primary" icon={<ShieldCheck size={14} />} onClick={simpan} disabled={busy}>
+              {busy ? "Menyimpan…" : "Ubah password"}
+            </TButton>
+          </div>
+        </div>
+      </TCard>
+
+      <TCard t={t}>
+        <div style={{ padding: 16, display: "grid", gap: 8 }}>
+          <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Sesi saat ini</div>
+          <div style={{
+            display: "flex", alignItems: "center", gap: 10, padding: "10px 12px",
+            borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}`,
+          }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text }}>
+                {currentUser?.name || "Akun ini"} · {peramban}
+              </div>
+              <div style={{ fontSize: 11.5, color: t.textMuted }}>
+                Perangkat ini sedang masuk ke Nyala Workspace
+              </div>
+            </div>
+            <TTag t={t} tone="success">Aktif</TTag>
+          </div>
+          <p style={{ margin: 0, fontSize: 11.5, lineHeight: 1.6, color: t.textSecondary }}>
+            Selalu keluar dari akun setelah memakai perangkat bersama. Bila mencurigai aktivitas
+            tidak dikenal, ubah password lalu hubungi helpdesk.
+          </p>
+        </div>
+      </TCard>
+    </div>
+  );
+}
 
 export default function SettingsView({ t, currentUser }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
@@ -153,6 +275,8 @@ export default function SettingsView({ t, currentUser }) {
             </Suspense>
           </div>
         )}
+
+        {tab === "keamanan" && <KeamananTab t={t} currentUser={currentUser} />}
 
         {tab === "data" && (
           <div style={{ padding: 18 }}>

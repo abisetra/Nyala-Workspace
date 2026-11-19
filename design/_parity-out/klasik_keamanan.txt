@@ -1,0 +1,46 @@
+Nyala Workspace
+Workspace bersama
+MENU UTAMA
+Dashboard
+OKR Monitoring
+Workspaces
+Direct Messages
+Pengaturan
+Level & Hak Akses
+Tema & Desain
+ACTIVE WORKSPACES
+📁
+Prodev & Tech
+1
+KB
+Khabib Bima Setiyawan
+Helpdesk
+Workspace
+/
+Pengaturan
+2
+KB
+Pengaturan
+Profil
+Notifikasi
+Periode OKR Aktif
+Konfigurasi Sistem
+Master OKR Tahunan
+Master OKR Bulanan
+Anggota & Tim
+Threshold Performa
+Data & Privasi
+Keamanan
+Keamanan
+
+Kelola keamanan akun Anda
+
+Ubah Password
+Password Lama
+Password Baru
+Konfirmasi Password Baru
+Update Password
+Sesi Aktif
+Sesi Saat Ini
+Browser: Chrome • IP: 127.0.0.1
+Aktif

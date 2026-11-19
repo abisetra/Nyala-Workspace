@@ -104,6 +104,8 @@ async function target() {
   await ambil("klasik_okr", BASE + "/?design=classic#okr-monitoring");
   await ambil("modern_bulanan", BASE + "/?design=fresh#settings:bulanan");
   await ambil("klasik_bulanan", BASE + "/?design=classic#settings:okr_monthly");
+  await ambil("modern_keamanan", BASE + "/?design=fresh#settings:keamanan");
+  await ambil("klasik_keamanan", BASE + "/?design=classic#settings:security");
 
   fs.mkdirSync("design/_parity-out", { recursive: true });
   for (const [k, v] of Object.entries(hasil)) {
@@ -157,6 +159,12 @@ async function target() {
   tambah("klasik kelola periode", ada(kb, "Kelola Periode"), "");
   tambah("master: KR tampil di dua desain", ada(mb, "Closing 20 deals baru") && ada(kb, "Closing 20 deals baru"), "");
   tambah("master: persen 75 sama", persen(mb, "75") && persen(kb, "75"), "");
+
+  const mk = hasil.modern_keamanan;
+  const kk = hasil.klasik_keamanan;
+  tambah("modern: tab Keamanan", ada(mk, "Keamanan") && ada(mk, "Password lama"), "");
+  tambah("klasik: tab Keamanan", ada(kk, "Keamanan") && ada(kk, "Password Lama"), "");
+  tambah("keamanan: sesi saat ini", ada(mk, "Sesi saat ini") && ada(kk, "Sesi Aktif"), "");
 
   const menu = ["Dashboard", "OKR Monitoring", "Workspaces", "Direct Messages", "Pengaturan"];
   tambah("menu utama modern", menu.every((m) => md.includes(m)), "");
