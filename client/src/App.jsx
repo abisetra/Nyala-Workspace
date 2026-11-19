@@ -474,7 +474,14 @@ export default function App() {
     return (
       <div className="flex h-screen items-center justify-center bg-canvas">
         <div className="flex items-center gap-3 text-mute">
-          <Flame className="animate-pulse" size={22} style={{ color: C.flame }} />
+          <img
+            src="/favicon-48.png"
+            alt=""
+            width={22}
+            height={22}
+            className="animate-pulse"
+            style={{ width: 22, height: 22, objectFit: "contain", display: "block" }}
+          />
           <span className="text-[13px] font-medium">Memuat Nyala Workspace…</span>
         </div>
       </div>
@@ -569,14 +576,14 @@ export default function App() {
         }}>
         {/* Brand */}
         <div className="flex shrink-0 items-center gap-2.5 px-[18px] pb-4 pt-5">
-          <span
-            className="grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[11px]"
-            style={{
-              background: `linear-gradient(135deg,${C.flame},${C.amber})`,
-              boxShadow: "0 6px 18px -4px color-mix(in srgb, var(--c-flame) 55%, transparent), inset 0 1px 0 rgba(255,255,255,.28)",
-            }}>
-            <Flame size={17} color="#fff" fill="#fff" />
-          </span>
+          <img
+            src="/favicon-48.png"
+            alt="Nyala Workspace"
+            width={34}
+            height={34}
+            className="shrink-0"
+            style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
+          />
           {!sidebarCollapsed && (
             <div className="min-w-0 flex-1">
               <div
@@ -1117,14 +1124,14 @@ export default function App() {
             className="w-full max-w-[420px] animate-slide-up overflow-hidden rounded-card border"
             style={{ background: C.card, borderColor: C.line, boxShadow: "var(--sd-pop)" }}>
             <div className="px-8 pb-7 pt-9 text-center">
-              <div
-                className="mx-auto grid h-12 w-12 place-items-center rounded-[14px]"
-                style={{
-                  background: `linear-gradient(135deg,${C.flame},${C.amber})`,
-                  boxShadow: "0 10px 24px -8px color-mix(in srgb, var(--c-flame) 70%, transparent)",
-                }}>
-                <Flame size={24} color="#fff" fill="#fff" />
-              </div>
+              <img
+                src="/favicon-48.png"
+                alt="Nyala Workspace"
+                width={48}
+                height={48}
+                className="mx-auto"
+                style={{ width: 48, height: 48, borderRadius: 12, objectFit: "contain", display: "block" }}
+              />
               <h1
                 className="mt-4 text-[21px] font-extrabold tracking-tight"
                 style={{ color: C.text, fontFamily: FONT_D, letterSpacing: "-.6px" }}>
