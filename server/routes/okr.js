@@ -678,7 +678,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
 
   // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
-  router.post("/api/okr/raport/kirim", requireAuth, requireHrOrHelpdesk, (req, res) => {
+  router.post("/api/okr/raport/kirim", requireAuth, requireHrOrHelpdesk, async (req, res) => {
     try {
       const hasil = await kirimRaportPeriode({
         periodeId: req.body?.period_id,
