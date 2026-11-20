@@ -24,6 +24,13 @@ ENV NODE_ENV=production \
 
 WORKDIR /app
 
+# Chromium untuk mencetak raport OKR menjadi PDF yang identik dengan
+# "Cetak / PDF" di halaman (font, logo, warna, tata letak).
+RUN apt-get update  && apt-get install -y --no-install-recommends chromium fonts-inter fonts-dejavu-core  && rm -rf /var/lib/apt/lists/*
+
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV CETAK_URL_BASE=http://127.0.0.1:5170
+
 # Dependensi server saja (better-sqlite3 memakai prebuilt binary)
 COPY server/package.json server/package-lock.json ./server/
 RUN npm ci --prefix server --omit=dev --no-audit --no-fund && npm cache clean --force
