@@ -694,7 +694,8 @@ export function TTextarea({ t, label, rows = 3, style, ...rest }) {
  * koma sebagai desimal, roda mouse tidak mengubah nilai, fokus memilih semua
  * isi, panah atas/bawah menaikkan nilai, dan Enter menjalankan aksi simpan.
  */
-export function TNumberInput({ t, label, value, onChange, min = 0, max, step = 1, suffix, onEnter, hint, ...rest }) {
+export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus = false, step = 1, suffix, onEnter, hint, ...rest }) {
+  const batasBawah = min ?? (izinkanMinus ? -Infinity : 0);
   const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
   const [teks, setTeks] = React.useState(keTeks(value));
 
@@ -733,7 +734,8 @@ export function TNumberInput({ t, label, value, onChange, min = 0, max, step = 1
           }}
           onChange={(e) => {
             const v = e.target.value.replace(",", ".");
-            if (v !== "" && !/^[0-9]*[.]?[0-9]*$/.test(v)) return;
+            const pola = izinkanMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
+            if (v !== "" && !pola.test(v)) return;
             setTeks(v);
             onChange?.(v === "" ? "" : Number(v));
           }}
@@ -744,8 +746,8 @@ export function TNumberInput({ t, label, value, onChange, min = 0, max, step = 1
               return;
             }
             let n = Number(teks);
-            if (!Number.isFinite(n)) n = min ?? 0;
-            if (min !== undefined && n < min) n = min;
+            if (!Number.isFinite(n)) n = batasBawah === -Infinity ? 0 : batasBawah;
+            if (batasBawah !== -Infinity && n < batasBawah) n = batasBawah;
             if (max !== undefined && n > max) n = max;
             setTeks(String(n));
             onChange?.(n);

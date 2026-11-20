@@ -801,7 +801,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
 
         // Calculate score once per KR
-        const percentResult = kr.qty_target > 0 ? kr.qty_result / kr.qty_target : 0;
+        const percentResult = kr.qty_target ? kr.qty_result / kr.qty_target : 0;
         let percentFinal = percentResult;
 
         if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;

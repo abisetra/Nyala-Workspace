@@ -52,9 +52,24 @@ export function pathRaport(periode, namaAnggota) {
   return path.posix.join("Raport", String(tahun), bulan, folder, namaFileRaport(periode, namaAnggota));
 }
 
+const LABEL_MONITORING = {
+  "kick off": "Kick Off",
+  "on track": "On Track",
+  problem: "Problem",
+  tertinggal: "Tertinggal",
+};
+
+function labelMonitoring(nilai) {
+  const k = String(nilai || "-").toLowerCase();
+  return LABEL_MONITORING[k] || String(nilai || "-");
+}
+
 function angka(v, digit = 2) {
   return Number(v || 0).toLocaleString("id-ID", { maximumFractionDigits: digit });
 }
+
+// Naikkan versi bila tata letak berubah agar berkas lama dibuat ulang.
+const RAPORT_VERSI = "Nyala-Raport-v3";
 
 const LOGO_PATH = path.resolve(process.cwd(), "..", "client", "public", "apple-touch-icon.png");
 
@@ -67,7 +82,7 @@ function hexKeRgb(hex, cadangan = [0.09, 0.11, 0.15]) {
 
 /** Susun PDF raport satu anggota — tata letak mengikuti halaman Raport OKR. */
 export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengirimNama = "" }) {
-  const pdf = new PdfSederhana({ margin: 40 });
+  const pdf = new PdfSederhana({ margin: 40, producer: RAPORT_VERSI });
   const kiri = 40;
   const kanan = 555;
   const lebarIsi = kanan - kiri;
@@ -137,7 +152,7 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
   });
 
   let y = 232;
-  const kolom = { kr: kiri + 8, target: 372, hasil: 424, persen: 474, bobot: 512, status: kanan - 8 };
+  const kolom = { kr: kiri + 8, target: 352, hasil: 392, persen: 424, bobot: 452, nilai: 486, status: kanan - 8 };
 
   if (!kelompok.size) {
     pdf.teks("Belum ada Key Result pada periode ini.", kiri, y, { ukuran: 9.5, warna: WARNA.redup });
@@ -162,6 +177,7 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
     pdf.teksKanan("CAPAIAN", kolom.hasil, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
     pdf.teksKanan("%", kolom.persen, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
     pdf.teksKanan("BOBOT", kolom.bobot, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("NILAI", kolom.nilai, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
     pdf.teksKanan("STATUS", kolom.status, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
     y += 17;
 
@@ -170,13 +186,14 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
         pdf.simpanHalaman();
         y = 56;
       }
-      const namaPendek = String(kr.name || "").length > 56 ? String(kr.name).slice(0, 55) + "…" : String(kr.name || "");
+      const namaPendek = String(kr.name || "").length > 46 ? String(kr.name).slice(0, 45) + "…" : String(kr.name || "");
       pdf.teks(namaPendek, kolom.kr, y + 11, { ukuran: 8.5, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.qty_target, 2), kolom.target, y + 11, { ukuran: 8.5, warna: WARNA.redup });
       pdf.teksKanan(angka(kr.qty_result, 2), kolom.hasil, y + 11, { ukuran: 8.5, warna: WARNA.teks });
       pdf.teksKanan(`${angka(kr.percent_final, 1)}%`, kolom.persen, y + 11, { ukuran: 8.5, tebal: true, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 11, { ukuran: 8.5, warna: WARNA.redup });
-      pdf.teksKanan(String(kr.monitoring || "-"), kolom.status, y + 11, { ukuran: 7.5, warna: WARNA.redup });
+      pdf.teksKanan(angka(kr.total_skor, 2), kolom.nilai, y + 11, { ukuran: 8.5, warna: WARNA.teks });
+      pdf.teksKanan(labelMonitoring(kr.monitoring), kolom.status, y + 11, { ukuran: 7.5, warna: WARNA.redup });
       y += 16;
       pdf.garis(kiri, y, kanan, y, { warna: WARNA.garis, tebal: 0.5 });
     });
@@ -279,7 +296,7 @@ export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
         // Berkas versi lama (generator sebelumnya) digenerate ulang agar
         // tampilannya sama dengan versi sekarang.
         const isi = fs.readFileSync(absolut).toString("latin1");
-        if (isi.includes("Nyala-Raport-v2")) {
+        if (isi.includes(RAPORT_VERSI)) {
           ukuran = info.size;
           dipakaiUlang = true;
         }

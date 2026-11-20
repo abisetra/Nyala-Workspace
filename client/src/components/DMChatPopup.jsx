@@ -153,7 +153,7 @@ export default function DMChatPopup({ data, currentUser, onOpen, onToggleMinimiz
                   key={m.id}
                   className={`flex flex-col ${sendiri ? "items-end" : "items-start"}`}>
                   <div
-                    className="max-w-[82%] rounded-2xl px-3 py-2 text-[12px] leading-relaxed"
+                    className="max-w-[82%] min-w-0 rounded-2xl px-3 py-2 text-[12px] leading-relaxed break-words"
                     style={
                       sendiri
                         ? { background: C.flame, color: "#fff" }
@@ -165,9 +165,15 @@ export default function DMChatPopup({ data, currentUser, onOpen, onToggleMinimiz
                         href={api.dmAttachmentUrl(m.id)}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold underline"
-                        style={{ color: sendiri ? "#fff" : C.flame }}>
-                        <Paperclip size={11} /> {m.attachment_original || "Lampiran"}
+                        title={m.attachment_original || "Lampiran"}
+                        className="mt-1 flex max-w-full items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold no-underline"
+                        style={{
+                          color: sendiri ? "#fff" : C.flame,
+                          background: sendiri ? "rgba(255,255,255,.16)" : C.bg,
+                          border: `1px solid ${sendiri ? "rgba(255,255,255,.28)" : C.line}`,
+                        }}>
+                        <Paperclip size={11} style={{ flex: "none" }} />
+                        <span className="min-w-0 flex-1 truncate">{m.attachment_original || "Lampiran"}</span>
                       </a>
                     ) : null}
                   </div>

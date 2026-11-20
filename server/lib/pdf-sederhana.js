@@ -94,7 +94,8 @@ export function pngKeRgb(png) {
 }
 
 export class PdfSederhana {
-  constructor({ lebar = LEBAR_A4, tinggi = TINGGI_A4, margin = 40 } = {}) {
+  constructor({ lebar = LEBAR_A4, tinggi = TINGGI_A4, margin = 40, producer = "Nyala-Raport-v2" } = {}) {
+    this.producer = producer;
     this.lebar = lebar;
     this.tinggi = tinggi;
     this.margin = margin;
@@ -222,7 +223,7 @@ export class PdfSederhana {
       `<< /Type /Pages /Kids [${halamanIds.map((i) => `${i} 0 R`).join(" ")}] /Count ${halamanIds.length} >>`;
 
     const infoId = tambah(
-      `<< /Producer (Nyala-Raport-v2) /Creator (Nyala Workspace) /CreationDate (D:${new Date()
+      `<< /Producer (${this.producer || "Nyala-Raport-v2"}) /Creator (Nyala Workspace) /CreationDate (D:${new Date()
         .toISOString()
         .replace(/[-:T]/g, "")
         .slice(0, 14)}Z) >>`

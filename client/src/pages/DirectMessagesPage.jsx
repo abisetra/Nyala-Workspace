@@ -474,7 +474,7 @@ export function DirectMessagesPage({ currentUser, openConversationId, onConversa
 
                           <div className={`flex max-w-[70%] flex-col ${isOwn ? "items-end" : "items-start"}`}>
                             <div
-                              className="px-3.5 py-2 text-[12.5px] leading-relaxed"
+                              className="break-words px-3.5 py-2 text-[12.5px] leading-relaxed"
                               style={
                                 isOwn
                                   ? {
@@ -482,12 +482,14 @@ export function DirectMessagesPage({ currentUser, openConversationId, onConversa
                                       color: "#fff",
                                       borderRadius: "14px 14px 4px 14px",
                                       boxShadow: "0 4px 12px -6px " + C.flame + "99",
+                                      overflowWrap: "anywhere", wordBreak: "break-word",
                                     }
                                   : {
                                       background: C.card,
                                       color: C.text,
                                       border: `1px solid ${C.line}`,
                                       borderRadius: "14px 14px 14px 4px",
+                                      overflowWrap: "anywhere", wordBreak: "break-word",
                                     }
                               }>
                               {/* Lampiran: gambar tampil sebagai thumbnail, dokumen sebagai kartu */}

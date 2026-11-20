@@ -220,7 +220,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       showWarning("Tanggal mulai dan selesai Key Result belum diisi");
       return;
     }
-    if (kr.qty_target <= 0) {
+    if (kr.qty_target === "" || kr.qty_target === null || kr.qty_target === undefined || !Number.isFinite(Number(kr.qty_target))) {
       showError("Target harus diisi");
       return;
     }
@@ -813,17 +813,18 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
+                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : " — boleh minus"}
               </label>
               <NumberInput
-                min={0}
+                izinkanMinus
                 max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={newKR.qty_target}
                 onChange={(v) =>
-                  setNewKR({
-                    ...newKR,
-                    qty_target: newKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
-                  })
+                  setNewKR((prev) => ({
+                    ...prev,
+                    qty_target:
+                      prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
+                  }))
                 }
               />
             </div>
@@ -1050,14 +1051,15 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 Target (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
               </label>
               <NumberInput
-                min={0}
+                izinkanMinus
                 max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={editingKR.qty_target}
                 onChange={(v) =>
-                  setEditingKR({
-                    ...editingKR,
-                    qty_target: editingKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
-                  })
+                  setEditingKR((prev) => ({
+                    ...prev,
+                    qty_target:
+                      prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
+                  }))
                 }
               />
             </div>

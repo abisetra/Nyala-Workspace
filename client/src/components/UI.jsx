@@ -314,8 +314,9 @@ export function NumberInput({
   placeholder,
   disabled,
   label,
-  min = 0,
+  min,
   max,
+  izinkanMinus = false,
   step = "any",
   align = "right",
   className = "",
@@ -323,6 +324,7 @@ export function NumberInput({
   ...rest
 }) {
   const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
+  const batasBawah = min ?? (izinkanMinus ? -Infinity : 0);
   const [teks, setTeks] = React.useState(keTeks(value));
 
   // Sinkronkan bila nilai dari luar berubah (mis. saat drawer dibuka).
@@ -350,7 +352,7 @@ export function NumberInput({
           const naik = e.key === "ArrowUp";
           const kini = Number(teks.replace(",", ".")) || 0;
           const langkah = step === "any" ? 1 : Number(step) || 1;
-          let baru = naik ? kini + langkah : Math.max(min ?? 0, kini - langkah);
+          let baru = naik ? kini + langkah : Math.max(batasBawah, kini - langkah);
           if (max !== undefined && baru > max) baru = max;
           setTeks(String(baru));
           onChange?.(baru);
@@ -358,7 +360,8 @@ export function NumberInput({
       }}
       onChange={(e) => {
         const v = e.target.value.replace(",", ".");
-        if (v !== "" && !/^[0-9]*[.]?[0-9]*$/.test(v)) return;
+        const pola = izinkanMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
+        if (v !== "" && !pola.test(v)) return;
         setTeks(v);
         onChange?.(v === "" ? "" : Number(v));
       }}
@@ -369,8 +372,8 @@ export function NumberInput({
           return;
         }
         let n = Number(teks);
-        if (!Number.isFinite(n)) n = min ?? 0;
-        if (min !== undefined && n < min) n = min;
+        if (!Number.isFinite(n)) n = batasBawah === -Infinity ? 0 : batasBawah;
+        if (batasBawah !== -Infinity && n < batasBawah) n = batasBawah;
         if (max !== undefined && n > max) n = max;
         setTeks(String(n));
         onChange?.(n);

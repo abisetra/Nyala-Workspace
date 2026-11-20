@@ -234,17 +234,25 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
               {messages.length === 0 && (
                 <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada pesan. Mulai percakapan di bawah.</div>
               )}
-              {messages.map((m) => {
+              {messages.map((m, i) => {
                 const sendiri = String(m.sender_id) === String(currentUser?.id);
+                const sebaris = i > 0 && String(messages[i - 1]?.sender_id) === String(m.sender_id);
                 return (
-                  <div key={m.id} style={{ display: "flex", justifyContent: sendiri ? "flex-end" : "flex-start" }}>
-                    <div style={{ maxWidth: "72%" }}>
+                  <div
+                    key={m.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: sendiri ? "flex-end" : "flex-start",
+                      marginTop: sebaris ? -6 : 0,
+                    }}>
+                    <div style={{ maxWidth: "72%", minWidth: 0 }}>
                       <div style={{
                         padding: "8px 12px", borderRadius: sendiri ? "12px 12px 4px 12px" : "12px 12px 12px 4px",
                         background: sendiri ? t.accent : t.card,
                         color: sendiri ? t.onAccent : t.text,
                         border: sendiri ? "none" : `1px solid ${t.border}`,
                         fontSize: 12.5, lineHeight: 1.55, whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere", wordBreak: "break-word",
                       }}>
                         {m.attachment_name && (
                           <div style={{ marginBottom: m.message ? 8 : 0 }}>
@@ -268,11 +276,13 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
                                   border: `1px solid ${sendiri ? "rgba(255,255,255,.28)" : t.border}`,
                                   color: sendiri ? t.onAccent : t.text,
                                 }}>
-                                <FileText size={14} />
-                                <span style={{ minWidth: 0, flex: 1, fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                <FileText size={14} style={{ flex: "none" }} />
+                                <span
+                                  title={m.attachment_original || "berkas"}
+                                  style={{ minWidth: 0, flex: 1, fontSize: 11.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                   {m.attachment_original || "berkas"}
                                 </span>
-                                <Download size={13} />
+                                <Download size={13} style={{ flex: "none" }} />
                               </a>
                             )}
                           </div>

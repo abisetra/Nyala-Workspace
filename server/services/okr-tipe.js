@@ -75,7 +75,9 @@ export function persenKR(kr) {
 
   // Semua tipe memakai rasio capaian/target; nilai negatif dibiarkan minus
   // supaya koreksi penurunan terlihat apa adanya.
-  return Math.round(batasAtas((hasil / target) * 100));
+  const nilai = Math.round(batasAtas((hasil / target) * 100));
+  // -0 tidak boleh muncul di tampilan
+  return nilai === 0 ? 0 : nilai;
 }
 
 /**

@@ -787,16 +787,16 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
             )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
+                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : " — boleh minus"}
               </label>
               <NumberInput
-                min={0}
+                izinkanMinus
                 max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
                 value={newKR.qty_target}
                 onChange={(v) =>
                   setNewKR({
                     ...newKR,
-                    qty_target: newKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
+                    qty_target: newKR.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
                   })
                 }
               />
