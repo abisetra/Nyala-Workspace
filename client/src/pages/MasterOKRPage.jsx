@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { showSuccess, showError, showConfirm } from "../utils/alert.js";
+import { showSuccess, showError, showConfirm, showWarning } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
@@ -40,6 +40,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
   const [selectedKRForLeader, setSelectedKRForLeader] = useState(null);
   const [leaderSearch, setLeaderSearch] = useState("");
   const [saving, setSaving] = useState(false);
+  // "periode" | "baru" | "edit" -> sorot field tanggal yang belum diisi.
+  const [tanggalKurang, setTanggalKurang] = useState(null);
   const [newKR, setNewKR] = useState({
     name: "",
     leader_id: "",
@@ -143,7 +145,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       return;
     }
     if (!newPeriod.start_date || !newPeriod.due_date) {
-      showSuccess("Tanggal mulai dan selesai harus diisi");
+      setTanggalKurang("periode");
+      showWarning("Tanggal mulai dan selesai periode belum diisi");
       return;
     }
     setSaving(true);
@@ -169,7 +172,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       return;
     }
     if (!newKR.start_date || !newKR.due_date) {
-      showSuccess("Tanggal mulai dan selesai harus diisi");
+      setTanggalKurang("baru");
+      showWarning("Tanggal mulai dan selesai Key Result belum diisi");
       return;
     }
     setSaving(true);
@@ -180,6 +184,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
         bobot: Number(newKR.bobot) || 1,
       });
       setShowKRModal(false);
+      setTanggalKurang(null);
       setNewKR({
         name: "",
         leader_id: "",
@@ -211,7 +216,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       return;
     }
     if (!kr.start_date || !kr.due_date) {
-      showSuccess("Tanggal mulai dan selesai harus diisi");
+      setTanggalKurang("edit");
+      showWarning("Tanggal mulai dan selesai Key Result belum diisi");
       return;
     }
     if (kr.qty_target <= 0) {
@@ -226,6 +232,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       });
       setEditingKR(null);
       setShowEditKRModal(false);
+      setTanggalKurang(null);
       loadOKRData();
     } catch (e) {
       showError("Gagal update KR: " + e.message);
@@ -723,8 +730,15 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={newKR.start_date}
-                onChange={(v) => setNewKR((prev) => ({ ...prev, start_date: v }))}
+                onChange={(v) => {
+                  setNewKR((prev) => ({ ...prev, start_date: v }));
+                  if (v) setTanggalKurang((k) => (k === "baru" ? null : k));
+                }}
+                style={tanggalKurang === "baru" && !newKR.start_date ? { borderColor: C.red } : undefined}
               />
+              {tanggalKurang === "baru" && !newKR.start_date && (
+                <p className="mt-1 text-[11px]" style={{ color: C.red }}>Wajib diisi</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -733,8 +747,15 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={newKR.due_date}
-                onChange={(v) => setNewKR((prev) => ({ ...prev, due_date: v }))}
+                onChange={(v) => {
+                  setNewKR((prev) => ({ ...prev, due_date: v }));
+                  if (v) setTanggalKurang((k) => (k === "baru" ? null : k));
+                }}
+                style={tanggalKurang === "baru" && !newKR.due_date ? { borderColor: C.red } : undefined}
               />
+              {tanggalKurang === "baru" && !newKR.due_date && (
+                <p className="mt-1 text-[11px]" style={{ color: C.red }}>Wajib diisi</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -943,8 +964,15 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={editingKR.start_date || ""}
-                onChange={(v) => setEditingKR({ ...editingKR, start_date: v })}
+                onChange={(v) => {
+                  setEditingKR((prev) => ({ ...prev, start_date: v }));
+                  if (v) setTanggalKurang((k) => (k === "edit" ? null : k));
+                }}
+                style={tanggalKurang === "edit" && !editingKR.start_date ? { borderColor: C.red } : undefined}
               />
+              {tanggalKurang === "edit" && !editingKR.start_date && (
+                <p className="mt-1 text-[11px]" style={{ color: C.red }}>Wajib diisi</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -953,8 +981,15 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={editingKR.due_date || ""}
-                onChange={(v) => setEditingKR({ ...editingKR, due_date: v })}
+                onChange={(v) => {
+                  setEditingKR((prev) => ({ ...prev, due_date: v }));
+                  if (v) setTanggalKurang((k) => (k === "edit" ? null : k));
+                }}
+                style={tanggalKurang === "edit" && !editingKR.due_date ? { borderColor: C.red } : undefined}
               />
+              {tanggalKurang === "edit" && !editingKR.due_date && (
+                <p className="mt-1 text-[11px]" style={{ color: C.red }}>Wajib diisi</p>
+              )}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
