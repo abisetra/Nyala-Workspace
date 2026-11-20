@@ -199,7 +199,7 @@ export default function Shell({
     }
 
     if (tujuan.jenis === "okr") {
-      simpanTujuan({ krId: tujuan.krId });
+      if (tujuan.krId) simpanTujuan({ krId: tujuan.krId });
       onNavigate?.("okr");
       return;
     }

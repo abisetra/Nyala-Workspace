@@ -506,7 +506,7 @@ export default function App() {
     }
 
     if (tujuan.jenis === "okr") {
-      simpanTujuan({ krId: tujuan.krId });
+      if (tujuan.krId) simpanTujuan({ krId: tujuan.krId });
       setNav("okr-monitoring");
       return;
     }

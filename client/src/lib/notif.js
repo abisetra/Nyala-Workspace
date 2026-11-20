@@ -34,6 +34,9 @@ export function uraiTautan(link) {
 
   if (teks === "dm") return { jenis: "dm" };
 
+  // Tautan lama: /okr/monitoring (tanpa id KR) → cukup buka halaman OKR.
+  if (teks.startsWith("/okr")) return { jenis: "okr", krId: null };
+
   // Tautan lama berbentuk path: /pm/workspace/<id> atau /workspace/<id>/tasks
   const cocok = teks.match(/\/workspace\/([\w-]+)/);
   if (cocok) return { jenis: "workspace", wsId: cocok[1] };
