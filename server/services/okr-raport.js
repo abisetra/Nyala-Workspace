@@ -56,29 +56,47 @@ function angka(v, digit = 2) {
   return Number(v || 0).toLocaleString("id-ID", { maximumFractionDigits: digit });
 }
 
-/** Susun PDF raport satu anggota. */
-export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [] }) {
+const LOGO_PATH = path.resolve(process.cwd(), "..", "client", "public", "apple-touch-icon.png");
+
+function hexKeRgb(hex, cadangan = [0.09, 0.11, 0.15]) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return cadangan;
+  const n = parseInt(m[1], 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Susun PDF raport satu anggota — tata letak mengikuti halaman Raport OKR. */
+export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengirimNama = "" }) {
   const pdf = new PdfSederhana({ margin: 40 });
   const kiri = 40;
   const kanan = 555;
+  const lebarIsi = kanan - kiri;
   const { bulan, tahun } = infoPeriode(periode);
   const tanggalCetak = new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-
-  // ---- Kop
-  pdf.kotak(0, 0, 595.28, 6, { isi: WARNA.flame });
-  pdf.teks("NYALANESIA", kiri, 48, { ukuran: 9, tebal: true, warna: WARNA.redup });
-  pdf.teks("Raport OKR", kiri, 74, { ukuran: 22, tebal: true, warna: WARNA.teks });
-  pdf.teks(`${bulan} ${tahun} · dicetak ${tanggalCetak}`, kiri, 90, { ukuran: 9.5, warna: WARNA.redup });
-
   const capaian = Number(ranking?.performance_percent) || 0;
-  pdf.teksKanan("CAPAIAN", kanan, 52, { ukuran: 8, tebal: true, warna: WARNA.redup });
-  pdf.teksKanan(`${angka(capaian, 1)}%`, kanan, 76, { ukuran: 20, tebal: true, warna: WARNA.teks });
-  pdf.teksKanan(ranking?.status_label || "Belum ada data", kanan, 90, { ukuran: 9, warna: WARNA.redup });
+  const warnaStatus = hexKeRgb(ranking?.status_color, WARNA.teks);
 
-  pdf.garis(kiri, 104, kanan, 104, { warna: WARNA.garis, tebal: 1 });
+  // ---- Bar aksen + kop
+  pdf.kotak(0, 0, 595.28, 5, { isi: WARNA.flame });
+  try {
+    const logo = fs.readFileSync(LOGO_PATH);
+    pdf.gambar(logo, kiri, 30, 38, 38);
+  } catch {
+    /* logo opsional */
+  }
+  const teksX = kiri + (44);
+  pdf.teks("NYALANESIA", teksX, 40, { ukuran: 7.5, tebal: true, warna: WARNA.redup });
+  pdf.teks("Raport OKR", teksX, 60, { ukuran: 20, tebal: true, warna: WARNA.teks });
+  pdf.teks(`${bulan} ${tahun} · dicetak ${tanggalCetak}`, teksX, 74, { ukuran: 8.5, warna: WARNA.redup });
 
-  // ---- Identitas
-  pdf.teks("IDENTITAS", kiri, 124, { ukuran: 8, tebal: true, warna: WARNA.redup });
+  pdf.teksKanan("CAPAIAN", kanan, 40, { ukuran: 7.5, tebal: true, warna: WARNA.redup });
+  pdf.teksKanan(`${angka(capaian, 1)}%`, kanan, 62, { ukuran: 19, tebal: true, warna: warnaStatus });
+  pdf.teksKanan(ranking?.status_label || "Belum ada data", kanan, 74, { ukuran: 8.5, warna: WARNA.redup });
+
+  pdf.garis(kiri, 88, kanan, 88, { warna: WARNA.garis, tebal: 1 });
+
+  // ---- Identitas (dua kolom seperti di layar)
+  pdf.teks("IDENTITAS", kiri, 106, { ukuran: 7.5, tebal: true, warna: WARNA.redup });
   const identitas = [
     ["Nama Karyawan", anggota?.name || "-"],
     ["Jabatan", anggota?.jabatan || "-"],
@@ -86,30 +104,31 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [] }) {
     ["Departemen", anggota?.division_name || "-"],
   ];
   identitas.forEach(([label, nilai], i) => {
-    const y = 142 + i * 16;
-    pdf.teks(label, kiri, y, { ukuran: 9.5, warna: WARNA.redup });
-    pdf.teks(`: ${nilai}`, kiri + 110, y, { ukuran: 9.5, tebal: true, warna: WARNA.teks });
+    const kolom = i % 2;
+    const baris = Math.floor(i / 2);
+    const x = kiri + kolom * (lebarIsi / 2);
+    const y = 124 + baris * 16;
+    pdf.teks(label, x, y, { ukuran: 9, warna: WARNA.redup });
+    pdf.teks(`: ${String(nilai).slice(0, 34)}`, x + 78, y, { ukuran: 9, tebal: true, warna: WARNA.teks });
   });
 
-  // ---- Ringkasan
+  // ---- Kartu ringkasan
   const ringkas = [
-    ["Total Bobot", angka(ranking?.total_bobot, 1)],
-    ["Total Nilai", angka(ranking?.total_skor, 2)],
-    ["Capaian", `${angka(capaian, 1)}%`],
-    ["Predikat", ranking?.status_label || "-"],
+    ["TOTAL BOBOT", angka(ranking?.total_bobot, 1)],
+    ["TOTAL NILAI", angka(ranking?.total_skor, 2)],
+    ["CAPAIAN", `${angka(capaian, 1)}%`],
+    ["PREDIKAT", (ranking?.status_label || "-").replace(" Performer", "")],
   ];
-  const lebarKotak = (kanan - kiri - 3 * 8) / 4;
+  const celah = 8;
+  const lebarKartu = (lebarIsi - 3 * celah) / 4;
   ringkas.forEach(([label, nilai], i) => {
-    const x = kiri + i * (lebarKotak + 8);
-    pdf.kotak(x, 212, lebarKotak, 44, { isi: WARNA.latar, garis: WARNA.garis });
-    pdf.teks(label.toUpperCase(), x + 8, 227, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teks(String(nilai), x + 8, 243, { ukuran: 12, tebal: true, warna: WARNA.teks });
+    const x = kiri + i * (lebarKartu + celah);
+    pdf.kotak(x, 168, lebarKartu, 40, { isi: [0.976, 0.98, 0.988], garis: WARNA.garis, radius: 6 });
+    pdf.teks(label, x + 9, 182, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teks(String(nilai), x + 9, 198, { ukuran: 11.5, tebal: true, warna: WARNA.teks });
   });
 
-  // ---- Tabel per objective
-  let y = 284;
-  const kolom = { kr: kiri + 4, target: 360, hasil: 415, persen: 470, bobot: 512, status: kanan };
-
+  // ---- Kelompokkan KR per objective
   const kelompok = new Map();
   (ranking?.key_results || []).forEach((kr) => {
     const nama = daftarKr.find((k) => k.id === kr.id)?.objective_name || "Objective";
@@ -117,58 +136,66 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [] }) {
     kelompok.get(nama).push(kr);
   });
 
+  let y = 232;
+  const kolom = { kr: kiri + 8, target: 372, hasil: 424, persen: 474, bobot: 512, status: kanan - 8 };
+
   if (!kelompok.size) {
-    pdf.teks("Belum ada Key Result pada periode ini.", kiri, y, { ukuran: 10, warna: WARNA.redup });
+    pdf.teks("Belum ada Key Result pada periode ini.", kiri, y, { ukuran: 9.5, warna: WARNA.redup });
   }
 
   for (const [namaObj, daftar] of kelompok) {
-    if (y > 740) {
+    if (y > 720) {
       pdf.simpanHalaman();
-      y = 60;
+      y = 56;
     }
     const bobotObj = daftar.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
     const skorObj = daftar.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
     const persenObj = bobotObj ? (skorObj / bobotObj) * 100 : 0;
 
-    pdf.teks(namaObj, kiri, y, { ukuran: 10.5, tebal: true, warna: WARNA.teks });
-    pdf.teksKanan(`bobot ${angka(bobotObj, 1)} · ${angka(persenObj, 1)}%`, kanan, y, { ukuran: 8.5, warna: WARNA.redup });
-    y += 14;
+    pdf.teks(namaObj, kiri, y, { ukuran: 10, tebal: true, warna: WARNA.teks });
+    pdf.teksKanan(`bobot ${angka(bobotObj, 1)} · ${angka(persenObj, 1)}%`, kanan, y, { ukuran: 8, warna: WARNA.redup });
+    y += 8;
 
-    pdf.kotak(kiri, y, kanan - kiri, 16, { isi: WARNA.latar });
-    pdf.teks("KEY RESULT", kolom.kr, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teksKanan("TARGET", kolom.target, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teksKanan("CAPAIAN", kolom.hasil, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teksKanan("%", kolom.persen, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teksKanan("BOBOT", kolom.bobot, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    pdf.teksKanan("STATUS", kolom.status, y + 11, { ukuran: 7, tebal: true, warna: WARNA.redup });
-    y += 16;
+    pdf.kotak(kiri, y, lebarIsi, 17, { isi: [0.976, 0.98, 0.988], radius: 4 });
+    pdf.teks("KEY RESULT", kolom.kr, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("TARGET", kolom.target, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("CAPAIAN", kolom.hasil, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("%", kolom.persen, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("BOBOT", kolom.bobot, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    pdf.teksKanan("STATUS", kolom.status, y + 11.5, { ukuran: 6.5, tebal: true, warna: WARNA.redup });
+    y += 17;
 
     daftar.forEach((kr) => {
-      if (y > 770) {
+      if (y > 760) {
         pdf.simpanHalaman();
-        y = 60;
+        y = 56;
       }
-      const namaPendek = String(kr.name || "").length > 58 ? String(kr.name).slice(0, 57) + "…" : String(kr.name || "");
-      pdf.teks(namaPendek, kolom.kr, y + 10, { ukuran: 8.5, warna: WARNA.teks });
-      pdf.teksKanan(angka(kr.qty_target, 2), kolom.target, y + 10, { ukuran: 8.5, warna: WARNA.redup });
-      pdf.teksKanan(angka(kr.qty_result, 2), kolom.hasil, y + 10, { ukuran: 8.5, warna: WARNA.teks });
-      pdf.teksKanan(`${angka(kr.percent_final, 1)}%`, kolom.persen, y + 10, { ukuran: 8.5, tebal: true, warna: WARNA.teks });
-      pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 10, { ukuran: 8.5, warna: WARNA.redup });
-      pdf.teksKanan(String(kr.monitoring || "-"), kolom.status, y + 10, { ukuran: 8, warna: WARNA.redup });
+      const namaPendek = String(kr.name || "").length > 56 ? String(kr.name).slice(0, 55) + "…" : String(kr.name || "");
+      pdf.teks(namaPendek, kolom.kr, y + 11, { ukuran: 8.5, warna: WARNA.teks });
+      pdf.teksKanan(angka(kr.qty_target, 2), kolom.target, y + 11, { ukuran: 8.5, warna: WARNA.redup });
+      pdf.teksKanan(angka(kr.qty_result, 2), kolom.hasil, y + 11, { ukuran: 8.5, warna: WARNA.teks });
+      pdf.teksKanan(`${angka(kr.percent_final, 1)}%`, kolom.persen, y + 11, { ukuran: 8.5, tebal: true, warna: WARNA.teks });
+      pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 11, { ukuran: 8.5, warna: WARNA.redup });
+      pdf.teksKanan(String(kr.monitoring || "-"), kolom.status, y + 11, { ukuran: 7.5, warna: WARNA.redup });
       y += 16;
       pdf.garis(kiri, y, kanan, y, { warna: WARNA.garis, tebal: 0.5 });
     });
     y += 12;
   }
 
-  // ---- Catatan
-  if (y > 745) {
+  // ---- Catatan + tanda tangan
+  if (y > 700) {
     pdf.simpanHalaman();
-    y = 60;
+    y = 56;
   }
-  pdf.garis(kiri, y, kanan, y, { warna: WARNA.garis, tebal: 0.8 });
-  pdf.teks("Nilai = %capaian × bobot. Capaian = total nilai ÷ total bobot.", kiri, y + 14, { ukuran: 8, warna: WARNA.redup });
-  pdf.teks("Predikat mengikuti ambang performa yang berlaku pada OKR Monitoring.", kiri, y + 26, { ukuran: 8, warna: WARNA.redup });
+  pdf.garis(kiri, y + 4, kanan, y + 4, { warna: WARNA.garis, tebal: 0.8 });
+  pdf.teks("Nilai = %capaian × bobot. Capaian = total nilai ÷ total bobot.", kiri, y + 18, { ukuran: 7.5, warna: WARNA.redup });
+  pdf.teks("Predikat mengikuti ambang performa yang berlaku pada OKR Monitoring.", kiri, y + 29, { ukuran: 7.5, warna: WARNA.redup });
+
+  const ttdX = kanan - 150;
+  pdf.teks("Diperiksa oleh", ttdX, y + 18, { ukuran: 7.5, warna: WARNA.redup });
+  pdf.garis(ttdX, y + 56, kanan, y + 56, { warna: WARNA.garis, tebal: 0.6 });
+  pdf.teksTengah(pengirimNama || "-", ttdX + 75, y + 68, { ukuran: 8, tebal: true, warna: WARNA.teks });
 
   return pdf.buffer();
 }
@@ -249,15 +276,20 @@ export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
     try {
       const info = fs.statSync(absolut);
       if (info.size > 0) {
-        ukuran = info.size;
-        dipakaiUlang = true;
+        // Berkas versi lama (generator sebelumnya) digenerate ulang agar
+        // tampilannya sama dengan versi sekarang.
+        const isi = fs.readFileSync(absolut).toString("latin1");
+        if (isi.includes("Nyala-Raport-v2")) {
+          ukuran = info.size;
+          dipakaiUlang = true;
+        }
       }
     } catch {
       /* belum ada */
     }
 
     if (!dipakaiUlang) {
-      const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr });
+      const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama: pengirim?.name || "" });
       fs.mkdirSync(path.dirname(absolut), { recursive: true });
       fs.writeFileSync(absolut, pdf);
       ukuran = pdf.length;
