@@ -284,18 +284,18 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
     )
     .all(periodeId);
 
-  for (const ranking of target) {
+  const prosesSatu = async (ranking) => {
     const anggota = db.prepare("SELECT * FROM members WHERE id = ?").get(ranking.user_id);
-    if (!anggota) continue;
+    if (!anggota) return;
     // Hanya anggota yang benar-benar punya KR pada periode ini.
     if (!ranking.key_results?.length) {
       dilewati.push(anggota.name);
-      continue;
+      return;
     }
     // Tidak mengirim ke diri sendiri.
     if (anggota.id === pengirim?.id) {
       dilewati.push(`${anggota.name} (akun pengirim)`);
-      continue;
+      return;
     }
 
     const relatif = pathRaport(periode, anggota.name);
@@ -363,7 +363,19 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
       ukuran,
       dipakai_ulang: dipakaiUlang,
     });
-  }
+  };
+
+  // Cetak berjalan di Chromium (~7 detik per anggota): kerjakan tiga sekaligus
+  // supaya pengiriman massal selesai dalam hitungan puluhan detik, bukan menit.
+  let kursor = 0;
+  const pekerja = async () => {
+    while (kursor < target.length) {
+      const ke = kursor;
+      kursor += 1;
+      await prosesSatu(target[ke]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, target.length) }, () => pekerja()));
 
   // Anggota yang sama sekali tidak punya KR pada periode ini (mis. staf baru
   // atau akun di luar OKR) tidak dikirimi raport — dilaporkan sebagai info.
