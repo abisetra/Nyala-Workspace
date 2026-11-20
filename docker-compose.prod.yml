@@ -22,7 +22,7 @@ services:
       PORT: "5170"
       TZ: Asia/Jakarta
       # Origin yang boleh memanggil API (browser hanya memakai domain ini)
-      ALLOWED_ORIGINS: "https://workspace.nyalanesia.id"
+      ALLOWED_ORIGINS: "https://workspace.nyalanesia.id,http://127.0.0.1:5170,http://localhost:5170"
       # Rantai proxy: Cloudflare -> nginx host -> (docker) -> app
       TRUST_PROXY: "4"
     ports:
