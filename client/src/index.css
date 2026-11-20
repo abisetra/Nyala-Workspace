@@ -504,3 +504,36 @@ html[data-theme="dark"] {
 @media (max-width: 640px) {
   .isi-halaman .blok-grid, .isi-halaman .blok-statistik { grid-template-columns: 1fr; }
 }
+
+
+/* ------------------------------------------------------------------
+   Konten halaman (Page Control) di mode gelap.
+   HTML hasil import (mis. Google Sites) membawa warna teks gelap inline
+   seperti color: rgb(0,0,0). Tanpa override, teks menjadi tidak terbaca
+   saat tema gelap. Di mode gelap semua elemen teks memakai warna tema,
+   kecuali tautan dan tombol yang punya warna sendiri.
+   ------------------------------------------------------------------ */
+.isi-halaman { color: var(--c-text); }
+
+html[data-theme="dark"] .isi-halaman,
+html.dark .isi-halaman {
+  color: #E6EAF0;
+}
+
+html[data-theme="dark"] .isi-halaman :where(h1, h2, h3, h4, h5, h6, p, span, div, li, ul, ol, td, th, strong, em, b, i, small, blockquote):not(a):not(a *),
+html.dark .isi-halaman :where(h1, h2, h3, h4, h5, h6, p, span, div, li, ul, ol, td, th, strong, em, b, i, small, blockquote):not(a):not(a *) {
+  color: inherit !important;
+}
+
+html[data-theme="dark"] .isi-halaman table,
+html.dark .isi-halaman table {
+  color: inherit;
+}
+
+/* Tautan hasil import membawa warna biru gelap inline — paksa warna tema. */
+html[data-theme="dark"] .isi-halaman a:not(.tombol-halaman),
+html.dark .isi-halaman a:not(.tombol-halaman) {
+  /* Warna aksen palet bisa gelap (mis. navy) sehingga tidak terbaca di tema
+     gelap; pakai biru terang khusus tautan konten. */
+  color: #8FB4FF !important;
+}

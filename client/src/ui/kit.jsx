@@ -312,15 +312,20 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
     const onKey = (e) => {
       if (e.key === "Escape") tutup();
     };
+    // Gulir di dalam daftar assignee tidak menutup popup.
+    const onScroll = (e) => {
+      if (popRef.current && e.target instanceof Node && popRef.current.contains(e.target)) return;
+      tutup();
+    };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     window.addEventListener("resize", tutup);
-    window.addEventListener("scroll", tutup, true);
+    window.addEventListener("scroll", onScroll, true);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
       window.removeEventListener("resize", tutup);
-      window.removeEventListener("scroll", tutup, true);
+      window.removeEventListener("scroll", onScroll, true);
     };
   }, [pos, tutup]);
 
@@ -379,6 +384,7 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
             width: pos.lebar,
             maxHeight: 260,
             overflowY: "auto",
+            overscrollBehavior: "contain",
             zIndex: 300,
             background: t.card,
             border: `1px solid ${t.border}`,

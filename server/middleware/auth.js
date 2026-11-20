@@ -203,18 +203,36 @@ export function requireOKRManage(req, res, next) {
 }
 
 /**
- * Mengisi / mengubah RESULT Key Result — tidak dibatasi periode restrukturisasi.
- * Manager ke atas boleh untuk KR apa pun; staff hanya untuk KR miliknya.
+ * Mengubah Key Result.
+ *
+ * Dua jalur berbeda:
+ * 1. Hanya mengisi nilai/catatan (dipakai halaman OKR Monitoring):
+ *    pemegang izin edit tidak otomatis boleh — harus LEADER KR tersebut,
+ *    atau HR / helpdesk / admin.
+ * 2. Mengubah struktur (nama, tipe, bobot, target, tanggal, leader,
+ *    assignee, monitoring, capping; dipakai Master OKR): leader KR atau
+ *    pemegang izin edit OKR.
  */
+const FIELD_NILAI_KR = ["qty_result", "checklist", "catatan"];
+
 export function requireOKRResultEdit(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
-  if (isManager(req) || isHr(req.user)) return next();
-  // Plotting Level & Hak Akses: izin edit bulanan/monitoring ikut berlaku.
-  if (punyaIzin(req.user, "okr_monthly", "edit") || punyaIzin(req.user, "monitoring", "edit")) return next();
-  // Hanya LEADER key result yang boleh mengubah; assignee tidak.
-  if (isKRLeader(req.user.id, req.params.id)) return next();
+
+  const admin = req.user.is_admin || req.user.role === "helpdesk";
+  const leader = isKRLeader(req.user.id, req.params.id);
+  if (admin || isHr(req.user) || leader) return next();
+
+  const field = Object.keys(req.body || {});
+  const hanyaNilai = field.length > 0 && field.every((f) => FIELD_NILAI_KR.includes(f));
+  if (hanyaNilai) {
+    return res.status(403).json({
+      error: "Hanya leader key result ini (atau HR/helpdesk) yang boleh mengisi hasil.",
+    });
+  }
+
+  if (punyaIzin(req.user, "okr_monthly", "edit") || punyaIzin(req.user, "master_okr", "edit")) return next();
   return res.status(403).json({
-    error: "Hanya leader key result (atau HR) yang boleh mengubah data ini.",
+    error: "Hanya leader key result (atau HR/helpdesk) yang boleh mengubah data ini.",
   });
 }
 

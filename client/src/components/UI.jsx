@@ -515,6 +515,7 @@ export function useFormLabel() {
 export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, empty = "—" }) {
   const [posisi, setPosisi] = useState(null);
   const tombolRef = React.useRef(null);
+  const popRef = React.useRef(null);
   const daftar = (names || []).filter(Boolean);
 
   useEffect(() => {
@@ -523,11 +524,17 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
     const onKey = (e) => {
       if (e.key === "Escape") tutup();
     };
-    window.addEventListener("scroll", tutup, true);
+    // Gulir di dalam daftar assignee tidak boleh menutup popup — dulu
+    // event scroll dari elemen popup ikut tertangkap dan langsung menutup.
+    const onScroll = (e) => {
+      if (popRef.current && e.target instanceof Node && popRef.current.contains(e.target)) return;
+      tutup();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", tutup);
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("scroll", tutup, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", tutup);
       window.removeEventListener("keydown", onKey);
     };
@@ -598,9 +605,10 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
               style={{ position: "fixed", inset: 0, zIndex: 90 }}
             />
             <div
+              ref={popRef}
               style={{
                 position: "fixed", top: posisi.top, left: posisi.left, width: posisi.lebar,
-                zIndex: 91, maxHeight: 220, overflowY: "auto",
+                zIndex: 91, maxHeight: 220, overflowY: "auto", overscrollBehavior: "contain",
                 background: C.card, border: `1px solid ${C.line}`, borderRadius: 10,
                 boxShadow: "0 16px 34px -14px rgba(15,23,42,.45)", padding: 6,
               }}>
