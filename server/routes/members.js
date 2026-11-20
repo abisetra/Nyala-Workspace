@@ -33,7 +33,7 @@ router.get("/api/members", (req, res) => {
 });
 
 router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const { name, short, init, color, division_id, level, email, password, role } = req.body || {};
+  const { name, short, init, color, division_id, level, email, password, role, jabatan } = req.body || {};
   if (!name || !short) return res.status(400).json({ error: "name & short required" });
   const id = uid();
   // Level tunggal: `role` (key) & `level` (nama) selalu ditulis bersamaan.
@@ -48,9 +48,9 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
     passwordHash = await bcrypt.hash(password, 10);
   }
 
-  db.prepare(`INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, email, password_hash, role, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`)
-    .run(id, name, short, init || short.slice(0, 2).toUpperCase(), color || "#94A3B8", division_id || null, safeLevel, email || null, passwordHash, safeRole, Date.now());
+  db.prepare(`INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, email, password_hash, role, created_at, jabatan)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`)
+    .run(id, name, short, init || short.slice(0, 2).toUpperCase(), color || "#94A3B8", division_id || null, safeLevel, email || null, passwordHash, safeRole, Date.now(), jabatan || null);
 
   recordLog({
     actorId: req.user.id,
@@ -65,7 +65,7 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
 });
 
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan"];
   const sets = [];
   const vals = [];
 

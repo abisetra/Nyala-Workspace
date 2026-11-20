@@ -25,6 +25,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     email: "",
     password: "",
     role: "staff",
+    jabatan: "",
   });
   const [divisionForm, setDivisionForm] = useState({
     name: "",
@@ -121,6 +122,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       email: "",
       password: "",
       role: "staff",
+      jabatan: "",
     });
     setShowMemberModal(true);
   }
@@ -135,6 +137,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       email: m.email || "",
       password: "",
       role: m.role || "staff",
+      jabatan: m.jabatan || "",
     });
     setShowMemberModal(true);
   }
@@ -642,8 +645,21 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 )}
               </select>
               <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
-                Level menentukan akses sekaligus jabatan. Daftar level diatur di menu
+                Level menentukan akses sekaligus jenjang. Daftar level diatur di menu
                 Role Management.
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Jabatan
+              </label>
+              <Input
+                value={memberForm.jabatan || ""}
+                onChange={(v) => setMemberForm((prev) => ({ ...prev, jabatan: v }))}
+                placeholder="cth. Web Developer"
+              />
+              <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
+                Dipakai sebagai identitas pada raport OKR.
               </div>
             </div>
             <div>

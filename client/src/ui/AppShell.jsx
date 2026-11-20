@@ -12,6 +12,7 @@ import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TPr
 import Shell from "./Shell.jsx";
 import { AreaChart, BarList } from "./charts.jsx";
 import ThemePanel from "./ThemePanel.jsx";
+import OkrReportPage from "../pages/OkrReportPage.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
 import DMChatPopup from "../components/DMChatPopup.jsx";
@@ -88,7 +89,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => themeTokens(mode), [mode]);
 
-  const HALAMAN = ["dashboard", "okr", "workspaces", "dm", "settings", "theme-design", "pages", "halaman"];
+  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "dm", "settings", "theme-design", "pages", "halaman"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
@@ -915,6 +916,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         onConversationOpened={() => setPendingDMConversation(null)}
       />
     );
+  } else if (page === "raport-okr") {
+    isi = <OkrReportPage currentUser={currentUser} />;
   } else if (page === "role-management") {
     isi = (
       <Suspense fallback={<div style={{ padding: 24, color: t.textMuted }}>Memuat…</div>}>

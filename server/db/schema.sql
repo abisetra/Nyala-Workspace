@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS members (
   is_admin INTEGER NOT NULL DEFAULT 0,
   role TEXT NOT NULL DEFAULT 'staff',  -- 'admin' | 'helpdesk' | 'direksi' | 'manager' | 'staff' | 'intern'
   level TEXT NOT NULL DEFAULT 'Staff',  -- 'Direksi' | 'Manager' | 'Staff'
+  jabatan TEXT,                  -- posisi/jabatan (mis. Web Developer) untuk raport
   email TEXT,                    -- login email (unique, nullable for bot/legacy)
   password_hash TEXT,            -- bcrypt hash
   created_at INTEGER NOT NULL,

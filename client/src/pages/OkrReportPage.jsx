@@ -1,0 +1,293 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Printer, FileText } from "lucide-react";
+import { C } from "../constants.js";
+import { api } from "../api.js";
+import { showError } from "../utils/alert.js";
+
+/**
+ * Raport OKR per karyawan.
+ * Identitas memakai data anggota (nama, jabatan, job level, departemen),
+ * isi raport memakai perhitungan performa yang sama dengan dashboard
+ * (buildPerformanceRankings) supaya angkanya konsisten.
+ */
+export function OkrReportPage({ currentUser }) {
+  const [periods, setPeriods] = useState([]);
+  const [periodId, setPeriodId] = useState("");
+  const [members, setMembers] = useState([]);
+  const [memberId, setMemberId] = useState(currentUser?.id || "");
+  const [krs, setKrs] = useState([]);
+  const [perf, setPerf] = useState(null);
+  const [memuat, setMemuat] = useState(true);
+
+  useEffect(() => {
+    let batal = false;
+    (async () => {
+      try {
+        const [p, m] = await Promise.all([api.getPeriods(), api.members().catch(() => [])]);
+        if (batal) return;
+        const daftarPeriode = Array.isArray(p) ? p : p?.data || [];
+        setPeriods(daftarPeriode);
+        setMembers((Array.isArray(m) ? m : m?.members || []).filter((x) => !x.is_bot));
+        const aktif = daftarPeriode.find((x) => x.status === "active") || daftarPeriode[0];
+        if (aktif) setPeriodId((id) => id || aktif.id);
+      } catch (e) {
+        showError("Gagal memuat data raport: " + e.message);
+      }
+    })();
+    return () => {
+      batal = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!periodId || !memberId) return;
+    let batal = false;
+    setMemuat(true);
+    (async () => {
+      try {
+        const [k, p] = await Promise.all([
+          api.getKeyResults({ period_id: periodId }),
+          api.getDashboardPerformance({ period_id: periodId, user_id: memberId }),
+        ]);
+        if (batal) return;
+        setKrs(Array.isArray(k) ? k : k?.data || []);
+        setPerf(p);
+      } catch (e) {
+        showError("Gagal memuat raport: " + e.message);
+      } finally {
+        if (!batal) setMemuat(false);
+      }
+    })();
+    return () => {
+      batal = true;
+    };
+  }, [periodId, memberId]);
+
+  const orang = members.find((m) => m.id === memberId) || {};
+  const periode = periods.find((p) => p.id === periodId);
+  const ranking = (perf?.rankings || []).find((r) => r.user_id === memberId);
+
+  const namaObjective = useMemo(() => {
+    const peta = {};
+    krs.forEach((k) => {
+      if (k.objective_id && !peta[k.objective_id]) peta[k.objective_id] = k.objective_name || "Objective";
+    });
+    return peta;
+  }, [krs]);
+
+  const kelompok = useMemo(() => {
+    const hasil = new Map();
+    (ranking?.key_results || []).forEach((kr) => {
+      const nama = namaObjective[kr.objective_id] || "Objective";
+      if (!hasil.has(nama)) hasil.set(nama, []);
+      hasil.get(nama).push(kr);
+    });
+    return [...hasil.entries()];
+  }, [ranking, namaObjective]);
+
+  const capaian = Number(ranking?.performance_percent) || 0;
+  const totalBobot = Number(ranking?.total_bobot) || 0;
+  const totalSkor = Number(ranking?.total_skor) || 0;
+
+  const angka = (v, digit = 2) =>
+    Number(v || 0).toLocaleString("id-ID", { maximumFractionDigits: digit });
+
+  return (
+    <div className="h-full overflow-y-auto" style={{ background: C.paper }}>
+      <style>{`
+        @media print {
+          aside, header, .cetak-sembunyi { display: none !important; }
+          .raport-cetak { position: static !important; height: auto !important; overflow: visible !important; }
+          .raport-kertas { box-shadow: none !important; border: 0 !important; }
+          body { background: #fff !important; }
+        }
+      `}</style>
+
+      <div className="raport-cetak mx-auto max-w-[900px] px-6 py-6">
+        {/* Judul + filter */}
+        <div className="cetak-sembunyi mb-4 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-[25px] font-extrabold leading-tight tracking-tight" style={{ color: C.text }}>
+              Raport OKR
+            </h1>
+            <p className="mt-1 text-[12.5px]" style={{ color: C.mute }}>
+              Identitas karyawan beserta capaian OKR pada periode terpilih.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-end gap-2">
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold" style={{ color: C.mute }}>Periode</label>
+              <select
+                value={periodId}
+                onChange={(e) => setPeriodId(e.target.value)}
+                className="ui-input"
+                style={{ minWidth: 170, padding: "7px 10px" }}>
+                {periods.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] font-semibold" style={{ color: C.mute }}>Karyawan</label>
+              <select
+                value={memberId}
+                onChange={(e) => setMemberId(e.target.value)}
+                className="ui-input"
+                style={{ minWidth: 200, padding: "7px 10px" }}>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+            <button onClick={() => window.print()} className="ui-btn ui-btn-primary" style={{ padding: "9px 14px" }}>
+              <Printer size={15} /> Cetak / PDF
+            </button>
+          </div>
+        </div>
+
+        {/* Kertas raport */}
+        <div
+          className="raport-kertas rounded-card border"
+          style={{ background: C.card, borderColor: C.line, boxShadow: "0 1px 2px rgba(16,24,40,.04)" }}>
+          {/* Kop */}
+          <div className="flex items-center justify-between gap-4 border-b px-6 py-4" style={{ borderColor: C.line }}>
+            <div className="flex items-center gap-3">
+              <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: C.flame + "18", color: C.flame }}>
+                <FileText size={18} />
+              </div>
+              <div>
+                <div className="text-[16px] font-extrabold tracking-tight" style={{ color: C.text }}>Raport OKR</div>
+                <div className="text-[11.5px]" style={{ color: C.mute }}>
+                  {periode?.name || "—"} · dicetak {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>Capaian</div>
+              <div className="text-[22px] font-extrabold leading-none" style={{ color: ranking?.status_color || C.text }}>
+                {angka(capaian, 1)}%
+              </div>
+              <div className="mt-0.5 text-[11px] font-semibold" style={{ color: ranking?.status_color || C.mute }}>
+                {ranking?.status_label || "Belum ada data"}
+              </div>
+            </div>
+          </div>
+
+          {/* Identitas */}
+          <div className="px-6 pt-5">
+            <div className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>Identitas</div>
+            <div className="mt-2 grid gap-x-8 gap-y-2 sm:grid-cols-2">
+              {[
+                { label: "Nama Karyawan", value: orang.name || "—" },
+                { label: "Jabatan", value: orang.jabatan || "—" },
+                { label: "Job Level", value: orang.level || "—" },
+                { label: "Departemen", value: orang.division_name || "—" },
+              ].map((baris) => (
+                <div key={baris.label} className="flex items-baseline gap-2 text-[12.5px]">
+                  <span className="w-[112px] shrink-0" style={{ color: C.mute }}>{baris.label}</span>
+                  <span className="font-semibold" style={{ color: C.text }}>: {baris.value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Ringkasan angka */}
+          <div className="mt-5 grid grid-cols-2 gap-3 px-6 sm:grid-cols-4">
+            {[
+              { label: "Total Bobot", value: angka(totalBobot, 1) },
+              { label: "Total Nilai", value: angka(totalSkor, 2) },
+              { label: "Capaian", value: `${angka(capaian, 1)}%` },
+              { label: "Predikat", value: ranking?.status_label || "—" },
+            ].map((k) => (
+              <div key={k.label} className="rounded-lg border px-3 py-2.5" style={{ borderColor: C.line, background: C.surface2 }}>
+                <div className="text-[9.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>{k.label}</div>
+                <div className="mt-0.5 text-[15px] font-extrabold" style={{ color: C.text }}>{k.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Isi */}
+          <div className="px-6 py-5">
+            {memuat && <div className="py-8 text-center text-[12.5px]" style={{ color: C.mute }}>Memuat raport…</div>}
+
+            {!memuat && kelompok.length === 0 && (
+              <div className="py-10 text-center">
+                <div className="mx-auto grid h-11 w-11 place-items-center rounded-full" style={{ background: C.surface3, color: C.mute }}>
+                  <FileText size={18} />
+                </div>
+                <div className="mt-3 text-[13px] font-semibold" style={{ color: C.text }}>Belum ada Key Result untuk orang ini</div>
+                <div className="mt-1 text-[11.5px]" style={{ color: C.mute }}>
+                  Pastikan ia tercatat sebagai assignee pada periode {periode?.name || "ini"}.
+                </div>
+              </div>
+            )}
+
+            {!memuat && kelompok.map(([namaObj, daftar]) => {
+              const bobotObj = daftar.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
+              const skorObj = daftar.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
+              const persenObj = bobotObj ? (skorObj / bobotObj) * 100 : 0;
+              return (
+                <div key={namaObj} className="mb-5">
+                  <div className="mb-1.5 flex items-baseline justify-between gap-3">
+                    <div className="text-[12.5px] font-extrabold" style={{ color: C.text }}>{namaObj}</div>
+                    <div className="text-[11px] font-semibold" style={{ color: C.mute }}>
+                      bobot {angka(bobotObj, 1)} · {angka(persenObj, 1)}%
+                    </div>
+                  </div>
+                  <table className="w-full" style={{ borderCollapse: "collapse", fontSize: 12 }}>
+                    <thead>
+                      <tr style={{ background: C.surface2 }}>
+                        {["Key Result", "Target", "Capaian", "%", "Bobot", "Nilai", "Status"].map((h, i) => (
+                          <th
+                            key={h}
+                            className="px-2 py-1.5 font-bold"
+                            style={{
+                              color: C.mute, textAlign: i === 0 ? "left" : "right",
+                              borderBottom: `1px solid ${C.line}`, fontSize: 9.5, textTransform: "uppercase", letterSpacing: ".05em",
+                              whiteSpace: "nowrap",
+                            }}>
+                            {h}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {daftar.map((kr) => (
+                        <tr key={kr.id} style={{ borderBottom: `1px solid ${C.line}` }}>
+                          <td className="px-2 py-1.5" style={{ color: C.text }}>{kr.name}</td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.qty_target, 2)}</td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.qty_result, 2)}</td>
+                          <td className="px-2 py-1.5 text-right font-semibold" style={{ color: C.text }}>{angka(kr.percent_final, 1)}%</td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.bobot, 1)}</td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.total_skor, 2)}</td>
+                          <td className="px-2 py-1.5 text-right capitalize" style={{ color: C.mute }}>{kr.monitoring || "—"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Tanda tangan / catatan */}
+          <div className="flex items-end justify-between gap-6 border-t px-6 py-4" style={{ borderColor: C.line }}>
+            <div className="text-[10.5px] leading-relaxed" style={{ color: C.mute }}>
+              Nilai = %capaian × bobot. Capaian = total nilai ÷ total bobot.
+              <br />
+              Predikat mengikuti ambang performa yang berlaku di OKR Monitoring.
+            </div>
+            <div className="text-center" style={{ minWidth: 160 }}>
+              <div className="text-[10.5px]" style={{ color: C.mute }}>Diperiksa oleh</div>
+              <div className="mt-10 border-t pt-1 text-[11px] font-semibold" style={{ borderColor: C.line, color: C.text }}>
+                {currentUser?.name || "—"}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default OkrReportPage;

@@ -116,6 +116,12 @@ function migrateColumns() {
     db.exec("ALTER TABLE members ADD COLUMN is_hr INTEGER NOT NULL DEFAULT 0");
   }
 
+  // --- Jabatan (posisi) untuk identitas raport OKR ---
+  if (!cols("members").has("jabatan")) {
+    console.log("[db] Menambah kolom members.jabatan...");
+    db.exec("ALTER TABLE members ADD COLUMN jabatan TEXT");
+  }
+
   // --- Normalisasi nilai tema: varian warna hanya 'navy' atau 'nyala' ---
   try {
     const baris = db

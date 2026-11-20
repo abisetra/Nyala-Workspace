@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette, FileText } from "lucide-react";
+import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette, FileText, BarChart3 } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
 import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
@@ -15,6 +15,7 @@ const DashboardPage = lazyPage(() => import("./pages/DashboardPage.jsx"), "Dashb
 const ActivityLogPage = lazyPage(() => import("./pages/ActivityLogPage.jsx"), "ActivityLogPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.jsx"), "SettingsPage");
 const OKRMonitoringPage = lazyPage(() => import("./pages/OKRMonitoringPage.jsx"), "OKRMonitoringPage");
+const OkrReportPage = lazyPage(() => import("./pages/OkrReportPage.jsx"), "OkrReportPage");
 const PMWorkspacesPage = lazyPage(() => import("./pages/PMWorkspacesPage.jsx"), "PMWorkspacesPage");
 const PagesAdminPage = lazyPage(() => import("./pages/PagesAdminPage.jsx"), "PagesAdminPage");
 const PageViewPage = lazyPage(() => import("./pages/PagesAdminPage.jsx"), "PageViewPage");
@@ -58,6 +59,7 @@ function PageLoading() {
 const NAV_IDS = new Set([
   "dashboard",
   "okr-monitoring",
+  "raport-okr",
   "pm-workspaces",
   "pm-workspace-detail",
   "direct-messages",
@@ -581,6 +583,7 @@ export default function App() {
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
     { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
+    { id: "raport-okr", icon: BarChart3, label: "Raport OKR", permission: "monitoring.view" },
     { id: "pm-workspaces", icon: Box, label: "Workspaces", permission: "pm_workspace.view" },
     {
       id: "direct-messages",
@@ -1149,6 +1152,7 @@ export default function App() {
           <Suspense fallback={<PageLoading />}>
             {nav === "dashboard" && <DashboardPage currentUser={currentUser} />}
           {nav === "okr-monitoring" && <OKRMonitoringPage currentUser={currentUser} />}
+          {nav === "raport-okr" && <OkrReportPage currentUser={currentUser} />}
           {nav === "pm-workspaces" && (
             <PMWorkspacesPage
               currentUser={currentUser}
