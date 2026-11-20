@@ -10,8 +10,10 @@ export function RoleManagementPage({ currentUser }) {
   const [selectedRole, setSelectedRole] = useState(null);
   const [rolePermissions, setRolePermissions] = useState([]);
   const [loading, setLoading] = useState(true);
-  // Akun bertanda is_admin melewati seluruh plotting izin (super admin).
-  const [akunAdmin, setAkunAdmin] = useState([]);
+  // Super admin (is_admin) melewati seluruh plotting izin.
+  const [anggota, setAnggota] = useState([]);
+  const [showAdminModal, setShowAdminModal] = useState(false);
+  const [sibukAdmin, setSibukAdmin] = useState(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPermissionsModal, setShowPermissionsModal] = useState(false);
@@ -34,12 +36,27 @@ export function RoleManagementPage({ currentUser }) {
       ]);
       setRoles(rolesData || []);
       setPermissions(permsData || {});
-      setAkunAdmin((membersData || []).filter((m) => m.is_admin && !m.is_bot).map((m) => m.name));
+      setAnggota((membersData || []).filter((m) => !m.is_bot));
     } catch (err) {
       console.error("Failed to load data:", err);
       showError("Gagal memuat data: " + err.message);
     } finally {
       setLoading(false);
+    }
+  }
+
+  const daftarSuperAdmin = anggota.filter((m) => m.is_admin);
+  const bolehAturSuperAdmin = currentUser?.role === "helpdesk" || !!currentUser?.is_admin;
+
+  async function ubahSuperAdmin(member, aktif) {
+    setSibukAdmin(member.id);
+    try {
+      await api.updateMember(member.id, { is_admin: aktif ? 1 : 0 });
+      await loadData();
+    } catch (e) {
+      showError(e.message || "Gagal mengubah super admin");
+    } finally {
+      setSibukAdmin(null);
     }
   }
 
@@ -170,18 +187,6 @@ export function RoleManagementPage({ currentUser }) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
-      {akunAdmin.length > 0 && (
-        <div className="shrink-0 px-6 pt-4">
-          <div
-            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3.5 py-2.5 text-[12px]"
-            style={{ background: C.warnBg || "rgba(245,158,11,.10)", border: `1px solid ${C.warn || "#F59E0B"}33`, color: C.text }}
-          >
-            <span className="font-semibold">Super Admin ({akunAdmin.length}):</span>
-            <span style={{ color: C.mute }}>{akunAdmin.join(", ")}</span>
-            <span style={{ color: C.mute }}>— akun ini melewati semua plotting izin di bawah.</span>
-          </div>
-        </div>
-      )}
       {/* Header */}
       <div className="shrink-0 px-6 pb-4 pt-5" style={{ borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-start justify-between gap-4">
@@ -193,17 +198,28 @@ export function RoleManagementPage({ currentUser }) {
               Level menentukan akses sekaligus jabatan. Atur apa yang boleh dilakukan tiap level.
             </p>
           </div>
-          <button
-            onClick={() => {
-              setFormName("");
-              setFormDescription("");
-              setShowCreateModal(true);
-            }}
-            className="ui-btn ui-btn-primary"
-            style={{ padding: "9px 14px" }}>
-            <Plus size={15} />
-            Buat Level Baru
-          </button>
+          <div className="flex shrink-0 items-center gap-2">
+            {bolehAturSuperAdmin && (
+              <button
+                onClick={() => setShowAdminModal(true)}
+                className="ui-btn ui-btn-secondary"
+                style={{ padding: "9px 14px" }}>
+                <Shield size={15} />
+                Super Admin
+              </button>
+            )}
+            <button
+              onClick={() => {
+                setFormName("");
+                setFormDescription("");
+                setShowCreateModal(true);
+              }}
+              className="ui-btn ui-btn-primary"
+              style={{ padding: "9px 14px" }}>
+              <Plus size={15} />
+              Buat Level Baru
+            </button>
+          </div>
         </div>
       </div>
 
@@ -300,6 +316,74 @@ export function RoleManagementPage({ currentUser }) {
       </div>
 
       {/* Create Role Modal */}
+      {showAdminModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          style={{ background: "rgba(9,12,18,.52)", backdropFilter: "blur(3px)" }}>
+          <div
+            className="w-full max-w-xl animate-slide-up rounded-card border p-5 shadow-pop"
+            style={{ background: C.card, borderColor: C.line }}>
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-[17px] font-bold tracking-tight" style={{ color: C.text }}>
+                  Super Admin
+                </h2>
+                <p className="mt-1 text-[12px]" style={{ color: C.mute }}>
+                  Akun super admin melewati seluruh plotting Level &amp; Hak Akses. Minimal satu akun harus tetap ada.
+                </p>
+              </div>
+              <button onClick={() => setShowAdminModal(false)} className="ui-btn ui-btn-ghost" style={{ padding: "6px 10px" }}>
+                Tutup
+              </button>
+            </div>
+
+            <div className="mt-4 max-h-[60vh] overflow-y-auto rounded-lg border" style={{ borderColor: C.line }}>
+              {anggota
+                .slice()
+                .sort((a, b) => Number(b.is_admin) - Number(a.is_admin) || String(a.name).localeCompare(String(b.name)))
+                .map((m) => (
+                  <div
+                    key={m.id}
+                    className="flex items-center gap-3 px-3 py-2.5"
+                    style={{ borderBottom: `1px solid ${C.line}` }}>
+                    <div className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-bold"
+                      style={{ background: (m.color || C.flame) + "22", color: m.color || C.flame }}>
+                      {(m.short || m.name || "?").slice(0, 2)}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-[12.5px] font-semibold" style={{ color: C.text }}>{m.name}</div>
+                      <div className="text-[11px]" style={{ color: C.mute }}>
+                        {m.level || m.role}{m.is_hr ? " · HR" : ""}
+                      </div>
+                    </div>
+                    {m.role === "helpdesk" ? (
+                      <span
+                        className="rounded-full px-2.5 py-1 text-[10.5px] font-bold"
+                        style={{ background: C.flame + "16", color: C.flame, border: `1px solid ${C.flame}44` }}
+                        title="Level Helpdesk selalu punya akses penuh; ubah levelnya lewat Anggota & Tim bila perlu.">
+                        Level Helpdesk · akses penuh
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => ubahSuperAdmin(m, !m.is_admin)}
+                        disabled={sibukAdmin === m.id}
+                        className="ui-btn"
+                        style={{
+                          padding: "6px 12px",
+                          background: m.is_admin ? C.green + "18" : C.surface3,
+                          color: m.is_admin ? C.green : C.mute,
+                          border: `1px solid ${m.is_admin ? C.green + "55" : C.line}`,
+                        }}>
+                        {sibukAdmin === m.id ? "…" : m.is_admin ? "Super Admin" : "Anggota biasa"}
+                      </button>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      )}
+
       {showCreateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4"
         style={{ background: "rgba(9,12,18,.52)", backdropFilter: "blur(3px)" }}>

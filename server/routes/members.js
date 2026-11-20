@@ -107,6 +107,26 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     }
   }
 
+  // Super Admin (is_admin) melewati seluruh plotting izin. Hanya helpdesk
+  // atau super admin yang boleh mengubahnya, dan minimal satu harus tersisa.
+  if (req.body.is_admin !== undefined) {
+    if (!(req.user.role === "helpdesk" || req.user.is_admin)) {
+      return res.status(403).json({ error: "Hanya helpdesk yang boleh mengatur super admin" });
+    }
+    const mau = req.body.is_admin ? 1 : 0;
+    const target = db.prepare("SELECT is_admin FROM members WHERE id = ?").get(req.params.id);
+    if (mau === 0 && target && Number(target.is_admin) === 1) {
+      const sisa = db
+        .prepare("SELECT COUNT(*) c FROM members WHERE is_admin = 1 AND is_bot = 0 AND id <> ?")
+        .get(req.params.id).c;
+      if (sisa === 0) {
+        return res.status(400).json({ error: "Minimal harus ada satu super admin." });
+      }
+    }
+    sets.push("is_admin=?");
+    vals.push(mau);
+  }
+
   if (!sets.length) return res.json({ ok: true });
   vals.push(req.params.id);
 
@@ -182,6 +202,26 @@ router.patch("/api/divisions/:id", requireAdminOrHrOrPermission("team", "edit"),
   const allowed = ["name", "color"];
   const sets = [], vals = [];
   for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k}=?`); vals.push(req.body[k]); }
+  // Super Admin (is_admin) melewati seluruh plotting izin. Hanya helpdesk
+  // atau super admin yang boleh mengubahnya, dan minimal satu harus tersisa.
+  if (req.body.is_admin !== undefined) {
+    if (!(req.user.role === "helpdesk" || req.user.is_admin)) {
+      return res.status(403).json({ error: "Hanya helpdesk yang boleh mengatur super admin" });
+    }
+    const mau = req.body.is_admin ? 1 : 0;
+    const target = db.prepare("SELECT is_admin FROM members WHERE id = ?").get(req.params.id);
+    if (mau === 0 && target && Number(target.is_admin) === 1) {
+      const sisa = db
+        .prepare("SELECT COUNT(*) c FROM members WHERE is_admin = 1 AND is_bot = 0 AND id <> ?")
+        .get(req.params.id).c;
+      if (sisa === 0) {
+        return res.status(400).json({ error: "Minimal harus ada satu super admin." });
+      }
+    }
+    sets.push("is_admin=?");
+    vals.push(mau);
+  }
+
   if (!sets.length) return res.json({ ok: true });
   vals.push(req.params.id);
   db.prepare(`UPDATE divisions SET ${sets.join(", ")} WHERE id=?`).run(...vals);
