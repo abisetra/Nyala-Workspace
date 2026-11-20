@@ -1,6 +1,6 @@
 // Role & Permission Management Routes (Helpdesk Only)
 import { Router } from "express";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
 import {
   listRoles,
   getRole,
@@ -16,24 +16,21 @@ import { recordLog } from "../db/activity.js";
 
 const router = Router();
 
-// Middleware to require helpdesk role
-function requireHelpdesk(req, res, next) {
-  if (!req.user.is_admin && req.user.role !== "helpdesk") {
-    return res.status(403).json({ error: "Helpdesk access required" });
-  }
-  next();
-}
+// Izin mengelola role mengikuti plotting Level & Hak Akses
+// (admin/helpdesk tetap bypass lewat punyaIzin()).
+const bolehLihatRole = requirePermission("role_management", "view");
+const bolehUbahRole = requirePermission("role_management", "edit");
 
 // ========== Roles ==========
 
 // List all roles
-router.get("/api/roles", requireAuth, requireHelpdesk, (req, res) => {
+router.get("/api/roles", requireAuth, bolehLihatRole, (req, res) => {
   const roles = listRoles();
   res.json(roles);
 });
 
 // Get single role with permissions
-router.get("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
+router.get("/api/roles/:id", requireAuth, bolehLihatRole, (req, res) => {
   const role = getRole(req.params.id);
   if (!role) {
     return res.status(404).json({ error: "Role not found" });
@@ -44,7 +41,7 @@ router.get("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
 });
 
 // Create new role
-router.post("/api/roles", requireAuth, requireHelpdesk, (req, res) => {
+router.post("/api/roles", requireAuth, bolehUbahRole, (req, res) => {
   const { name, description } = req.body;
 
   if (!name) {
@@ -70,7 +67,7 @@ router.post("/api/roles", requireAuth, requireHelpdesk, (req, res) => {
 });
 
 // Update role
-router.patch("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
+router.patch("/api/roles/:id", requireAuth, bolehUbahRole, (req, res) => {
   const { name, description } = req.body;
 
   const role = getRole(req.params.id);
@@ -105,7 +102,7 @@ router.patch("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
 });
 
 // Delete role
-router.delete("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
+router.delete("/api/roles/:id", requireAuth, bolehUbahRole, (req, res) => {
   const role = getRole(req.params.id);
   if (!role) {
     return res.status(404).json({ error: "Role not found" });
@@ -134,7 +131,7 @@ router.delete("/api/roles/:id", requireAuth, requireHelpdesk, (req, res) => {
 // ========== Permissions ==========
 
 // List all permissions (grouped by module)
-router.get("/api/permissions", requireAuth, requireHelpdesk, (req, res) => {
+router.get("/api/permissions", requireAuth, bolehLihatRole, (req, res) => {
   const permissions = listPermissionsByModule();
   res.json(permissions);
 });
@@ -142,13 +139,13 @@ router.get("/api/permissions", requireAuth, requireHelpdesk, (req, res) => {
 // ========== Role Permissions ==========
 
 // Get permissions for a role
-router.get("/api/roles/:id/permissions", requireAuth, requireHelpdesk, (req, res) => {
+router.get("/api/roles/:id/permissions", requireAuth, bolehUbahRole, (req, res) => {
   const permissions = getRolePermissions(req.params.id);
   res.json(permissions);
 });
 
 // Set permissions for a role
-router.put("/api/roles/:id/permissions", requireAuth, requireHelpdesk, (req, res) => {
+router.put("/api/roles/:id/permissions", requireAuth, bolehUbahRole, (req, res) => {
   const { permission_ids } = req.body;
 
   if (!Array.isArray(permission_ids)) {

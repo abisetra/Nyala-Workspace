@@ -1,15 +1,13 @@
 // Page Control — halaman konten (mirip blog) yang dikelola helpdesk/admin.
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requireAdminOrHrOrPermission } from "../middleware/auth.js";
 
 const router = Router();
 
-const hanyaPengelola = (req, res, next) => {
-  if (!req.user) return res.status(401).json({ error: "unauthorized" });
-  if (req.user.is_admin || req.user.role === "helpdesk") return next();
-  return res.status(403).json({ error: "Hanya helpdesk/admin yang dapat mengelola halaman" });
-};
+// Pengelola halaman: admin/helpdesk/HR atau pemegang izin settings.edit
+// (hasil plotting Level & Hak Akses).
+const hanyaPengelola = requireAdminOrHrOrPermission("settings", "edit");
 
 function uid() {
   return "pg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

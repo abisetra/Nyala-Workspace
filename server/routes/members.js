@@ -3,7 +3,7 @@ import { uid } from "../utils.js";
 import { db } from "../db/connection.js";
 import { listMembers, listDivisions } from "../db/members.js";
 import { listActivityLog, recordLog } from "../db/activity.js";
-import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission } from "../middleware/auth.js";
 import bcrypt from "bcryptjs";
 
 const router = Router();
@@ -32,7 +32,7 @@ router.get("/api/members", (req, res) => {
   res.json(rows.map((m) => ({ ...m, email: null })));
 });
 
-router.post("/api/members", requireAdminOrHr, async (req, res) => {
+router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
   const { name, short, init, color, division_id, level, email, password, role } = req.body || {};
   if (!name || !short) return res.status(400).json({ error: "name & short required" });
   const id = uid();
@@ -64,7 +64,7 @@ router.post("/api/members", requireAdminOrHr, async (req, res) => {
   res.status(201).json({ id });
 });
 
-router.patch("/api/members/:id", requireAdminOrHr, async (req, res) => {
+router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
   const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr"];
   const sets = [];
   const vals = [];
@@ -133,7 +133,7 @@ router.patch("/api/members/:id", requireAdminOrHr, async (req, res) => {
   res.json({ ok: true });
 });
 
-router.delete("/api/members/:id", requireAdminOrHr, (req, res) => {
+router.delete("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
   if (req.params.id === "bot") return res.status(400).json({ error: "cannot delete bot" });
 
   const member = db
@@ -169,7 +169,7 @@ router.delete("/api/members/:id", requireAdminOrHr, (req, res) => {
 
 router.get("/api/divisions", (req, res) => res.json(listDivisions()));
 
-router.post("/api/divisions", requireAdminOrHr, (req, res) => {
+router.post("/api/divisions", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
   const { name, color } = req.body || {};
   if (!name) return res.status(400).json({ error: "name required" });
   const id = uid();
@@ -178,7 +178,7 @@ router.post("/api/divisions", requireAdminOrHr, (req, res) => {
   res.status(201).json({ id });
 });
 
-router.patch("/api/divisions/:id", requireAdminOrHr, (req, res) => {
+router.patch("/api/divisions/:id", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
   const allowed = ["name", "color"];
   const sets = [], vals = [];
   for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k}=?`); vals.push(req.body[k]); }

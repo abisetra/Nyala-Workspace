@@ -20,6 +20,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   if (!t) throw new Error("target tidak ada");
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   let id = 0;
+  const errs = [];
   const pend = new Map();
   const send = (m, p = {}) => new Promise((res, rej) => {
     const i = ++id;
@@ -30,6 +31,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("ws")); });
   ws.onmessage = (ev) => {
     let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.method === "Runtime.exceptionThrown") {
+      const d = m.params.exceptionDetails;
+      errs.push("EXC: " + ((d.exception && (d.exception.description || d.exception.value)) || d.text || "").toString().slice(0, 300));
+    }
+    if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") {
+      errs.push("ERR: " + m.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 300));
+    }
     if (m.id && pend.has(m.id)) {
       const { res, rej } = pend.get(m.id);
       pend.delete(m.id);
@@ -55,7 +63,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await sleep(Number(process.env.WAIT || 9000));
   const r = await send("Runtime.evaluate", { expression: EXPR, returnByValue: true, awaitPromise: true });
   const v = r.result?.value;
-  console.log(typeof v === "string" ? v : JSON.stringify(v ?? r, null, 1));
+  if (process.env.LOGS) {
+    console.log(JSON.stringify({ hasil: v ?? r, errs: errs.slice(0, 8) }, null, 1));
+  } else {
+    console.log(typeof v === "string" ? v : JSON.stringify(v ?? r, null, 1));
+  }
   ws.close();
   chrome.kill();
   process.exit(0);

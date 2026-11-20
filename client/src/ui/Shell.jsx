@@ -3,6 +3,7 @@
  * Dipakai seluruh aplikasi versi baru (?design=fresh) — bukan hanya workspace.
  */
 import React from "react";
+import { boleh } from "../lib/izin.js";
 import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
@@ -18,10 +19,15 @@ const MENU = [
 ];
 
 const MENU_ADMIN = [
-  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
-  { id: "theme-design", label: "Tema & Desain", icon: Palette },
-  { id: "pages", label: "Page Control", icon: FileText },
+  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert, izin: "role_management.view" },
+  { id: "theme-design", label: "Tema & Desain", icon: Palette, izin: "settings.edit" },
+  { id: "pages", label: "Page Control", icon: FileText, izin: "settings.edit" },
 ];
+
+/** Menu administrasi: admin/helpdesk atau pemegang izin hasil plotting. */
+function bolehMenuAdmin(item, user) {
+  return !!(user?.is_admin || user?.role === "helpdesk" || boleh(user, item.izin));
+}
 
 export default function Shell({
   t,
@@ -678,7 +684,7 @@ export default function Shell({
             Menu utama
           </div>
 
-          {[...MENU, ...(user?.is_admin || user?.role === "helpdesk" ? MENU_ADMIN : [])].map((item) => {
+          {[...MENU, ...MENU_ADMIN.filter((m) => bolehMenuAdmin(m, user))].map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
             return (

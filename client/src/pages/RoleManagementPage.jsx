@@ -10,6 +10,8 @@ export function RoleManagementPage({ currentUser }) {
   const [selectedRole, setSelectedRole] = useState(null);
   const [rolePermissions, setRolePermissions] = useState([]);
   const [loading, setLoading] = useState(true);
+  // Akun bertanda is_admin melewati seluruh plotting izin (super admin).
+  const [akunAdmin, setAkunAdmin] = useState([]);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showPermissionsModal, setShowPermissionsModal] = useState(false);
@@ -25,12 +27,14 @@ export function RoleManagementPage({ currentUser }) {
 
   async function loadData() {
     try {
-      const [rolesData, permsData] = await Promise.all([
+      const [rolesData, permsData, membersData] = await Promise.all([
         api.getRoles(),
-        api.getPermissions()
+        api.getPermissions(),
+        api.members().catch(() => [])
       ]);
       setRoles(rolesData || []);
       setPermissions(permsData || {});
+      setAkunAdmin((membersData || []).filter((m) => m.is_admin && !m.is_bot).map((m) => m.name));
     } catch (err) {
       console.error("Failed to load data:", err);
       showError("Gagal memuat data: " + err.message);
@@ -166,6 +170,18 @@ export function RoleManagementPage({ currentUser }) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden" style={{ background: C.paper }}>
+      {akunAdmin.length > 0 && (
+        <div className="shrink-0 px-6 pt-4">
+          <div
+            className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl px-3.5 py-2.5 text-[12px]"
+            style={{ background: C.warnBg || "rgba(245,158,11,.10)", border: `1px solid ${C.warn || "#F59E0B"}33`, color: C.text }}
+          >
+            <span className="font-semibold">Super Admin ({akunAdmin.length}):</span>
+            <span style={{ color: C.mute }}>{akunAdmin.join(", ")}</span>
+            <span style={{ color: C.mute }}>— akun ini melewati semua plotting izin di bawah.</span>
+          </div>
+        </div>
+      )}
       {/* Header */}
       <div className="shrink-0 px-6 pb-4 pt-5" style={{ borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-start justify-between gap-4">

@@ -34,6 +34,7 @@ const LoginPage = lazyPage(() => import("./ui/LoginPage.jsx"), "default");
 const DirectMessagesPage = lazyPage(() => import("./pages/DirectMessagesPage.jsx"), "DirectMessagesPage");
 import DMChatPopup from "./components/DMChatPopup.jsx";
 import { kelompokHalaman } from "./lib/pageGroups.js";
+import { boleh } from "./lib/izin.js";
 import { ErrorBoundary as FreshBoundary } from "./ui/kit.jsx";
 const RoleManagementPage = lazyPage(() => import("./pages/RoleManagementPage.jsx"), "RoleManagementPage");
 
@@ -573,6 +574,10 @@ export default function App() {
     });
   };
 
+  // Menu administrasi: admin/helpdesk atau pemegang izin hasil plotting.
+  const bolehMenuAdmin = (izin) =>
+    !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || boleh(currentUser, izin));
+
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
     { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
@@ -585,16 +590,12 @@ export default function App() {
       permission: "direct_messages.view",
     },
     { id: "settings", icon: Settings, label: "Pengaturan", permission: "settings.view" },
-    ...(currentUser?.is_admin || currentUser?.role === "helpdesk"
-      ? [
-          { id: "role-management", icon: Shield, label: "Level & Hak Akses" },
-          { id: "theme-design", icon: Palette, label: "Tema & Desain" },
-          { id: "pages", icon: FileText, label: "Page Control" },
-        ]
-      : []),
+    // Menu administrasi mengikuti plotting Level & Hak Akses.
+    ...(bolehMenuAdmin("role_management.view") ? [{ id: "role-management", icon: Shield, label: "Level & Hak Akses" }] : []),
+    ...(bolehMenuAdmin("settings.edit") ? [{ id: "theme-design", icon: Palette, label: "Tema & Desain" }] : []),
+    ...(bolehMenuAdmin("settings.edit") ? [{ id: "pages", icon: FileText, label: "Page Control" }] : []),
   ].filter((it) => {
     if (currentUser?.permissions?.includes("*")) return true;
-    if (["role-management", "theme-design", "pages"].includes(it.id)) return true;
     if (it.permission) return currentUser?.permissions?.includes(it.permission);
     return true;
   });

@@ -64,12 +64,10 @@ router.get("/category/:category", requireAuth, (req, res) => {
 
 // Konfigurasi sistem hanya untuk admin/helpdesk — HR (is_hr) tidak boleh
 // mengubah konfigurasi sistem walau punya izin settings:edit.
-function hanyaAdminSistem(req, res, next) {
-  if (req.user && (req.user.is_admin || req.user.role === "helpdesk")) return next();
-  return res.status(403).json({ error: "Hanya admin yang dapat mengubah konfigurasi sistem" });
-}
+// Gate sistem memakai izin settings.edit (hasil plotting Level & Hak Akses);
+// admin/helpdesk tetap bypass lewat punyaIzin().
 
-router.put("/:id", requireAuth, hanyaAdminSistem, requirePermission("settings", "edit"), (req, res) => {
+router.put("/:id", requireAuth, requirePermission("settings", "edit"), (req, res) => {
   try {
     const { value } = req.body;
 
@@ -88,7 +86,7 @@ router.put("/:id", requireAuth, hanyaAdminSistem, requirePermission("settings", 
 });
 
 // Add new config (admin only)
-router.post("/", requireAuth, hanyaAdminSistem, requirePermission("settings", "edit"), (req, res) => {
+router.post("/", requireAuth, requirePermission("settings", "edit"), (req, res) => {
   try {
     const { category, key, value, label, description, type } = req.body;
 
