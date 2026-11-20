@@ -803,7 +803,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Capaian (hasil){newKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : " — boleh minus untuk koreksi"}
+                Capaian (hasil){newKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}
               </label>
               <NumberInput
                 min={newKR.tipe_okr === "1 Atau 0" ? 0 : -999999}

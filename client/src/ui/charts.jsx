@@ -5,7 +5,30 @@
 import React from "react";
 
 /** Area/line chart sederhana dengan gridline dan label bulan. */
-export function AreaChart({ t, data = [], height = 210, width = 640 }) {
+export function AreaChart({ t, data = [], height = 210 }) {
+  // Lebar mengikuti kontainer kartu (bukan angka tetap), tinggi tetap px,
+  // supaya grafik tidak membesar melebihi kartunya.
+  const wadahRef = React.useRef(null);
+  const [lebar, setLebar] = React.useState(640);
+
+  React.useEffect(() => {
+    const el = wadahRef.current;
+    if (!el) return undefined;
+    const ukur = () => {
+      const w = Math.round(el.getBoundingClientRect().width);
+      if (w > 0) setLebar(Math.max(240, w));
+    };
+    ukur();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", ukur);
+      return () => window.removeEventListener("resize", ukur);
+    }
+    const ro = new ResizeObserver(ukur);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const width = lebar;
   const pad = { top: 16, right: 34, bottom: 26, left: 34 };
   const w = width - pad.left - pad.right;
   const h = height - pad.top - pad.bottom;
@@ -13,7 +36,7 @@ export function AreaChart({ t, data = [], height = 210, width = 640 }) {
 
   if (!data.length) {
     return (
-      <div style={{ padding: 24, fontSize: 12, color: t.textMuted }}>
+      <div ref={wadahRef} style={{ width: "100%", fontSize: 12, color: t.textMuted, padding: 12 }}>
         Belum ada riwayat progres.
       </div>
     );
@@ -31,7 +54,15 @@ export function AreaChart({ t, data = [], height = 210, width = 640 }) {
   const gridY = [0, 25, 50, 75, 100];
 
   return (
-    <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Tren progres">
+    <div ref={wadahRef} style={{ width: "100%", height, overflow: "hidden" }}>
+      <svg
+        width="100%"
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        preserveAspectRatio="xMidYMid meet"
+        style={{ display: "block", maxHeight: height }}
+        role="img"
+        aria-label="Tren progres">
       <defs>
         <linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={t.accent} stopOpacity="0.22" />
@@ -62,7 +93,8 @@ export function AreaChart({ t, data = [], height = 210, width = 640 }) {
           </text>
         </g>
       ))}
-    </svg>
+      </svg>
+    </div>
   );
 }
 

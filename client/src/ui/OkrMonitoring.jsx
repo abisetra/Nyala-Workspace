@@ -489,7 +489,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                 step={1}
                 onEnter={simpan}
                 onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
-                hint={`Target ${form.qty_target ?? 0} - nilai boleh minus untuk koreksi`}
+                hint={`Target ${form.qty_target ?? 0}`}
               />
             )}
 

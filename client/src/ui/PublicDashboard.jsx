@@ -195,7 +195,7 @@ export default function PublicDashboard() {
             </div>
             <div style={{ padding: "12px 14px 8px", flex: 1, display: "flex", alignItems: "center", minHeight: 0 }}>
               {trend.length
-                ? <AreaChart t={t} data={trend} height={210} width={680} />
+                ? <AreaChart t={t} data={trend} height={222} />
                 : <div style={{ fontSize: 12, color: t.textMuted, padding: 10 }}>Data tren belum tersedia.</div>}
             </div>
           </TCard>

@@ -108,16 +108,18 @@ export class PdfSederhana {
     this.isi = [];
   }
 
-  teks(isi, x, y, { ukuran = 10, tebal = false, warna = [0, 0, 0] } = {}) {
+  teks(isi, x, y, { ukuran = 10, tebal = false, warna = [0, 0, 0], jarak = 0 } = {}) {
     const yy = this.tinggi - y;
+    const tc = jarak ? ` ${jarak.toFixed(2)} Tc` : "";
     this.isi.push(
-      `${warna[0]} ${warna[1]} ${warna[2]} rg BT /${tebal ? "F2" : "F1"} ${ukuran} Tf 1 0 0 1 ${x.toFixed(2)} ${yy.toFixed(2)} Tm (${esc(isi)}) Tj ET`
+      `${warna[0]} ${warna[1]} ${warna[2]} rg BT /${tebal ? "F2" : "F1"} ${ukuran} Tf${tc} 1 0 0 1 ${x.toFixed(2)} ${yy.toFixed(2)} Tm (${esc(isi)}) Tj ET`
     );
     return this;
   }
 
   teksKanan(isi, xKanan, y, opsi = {}) {
-    const lebar = perkiraanLebar(isi, opsi.ukuran ?? 10, opsi.tebal);
+    const dasar = perkiraanLebar(isi, opsi.ukuran ?? 10, opsi.tebal);
+    const lebar = dasar + (opsi.jarak || 0) * Math.max(0, String(isi).length - 1);
     return this.teks(isi, Math.max(this.margin, xKanan - lebar), y, opsi);
   }
 
