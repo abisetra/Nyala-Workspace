@@ -758,7 +758,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
-            {(newKR.tipe_okr === "Kuantitas" || newKR.tipe_okr === "%progress") && (
+            {(["Kuantitas", "%progress", "%check"].includes(newKR.tipe_okr)) && (
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                   Capping Point (batas maksimum capaian)
@@ -965,7 +965,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
-            {(editingKR.tipe_okr === "Kuantitas" || editingKR.tipe_okr === "%progress") && (
+            {(["Kuantitas", "%progress", "%check"].includes(editingKR.tipe_okr)) && (
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                   Capping Point (batas maksimum capaian)

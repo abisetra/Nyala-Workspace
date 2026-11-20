@@ -3,7 +3,7 @@
  *
  * 1. "1 Atau 0"  : tanpa capping. Target hanya 1/0 (sudah/belum).
  * 2. "Kuantitas" : progres = hasil / target, dibatasi capping point.
- * 3. "%check"    : tanpa capping. Progres = item tercentang / total item.
+ * 3. "%check"    : progres = item tercentang / total item, dibatasi capping point.
  * 4. "%progress" : progres = hasil / target, dibatasi capping point.
  * 5. "waktu"     : tanpa capping. Deadline dalam hari; progres = hari berjalan / durasi.
  */
@@ -26,10 +26,10 @@ export function tipeNormal(tipe) {
   return TIPE_DIDUKUNG.includes(t) ? t : "Kuantitas";
 }
 
-/** Hanya Kuantitas & %progress yang memakai capping point. */
+/** Kuantitas, %progress, dan %check memakai capping point. */
 export function tipeAdaCapping(tipe) {
   const t = tipeNormal(tipe);
-  return t === "Kuantitas" || t === "%progress";
+  return t === "Kuantitas" || t === "%progress" || t === "%check";
 }
 
 /** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
@@ -70,14 +70,16 @@ export function persenKR(kr) {
 
   if (tipe === "%check") {
     const item = daftarChecklist(kr);
+    const cap = batasCapping(kr?.capping_point);
+    const batasi = (n) => (cap === null ? n : Math.min(n, cap));
     if (item.length) {
-      return Math.round((item.filter((x) => x && x.done).length / item.length) * 100);
+      return Math.max(0, Math.round(batasi((item.filter((x) => x && x.done).length / item.length) * 100)));
     }
     // Data lama/import: tipe "%check" tetapi checklist kosong sementara
     // target/hasil tetap terisi. Pakai rasio target/hasil agar tidak tampil 0%.
     const target = Number(kr?.qty_target) || 0;
     const hasil = Number(kr?.qty_result) || 0;
-    return target ? Math.max(0, Math.min(100, Math.round((hasil / target) * 100))) : 0;
+    return target ? Math.max(0, Math.round(batasi((hasil / target) * 100))) : 0;
   }
 
   if (tipe === "waktu") {

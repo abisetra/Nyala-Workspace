@@ -53,7 +53,7 @@ export function tipeNormal(tipe) {
 /** Hanya Kuantitas & %progress yang memakai capping point. */
 export function tipeAdaCapping(tipe) {
   const t = tipeNormal(tipe);
-  return t === "Kuantitas" || t === "%progress";
+  return t === "Kuantitas" || t === "%progress" || t === "%check";
 }
 
 /** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
