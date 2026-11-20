@@ -28,6 +28,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
   const [selectedObjectiveId, setSelectedObjectiveId] = useState(null);
   const [showAssigneeModal, setShowAssigneeModal] = useState(false);
   const [selectedKRForAssignee, setSelectedKRForAssignee] = useState(null);
+  // "new" = form tambah, "edit" = form ubah (target pemilihan assignee).
+  const [assigneeTarget, setAssigneeTarget] = useState("new");
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [newKR, setNewKR] = useState({
     name: "",
@@ -210,6 +212,22 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
     );
   }
 
+  /**
+   * Tutup picker assignee sambil memastikan pilihan terakhir benar-benar
+   * masuk ke form (bukan tertimpa state lama).
+   */
+  function selesaikanAssignee() {
+    const ids = (selectedKRForAssignee?.assignee_ids || []).slice();
+    if (assigneeTarget === "edit") {
+      setEditingKR((prev) => (prev ? { ...prev, assignee_ids: ids } : prev));
+    } else {
+      setNewKR((prev) => ({ ...prev, assignee_ids: ids }));
+    }
+    setShowAssigneeModal(false);
+    setSelectedKRForAssignee(null);
+    setAssigneeSearch("");
+  }
+
   return (
     <div className="flex-1 overflow-y-auto pb-10" style={{ background: C.paper, fontFamily: FONT_B }}>
       {/* Header */}
@@ -339,7 +357,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                         <tr key={kr.id} style={{ borderTop: `1px solid ${C.line}` }}>
                           <td className="px-2 py-2" style={{ color: C.text }}>
                             {isEditing ? (
-                              <Input value={editData.name} onChange={(v) => setEditingKR({ ...editData, name: v })} />
+                              <Input value={editData.name} onChange={(v) => setEditingKR((prev) => ({ ...prev, name: v }))} />
                             ) : (
                               kr.name
                             )}
@@ -348,7 +366,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             {isEditing ? (
                               <select
                                 value={editData.leader_id || ""}
-                                onChange={(e) => setEditingKR({ ...editData, leader_id: e.target.value })}
+                                onChange={(e) => setEditingKR((prev) => ({ ...prev, leader_id: e.target.value }))}
                                 className="w-full rounded px-1 py-1 text-xs"
                                 style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                                 <option value="">-</option>
@@ -369,7 +387,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                               {isEditing && (
                                 <button
                                   onClick={() => {
-                                    setSelectedKRForAssignee(editData);
+                                    setAssigneeTarget("edit");
+                                    setSelectedKRForAssignee({ ...editData });
                                     setShowAssigneeModal(true);
                                   }}
                                   className="rounded p-1 hover:bg-orange-50"
@@ -381,14 +400,14 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <Input type="date" value={editData.start_date || ""} onChange={(v) => setEditingKR({ ...editData, start_date: v })} />
+                              <Input type="date" value={editData.start_date || ""} onChange={(v) => setEditingKR((prev) => ({ ...prev, start_date: v }))} />
                             ) : (
                               kr.start_date || "-"
                             )}
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <Input type="date" value={editData.due_date || ""} onChange={(v) => setEditingKR({ ...editData, due_date: v })} />
+                              <Input type="date" value={editData.due_date || ""} onChange={(v) => setEditingKR((prev) => ({ ...prev, due_date: v }))} />
                             ) : (
                               kr.due_date || "-"
                             )}
@@ -397,7 +416,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             {isEditing ? (
                               <NumberInput min="1" max="5" value={editData.bobot} onChange={(v) => {
                                 const val = parseFloat(v) || 1;
-                                setEditingKR({ ...editData, bobot: Math.min(5, Math.max(1, val)) });
+                                setEditingKR((prev) => ({ ...prev, bobot: Math.min(5, Math.max(1, val)) }));
                               }} />
                             ) : (
                               kr.bobot
@@ -407,7 +426,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             {isEditing ? (
                               <select
                                 value={editData.tipe_okr}
-                                onChange={(e) => setEditingKR({ ...editData, tipe_okr: e.target.value })}
+                                onChange={(e) => setEditingKR((prev) => ({ ...prev, tipe_okr: e.target.value }))}
                                 className="w-full rounded px-1 py-1 text-xs"
                                 style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                                 {(config?.okr?.types || []).map((t) => (
@@ -420,14 +439,14 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2 text-right font-semibold">
                             {isEditing ? (
-                              <NumberInput value={editData.qty_target} onChange={(v) => setEditingKR({ ...editData, qty_target: v })} />
+                              <NumberInput value={editData.qty_target} onChange={(v) => setEditingKR((prev) => ({ ...prev, qty_target: v }))} />
                             ) : (
                               kr.qty_target
                             )}
                           </td>
                           <td className="px-2 py-2 text-right font-bold" style={{ color: C.flame }}>
                             {isEditing ? (
-                              <NumberInput value={editData.qty_result} onChange={(v) => setEditingKR({ ...editData, qty_result: v })} />
+                              <NumberInput value={editData.qty_result} onChange={(v) => setEditingKR((prev) => ({ ...prev, qty_result: v }))} />
                             ) : (
                               kr.qty_result
                             )}
@@ -448,7 +467,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             {isEditing ? (
                               <select
                                 value={editData.monitoring}
-                                onChange={(e) => setEditingKR({ ...editData, monitoring: e.target.value })}
+                                onChange={(e) => setEditingKR((prev) => ({ ...prev, monitoring: e.target.value }))}
                                 className="w-full rounded px-1 py-1 text-xs"
                                 style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                                 {(config?.okr?.monitoring_status || []).map((s) => (
@@ -465,7 +484,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                             {isEditing ? (
                               <select
                                 value={editData.approval_status}
-                                onChange={(e) => setEditingKR({ ...editData, approval_status: e.target.value })}
+                                onChange={(e) => setEditingKR((prev) => ({ ...prev, approval_status: e.target.value }))}
                                 className="w-full rounded px-1 py-1 text-xs"
                                 style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                                 {(config?.okr?.approval_status || []).map((s) => (
@@ -641,7 +660,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </label>
               <Input
                 value={newKR.name}
-                onChange={(v) => setNewKR({ ...newKR, name: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, name: v }))}
                 placeholder="cth. Closing 20 deals baru"
               />
             </div>
@@ -651,7 +670,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </label>
               <Select
                 value={newKR.leader_id}
-                onChange={(v) => setNewKR({ ...newKR, leader_id: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, leader_id: v }))}
                 options={members.map((m) => ({ value: m.id, label: m.name }))}
                 placeholder="Pilih leader"
               />
@@ -663,7 +682,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               <button
                 type="button"
                 onClick={() => {
-                  setSelectedKRForAssignee(newKR);
+                  setAssigneeTarget("new");
+                  setSelectedKRForAssignee({ ...newKR });
                   setShowAssigneeModal(true);
                 }}
                 className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
@@ -695,7 +715,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={newKR.start_date}
-                onChange={(v) => setNewKR({ ...newKR, start_date: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, start_date: v }))}
               />
             </div>
             <div>
@@ -705,7 +725,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               <Input
                 type="date"
                 value={newKR.due_date}
-                onChange={(v) => setNewKR({ ...newKR, due_date: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, due_date: v }))}
               />
             </div>
             <div>
@@ -719,7 +739,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 value={newKR.bobot}
                 onChange={(v) => {
                   const val = parseFloat(v) || 1;
-                  setNewKR({ ...newKR, bobot: Math.min(5, Math.max(1, val)) });
+                  setNewKR((prev) => ({ ...prev, bobot: Math.min(5, Math.max(1, val)) }));
                 }}
               />
             </div>
@@ -729,7 +749,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </label>
               <Select
                 value={tipeNormal(newKR.tipe_okr)}
-                onChange={(v) => setNewKR({ ...newKR, tipe_okr: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, tipe_okr: v }))}
                 options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
@@ -740,7 +760,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 </label>
                 <Select
                   value={newKR.capping_point}
-                  onChange={(v) => setNewKR({ ...newKR, capping_point: v })}
+                  onChange={(v) => setNewKR((prev) => ({ ...prev, capping_point: v }))}
                   options={(config?.okr?.capping_options || []).map((c) => ({ value: c, label: c }))}
                 />
               </div>
@@ -752,7 +772,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                 </label>
                 <NumberInput
                   value={newKR.durasi_hari ?? 0}
-                  onChange={(v) => setNewKR({ ...newKR, durasi_hari: v })}
+                  onChange={(v) => setNewKR((prev) => ({ ...prev, durasi_hari: v }))}
                 />
                 <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
                   Progres dihitung dari tanggal mulai sampai hari ini.
@@ -762,7 +782,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
             {newKR.tipe_okr === "%check" && (
               <ChecklistEditor
                 items={newKR.checklist}
-                onChange={(checklist) => setNewKR({ ...newKR, checklist })}
+                onChange={(checklist) => setNewKR((prev) => ({ ...prev, checklist }))}
               />
             )}
             <div>
@@ -787,7 +807,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </label>
               <Select
                 value={newKR.monitoring}
-                onChange={(v) => setNewKR({ ...newKR, monitoring: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, monitoring: v }))}
                 options={(config?.okr?.monitoring_status || []).map((s) => ({ value: s.value, label: s.label }))}
               />
             </div>
@@ -797,7 +817,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
               </label>
               <Select
                 value={newKR.approval_status}
-                onChange={(v) => setNewKR({ ...newKR, approval_status: v })}
+                onChange={(v) => setNewKR((prev) => ({ ...prev, approval_status: v }))}
                 options={(config?.okr?.approval_status || []).map((s) => ({ value: s.value, label: s.label }))}
               />
             </div>
@@ -849,12 +869,14 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                         ? currentIds.filter(id => id !== m.id)
                         : [...currentIds, m.id];
 
-                      if (editingKR && editingKR.id === selectedKRForAssignee.id) {
-                        setEditingKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
-                      } else if (selectedKRForAssignee === newKR) {
-                        setNewKR({ ...selectedKRForAssignee, checklist: daftarChecklist(selectedKRForAssignee), assignee_ids: newIds });
+                      if (assigneeTarget === "edit") {
+                        setEditingKR((prev) =>
+                          prev ? { ...prev, checklist: daftarChecklist(prev), assignee_ids: newIds } : prev
+                        );
+                      } else {
+                        setNewKR((prev) => ({ ...prev, checklist: daftarChecklist(prev), assignee_ids: newIds }));
                       }
-                      setSelectedKRForAssignee({ ...selectedKRForAssignee, assignee_ids: newIds });
+                      setSelectedKRForAssignee((prev) => ({ ...(prev || {}), assignee_ids: newIds }));
                     }}
                     className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-gray-50"
                     style={{
@@ -895,13 +917,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                   }}>
                   Batal
                 </Button>
-                <Button
-                  onClick={() => {
-                    setShowAssigneeModal(false);
-                    setSelectedKRForAssignee(null);
-                  }}>
-                  Selesai
-                </Button>
+                <Button onClick={selesaikanAssignee}>Selesai</Button>
               </div>
             </div>
           </div>

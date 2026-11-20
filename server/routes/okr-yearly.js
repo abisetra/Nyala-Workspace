@@ -374,7 +374,13 @@ router.patch("/api/okr-yearly/key-results/:id", requireOKRResultEdit, (req, res)
   allowedFields.forEach(field => {
     if (req.body[field] !== undefined) {
       updates.push(`${field} = ?`);
-      values.push(req.body[field]);
+      let nilai = req.body[field];
+      // checklist disimpan sebagai JSON string — array/objek tidak bisa di-bind
+      // langsung oleh better-sqlite3 (dulu membuat simpan KR tahunan gagal).
+      if (field === "checklist" && nilai !== null && typeof nilai !== "string") {
+        nilai = JSON.stringify(nilai);
+      }
+      values.push(nilai);
     }
   });
 
