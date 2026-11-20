@@ -680,7 +680,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
   router.post("/api/okr/raport/kirim", requireAuth, requireHrOrHelpdesk, (req, res) => {
     try {
-      const hasil = kirimRaportPeriode({ periodeId: req.body?.period_id, pengirim: req.user });
+      const hasil = kirimRaportPeriode({
+        periodeId: req.body?.period_id,
+        pengirim: req.user,
+        anggotaId: req.body?.member_id || null,
+      });
       recordLog({
         actorId: req.user.id,
         action: "create",
@@ -692,7 +696,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       res.json(hasil);
     } catch (e) {
       console.error("[raport] gagal kirim:", e);
-      res.status(500).json({ error: e.message });
+      res.status(e.status || 500).json({ error: e.message });
     }
   });
 

@@ -170,10 +170,10 @@ export const api = {
   getPublicPages: () => fetchJson("/api/public/pages"),
 
   // Raport OKR (kirim PDF ke DM seluruh anggota yang terdaftar)
-  kirimRaportOkr: (periodId) =>
+  kirimRaportOkr: (periodId, memberId = null) =>
     fetchJson("/api/okr/raport/kirim", {
       method: "POST",
-      body: JSON.stringify({ period_id: periodId }),
+      body: JSON.stringify({ period_id: periodId, member_id: memberId || null }),
     }),
 
   // Dashboard Performance

@@ -19,6 +19,7 @@ export function OkrReportPage({ currentUser }) {
   const [perf, setPerf] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [mengirim, setMengirim] = useState(false);
+  const [mengirimSatu, setMengirimSatu] = useState(false);
   const [hasilKirim, setHasilKirim] = useState(null);
 
   // Fitur raport (lihat & kirim) hanya untuk HR, helpdesk, dan admin.
@@ -117,6 +118,28 @@ export function OkrReportPage({ currentUser }) {
     );
   }
 
+  async function kirimSatuAnggota() {
+    if (!periodId || !memberId || mengirimSatu) return;
+    const nama = members.find((m) => m.id === memberId)?.name || "anggota ini";
+    const konfirmasi = await showConfirm(
+      `Kirim raport OKR ${periode?.name || ""} ke ${nama} lewat Direct Message?
+
+Berkas yang sudah pernah dibuat akan dipakai ulang.`
+    );
+    if (!konfirmasi?.isConfirmed) return;
+    setMengirimSatu(true);
+    setHasilKirim(null);
+    try {
+      const hasil = await api.kirimRaportOkr(periodId, memberId);
+      setHasilKirim(hasil);
+      showSuccess(`Raport terkirim ke ${nama}.`);
+    } catch (e) {
+      showError("Gagal mengirim raport: " + e.message);
+    } finally {
+      setMengirimSatu(false);
+    }
+  }
+
   async function kirimKeAnggota() {
     if (!periodId || mengirim) return;
     const konfirmasi = await showConfirm(
@@ -188,6 +211,14 @@ export function OkrReportPage({ currentUser }) {
               <Printer size={15} /> Cetak / PDF
             </button>
             <button
+              onClick={kirimSatuAnggota}
+              disabled={mengirimSatu || !memberId}
+              className="ui-btn ui-btn-secondary"
+              style={{ padding: "9px 14px" }}
+              title="Kirim hanya ke anggota yang sedang dipilih">
+              <Send size={15} /> {mengirimSatu ? "Mengirim…" : "Kirim"}
+            </button>
+            <button
               onClick={kirimKeAnggota}
               disabled={mengirim}
               className="ui-btn ui-btn-primary"
@@ -206,7 +237,10 @@ export function OkrReportPage({ currentUser }) {
             <div className="mt-2 flex flex-wrap gap-1.5">
               {hasilKirim.terkirim.map((t) => (
                 <span key={t.id} className="rounded-full px-2 py-[3px] text-[10.5px] font-semibold"
-                  style={{ background: C.green + "14", color: C.green }}>{t.nama}</span>
+                  style={{ background: C.green + "14", color: C.green }}
+                  title={t.dipakai_ulang ? "Memakai berkas yang sudah ada" : "PDF baru dibuat"}>
+                  {t.nama}{t.dipakai_ulang ? " · berkas lama" : ""}
+                </span>
               ))}
             </div>
             {(hasilKirim.dilewati?.length > 0 || hasilKirim.tidak_terdaftar?.length > 0) && (

@@ -192,13 +192,28 @@ function percakapanAntara(a, b) {
  * Kirim raport periode tertentu ke seluruh anggota yang terdaftar di OKR
  * (anggota dengan minimal satu Key Result pada periode itu).
  */
-export function kirimRaportPeriode({ periodeId, pengirim }) {
+export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
   const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
-  if (!periode) throw new Error("Periode tidak ditemukan");
+  if (!periode) {
+    const err = new Error("Periode tidak ditemukan");
+    err.status = 400;
+    throw err;
+  }
 
   const { rankings } = buildPerformanceRankings(periodeId, {});
   const terkirim = [];
   const dilewati = [];
+
+  // Bila anggotaId diisi, hanya anggota itu yang dikirimi.
+  let target = rankings;
+  if (anggotaId) {
+    target = rankings.filter((r) => r.user_id === anggotaId);
+    if (!target.length) {
+      const err = new Error("Anggota ini tidak terdaftar pada OKR periode tersebut.");
+      err.status = 400;
+      throw err;
+    }
+  }
 
   const daftarKr = db
     .prepare(
@@ -210,7 +225,7 @@ export function kirimRaportPeriode({ periodeId, pengirim }) {
     )
     .all(periodeId);
 
-  rankings.forEach((ranking) => {
+  target.forEach((ranking) => {
     const anggota = db.prepare("SELECT * FROM members WHERE id = ?").get(ranking.user_id);
     if (!anggota) return;
     // Hanya anggota yang benar-benar punya KR pada periode ini.
@@ -224,11 +239,29 @@ export function kirimRaportPeriode({ periodeId, pengirim }) {
       return;
     }
 
-    const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr });
     const relatif = pathRaport(periode, anggota.name);
     const absolut = path.join(DM_DIR, relatif);
-    fs.mkdirSync(path.dirname(absolut), { recursive: true });
-    fs.writeFileSync(absolut, pdf);
+
+    // Berkas yang sudah pernah dibuat dipakai ulang (tidak digenerate lagi),
+    // dan penulisan selalu menimpa nama yang sama agar tidak menumpuk.
+    let ukuran = 0;
+    let dipakaiUlang = false;
+    try {
+      const info = fs.statSync(absolut);
+      if (info.size > 0) {
+        ukuran = info.size;
+        dipakaiUlang = true;
+      }
+    } catch {
+      /* belum ada */
+    }
+
+    if (!dipakaiUlang) {
+      const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr });
+      fs.mkdirSync(path.dirname(absolut), { recursive: true });
+      fs.writeFileSync(absolut, pdf);
+      ukuran = pdf.length;
+    }
 
     const conversationId = percakapanAntara(pengirim.id, anggota.id);
     const pesanId = "dmmsg_" + Date.now() + Math.random().toString(36).slice(2, 6);
@@ -248,10 +281,16 @@ export function kirimRaportPeriode({ periodeId, pengirim }) {
       relatif,
       namaFile,
       "application/pdf",
-      pdf.length
+      ukuran
     );
 
-    terkirim.push({ id: anggota.id, nama: anggota.name, file: relatif, ukuran: pdf.length });
+    terkirim.push({
+      id: anggota.id,
+      nama: anggota.name,
+      file: relatif,
+      ukuran,
+      dipakai_ulang: dipakaiUlang,
+    });
   });
 
   // Anggota yang sama sekali tidak punya KR pada periode ini (mis. staf baru
