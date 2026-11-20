@@ -92,7 +92,7 @@ export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 90
     const pdf = await halaman.pdf({
       format: "A4",
       printBackground: true,
-      margin: { top: "10mm", bottom: "10mm", left: "8mm", right: "8mm" },
+      margin: { top: "10mm", bottom: "10mm", left: "10mm", right: "10mm" },
     });
     return Buffer.from(pdf);
   } catch (e) {
