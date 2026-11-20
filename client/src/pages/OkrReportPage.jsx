@@ -196,8 +196,8 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
         }
       };
 
-      // Tiga pengiriman berjalan bersamaan supaya totalnya tidak terlalu lama.
-      await Promise.all(Array.from({ length: Math.min(3, daftar.length) }, () => pekerja()));
+      // Dua pengiriman berjalan bersamaan: cukup cepat tanpa membebani VPS.
+      await Promise.all(Array.from({ length: Math.min(2, daftar.length) }, () => pekerja()));
 
       setHasilKirim({
         total: terkirim.length,

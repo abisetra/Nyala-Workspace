@@ -308,7 +308,10 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
     try {
       const info = fs.statSync(absolut);
       const penanda = fs.readFileSync(absolut + ".versi", "utf8").trim();
-      if (info.size > 0 && penanda === RAPORT_VERSI) {
+      // Hanya berkas hasil cetak Chromium yang dipakai ulang; PDF cadangan
+      // atau versi lama harus dibuat ulang agar logo/tema ikut terbarui.
+      const isi = fs.readFileSync(absolut).toString("latin1");
+      if (info.size > 0 && penanda === RAPORT_VERSI && isi.includes("Skia/PDF")) {
         ukuran = info.size;
         dipakaiUlang = true;
       }
@@ -326,12 +329,15 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
       // Utamakan cetak lewat Chromium supaya hasilnya sama dengan menu
       // Raport OKR; generator sederhana hanya dipakai bila Chromium gagal.
       let pdf = await pdfDariHalaman({ url: urlCetak, cookieHeader });
+      const lewatCetak = !!pdf;
       if (!pdf) {
         pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama: pengirim?.name || "" });
       }
       fs.mkdirSync(path.dirname(absolut), { recursive: true });
       fs.writeFileSync(absolut, pdf);
-      fs.writeFileSync(absolut + ".versi", RAPORT_VERSI);
+      // Berkas cadangan (bukan hasil Chromium) sengaja tidak ditandai versi
+      // final supaya percobaan berikutnya tetap mencetak ulang.
+      fs.writeFileSync(absolut + ".versi", lewatCetak ? RAPORT_VERSI : `${RAPORT_VERSI}-cadangan`);
       ukuran = pdf.length;
     }
 

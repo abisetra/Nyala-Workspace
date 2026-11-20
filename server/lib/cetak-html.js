@@ -65,7 +65,18 @@ function uraikanCookie(headerCookie, url) {
  * Render satu halaman menjadi PDF A4.
  * @returns {Promise<Buffer|null>} null bila Chromium tidak tersedia/gagal.
  */
-export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900 }) {
+export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900, percobaan = 2 }) {
+  let terakhir = null;
+  for (let ke = 1; ke <= percobaan; ke += 1) {
+    const hasil = await sekaliCetak({ url, cookieHeader, tinggiTunggu });
+    if (hasil) return hasil;
+    terakhir = ke;
+    await new Promise((r) => setTimeout(r, 800));
+  }
+  return null;
+}
+
+async function sekaliCetak({ url, cookieHeader, tinggiTunggu }) {
   let halaman = null;
   try {
     const browser = await ambilPeramban();
@@ -75,14 +86,14 @@ export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 90
     const cookies = uraikanCookie(cookieHeader, url);
     if (cookies.length) await halaman.setCookie(...cookies);
 
-    await halaman.goto(url, { waitUntil: "networkidle2", timeout: 60000 });
-    await halaman.waitForSelector(".raport-kertas", { timeout: 45000 });
+    await halaman.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 });
+    await halaman.waitForSelector(".raport-kertas", { timeout: 60000 });
 
     // Tunggu angka raport selesai dimuat (bukan lagi "Memuat raport…").
     await halaman
       .waitForFunction(
         () => !document.body.innerText.includes("Memuat raport"),
-        { timeout: 30000 }
+        { timeout: 40000 }
       )
       .catch(() => {});
     await halaman.evaluate(() => document.fonts?.ready);
