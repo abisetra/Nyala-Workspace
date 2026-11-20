@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "../constants.js";
 import { api } from "../api.js";
-import { showError, showSuccess, showConfirm } from "../utils/alert.js";
+import { showError, showSuccess, showConfirm, showWarning } from "../utils/alert.js";
 
 /**
  * Raport OKR per karyawan.
@@ -29,6 +29,7 @@ export function OkrReportPage({ currentUser }) {
   const [mengirim, setMengirim] = useState(false);
   const [mengirimSatu, setMengirimSatu] = useState(false);
   const [hasilKirim, setHasilKirim] = useState(null);
+  const [progres, setProgres] = useState(null);
 
   // Fitur raport (lihat & kirim) hanya untuk HR, helpdesk, dan admin.
   const bolehRaport = !!(
@@ -151,19 +152,65 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
   async function kirimKeAnggota() {
     if (!periodId || mengirim) return;
     const konfirmasi = await showConfirm(
-      "Kirim raport OKR periode ini ke seluruh anggota yang terdaftar pada OKR?\n\nSetiap anggota akan menerima lampiran PDF lewat Direct Message."
+      "Kirim raport OKR periode ini ke seluruh anggota yang terdaftar pada OKR? Setiap anggota akan menerima lampiran PDF lewat Direct Message."
     );
     if (!konfirmasi?.isConfirmed) return;
+
     setMengirim(true);
     setHasilKirim(null);
+    setProgres({ total: 0, selesai: 0 });
     try {
-      const hasil = await api.kirimRaportOkr(periodId);
-      setHasilKirim(hasil);
-      showSuccess(`Raport terkirim ke ${hasil.total} anggota.`);
+      // Daftar anggota diambil dulu supaya pengiriman bisa dipecah per orang:
+      // satu permintaan panjang berisiko kena time-out proxy, dan progresnya
+      // jadi tidak terlihat.
+      const semua = await api.getDashboardPerformance({ period_id: periodId });
+      const daftar = (semua?.rankings || []).filter(
+        (r) => (r.key_results || []).length > 0 && String(r.user_id) !== String(currentUser?.id)
+      );
+
+      if (!daftar.length) {
+        showWarning("Tidak ada anggota terdaftar OKR pada periode ini.");
+        setProgres(null);
+        return;
+      }
+
+      const terkirim = [];
+      const dilewati = [];
+      let kursor = 0;
+      let selesai = 0;
+      setProgres({ total: daftar.length, selesai: 0 });
+
+      const pekerja = async () => {
+        while (kursor < daftar.length) {
+          const orang = daftar[kursor];
+          kursor += 1;
+          try {
+            const hasil = await api.kirimRaportOkr(periodId, orang.user_id);
+            (hasil?.terkirim || []).forEach((t) => terkirim.push(t));
+            (hasil?.dilewati || []).forEach((n) => dilewati.push(n));
+          } catch (e) {
+            dilewati.push(`${orang.user_name || orang.user_id} (${e.message})`);
+          }
+          selesai += 1;
+          setProgres({ total: daftar.length, selesai });
+        }
+      };
+
+      // Tiga pengiriman berjalan bersamaan supaya totalnya tidak terlalu lama.
+      await Promise.all(Array.from({ length: Math.min(3, daftar.length) }, () => pekerja()));
+
+      setHasilKirim({
+        total: terkirim.length,
+        terkirim,
+        dilewati,
+        periode: { nama: periode?.name || "" },
+      });
+      showSuccess(`Raport terkirim ke ${terkirim.length} anggota.`);
     } catch (e) {
       showError("Gagal mengirim raport: " + e.message);
     } finally {
       setMengirim(false);
+      setProgres(null);
     }
   }
 
@@ -231,7 +278,12 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
               disabled={mengirim}
               className="ui-btn ui-btn-primary"
               style={{ padding: "9px 14px" }}>
-              <Send size={15} /> {mengirim ? "Mengirim…" : "Kirim Ke Semua Anggota"}
+              <Send size={15} />{" "}
+              {mengirim
+                ? progres?.total
+                  ? `Mengirim ${progres.selesai}/${progres.total}…`
+                  : "Mengirim…"
+                : "Kirim Ke Semua Anggota"}
             </button>
           </div>
         </div>
