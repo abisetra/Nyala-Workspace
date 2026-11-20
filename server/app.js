@@ -37,7 +37,7 @@ app.set("trust proxy", Number(process.env.TRUST_PROXY ?? 1));
 // CORS: hanya origin yang dikenal. Sebelumnya `origin: true` mencerminkan origin
 // apa pun sambil mengirim cookie (credentials: true).
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS ||
-  "http://localhost:5373,http://127.0.0.1:5373,https://workspace.nyalanesia.id")
+  "http://localhost:5373,http://127.0.0.1:5373,http://localhost:5170,http://127.0.0.1:5170,https://workspace.nyalanesia.id")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
