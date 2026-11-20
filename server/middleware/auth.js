@@ -63,6 +63,13 @@ export function isHr(user) {
   return !!(user && (user.is_hr === 1 || user.is_hr === true || Number(user.is_hr) === 1));
 }
 
+/** Khusus HR atau helpdesk/admin — dipakai fitur raport OKR. */
+export function requireHrOrHelpdesk(req, res, next) {
+  if (!req.user) return res.status(401).json({ error: "unauthorized" });
+  if (req.user.is_admin || req.user.role === "helpdesk" || isHr(req.user)) return next();
+  return res.status(403).json({ error: "Khusus HR atau helpdesk" });
+}
+
 /** Admin/helpdesk atau anggota bertanda HR. */
 export function requireAdminOrHr(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });

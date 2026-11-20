@@ -169,6 +169,13 @@ export const api = {
   getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),
   getPublicPages: () => fetchJson("/api/public/pages"),
 
+  // Raport OKR (kirim PDF ke DM seluruh anggota yang terdaftar)
+  kirimRaportOkr: (periodId) =>
+    fetchJson("/api/okr/raport/kirim", {
+      method: "POST",
+      body: JSON.stringify({ period_id: periodId }),
+    }),
+
   // Dashboard Performance
   getDashboardPerformance: (params = {}) => {
     const query = new URLSearchParams(params).toString();

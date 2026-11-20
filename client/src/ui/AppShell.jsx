@@ -917,7 +917,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       />
     );
   } else if (page === "raport-okr") {
-    isi = <OkrReportPage currentUser={currentUser} />;
+    const boleh = currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1;
+    isi = boleh ? (
+      <OkrReportPage currentUser={currentUser} />
+    ) : (
+      <div style={{ padding: 24, color: t.textMuted }}>Halaman ini khusus HR dan helpdesk.</div>
+    );
   } else if (page === "role-management") {
     isi = (
       <Suspense fallback={<div style={{ padding: 24, color: t.textMuted }}>Memuat…</div>}>

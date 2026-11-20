@@ -583,7 +583,7 @@ export default function App() {
   const navItems = [
     { id: "dashboard", icon: LayoutDashboard, label: "Dashboard", permission: "okr_monthly.view" },
     { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
-    { id: "raport-okr", icon: BarChart3, label: "Raport OKR", permission: "monitoring.view" },
+    { id: "raport-okr", icon: BarChart3, label: "Raport OKR", khusus: "hr" },
     { id: "pm-workspaces", icon: Box, label: "Workspaces", permission: "pm_workspace.view" },
     {
       id: "direct-messages",
@@ -598,6 +598,14 @@ export default function App() {
     ...(bolehMenuAdmin("settings.edit") ? [{ id: "theme-design", icon: Palette, label: "Tema & Desain" }] : []),
     ...(bolehMenuAdmin("settings.edit") ? [{ id: "pages", icon: FileText, label: "Page Control" }] : []),
   ].filter((it) => {
+    // Menu Raport OKR: hanya HR, helpdesk, dan admin.
+    if (it.khusus === "hr") {
+      return !!(
+        currentUser?.is_admin ||
+        currentUser?.role === "helpdesk" ||
+        Number(currentUser?.is_hr) === 1
+      );
+    }
     if (currentUser?.permissions?.includes("*")) return true;
     if (it.permission) return currentUser?.permissions?.includes(it.permission);
     return true;

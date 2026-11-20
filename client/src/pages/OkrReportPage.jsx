@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Printer, FileText } from "lucide-react";
+import { Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "../constants.js";
 import { api } from "../api.js";
-import { showError } from "../utils/alert.js";
+import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 /**
  * Raport OKR per karyawan.
@@ -18,6 +18,15 @@ export function OkrReportPage({ currentUser }) {
   const [krs, setKrs] = useState([]);
   const [perf, setPerf] = useState(null);
   const [memuat, setMemuat] = useState(true);
+  const [mengirim, setMengirim] = useState(false);
+  const [hasilKirim, setHasilKirim] = useState(null);
+
+  // Fitur raport (lihat & kirim) hanya untuk HR, helpdesk, dan admin.
+  const bolehRaport = !!(
+    currentUser?.is_admin ||
+    currentUser?.role === "helpdesk" ||
+    Number(currentUser?.is_hr) === 1
+  );
 
   useEffect(() => {
     let batal = false;
@@ -92,6 +101,41 @@ export function OkrReportPage({ currentUser }) {
   const angka = (v, digit = 2) =>
     Number(v || 0).toLocaleString("id-ID", { maximumFractionDigits: digit });
 
+  if (!bolehRaport) {
+    return (
+      <div className="grid h-full place-items-center" style={{ background: C.paper }}>
+        <div className="max-w-sm px-6 text-center">
+          <div className="mx-auto grid h-12 w-12 place-items-center rounded-full" style={{ background: C.surface3, color: C.mute }}>
+            <FileText size={20} />
+          </div>
+          <div className="mt-3 text-[14px] font-bold" style={{ color: C.text }}>Raport OKR khusus HR &amp; Helpdesk</div>
+          <div className="mt-1 text-[12px]" style={{ color: C.mute }}>
+            Hubungi HR atau helpdesk bila Anda memerlukan raport performa.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  async function kirimKeAnggota() {
+    if (!periodId || mengirim) return;
+    const konfirmasi = await showConfirm(
+      "Kirim raport OKR periode ini ke seluruh anggota yang terdaftar pada OKR?\n\nSetiap anggota akan menerima lampiran PDF lewat Direct Message."
+    );
+    if (!konfirmasi?.isConfirmed) return;
+    setMengirim(true);
+    setHasilKirim(null);
+    try {
+      const hasil = await api.kirimRaportOkr(periodId);
+      setHasilKirim(hasil);
+      showSuccess(`Raport terkirim ke ${hasil.total} anggota.`);
+    } catch (e) {
+      showError("Gagal mengirim raport: " + e.message);
+    } finally {
+      setMengirim(false);
+    }
+  }
+
   return (
     <div className="h-full overflow-y-auto" style={{ background: C.paper }}>
       <style>{`
@@ -140,11 +184,42 @@ export function OkrReportPage({ currentUser }) {
                 ))}
               </select>
             </div>
-            <button onClick={() => window.print()} className="ui-btn ui-btn-primary" style={{ padding: "9px 14px" }}>
+            <button onClick={() => window.print()} className="ui-btn ui-btn-secondary" style={{ padding: "9px 14px" }}>
               <Printer size={15} /> Cetak / PDF
+            </button>
+            <button
+              onClick={kirimKeAnggota}
+              disabled={mengirim}
+              className="ui-btn ui-btn-primary"
+              style={{ padding: "9px 14px" }}>
+              <Send size={15} /> {mengirim ? "Mengirim…" : "Kirim Ke Semua Anggota"}
             </button>
           </div>
         </div>
+
+        {hasilKirim && (
+          <div className="mb-4 rounded-card border px-4 py-3" style={{ background: C.card, borderColor: C.line }}>
+            <div className="flex items-center gap-2 text-[12.5px] font-bold" style={{ color: C.text }}>
+              <CheckCircle2 size={15} style={{ color: C.green }} />
+              Terkirim ke {hasilKirim.total} anggota pada {hasilKirim.periode?.nama}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {hasilKirim.terkirim.map((t) => (
+                <span key={t.id} className="rounded-full px-2 py-[3px] text-[10.5px] font-semibold"
+                  style={{ background: C.green + "14", color: C.green }}>{t.nama}</span>
+              ))}
+            </div>
+            {(hasilKirim.dilewati?.length > 0 || hasilKirim.tidak_terdaftar?.length > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px]" style={{ color: C.mute }}>
+                <XCircle size={13} /> Tidak dikirim:
+                {[...(hasilKirim.dilewati || []), ...(hasilKirim.tidak_terdaftar || [])].map((n) => (
+                  <span key={n} className="rounded-full px-2 py-[3px]"
+                    style={{ background: C.surface3, color: C.mute }}>{n}</span>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Kertas raport */}
         <div

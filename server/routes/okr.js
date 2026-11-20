@@ -1,7 +1,8 @@
 // OKR Performance System Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermission, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermission, requireHrOrHelpdesk, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
+import { kirimRaportPeriode } from "../services/okr-raport.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
 import { normalisasiKR } from "../services/okr-tipe.js";
@@ -675,6 +676,25 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
   // DASHBOARD - PERFORMANCE METRICS
   // ============================================================
+
+  // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
+  router.post("/api/okr/raport/kirim", requireAuth, requireHrOrHelpdesk, (req, res) => {
+    try {
+      const hasil = kirimRaportPeriode({ periodeId: req.body?.period_id, pengirim: req.user });
+      recordLog({
+        actorId: req.user.id,
+        action: "create",
+        entityType: "okr_raport",
+        entityId: hasil.periode?.id || "",
+        entityName: `Raport ${hasil.periode?.nama || ""}`,
+        summary: `Mengirim raport OKR ke ${hasil.total} anggota (${hasil.dilewati.length} dilewati)`,
+      });
+      res.json(hasil);
+    } catch (e) {
+      console.error("[raport] gagal kirim:", e);
+      res.status(500).json({ error: e.message });
+    }
+  });
 
   router.get("/api/okr/dashboard/performance", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
     const { period_id, user_id } = req.query;

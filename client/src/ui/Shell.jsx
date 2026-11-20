@@ -13,7 +13,7 @@ import { kelompokHalaman } from "../lib/pageGroups.js";
 const MENU = [
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
   { id: "okr", label: "OKR Monitoring", icon: Target },
-  { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
+  { id: "raport-okr", label: "Raport OKR", icon: BarChart3, khusus: "hr" },
   { id: "workspaces", label: "Workspaces", icon: Box },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
   { id: "settings", label: "Pengaturan", icon: Settings },
@@ -24,6 +24,11 @@ const MENU_ADMIN = [
   { id: "theme-design", label: "Tema & Desain", icon: Palette, izin: "settings.edit" },
   { id: "pages", label: "Page Control", icon: FileText, izin: "settings.edit" },
 ];
+
+/** Raport OKR: hanya HR, helpdesk, dan admin. */
+function bolehRaport(user) {
+  return !!(user?.is_admin || user?.role === "helpdesk" || Number(user?.is_hr) === 1);
+}
 
 /** Menu administrasi: admin/helpdesk atau pemegang izin hasil plotting. */
 function bolehMenuAdmin(item, user) {
@@ -685,7 +690,7 @@ export default function Shell({
             Menu utama
           </div>
 
-          {[...MENU, ...MENU_ADMIN.filter((m) => bolehMenuAdmin(m, user))].map((item) => {
+          {[...MENU.filter((m) => (m.khusus === "hr" ? bolehRaport(user) : true)), ...MENU_ADMIN.filter((m) => bolehMenuAdmin(m, user))].map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
             return (
