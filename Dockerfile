@@ -6,6 +6,13 @@ FROM node:20-bookworm
 ENV NODE_ENV=development \
     npm_config_update_notifier=false
 
+# Chromium dipakai server untuk mencetak raport OKR menjadi PDF yang
+# identik dengan "Cetak / PDF" di halaman (font, logo, warna, tata letak).
+RUN apt-get update  && apt-get install -y --no-install-recommends chromium fonts-inter fonts-dejavu-core  && rm -rf /var/lib/apt/lists/*
+
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+ENV CETAK_URL_BASE=http://127.0.0.1:5170
+
 WORKDIR /app
 
 # 1) Dependensi root (concurrently)

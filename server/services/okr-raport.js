@@ -11,6 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { db } from "../db/connection.js";
 import { PdfSederhana } from "../lib/pdf-sederhana.js";
+import { pdfDariHalaman } from "../lib/cetak-html.js";
 import { buildPerformanceRankings } from "./okr-performance.js";
 
 const DM_DIR = path.resolve(process.cwd(), "uploads/dm-attachments");
@@ -70,7 +71,7 @@ function angka(v, digit = 2) {
 }
 
 // Naikkan versi bila tata letak berubah agar berkas lama dibuat ulang.
-const RAPORT_VERSI = "Nyala-Raport-v4";
+const RAPORT_VERSI = "Nyala-Raport-v5";
 
 const LOGO_PATH = path.resolve(process.cwd(), "..", "client", "public", "apple-touch-icon.png");
 
@@ -250,7 +251,7 @@ function percakapanAntara(a, b) {
  * Kirim raport periode tertentu ke seluruh anggota yang terdaftar di OKR
  * (anggota dengan minimal satu Key Result pada periode itu).
  */
-export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
+export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null, cookieHeader = "" }) {
   const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
   if (!periode) {
     const err = new Error("Periode tidak ditemukan");
@@ -283,18 +284,18 @@ export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
     )
     .all(periodeId);
 
-  target.forEach((ranking) => {
+  for (const ranking of target) {
     const anggota = db.prepare("SELECT * FROM members WHERE id = ?").get(ranking.user_id);
-    if (!anggota) return;
+    if (!anggota) continue;
     // Hanya anggota yang benar-benar punya KR pada periode ini.
     if (!ranking.key_results?.length) {
       dilewati.push(anggota.name);
-      return;
+      continue;
     }
     // Tidak mengirim ke diri sendiri.
     if (anggota.id === pengirim?.id) {
       dilewati.push(`${anggota.name} (akun pengirim)`);
-      return;
+      continue;
     }
 
     const relatif = pathRaport(periode, anggota.name);
@@ -306,23 +307,31 @@ export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
     let dipakaiUlang = false;
     try {
       const info = fs.statSync(absolut);
-      if (info.size > 0) {
-        // Berkas versi lama (generator sebelumnya) digenerate ulang agar
-        // tampilannya sama dengan versi sekarang.
-        const isi = fs.readFileSync(absolut).toString("latin1");
-        if (isi.includes(RAPORT_VERSI)) {
-          ukuran = info.size;
-          dipakaiUlang = true;
-        }
+      const penanda = fs.readFileSync(absolut + ".versi", "utf8").trim();
+      if (info.size > 0 && penanda === RAPORT_VERSI) {
+        ukuran = info.size;
+        dipakaiUlang = true;
       }
     } catch {
-      /* belum ada */
+      /* belum ada atau versi lama */
     }
 
     if (!dipakaiUlang) {
-      const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama: pengirim?.name || "" });
+      const basis = process.env.CETAK_URL_BASE || "http://127.0.0.1:5170";
+      const urlCetak =
+        `${basis}/?design=classic&cetak=1` +
+        `&period=${encodeURIComponent(periode.id)}&member=${encodeURIComponent(anggota.id)}` +
+        `#raport-okr`;
+
+      // Utamakan cetak lewat Chromium supaya hasilnya sama dengan menu
+      // Raport OKR; generator sederhana hanya dipakai bila Chromium gagal.
+      let pdf = await pdfDariHalaman({ url: urlCetak, cookieHeader });
+      if (!pdf) {
+        pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama: pengirim?.name || "" });
+      }
       fs.mkdirSync(path.dirname(absolut), { recursive: true });
       fs.writeFileSync(absolut, pdf);
+      fs.writeFileSync(absolut + ".versi", RAPORT_VERSI);
       ukuran = pdf.length;
     }
 
@@ -354,7 +363,7 @@ export function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null }) {
       ukuran,
       dipakai_ulang: dipakaiUlang,
     });
-  });
+  }
 
   // Anggota yang sama sekali tidak punya KR pada periode ini (mis. staf baru
   // atau akun di luar OKR) tidak dikirimi raport — dilaporkan sebagai info.

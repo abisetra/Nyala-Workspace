@@ -11,10 +11,18 @@ import { showError, showSuccess, showConfirm } from "../utils/alert.js";
  * (buildPerformanceRankings) supaya angkanya konsisten.
  */
 export function OkrReportPage({ currentUser }) {
+  // Mendukung pratinjau/cetak otomatis dari server:
+  // ?period=<id>&member=<id>&cetak=1 → langsung tampilkan raport orang itu
+  // tanpa panel kontrol, sehingga hasil cetak hanya berisi kartu raport.
+  const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : new URLSearchParams();
+  const paramPeriode = params.get("period") || "";
+  const paramAnggota = params.get("member") || "";
+  const modeCetak = params.get("cetak") === "1";
+
   const [periods, setPeriods] = useState([]);
-  const [periodId, setPeriodId] = useState("");
+  const [periodId, setPeriodId] = useState(paramPeriode);
   const [members, setMembers] = useState([]);
-  const [memberId, setMemberId] = useState(currentUser?.id || "");
+  const [memberId, setMemberId] = useState(paramAnggota || currentUser?.id || "");
   const [krs, setKrs] = useState([]);
   const [perf, setPerf] = useState(null);
   const [memuat, setMemuat] = useState(true);
@@ -228,7 +236,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
           </div>
         </div>
 
-        {hasilKirim && (
+        {!modeCetak && hasilKirim && (
           <div className="mb-4 rounded-card border px-4 py-3" style={{ background: C.card, borderColor: C.line }}>
             <div className="flex items-center gap-2 text-[12.5px] font-bold" style={{ color: C.text }}>
               <CheckCircle2 size={15} style={{ color: C.green }} />

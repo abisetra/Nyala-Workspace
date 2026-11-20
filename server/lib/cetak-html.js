@@ -1,0 +1,114 @@
+/**
+ * Cetak halaman raport menjadi PDF memakai Chromium tanpa tampilan.
+ *
+ * Tujuannya: PDF yang dikirim lewat DM identik dengan hasil "Cetak / PDF"
+ * di halaman Raport OKR (font, logo, warna, dan tata letak yang sama),
+ * karena keduanya memakai mesin cetak dan CSS yang sama.
+ */
+// Dimuat malas: kalau paket tidak tersedia (mis. dev tanpa Chromium),
+// pemanggil otomatis memakai generator PDF sederhana sebagai cadangan.
+let modulPuppeteer = null;
+async function muatPuppeteer() {
+  if (modulPuppeteer) return modulPuppeteer;
+  modulPuppeteer = await import("puppeteer-core");
+  return modulPuppeteer;
+}
+
+const EXE =
+  process.env.PUPPETEER_EXECUTABLE_PATH ||
+  process.env.CHROME_PATH ||
+  "/usr/bin/chromium";
+
+let peramban = null;
+let gagalDiumumkan = false;
+
+async function ambilPeramban() {
+  if (peramban && peramban.connected) return peramban;
+  const puppeteer = (await muatPuppeteer()).default || (await muatPuppeteer());
+  peramban = await puppeteer.launch({
+    executablePath: EXE,
+    headless: "new",
+    args: [
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+      "--disable-gpu",
+      "--font-render-hinting=none",
+      "--hide-scrollbars",
+    ],
+  });
+  return peramban;
+}
+
+/** Ubah string cookie header menjadi array cookie untuk Chromium. */
+function uraikanCookie(headerCookie, url) {
+  if (!headerCookie) return [];
+  const host = new URL(url).hostname;
+  return String(headerCookie)
+    .split(";")
+    .map((bagian) => bagian.trim())
+    .filter(Boolean)
+    .map((bagian) => {
+      const i = bagian.indexOf("=");
+      if (i < 0) return null;
+      return {
+        name: bagian.slice(0, i),
+        value: bagian.slice(i + 1),
+        domain: host,
+        path: "/",
+      };
+    })
+    .filter(Boolean);
+}
+
+/**
+ * Render satu halaman menjadi PDF A4.
+ * @returns {Promise<Buffer|null>} null bila Chromium tidak tersedia/gagal.
+ */
+export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900 }) {
+  let halaman = null;
+  try {
+    const browser = await ambilPeramban();
+    halaman = await browser.newPage();
+    await halaman.setViewport({ width: 1240, height: 1754, deviceScaleFactor: 1 });
+
+    const cookies = uraikanCookie(cookieHeader, url);
+    if (cookies.length) await halaman.setCookie(...cookies);
+
+    await halaman.goto(url, { waitUntil: "networkidle2", timeout: 60000 });
+    await halaman.waitForSelector(".raport-kertas", { timeout: 45000 });
+
+    // Tunggu angka raport selesai dimuat (bukan lagi "Memuat raport…").
+    await halaman
+      .waitForFunction(
+        () => !document.body.innerText.includes("Memuat raport"),
+        { timeout: 30000 }
+      )
+      .catch(() => {});
+    await halaman.evaluate(() => document.fonts?.ready);
+    await new Promise((r) => setTimeout(r, tinggiTunggu));
+
+    await halaman.emulateMediaType("print");
+    const pdf = await halaman.pdf({
+      format: "A4",
+      printBackground: true,
+      margin: { top: "10mm", bottom: "10mm", left: "8mm", right: "8mm" },
+    });
+    return Buffer.from(pdf);
+  } catch (e) {
+    if (!gagalDiumumkan) {
+      console.error("[cetak] Chromium tidak bisa dipakai:", e.message);
+      gagalDiumumkan = true;
+    }
+    return null;
+  } finally {
+    if (halaman) await halaman.close().catch(() => {});
+  }
+}
+
+export async function tutupPeramban() {
+  if (peramban) {
+    await peramban.close().catch(() => {});
+    peramban = null;
+  }
+}
