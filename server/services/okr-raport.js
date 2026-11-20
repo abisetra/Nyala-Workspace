@@ -13,6 +13,7 @@ import { db } from "../db/connection.js";
 import { PdfSederhana } from "../lib/pdf-sederhana.js";
 import { pdfDariHalaman } from "../lib/cetak-html.js";
 import { buildPerformanceRankings } from "./okr-performance.js";
+import { createNotification } from "../routes/notifications.js";
 
 const DM_DIR = path.resolve(process.cwd(), "uploads/dm-attachments");
 
@@ -52,6 +53,30 @@ export function pathRaport(periode, namaAnggota) {
   const { bulan, tahun } = infoPeriode(periode);
   const folder = String(namaAnggota || "Anggota").trim().replace(/\s+/g, "_").replace(/[^\w.-]+/g, "");
   return path.posix.join("Raport", String(tahun), bulan, folder, namaFileRaport(periode, namaAnggota));
+}
+
+/** Salam sesuai jam setempat (WIB): pagi 5-11, siang 11-15, sore 15-18, malam 18-5. */
+function salamWaktu(tanggal = new Date()) {
+  let jam = Number(
+    new Intl.DateTimeFormat("id-ID", {
+      hour: "numeric",
+      hour12: false,
+      timeZone: process.env.TZ || "Asia/Jakarta",
+    }).format(tanggal)
+  );
+  if (!Number.isFinite(jam)) jam = tanggal.getHours();
+  if (jam >= 5 && jam < 11) return "Selamat Pagi";
+  if (jam >= 11 && jam < 15) return "Selamat Siang";
+  if (jam >= 15 && jam < 18) return "Selamat Sore";
+  return "Selamat Malam";
+}
+
+function amanHtml(teks) {
+  return String(teks ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 const LABEL_MONITORING = {
@@ -361,6 +386,21 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
       "application/pdf",
       ukuran
     );
+
+    // Notifikasi di aplikasi: nama penerima ditebalkan, isi mengikuti format
+    // yang dipakai Human Capital saat mengirim raport.
+    const { bulan: bulanRaport, tahun: tahunRaport } = infoPeriode(periode);
+    try {
+      createNotification(
+        anggota.id,
+        "dm",
+        `${salamWaktu()}, **${anggota.name}**`,
+        `Rapor Performa ${bulanRaport} ${tahunRaport} sudah tersedia, silahkan cek pesan dari Human Capital.`,
+        "dm"
+      );
+    } catch (e) {
+      console.error("[raport] gagal membuat notifikasi:", e.message);
+    }
 
     terkirim.push({
       id: anggota.id,

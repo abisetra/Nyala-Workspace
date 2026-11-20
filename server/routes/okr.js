@@ -545,7 +545,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
             'okr_assigned',
             'Key Result Baru Ditugaskan',
             `Anda ditugaskan ke Key Result "${name}" dalam Objective "${objective?.name || 'Unknown'}"`,
-            '/okr/monitoring'
+            `okr:${id}`
           );
         }
       });
@@ -646,7 +646,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
               'okr_assigned',
               'Key Result Baru Ditugaskan',
               `Anda ditugaskan ke Key Result "${kr.name}" dalam Objective "${kr.objective_name || 'Unknown'}"`,
-              '/okr/monitoring'
+              `okr:${req.params.id}`
             );
           }
         });

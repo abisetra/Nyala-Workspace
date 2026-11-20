@@ -5,6 +5,7 @@ import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
 import { useTheme } from "./contexts/ThemeContext.jsx";
 import { api } from "./api.js";
+import { uraiTautan, judulNotif, simpanTujuan } from "./lib/notif.js";
 
 // Halaman dimuat sesuai kebutuhan (code splitting). Sebelumnya semua halaman
 // masuk satu bundel 913 kB sehingga halaman pertama ikut menunggu semuanya.
@@ -478,7 +479,6 @@ export default function App() {
   }
 
   async function handleNotificationClick(notif) {
-    // Mark as read
     if (!notif.is_read) {
       try {
         await api.markNotificationRead(notif.id);
@@ -488,26 +488,44 @@ export default function App() {
       }
     }
 
-    // Navigate based on notification type
-    if (notif.link) {
-      // Parse link format: "workspace:123" or "pm-workspace:456"
-      const [type, id] = notif.link.split(':');
+    const tujuan = uraiTautan(notif.link);
+    setShowNotifications(false);
 
-      if (type === 'pm-workspace' && id) {
-        // Find the workspace and navigate to it
-        const workspace = workspaces.find(ws => ws.id === id);
-        if (workspace) {
-          setSelectedPMWorkspace(workspace);
-          setNav('pm-workspace-detail');
-        }
-      } else if (type === 'workspace' && id) {
-        // Navigate to OKR workspace page
-        setNav('dashboard');
+    if (tujuan.jenis === "task" || tujuan.jenis === "workspace") {
+      simpanTujuan({ taskId: tujuan.taskId });
+      const workspace = workspaces.find((ws) => String(ws.id) === String(tujuan.wsId));
+      if (workspace) {
+        setSelectedPMWorkspace(workspace);
+      } else {
+        // Belum ada di daftar (mis. halaman arsip): muat lewat id-nya.
+        setSelectedPMWorkspace(null);
+        setPendingWorkspaceId(tujuan.wsId);
       }
+      setNav("pm-workspace-detail");
+      return;
+    }
 
-      setShowNotifications(false);
+    if (tujuan.jenis === "okr") {
+      simpanTujuan({ krId: tujuan.krId });
+      setNav("okr-monitoring");
+      return;
+    }
+
+    if (tujuan.jenis === "dm") {
+      setNav("direct-messages");
+      return;
+    }
+
+    if (tujuan.jenis === "hash") {
+      window.location.hash = tujuan.hash;
+      return;
+    }
+
+    if (tujuan.jenis === "lain" && notif.link) {
+      window.location.hash = tujuan.teks.replace(/^#/, "");
     }
   }
+
 
   async function handleMarkAllRead() {
     try {
@@ -995,7 +1013,7 @@ export default function App() {
                                 <h4
                                   className="flex-1 text-[12px] font-semibold leading-snug"
                                   style={{ color: C.text }}>
-                                  {notif.title}
+                                  <span dangerouslySetInnerHTML={{ __html: judulNotif(notif.title) }} />
                                 </h4>
                                 {!notif.is_read && (
                                   <span

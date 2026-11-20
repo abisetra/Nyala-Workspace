@@ -6,6 +6,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target, Plus } from "lucide-react";
 import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput, TInput, TTextarea, TSelect } from "./kit.jsx";
 import { api } from "../api.js";
+import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
@@ -26,6 +27,32 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
 
   const [lingkup, setLingkup] = useState("semua"); // "semua" | "saya"
   const [drawer, setDrawer] = useState(null);
+  const [sorotKr, setSorotKr] = useState(null);
+  // Dari notifikasi "Key Result ditugaskan": buka objective-nya, gulir ke KR,
+  // dan sorot sebentar supaya mata langsung menemukannya.
+  useEffect(() => {
+    const id = ambilTujuan(KUNCI_KR);
+    if (!id) return;
+    const peta = krsByObjective || {};
+    const objId = Object.keys(peta).find((k) =>
+      (peta[k] || []).some((kr) => String(kr.id) === String(id))
+    );
+    if (!objId) return;
+    hapusTujuan(KUNCI_KR);
+    setBuka((prev) => ({ ...prev, [objId]: true }));
+    setSorotKr(id);
+    const gulir = setTimeout(() => {
+      const el = document.getElementById("kr-" + id);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 350);
+    const hapus = setTimeout(() => setSorotKr(null), 5000);
+    return () => {
+      clearTimeout(gulir);
+      clearTimeout(hapus);
+    };
+  }, [krsByObjective]);
+
+
   const [form, setForm] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -340,9 +367,13 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                     return (
                       <div
                         key={kr.id}
+                        id={"kr-" + kr.id}
                         style={{
                           display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
                           borderTop: `1px solid ${t.border}`, flexWrap: "wrap", rowGap: 6,
+                          background: String(sorotKr) === String(kr.id) ? t.subtle : "transparent",
+                          boxShadow: String(sorotKr) === String(kr.id) ? `inset 3px 0 0 ${t.accent}` : "none",
+                          transition: "background .3s ease",
                         }}>
                         {p >= 100
                           ? <CheckCircle2 size={15} color={t.success} />

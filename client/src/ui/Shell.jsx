@@ -7,6 +7,7 @@ import { boleh } from "../lib/izin.js";
 import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
+import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
 import { showError } from "../utils/alert.js";
 import { kelompokHalaman } from "../lib/pageGroups.js";
 
@@ -186,21 +187,46 @@ export default function Shell({
     }
     setNotifBuka(false);
 
-    const tautan = String(n.link || "");
-    const wsCocok = tautan.match(/workspaces:([\w-]+)/);
-    if (wsCocok) {
-      const w = workspaces.find((x) => String(x.id) === wsCocok[1]) || { id: wsCocok[1], name: n.title };
+    const tujuan = uraiTautan(n.link);
+
+    if (tujuan.jenis === "task") {
+      simpanTujuan({ taskId: tujuan.taskId });
+      const w =
+        workspaces.find((x) => String(x.id) === String(tujuan.wsId)) ||
+        { id: tujuan.wsId, name: n.title };
       onSelect?.(w);
       return;
     }
-    if (tautan.startsWith("#")) {
-      window.location.hash = tautan.replace(/^#/, "");
+
+    if (tujuan.jenis === "okr") {
+      simpanTujuan({ krId: tujuan.krId });
+      onNavigate?.("okr");
       return;
     }
-    if (["task", "okr", "dm", "workspace"].includes(n.type)) {
-      onNavigate?.(n.type === "workspace" ? "workspaces" : n.type === "task" ? "workspaces" : n.type === "dm" ? "dm" : "okr");
+
+    if (tujuan.jenis === "workspace") {
+      const w =
+        workspaces.find((x) => String(x.id) === String(tujuan.wsId)) ||
+        { id: tujuan.wsId, name: n.title };
+      onSelect?.(w);
+      return;
+    }
+
+    if (tujuan.jenis === "dm" || n.type === "dm") {
+      onNavigate?.("dm");
+      return;
+    }
+
+    if (tujuan.jenis === "hash") {
+      window.location.hash = tujuan.hash;
+      return;
+    }
+
+    if (["task", "okr", "workspace"].includes(n.type)) {
+      onNavigate?.(n.type === "okr" ? "okr" : "workspaces");
     }
   }
+
 
   // tutup pencarian/notifikasi saat klik di luar atau Escape
   React.useEffect(() => {
@@ -540,7 +566,7 @@ export default function Shell({
                       }} />
                       <span style={{ minWidth: 0, flex: 1 }}>
                         <span style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.text }}>
-                          {n.title}
+                          <span dangerouslySetInnerHTML={{ __html: judulNotif(n.title) }} />
                         </span>
                         {n.message && (
                           <span style={{ display: "block", marginTop: 2, fontSize: 11, color: t.textSecondary, lineHeight: 1.45 }}>

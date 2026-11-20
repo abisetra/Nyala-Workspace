@@ -64,7 +64,7 @@ export function checkDeadlines() {
           'deadline_reminder',
           `Deadline H-${daysUntilDue}`,
           `Task "${task.name}" di workspace "${task.workspace_name}" akan jatuh tempo ${daysLabel}`,
-          `/workspace/${task.workspace_id}/tasks`
+          `workspaces:${task.workspace_id}:task:${task.id}`
         );
 
         notificationsSent++;
@@ -94,7 +94,7 @@ export function checkDeadlines() {
           'deadline_overdue',
           'Task Terlambat',
           `Task "${task.name}" di workspace "${task.workspace_name}" sudah terlambat ${daysOverdue} hari`,
-          `/workspace/${task.workspace_id}/tasks`
+          `workspaces:${task.workspace_id}:task:${task.id}`
         );
 
         notificationsSent++;

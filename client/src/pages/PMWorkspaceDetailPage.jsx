@@ -4,6 +4,7 @@ import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { ArrowLeft, Plus, Calendar, Paperclip, CheckCircle2, Circle, Trash2, Edit2, ChevronDown, ChevronRight, Settings, Bell, X, MessageSquare, Upload, Download, FileText, ListChecks, AlertTriangle, Users, Clock, Activity } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { api } from "../api.js";
+import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
 import { Avatar } from "../components/UI.jsx";
 import { MODE_TAMPILAN, ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 
@@ -323,6 +324,17 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
       showError("Gagal menghapus list: " + err.message);
     }
   }
+
+  // Notifikasi "task ditugaskan" menyimpan id task; buka detailnya otomatis.
+  useEffect(() => {
+    if (!tasks.length) return;
+    const id = ambilTujuan(KUNCI_TASK);
+    if (!id) return;
+    const ketemu = tasks.find((x) => String(x.id) === String(id));
+    if (!ketemu) return;
+    hapusTujuan(KUNCI_TASK);
+    openTaskDetail(ketemu);
+  }, [tasks]);
 
   async function openTaskDetail(task) {
     setShowTaskDetailModal(true);

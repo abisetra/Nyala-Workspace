@@ -4,6 +4,7 @@ import { Target, ChevronDown, ChevronUp, Edit2, X, Save, Award, Inbox, Info } fr
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { persenKr } from "../ui/monitoring.js";
 
 // ============================================================================
@@ -44,6 +45,26 @@ export function OKRMonitoringPage({ currentUser }) {
   const [editingKR, setEditingKR] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [thresholds, setThresholds] = useState([]);
+  const [sorotKr, setSorotKr] = useState(null);
+
+  // Notifikasi OKR menyimpan id KR: buka objective-nya, gulir, lalu sorot.
+  useEffect(() => {
+    const id = ambilTujuan(KUNCI_KR);
+    if (!id || !allKRs.length) return;
+    const kr = allKRs.find((k) => String(k.id) === String(id));
+    if (!kr) return;
+    hapusTujuan(KUNCI_KR);
+    setExpandedObjectives((prev) => ({ ...prev, [kr.objective_id]: true }));
+    setSorotKr(id);
+    const gulir = setTimeout(() => {
+      document.getElementById("kr-" + id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 400);
+    const hapus = setTimeout(() => setSorotKr(null), 5000);
+    return () => {
+      clearTimeout(gulir);
+      clearTimeout(hapus);
+    };
+  }, [allKRs]);
 
   useEffect(() => {
     loadThresholds();
@@ -543,7 +564,15 @@ export function OKRMonitoringPage({ currentUser }) {
                               : C.yellow;
 
                             return (
-                              <tr key={kr.id} className="ui-row">
+                              <tr
+                                key={kr.id}
+                                id={"kr-" + kr.id}
+                                className="ui-row"
+                                style={
+                                  String(sorotKr) === String(kr.id)
+                                    ? { background: C.surface2, boxShadow: `inset 3px 0 0 ${C.flame}` }
+                                    : undefined
+                                }>
                                 <td className="ui-td">
                                   <div className="flex items-start gap-2">
                                     <span

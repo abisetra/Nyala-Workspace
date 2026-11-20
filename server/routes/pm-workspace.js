@@ -419,7 +419,7 @@ router.post("/api/pm/lists/:listId/tasks", requireAuth, requireListAccess, (req,
             "task_assigned",
             "Task Baru Ditugaskan",
             `Anda ditugaskan task "${name}" di workspace "${workspace?.name || 'Unknown'}"`,
-            `/pm/workspace/${req.workspaceId}`
+            `workspaces:${req.workspaceId}:task:${taskId}`
           );
         }
       }
@@ -522,7 +522,7 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
               "task_assigned",
               "Task Ditugaskan",
               `Anda ditugaskan task "${task.name}" di workspace "${task.workspace_name}"`,
-              `/pm/workspace/${task.workspace_id}`
+              `workspaces:${task.workspace_id}:task:${task.id}`
             );
           }
         }
