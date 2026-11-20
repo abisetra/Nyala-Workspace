@@ -104,6 +104,14 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
   };
 
   /* ------------------------------------------------------------------ aksi */
+  // Assignee hanya untuk ditampilkan (tidak bisa diubah dari halaman ini).
+  const assigneeTeks = (() => {
+    const d = drawer?.data || {};
+    const dariNama = String(d.assignee_names || "").split(",").map((x) => x.trim()).filter(Boolean);
+    if (dariNama.length) return dariNama.join(", ");
+    return (d.assignees || []).map((a) => a.name || a.short).filter(Boolean).join(", ");
+  })();
+
   function bukaKR(kr) {
     const assignee = Array.isArray(kr.assignee_ids)
       ? kr.assignee_ids
@@ -156,22 +164,13 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
           qty_result = Math.min(hariBerjalan(form), durasi);
         }
 
-        await api.updateKeyResult(drawer.data.id, {
-          name: form.name,
-          tipe_okr: tipe,
-          capping_point: tipeAdaCapping(tipe) ? form.capping_point || "unlimited" : "unlimited",
-          bobot: Number(form.bobot) || 0,
-          qty_target,
-          qty_result,
-          durasi_hari: tipe === "waktu" ? durasi : 0,
-          checklist: tipe === "%check" ? itemChecklist : null,
-          monitoring: form.monitoring,
-          start_date: form.start_date || null,
-          due_date: form.due_date || null,
-          leader_id: form.leader_id || null,
-          assignee_ids: form.assignee_ids || [],
-          catatan: form.catatan || null,
-        });
+        // OKR Monitoring hanya mengirim nilai hasil/item dan catatan.
+        // Pengaturan lain (tipe, bobot, target, tanggal, leader, assignee,
+        // monitoring, capping) milik Master OKR dan tidak ikut terkirim.
+        const kirim = { catatan: form.catatan || null };
+        if (tipe !== "waktu") kirim.qty_result = qty_result;
+        if (tipe === "%check") kirim.checklist = itemChecklist;
+        await api.updateKeyResult(drawer.data.id, kirim);
       } else {
         await api.updateObjective(drawer.data.id, {
           name: form.name,
@@ -450,97 +449,53 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
           </div>
         ) : (
           <div style={{ display: "grid", gap: 14 }}>
-            <TInput
-              t={t}
-              label="Nama key result"
-              value={form.name || ""}
-              onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
-              autoFocus
-            />
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <TSelect
-                t={t}
-                label="Tipe"
-                value={tipeNormal(form.tipe_okr)}
-                onChange={(e) => setForm((p) => ({ ...p, tipe_okr: e.target.value }))}>
-                {TIPE_OKR.map((x) => (
-                  <option key={x.id} value={x.id}>{x.label}</option>
-                ))}
-              </TSelect>
-              <TSelect
-                t={t}
-                label="Monitoring"
-                value={form.monitoring || "on track"}
-                onChange={(e) => setForm((p) => ({ ...p, monitoring: e.target.value }))}>
-                {MONITORING.map((x) => <option key={x} value={x}>{x}</option>)}
-              </TSelect>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <TNumberInput
-                t={t}
-                label="Bobot"
-                value={form.bobot ?? 1}
-                min={1}
-                max={5}
-                step={1}
-                onEnter={simpan}
-                onChange={(v) => setForm((p) => ({ ...p, bobot: v }))}
-              />
-              <div style={{ display: "flex", alignItems: "flex-end", paddingBottom: 10 }}>
-                <span style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.4 }}>
-                  {(TIPE_OKR.find((x) => x.id === tipeNormal(form.tipe_okr)) || {}).ket}
-                </span>
+            {/* Pengaturan struktural hanya-baca: diatur dari Master OKR. */}
+            <div style={{
+              padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
+              border: `1px solid ${t.border}`, display: "grid", gap: 8,
+            }}>
+              <div style={{ fontSize: 13, fontWeight: 700, color: t.text, lineHeight: 1.35 }}>
+                {drawer?.data?.name}
+              </div>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 11.5, color: t.textSecondary }}>
+                <span>Tipe <b style={{ color: t.text }}>{tipeNormal(form.tipe_okr)}</b></span>
+                <span>Bobot <b style={{ color: t.text }}>{form.bobot ?? 1}</b></span>
+                <span>Target <b style={{ color: t.text }}>{form.qty_target ?? 0}</b></span>
+                <span>Mulai <b style={{ color: t.text }}>{form.start_date || "—"}</b></span>
+                <span>Deadline <b style={{ color: t.text }}>{form.due_date || "—"}</b></span>
+              </div>
+              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                Leader <b style={{ color: t.text }}>{drawer?.data?.leader_name || namaMember[form.leader_id]?.name || "—"}</b>
+              </div>
+              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                Assignee <b style={{ color: t.text }}>{assigneeTeks || "—"}</b>
+              </div>
+              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                Monitoring <b style={{ color: t.text }}>{form.monitoring || "—"}</b>
+              </div>
+              <div style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.45 }}>
+                Tipe, bobot, target, tanggal, leader, assignee, dan status monitoring diatur di Master OKR.
               </div>
             </div>
 
-            {/* Kuantitas & %progress: target, hasil, capping point */}
+            {/* Yang boleh diubah di sini: nilai hasil / item + catatan. */}
             {tipeAdaCapping(form.tipe_okr) && (
-              <>
-                <TSelect
-                  t={t}
-                  label="Capping point (batas maksimum capaian)"
-                  value={form.capping_point || "unlimited"}
-                  onChange={(e) => setForm((p) => ({ ...p, capping_point: e.target.value }))}>
-                  {CAPPING.map((x) => (
-                    <option key={x} value={x}>{x === "unlimited" ? "Tanpa batas (unlimited)" : x}</option>
-                  ))}
-                </TSelect>
-
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-                  <TNumberInput
-                    t={t}
-                    label="Target"
-                    value={form.qty_target ?? 0}
-                    min={0}
-                    step={1}
-                    onEnter={simpan}
-                    onChange={(v) => setForm((p) => ({ ...p, qty_target: v }))}
-                  />
-                  <TNumberInput
-                    t={t}
-                    label="Hasil"
-                    value={form.qty_result ?? 0}
-                    min={0}
-                    step={1}
-                    onEnter={simpan}
-                    onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
-                  />
-                </div>
-              </>
+              <TNumberInput
+                t={t}
+                label="Hasil"
+                value={form.qty_result ?? 0}
+                min={0}
+                step={1}
+                onEnter={simpan}
+                onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
+                hint={`Target ${form.qty_target ?? 0} - hanya nilai hasil yang bisa diubah`}
+              />
             )}
 
-            {/* 1 Atau 0: target hanya 1 atau 0 (sudah / belum) */}
             {tipeNormal(form.tipe_okr) === "1 Atau 0" && (
               <div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                  <span style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-                    Status capaian
-                  </span>
-                  <span style={{ fontSize: 11, color: t.textMuted }}>
-                    target selalu 1 (maksimal 1), hasil 0 atau 1
-                  </span>
+                <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>
+                  Status capaian
                 </div>
                 <div style={{ display: "inline-flex", padding: 3, gap: 2, borderRadius: 999, background: t.subtle, border: `1px solid ${t.border}` }}>
                   {[
@@ -567,17 +522,21 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
               </div>
             )}
 
-            {/* Check: daftar item yang bisa dicentang */}
             {tipeNormal(form.tipe_okr) === "%check" && (
               <div>
                 <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-                  Daftar item ({ringkasChecklist({ checklist: form.checklist }).selesai}/
+                  Item ({ringkasChecklist({ checklist: form.checklist }).selesai}/
                   {ringkasChecklist({ checklist: form.checklist }).total} selesai)
                 </div>
-
                 <div style={{ display: "grid", gap: 6 }}>
                   {(form.checklist || []).map((item, idx) => (
-                    <div key={item.id || idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <label
+                      key={item.id || idx}
+                      style={{
+                        display: "flex", alignItems: "center", gap: 8, padding: "7px 10px",
+                        borderRadius: t.radius.sm, border: `1px solid ${t.border}`, background: t.card,
+                        fontSize: 12.5, color: t.text, cursor: "pointer",
+                      }}>
                       <input
                         type="checkbox"
                         checked={!!item.done}
@@ -591,164 +550,28 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                         }
                         style={{ width: 16, height: 16, accentColor: t.accent, cursor: "pointer" }}
                       />
-                      <input
-                        value={item.label || ""}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            checklist: (p.checklist || []).map((x, i) =>
-                              i === idx ? { ...x, label: e.target.value } : x
-                            ),
-                          }))
-                        }
-                        placeholder={`Item ${idx + 1}`}
-                        style={{
-                          flex: 1, minWidth: 0, height: 34, padding: "0 10px",
-                          borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
-                          background: t.subtle, color: t.text, fontSize: 12.5, fontFamily: t.font,
-                          outline: "none",
-                          textDecoration: item.done ? "line-through" : "none",
-                          opacity: item.done ? 0.65 : 1,
-                        }}
-                      />
-                      <button
-                        onClick={() =>
-                          setForm((p) => ({
-                            ...p,
-                            checklist: (p.checklist || []).filter((_, i) => i !== idx),
-                          }))
-                        }
-                        title="Hapus item"
-                        style={{
-                          width: 30, height: 30, display: "grid", placeItems: "center",
-                          border: `1px solid ${t.border}`, borderRadius: t.radius.sm,
-                          background: t.card, color: t.danger, cursor: "pointer",
-                        }}>
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-
-                <TButton
-                  t={t}
-                  icon={<Plus size={13} />}
-                  style={{ marginTop: 8, height: 32 }}
-                  onClick={() =>
-                    setForm((p) => ({
-                      ...p,
-                      checklist: [
-                        ...(p.checklist || []),
-                        { id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), label: "", done: false },
-                      ],
-                    }))
-                  }>
-                  Tambah item
-                </TButton>
-              </div>
-            )}
-
-            {/* Waktu: deadline dalam hari, progres berjalan otomatis */}
-            {tipeNormal(form.tipe_okr) === "waktu" && (
-              <TNumberInput
-                t={t}
-                label="Deadline (hari)"
-                value={form.durasi_hari ?? 0}
-                min={1}
-                step={1}
-                onEnter={simpan}
-                hint={(() => {
-                  const selesai = tanggalSelesai(form);
-                  if (!selesai) return "Progres dihitung dari tanggal mulai sampai hari ini";
-                  const tanggal = selesai.toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" });
-                  return `Progres ${hariBerjalan(form)} dari ${Number(form.durasi_hari) || 0} hari - selesai sekitar ${tanggal}`;
-                })()}
-                onChange={(v) => setForm((p) => ({ ...p, durasi_hari: v }))}
-              />
-            )}
-
-            {/* pratinjau capaian mengikuti aturan capping & tipe yang dipilih */}
-            <div style={{
-              display: "flex", alignItems: "center", gap: 8, padding: "8px 11px",
-              borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}`,
-              fontSize: 11.5, color: t.textSecondary,
-            }}>
-              <span>Capaian saat ini</span>
-              <b style={{ color: t.accent, fontSize: 13 }}>
-                {persenKr({
-                  ...form,
-                  qty_target: Number(form.qty_target) || 0,
-                  qty_result: Number(form.qty_result) || 0,
-                  durasi_hari: Number(form.durasi_hari) || 0,
-                })}%
-              </b>
-              <span style={{ marginLeft: "auto", color: t.textMuted }}>
-                {(() => {
-                  const tipe = tipeNormal(form.tipe_okr);
-                  if (tipe === "%check") {
-                    const r = ringkasChecklist({ checklist: form.checklist });
-                    return `${r.selesai}/${r.total} item`;
-                  }
-                  if (tipe === "waktu") {
-                    const durasi = Number(form.durasi_hari) || 0;
-                    return durasi ? `${hariBerjalan(form)}/${durasi} hari` : "deadline belum diisi";
-                  }
-                  if (tipe === "1 Atau 0") {
-                    return Number(form.qty_result) >= 1 ? "sudah" : "belum";
-                  }
-                  return form.capping_point && form.capping_point !== "unlimited"
-                    ? form.capping_point
-                    : "tanpa batas";
-                })()}
-              </span>
-            </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
-              <TInput
-                t={t}
-                label="Mulai"
-                type="date"
-                value={form.start_date || ""}
-                onChange={(e) => setForm((p) => ({ ...p, start_date: e.target.value }))}
-              />
-              <TInput
-                t={t}
-                label="Deadline"
-                type="date"
-                value={form.due_date || ""}
-                onChange={(e) => setForm((p) => ({ ...p, due_date: e.target.value }))}
-              />
-            </div>
-
-            <TSelect
-              t={t}
-              label="Leader"
-              value={form.leader_id || ""}
-              onChange={(e) => setForm((p) => ({ ...p, leader_id: e.target.value }))}>
-              <option value="">— pilih leader —</option>
-              {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </TSelect>
-
-            <div>
-              <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>Assignee</div>
-              <div style={{
-                display: "grid", gap: 6, maxHeight: 168, overflowY: "auto", padding: 8,
-                border: `1px solid ${t.border}`, borderRadius: t.radius.md, background: t.subtle,
-              }}>
-                {members.length === 0 && <span style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada anggota</span>}
-                {members.map((m) => {
-                  const aktif = (form.assignee_ids || []).includes(m.id);
-                  return (
-                    <label key={m.id} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: t.text, cursor: "pointer" }}>
-                      <input type="checkbox" checked={aktif} onChange={() => toggleAssignee(m.id)} />
-                      <TAvatar t={t} name={m.name} size={18} />
-                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{m.name}</span>
-                      <span style={{ marginLeft: "auto", fontSize: 10, color: t.textMuted }}>{namaMember[m.id]?.role || ""}</span>
+                      <span style={{ textDecoration: item.done ? "line-through" : "none", opacity: item.done ? 0.65 : 1 }}>
+                        {item.label || `Item ${idx + 1}`}
+                      </span>
                     </label>
-                  );
-                })}
+                  ))}
+                  {(form.checklist || []).length === 0 && (
+                    <span style={{ fontSize: 11.5, color: t.textMuted }}>
+                      Belum ada item. Tambahkan item lewat Master OKR.
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
+
+            {tipeNormal(form.tipe_okr) === "waktu" && (
+              <div style={{
+                padding: "8px 11px", borderRadius: t.radius.md, background: t.subtle,
+                border: `1px solid ${t.border}`, fontSize: 11.5, color: t.textSecondary,
+              }}>
+                Progres waktu berjalan otomatis ({hariBerjalan(form)} dari {Number(form.durasi_hari) || 0} hari).
+              </div>
+            )}
 
             <TTextarea
               t={t}

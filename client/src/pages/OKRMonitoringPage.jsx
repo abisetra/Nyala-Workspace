@@ -211,9 +211,10 @@ export function OKRMonitoringPage({ currentUser }) {
 
   function startEditKR(kr) {
     setEditingKR(kr.id);
+    // Halaman ini hanya boleh mengubah nilai hasil/item dan catatan.
     setEditForm({
       qty_result: kr.qty_result || 0,
-      monitoring: kr.monitoring || "kick off",
+      catatan: kr.catatan || "",
     });
   }
 
@@ -627,21 +628,7 @@ export function OKRMonitoringPage({ currentUser }) {
                                   </div>
                                 </td>
                                 <td className="ui-td">
-                                  {isEditing ? (
-                                    <select
-                                      value={editForm.monitoring}
-                                      onChange={(e) =>
-                                        setEditForm({ ...editForm, monitoring: e.target.value })
-                                      }
-                                      className="ui-input"
-                                      style={{ padding: "4px 6px", fontSize: 11 }}>
-                                      <option value="kick off">Kick Off</option>
-                                      <option value="on track">On Track</option>
-                                      <option value="problem">Problem</option>
-                                      <option value="tertinggal">Tertinggal</option>
-                                    </select>
-                                  ) : (
-                                    <>
+                                  <>
                                       <span
                                         className="inline-flex items-center gap-1.5 rounded-full px-2 py-[3px] text-[10px] font-bold capitalize"
                                         style={{ ...mColors, boxShadow: `inset 0 0 0 1px ${mColors.fg}40` }}>
@@ -659,8 +646,7 @@ export function OKRMonitoringPage({ currentUser }) {
                                           Restructured
                                         </span>
                                       )}
-                                    </>
-                                  )}
+                                  </>
                                 </td>
                                 <td className="ui-td" style={{ textAlign: "center" }}>
                                   {canEdit ? (
@@ -716,9 +702,19 @@ export function OKRMonitoringPage({ currentUser }) {
                             onChange={(e) =>
                               setEditForm({ ...editForm, qty_result: Number(e.target.value) })
                             }
+                            onKeyDown={(e) => { if (e.key === "Enter") saveKR(editingKR); }}
                             className="ui-input num"
                             style={{ width: 120, padding: "5px 8px", textAlign: "right" }}
                             autoFocus
+                          />
+                          <input
+                            type="text"
+                            value={editForm.catatan || ""}
+                            onChange={(e) => setEditForm({ ...editForm, catatan: e.target.value })}
+                            onKeyDown={(e) => { if (e.key === "Enter") saveKR(editingKR); }}
+                            placeholder="Catatan / kendala…"
+                            className="ui-input"
+                            style={{ flex: 1, minWidth: 160, padding: "5px 8px" }}
                           />
                           <span style={{ color: C.mute }}>
                             untuk {objKRs.find((k) => k.id === editingKR)?.name?.slice(0, 60)}…
