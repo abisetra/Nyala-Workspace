@@ -84,6 +84,15 @@ async function getTargets() {
 
   await send("Page.enable");
   await send("Runtime.enable");
+  // Opsi: pasang cookie sesi + buka URL bertarget (TO=/path).
+  if (process.env.SID && process.env.TO) {
+    await send("Network.enable");
+    await send("Network.setCookie", {
+      name: "nyalaos_session", value: process.env.SID, domain: "localhost", path: "/",
+    });
+    await send("Page.navigate", { url: process.env.TO });
+  }
+  await send("Runtime.enable");
 
   // Ukuran viewport bisa diatur lewat env W/H (untuk uji responsif).
   const W = Number(process.env.W || 0);

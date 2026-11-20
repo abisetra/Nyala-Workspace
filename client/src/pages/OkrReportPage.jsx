@@ -99,6 +99,7 @@ export function OkrReportPage({ currentUser }) {
           aside, header, .cetak-sembunyi { display: none !important; }
           .raport-cetak { position: static !important; height: auto !important; overflow: visible !important; }
           .raport-kertas { box-shadow: none !important; border: 0 !important; }
+          .raport-kertas img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           body { background: #fff !important; }
         }
       `}</style>
@@ -152,11 +153,18 @@ export function OkrReportPage({ currentUser }) {
           {/* Kop */}
           <div className="flex items-center justify-between gap-4 border-b px-6 py-4" style={{ borderColor: C.line }}>
             <div className="flex items-center gap-3">
-              <div className="grid h-10 w-10 place-items-center rounded-xl" style={{ background: C.flame + "18", color: C.flame }}>
-                <FileText size={18} />
-              </div>
+              <img
+                src="/apple-touch-icon.png"
+                alt="Nyalanesia"
+                width={44}
+                height={44}
+                style={{ width: 44, height: 44, objectFit: "contain", flex: "none" }}
+              />
               <div>
-                <div className="text-[16px] font-extrabold tracking-tight" style={{ color: C.text }}>Raport OKR</div>
+                <div className="text-[9.5px] font-extrabold uppercase tracking-[0.18em]" style={{ color: C.mute }}>
+                  Nyalanesia
+                </div>
+                <div className="text-[16px] font-extrabold leading-tight tracking-tight" style={{ color: C.text }}>Raport OKR</div>
                 <div className="text-[11.5px]" style={{ color: C.mute }}>
                   {periode?.name || "—"} · dicetak {new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" })}
                 </div>
