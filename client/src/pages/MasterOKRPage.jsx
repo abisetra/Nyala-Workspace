@@ -758,7 +758,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
-            {(["Kuantitas", "%progress", "%check"].includes(newKR.tipe_okr)) && (
+            {(["Kuantitas", "%progress", "%check", "waktu", "1 Atau 0"].includes(tipeNormal(newKR.tipe_okr))) && (
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                   Capping Point (batas maksimum capaian)
@@ -803,6 +803,22 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                     ...newKR,
                     qty_target: newKR.tipe_okr === "1 Atau 0" ? Math.min(1, Number(v) || 0) : v,
                   })
+                }
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Capaian (hasil){newKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : " — boleh minus untuk koreksi"}
+              </label>
+              <NumberInput
+                min={newKR.tipe_okr === "1 Atau 0" ? 0 : -999999}
+                max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
+                value={newKR.qty_result ?? 0}
+                onChange={(v) =>
+                  setNewKR((prev) => ({
+                    ...prev,
+                    qty_result: prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
+                  }))
                 }
               />
             </div>
@@ -965,7 +981,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 options={TIPE_OKR.map((t) => ({ value: t.id, label: t.label }))}
               />
             </div>
-            {(["Kuantitas", "%progress", "%check"].includes(editingKR.tipe_okr)) && (
+            {(["Kuantitas", "%progress", "%check", "waktu", "1 Atau 0"].includes(tipeNormal(editingKR.tipe_okr))) && (
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                   Capping Point (batas maksimum capaian)
@@ -1012,12 +1028,11 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Result (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}
+                Result (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : " — boleh minus untuk koreksi"}
               </label>
               <NumberInput
-                min={0}
                 max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
-                value={editingKR.qty_result || 0}
+                value={editingKR.qty_result ?? 0}
                 onChange={(v) =>
                   setEditingKR({
                     ...editingKR,

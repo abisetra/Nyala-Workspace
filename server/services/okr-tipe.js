@@ -26,10 +26,9 @@ export function tipeNormal(tipe) {
   return TIPE_DIDUKUNG.includes(t) ? t : "Kuantitas";
 }
 
-/** Kuantitas, %progress, dan %check memakai capping point. */
-export function tipeAdaCapping(tipe) {
-  const t = tipeNormal(tipe);
-  return t === "Kuantitas" || t === "%progress" || t === "%check";
+/** Semua tipe boleh memakai capping point (batas maksimum capaian). */
+export function tipeAdaCapping() {
+  return true;
 }
 
 /** Batas maksimum persen sesuai capping_point (null = tanpa batas). */
@@ -63,40 +62,20 @@ export function hariBerjalan(kr, hariIni = new Date()) {
 /** Persen capaian KR sesuai tipe & aturan capping. */
 export function persenKR(kr) {
   const tipe = tipeNormal(kr?.tipe_okr);
+  const batas = batasCapping(kr?.capping_point);
+  const batasAtas = (n) => (batas === null ? n : Math.min(n, batas));
 
   if (tipe === "1 Atau 0") {
-    return Number(kr?.qty_result) >= 1 ? 100 : 0;
-  }
-
-  if (tipe === "%check") {
-    const item = daftarChecklist(kr);
-    const cap = batasCapping(kr?.capping_point);
-    const batasi = (n) => (cap === null ? n : Math.min(n, cap));
-    if (item.length) {
-      return Math.max(0, Math.round(batasi((item.filter((x) => x && x.done).length / item.length) * 100)));
-    }
-    // Data lama/import: tipe "%check" tetapi checklist kosong sementara
-    // target/hasil tetap terisi. Pakai rasio target/hasil agar tidak tampil 0%.
-    const target = Number(kr?.qty_target) || 0;
-    const hasil = Number(kr?.qty_result) || 0;
-    return target ? Math.max(0, Math.round(batasi((hasil / target) * 100))) : 0;
-  }
-
-  if (tipe === "waktu") {
-    const durasi = Number(kr?.durasi_hari) || 0;
-    if (!durasi) return 0;
-    return Math.max(0, Math.min(100, Math.round((hariBerjalan(kr) / durasi) * 100)));
+    return Number(kr?.qty_result) >= 1 ? Math.min(100, batas === null ? 100 : batas) : 0;
   }
 
   const target = Number(kr?.qty_target) || 0;
   const hasil = Number(kr?.qty_result) || 0;
   if (!target) return 0;
 
-  let persen = (hasil / target) * 100;
-  const batas = batasCapping(kr?.capping_point);
-  if (batas !== null) persen = Math.min(persen, batas);
-
-  return Math.max(0, Math.round(persen));
+  // Semua tipe memakai rasio capaian/target; nilai negatif dibiarkan minus
+  // supaya koreksi penurunan terlihat apa adanya.
+  return Math.round(batasAtas((hasil / target) * 100));
 }
 
 /**
@@ -109,6 +88,13 @@ export function normalisasiKR(masukan = {}) {
   const tipeAsli = String(masukan.tipe_okr || "").trim().toLowerCase();
   const tipe = tipeNormal(masukan.tipe_okr);
   const keluaran = { ...masukan, tipe_okr: tipe };
+  // Capaian yang diisi manual (termasuk minus) dipertahankan apa adanya.
+  const hasilMentah = masukan.qty_result;
+  const adaHasil =
+    hasilMentah !== undefined &&
+    hasilMentah !== null &&
+    hasilMentah !== "" &&
+    Number.isFinite(Number(hasilMentah));
 
   if (tipeAdaCapping(tipe)) {
     // Tipe lama "Cap NN%" membawa arti batasnya sendiri.
@@ -121,21 +107,30 @@ export function normalisasiKR(masukan = {}) {
 
   if (tipe === "1 Atau 0") {
     keluaran.qty_target = 1;
-    keluaran.qty_result = Number(masukan.qty_result) >= 1 ? 1 : 0;
+    keluaran.qty_result = adaHasil
+      ? Math.min(1, Math.max(0, Number(hasilMentah)))
+      : Number(masukan.qty_result) >= 1
+        ? 1
+        : 0;
   } else if (tipe === "%check") {
     const item = daftarChecklist(masukan);
-    if (item.length) {
+    if (adaHasil) {
+      // Capaian diisi manual; target tetap mengikuti jumlah item (bila ada).
+      keluaran.qty_target = item.length ? item.length : Number(masukan.qty_target) || 0;
+      keluaran.qty_result = Number(hasilMentah);
+    } else if (item.length) {
       keluaran.qty_target = item.length;
       keluaran.qty_result = item.filter((x) => x && x.done).length;
     } else {
-      // Pertahankan data lama yang belum punya checklist.
+      // Data lama/import: pertahankan nilai yang ada.
       keluaran.qty_target = Number(masukan.qty_target) || 0;
       keluaran.qty_result = Number(masukan.qty_result) || 0;
     }
   } else if (tipe === "waktu") {
     const durasi = Number(masukan.durasi_hari) || 0;
     keluaran.qty_target = durasi;
-    keluaran.qty_result = Math.min(hariBerjalan(masukan), durasi);
+    // Capaian manual dipertahankan; bila kosong, progres dihitung dari tanggal.
+    keluaran.qty_result = adaHasil ? Number(hasilMentah) : Math.min(hariBerjalan(masukan), durasi);
   } else {
     keluaran.qty_target = Number(masukan.qty_target) || 0;
     keluaran.qty_result = Number(masukan.qty_result) || 0;

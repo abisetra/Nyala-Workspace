@@ -485,11 +485,11 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                 t={t}
                 label="Hasil"
                 value={form.qty_result ?? 0}
-                min={0}
+                min={-999999}
                 step={1}
                 onEnter={simpan}
                 onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
-                hint={`Target ${form.qty_target ?? 0} - hanya nilai hasil yang bisa diubah`}
+                hint={`Target ${form.qty_target ?? 0} - nilai boleh minus untuk koreksi`}
               />
             )}
 
