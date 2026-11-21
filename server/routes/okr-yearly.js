@@ -53,6 +53,11 @@ router.patch("/api/okr-yearly/periods/:id", requireAdminOrHrOrPermission("okr_ye
   const terkunci = sudahLewat && Number(periode.is_unlocked) !== 1;
   const mintaBuka = req.body?.is_unlocked !== undefined;
   // Revenue tahunan dihitung dari bulan, jadi tidak boleh diset manual.
+  if (req.body?.revenue_actual !== undefined) {
+    return res.status(400).json({
+      error: "Revenue aktual tahunan dihitung otomatis dari jumlah revenue bulanan.",
+    });
+  }
   if (req.body?.revenue_target !== undefined) {
     return res.status(400).json({
       error: "Revenue tahunan dihitung otomatis dari jumlah revenue bulanan.",

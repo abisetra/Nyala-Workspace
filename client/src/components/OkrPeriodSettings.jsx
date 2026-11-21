@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info, CheckCircle2, ChevronDown, ChevronRight, Wallet, Pencil, History } from "lucide-react";
 import { C } from "../constants.js";
+import { persenCapaian, formatPersen } from "../lib/rupiah.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
 import { api } from "../api.js";
 
@@ -204,15 +205,15 @@ export function OkrPeriodSettings({ currentUser }) {
     setBusy("");
   }
 
-  async function simpanRevenue(kind, id, key) {
+  async function simpanRevenue(kind, id, key, field = "revenue_target") {
     setRevBusy(key);
     try {
       const nilai = Number(revEdit.value) || 0;
       if (kind === "yearly") await api.updateYearlyPeriod(id, { revenue_target: nilai });
-      else await api.updatePeriod(id, { revenue_target: nilai });
+      else await api.updatePeriod(id, { [field]: nilai });
       setRevEdit({ key: null, value: "" });
       await load();
-      showSuccess("Target revenue disimpan");
+      showSuccess(field === "revenue_actual" ? "Realisasi revenue disimpan" : "Target revenue disimpan");
     } catch (e) {
       showError("Gagal menyimpan revenue: " + e.message);
     }
@@ -533,6 +534,11 @@ export function OkrPeriodSettings({ currentUser }) {
                         title={`Jumlah otomatis dari ${jumlahBulan} revenue bulanan`}>
                         <Wallet size={10} />
                         {rupiahJuta(g.revenue_target)}
+                        {Number(g.revenue_target) > 0 && (
+                          <span className="text-[9px] font-normal" style={{ color: C.green }}>
+                            · realisasi {rupiahJuta(g.revenue_actual)} ({formatPersen(persenCapaian(g.revenue_actual, g.revenue_target))})
+                          </span>
+                        )}
                         <span className="text-[9px] font-normal" style={{ color: C.mute }}>
                           ({jumlahBulan} bln)
                         </span>
@@ -651,6 +657,45 @@ export function OkrPeriodSettings({ currentUser }) {
                                       <Pencil size={9} style={{ opacity: 0.55 }} />
                                     </button>
                                   )}
+
+                                  {/* Realisasi revenue bulan ini + persentase ke target */}
+                                  <div className="mt-1 flex items-center justify-end">
+                                    {revEdit.key === `${mKey}:aktual` ? (
+                                      <div className="flex items-center justify-end gap-1">
+                                        <input
+                                          type="number"
+                                          autoFocus
+                                          value={revEdit.value}
+                                          onChange={(e) => setRevEdit({ key: `${mKey}:aktual`, value: e.target.value })}
+                                          className="ui-input num"
+                                          style={{ width: 110, padding: "3px 6px", fontSize: 11 }}
+                                        />
+                                        <button
+                                          onClick={() => simpanRevenue("monthly", m.id, `${mKey}:aktual`, "revenue_actual")}
+                                          disabled={revBusy === `${mKey}:aktual`}
+                                          className="grid h-6 w-6 place-items-center rounded"
+                                          style={{ background: C.green + "18", color: C.green }}
+                                          title="Simpan realisasi">
+                                          <CheckCircle2 size={12} />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        onClick={() => setRevEdit({ key: `${mKey}:aktual`, value: String(m.revenue_actual || 0) })}
+                                        disabled={m.is_locked}
+                                        className="num inline-flex items-center gap-1 rounded-md border border-dashed px-1.5 py-[2px] text-[10.5px] font-semibold transition-colors disabled:opacity-50"
+                                        style={{ color: m.revenue_actual ? C.green : C.mute, borderColor: C.line }}
+                                        title={
+                                          m.is_locked
+                                            ? "Terkunci — hanya Helpdesk yang bisa membuka"
+                                            : "Klik untuk mengisi realisasi revenue bulan ini"
+                                        }>
+                                        realisasi {m.revenue_actual ? rupiahJuta(m.revenue_actual) : "—"}
+                                        {m.revenue_target > 0 && ` · ${formatPersen(persenCapaian(m.revenue_actual, m.revenue_target))}`}
+                                        <Pencil size={9} style={{ opacity: 0.55 }} />
+                                      </button>
+                                    )}
+                                  </div>
                                 </td>
                                 <td className="w-[110px] px-3 py-2 text-right">
                                   <div className="flex items-center justify-end gap-1">

@@ -3,6 +3,7 @@ import { Trophy, Target, TrendingUp, CircleDot, AlertCircle, Users, ChevronDown,
 import { C } from "../constants.js";
 import { Avatar, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { rupiahSingkat, persenCapaian, formatPersen } from "../lib/rupiah.js";
 import { AssigneeStack } from "../components/UI.jsx";
 import { persenKr } from "../ui/monitoring.js";
 
@@ -404,6 +405,8 @@ export function DashboardPage({ currentUser }) {
       keyResult: krs.length,
       rata,
       revenue: Number(activePeriod?.revenue_target) || 0,
+      revenueAktual: Number(activePeriod?.revenue_actual) || 0,
+      revenuePersen: persenCapaian(activePeriod?.revenue_actual, activePeriod?.revenue_target),
     };
   })();
 
@@ -461,9 +464,11 @@ export function DashboardPage({ currentUser }) {
             { label: "Rata-rata progres", value: ringkasOKR.rata, suffix: "%", foot: "berbobot", icon: TrendingUp },
             {
               label: "Revenue periode",
-              value: rupiahJuta(ringkasOKR.revenue),
+              value: rupiahSingkat(ringkasOKR.revenueAktual),
               suffix: "",
-              foot: "target periode ini",
+              foot: Number(ringkasOKR.revenue) > 0
+                ? `dari target ${rupiahSingkat(ringkasOKR.revenue)} · ${formatPersen(ringkasOKR.revenuePersen)}`
+                : "target belum diisi",
               icon: Wallet,
             },
           ].map((k) => {
@@ -608,8 +613,10 @@ export function DashboardPage({ currentUser }) {
                   Revenue {okrMode === "yearly" ? "Tahunan" : "Bulanan"}
                 </span>
               </div>
-              <span className="text-[9.5px] font-semibold" style={{ color: C.mute }}>
-                {Number(activePeriod?.revenue_target || 0) > 0 ? "pencapaian periode" : ""}
+              <span className="text-[9.5px] font-semibold" style={{ color: C.accent }}>
+                {Number(activePeriod?.revenue_target || 0) > 0
+                  ? formatPersen(persenCapaian(activePeriod?.revenue_actual, activePeriod?.revenue_target))
+                  : ""}
               </span>
             </div>
 
@@ -617,7 +624,7 @@ export function DashboardPage({ currentUser }) {
               className="num mt-3 text-[26px] font-extrabold leading-none tracking-tight"
               style={{ color: C.text }}>
               {(() => {
-                const nilai = Number(activePeriod?.revenue_target || 0);
+                const nilai = Number(activePeriod?.revenue_actual || 0);
                 if (!nilai) return "\u2014";
                 const jt = nilai / 1_000_000;
                 if (jt >= 1000) {
@@ -638,11 +645,20 @@ export function DashboardPage({ currentUser }) {
 
             <div className="mt-2 text-[10.5px]" style={{ color: C.mute }}>
               {Number(activePeriod?.revenue_target || 0) > 0
-                ? okrMode === "yearly"
-                  ? "Jumlah otomatis dari revenue bulanan"
-                  : ""
+                ? `dari target ${rupiahSingkat(activePeriod?.revenue_target)}`
                 : "Belum diatur — atur di Pengaturan → Periode OKR"}
             </div>
+            {Number(activePeriod?.revenue_target || 0) > 0 && (
+              <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full" style={{ background: C.line }}>
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, persenCapaian(activePeriod?.revenue_actual, activePeriod?.revenue_target)))}%`,
+                    background: C.green,
+                  }}
+                />
+              </div>
+            )}
           </div>
 
           {/* Sebaran Status */}

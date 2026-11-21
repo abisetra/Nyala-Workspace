@@ -9,6 +9,7 @@ import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
 import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer } from "./kit.jsx";
+import { rupiahSingkat, persenCapaian, formatPersen } from "../lib/rupiah.js";
 import Shell from "./Shell.jsx";
 import { AreaChart, BarList } from "./charts.jsx";
 import ThemePanel from "./ThemePanel.jsx";
@@ -603,8 +604,28 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           <TStatCard
             t={t}
             label="Revenue periode"
-            value={rupiahJuta(period?.revenue_target)}
-            foot={Number(period?.revenue_target) > 0 ? "target periode ini" : "belum diisi"}
+            value={rupiahSingkat(period?.revenue_actual)}
+            foot={
+              Number(period?.revenue_target) > 0 ? (
+                <div style={{ width: "100%" }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: t.textSecondary }}>
+                    dari target {rupiahSingkat(period?.revenue_target)}
+                    <span style={{ color: t.accent }}> · {formatPersen(persenCapaian(period?.revenue_actual, period?.revenue_target))}</span>
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <TProgress
+                      t={t}
+                      value={Math.max(0, Math.min(100, persenCapaian(period?.revenue_actual, period?.revenue_target)))}
+                      width="100%"
+                      height={6}
+                      color={t.accent}
+                    />
+                  </div>
+                </div>
+              ) : (
+                "target belum diisi"
+              )
+            }
             icon={<Wallet size={30} strokeWidth={1.6} />}
           />
         </div>

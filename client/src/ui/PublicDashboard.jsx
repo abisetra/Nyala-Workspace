@@ -11,6 +11,7 @@ import { themeTokens } from "./tokens.js";
 import { TButton, TCard, TStatCard, TProgress } from "./kit.jsx";
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { AreaChart } from "./charts.jsx";
+import { rupiahSingkat, persenCapaian, formatPersen } from "../lib/rupiah.js";
 
 const wrap = { maxWidth: 1180, margin: "0 auto", padding: "0 24px" };
 
@@ -40,7 +41,9 @@ export default function PublicDashboard() {
   const rankings = ranking?.rankings || [];
   const trend = ringkas?.trend || [];
   const tenggat = ringkas?.deadline;
-  const revenue = ringkas?.revenue?.month || Number(ringkas?.period?.revenue_target) || 0;
+  const revenueTarget = Number(ringkas?.revenue?.target ?? ringkas?.revenue?.month) || 0;
+  const revenueActual = Number(ringkas?.revenue?.actual) || 0;
+  const revenuePersen = ringkas?.revenue?.percent ?? persenCapaian(revenueActual, revenueTarget);
 
   const kartu = {
     background: t.card,
@@ -104,9 +107,23 @@ export default function PublicDashboard() {
           <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average ?? "—"} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
-            label="Target revenue"
-            value={revenue ? `Rp ${Math.round(revenue / 1_000_000)} jt` : "Belum diisi"}
-            foot={revenue ? "revenue periode" : "belum diisi"}
+            label="Revenue periode"
+            value={revenueTarget || revenueActual ? rupiahSingkat(revenueActual) : "Belum diisi"}
+            foot={
+              revenueTarget ? (
+                <div style={{ width: "100%" }}>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: t.textSecondary }}>
+                    dari target {rupiahSingkat(revenueTarget)}
+                    <span style={{ color: t.accent }}> · {formatPersen(revenuePersen)}</span>
+                  </div>
+                  <div style={{ marginTop: 6 }}>
+                    <TProgress t={t} value={Math.max(0, Math.min(100, revenuePersen))} width="100%" height={6} color={t.accent} />
+                  </div>
+                </div>
+              ) : (
+                "target belum diisi"
+              )
+            }
             icon={<Wallet size={30} strokeWidth={1.6} />}
           />
         </div>

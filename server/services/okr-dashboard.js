@@ -195,8 +195,15 @@ export function buildDashboard(periodId) {
     ? Math.round(rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length)
     : 0;
 
-  // Target revenue periode (bulanan) — bukan target tahunan.
-  const revenue = { month: Number(period.revenue_target) || 0 };
+  // Revenue periode (bulanan): target, realisasi, dan persentase pencapaian.
+  const targetRevenue = Number(period.revenue_target) || 0;
+  const aktualRevenue = Number(period.revenue_actual) || 0;
+  const revenue = {
+    month: targetRevenue, // nama lama, dipakai halaman publik versi sebelumnya
+    target: targetRevenue,
+    actual: aktualRevenue,
+    percent: targetRevenue > 0 ? (aktualRevenue / targetRevenue) * 100 : 0,
+  };
 
   const jatuhTempo = period.due_date ? new Date(period.due_date) : null;
 

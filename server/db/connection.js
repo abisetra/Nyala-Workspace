@@ -84,6 +84,16 @@ function migrateColumns() {
     console.log("[db] Menambah kolom revenue_target di okr_yearly_periods...");
     db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN revenue_target REAL NOT NULL DEFAULT 0");
   }
+  // Revenue aktual (realisasi) di samping target, supaya persentase pencapaian
+  // bisa dihitung tanpa mengubah angka target.
+  if (!cols("okr_periods").has("revenue_actual")) {
+    console.log("[db] Menambah kolom revenue_actual di okr_periods...");
+    db.exec("ALTER TABLE okr_periods ADD COLUMN revenue_actual REAL NOT NULL DEFAULT 0");
+  }
+  if (!cols("okr_yearly_periods").has("revenue_actual")) {
+    console.log("[db] Menambah kolom revenue_actual di okr_yearly_periods...");
+    db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN revenue_actual REAL NOT NULL DEFAULT 0");
+  }
 
   // Setiap tahun yang punya periode bulanan harus punya periode tahunan induk.
   for (const { year } of db.prepare("SELECT DISTINCT year FROM okr_periods").all()) {
@@ -258,6 +268,10 @@ function migrateColumns() {
     UPDATE okr_yearly_periods
     SET revenue_target = (
       SELECT COALESCE(SUM(p.revenue_target), 0) FROM okr_periods p
+      WHERE p.yearly_period_id = okr_yearly_periods.id
+    ),
+    revenue_actual = (
+      SELECT COALESCE(SUM(p.revenue_actual), 0) FROM okr_periods p
       WHERE p.yearly_period_id = okr_yearly_periods.id
     )
     WHERE EXISTS (SELECT 1 FROM okr_periods p WHERE p.yearly_period_id = okr_yearly_periods.id)

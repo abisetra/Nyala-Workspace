@@ -52,9 +52,11 @@ function syncYearlyRevenue(yearlyPeriodId) {
   db.prepare(
     `UPDATE okr_yearly_periods
      SET revenue_target = (SELECT COALESCE(SUM(revenue_target), 0)
+                           FROM okr_periods WHERE yearly_period_id = ?),
+         revenue_actual = (SELECT COALESCE(SUM(revenue_actual), 0)
                            FROM okr_periods WHERE yearly_period_id = ?)
      WHERE id = ?`
-  ).run(yearlyPeriodId, yearlyPeriodId);
+  ).run(yearlyPeriodId, yearlyPeriodId, yearlyPeriodId);
 }
 
 // ============================================================
@@ -93,9 +95,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       const bulan = (perInduk.get(y.id) || []).map((m) => ({ ...m, is_locked: isLocked(m) }));
       // Revenue tahunan selalu hasil penjumlahan revenue bulanan.
       const totalRevenue = bulan.reduce((t, m) => t + (Number(m.revenue_target) || 0), 0);
+      const totalAktual = bulan.reduce((t, m) => t + (Number(m.revenue_actual) || 0), 0);
       return {
         ...y,
         revenue_target: totalRevenue,
+        revenue_actual: totalAktual,
         revenue_bulanan_total: totalRevenue,
         jumlah_bulan: bulan.length,
         is_locked: isLocked(y),
@@ -116,6 +120,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         year,
         status: "active",
         revenue_target: list.reduce((t, m) => t + (Number(m.revenue_target) || 0), 0),
+        revenue_actual: list.reduce((t, m) => t + (Number(m.revenue_actual) || 0), 0),
         months: list.map((m) => ({ ...m, is_locked: isLocked(m) })),
         is_locked: false,
         orphan: true,
@@ -260,7 +265,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       });
     }
 
-    const { status, is_hidden, revenue_target, restructure_start_date, restructure_end_date, is_unlocked } = req.body;
+    const { status, is_hidden, revenue_target, revenue_actual, restructure_start_date, restructure_end_date, is_unlocked } = req.body;
     const updates = [];
     const values = [];
 
@@ -281,6 +286,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     if (revenue_target !== undefined) {
       updates.push("revenue_target = ?");
       values.push(parseFloat(revenue_target) || 0);
+    }
+
+    if (revenue_actual !== undefined) {
+      updates.push("revenue_actual = ?");
+      values.push(parseFloat(revenue_actual) || 0);
     }
 
     if (restructure_start_date !== undefined) {
