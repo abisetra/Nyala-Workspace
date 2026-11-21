@@ -143,7 +143,7 @@ export function buildDashboard(periodId) {
   const period =
     db
       .prepare(
-        `SELECT id, name, month, year, start_date, due_date, revenue_target
+        `SELECT id, name, month, year, start_date, due_date, revenue_target, revenue_actual
            FROM okr_periods WHERE id = ?`
       )
       .get(periodId) || null;
