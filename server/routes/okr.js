@@ -323,6 +323,49 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json({ success: true });
   });
 
+  // Endpoint khusus angka revenue (target & realisasi) satu periode.
+  // Dipisah supaya jelas dan tidak tercampur field periode lain.
+  router.patch(
+    "/api/okr/periods/:id/revenue",
+    requireAdminOrHrOrPermission("okr_monthly", "edit"),
+    (req, res) => {
+      const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
+      if (!periode) return res.status(404).json({ error: "Periode tidak ditemukan" });
+      if (isLocked(periode) && !isSuperAdmin(req.user)) {
+        return res.status(403).json({
+          error: "Periode ini sudah terlewati dan terkunci. Hanya Helpdesk yang bisa mengubah.",
+        });
+      }
+
+      const target = req.body?.revenue_target;
+      const aktual = req.body?.revenue_actual;
+      if (target === undefined && aktual === undefined) {
+        return res.status(400).json({ error: "Tidak ada angka revenue yang dikirim" });
+      }
+
+      const bidang = [];
+      const nilai = [];
+      if (target !== undefined) {
+        bidang.push("revenue_target = ?");
+        nilai.push(Math.max(0, parseFloat(target) || 0));
+      }
+      if (aktual !== undefined) {
+        bidang.push("revenue_actual = ?");
+        nilai.push(parseFloat(aktual) || 0);
+      }
+      nilai.push(req.params.id);
+      db.prepare(`UPDATE okr_periods SET ${bidang.join(", ")} WHERE id = ?`).run(...nilai);
+      syncYearlyRevenue(periode.yearly_period_id);
+
+      const sesudah = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
+      res.json({
+        success: true,
+        revenue_target: Number(sesudah.revenue_target) || 0,
+        revenue_actual: Number(sesudah.revenue_actual) || 0,
+      });
+    }
+  );
+
   // ============================================================
   // OKR OBJECTIVES
   // ============================================================

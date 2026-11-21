@@ -210,7 +210,7 @@ export function OkrPeriodSettings({ currentUser }) {
     try {
       const nilai = Number(revEdit.value) || 0;
       if (kind === "yearly") await api.updateYearlyPeriod(id, { revenue_target: nilai });
-      else await api.updatePeriod(id, { [field]: nilai });
+      else await api.updatePeriodRevenue(id, { [field]: nilai });
       setRevEdit({ key: null, value: "" });
       await load();
       showSuccess(field === "revenue_actual" ? "Realisasi revenue disimpan" : "Target revenue disimpan");

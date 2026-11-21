@@ -98,6 +98,13 @@ export const api = {
       body: JSON.stringify(data),
     }),
 
+  // Angka revenue satu periode (target & realisasi) lewat endpoint khusus.
+  updatePeriodRevenue: (id, data) =>
+    fetchJson(`/api/okr/periods/${id}/revenue`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
+
   updatePeriod: (id, data) =>
     fetchJson(`/api/okr/periods/${id}`, {
       method: "PATCH",
