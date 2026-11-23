@@ -224,3 +224,24 @@ dimatikan, timer itu masih bisa dihidupkan sebagai jalur cadangan (menarik
 
 Keduanya di-`.gitignore` **dan** di-bind-mount, jadi aman dari checkout maupun
 rebuild container.
+
+### 6.4 IP klien & `TRUST_PROXY`
+
+Aplikasi berjalan di belakang **Cloudflare → nginx → container**. Supaya rate limit
+login dan log memakai IP klien sebenarnya (bukan IP edge Cloudflare), konfigurasi
+nginx untuk `workspace.nyalanesia.id` memuat:
+
+```nginx
+real_ip_header CF-Connecting-IP;
+set_real_ip_from <22 rentang IP Cloudflare>;
+proxy_set_header X-Forwarded-For $remote_addr;   # bukan $proxy_add_x_forwarded_for
+```
+
+Dengan begitu container hanya melihat **satu** hop tepercaya, sehingga
+`TRUST_PROXY` di `docker-compose.prod.yml` diset **1**. Jangan menaikkannya: nilai
+lebih besar membuat header `X-Forwarded-For` kiriman klien ikut dipercaya dan
+batas percobaan login bisa diakali.
+
+Rentang IP Cloudflare berubah sewaktu-waktu — perbarui daftar
+`set_real_ip_from` bila Cloudflare menambah blok baru (sumber:
+`https://www.cloudflare.com/ips-v4` dan `/ips-v6`).
