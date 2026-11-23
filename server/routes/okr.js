@@ -855,16 +855,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
 
         // Calculate score once per KR
-        const percentResult = kr.qty_target ? kr.qty_result / kr.qty_target : 0;
-        let percentFinal = percentResult;
-
-        if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
-        else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
-        else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
-        else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
-        else if (kr.tipe_okr === "1 Atau 0") percentFinal = kr.qty_result >= kr.qty_target ? 1 : 0;
-
-        const score = (percentResult < percentFinal ? percentResult : percentFinal) * kr.bobot;
+        const percentResult = persenKRmentah(kr) / 100;
+        const percentFinal = persenKR(kr) / 100;
+        const score = percentFinal * kr.bobot;
 
         // Apply score to each assignee
         assigneeIds.forEach((assigneeId, i) => {

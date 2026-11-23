@@ -176,6 +176,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       showWarning("Tanggal mulai dan selesai Key Result belum diisi");
       return;
     }
+    if (!cekWaktu(newKR)) return;
     setSaving(true);
     try {
       await api.createKeyResult({
@@ -206,6 +207,22 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     }
   }
 
+  function cekWaktu(kr) {
+    if (String(kr.tipe_okr || "").toLowerCase() !== "waktu") return true;
+    const target = Number(kr.durasi_hari ?? kr.qty_target ?? 0);
+    if (!(target > 0)) {
+      showError("Target penyelesaian (hari) harus lebih dari 0");
+      return false;
+    }
+    const realisasi = kr.qty_result;
+    const adaIsi = realisasi !== "" && realisasi !== null && realisasi !== undefined;
+    if (adaIsi && !(Number(realisasi) > 0)) {
+      showError("Realisasi penyelesaian (hari) harus lebih dari 0");
+      return false;
+    }
+    return true;
+  }
+
   async function handleUpdateKR(kr) {
     if (!kr.name.trim()) {
       showError("Nama Key Result tidak boleh kosong");
@@ -220,6 +237,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       showWarning("Tanggal mulai dan selesai Key Result belum diisi");
       return;
     }
+    if (!cekWaktu(kr)) return;
     if (kr.qty_target === "" || kr.qty_target === null || kr.qty_target === undefined || !Number.isFinite(Number(kr.qty_target))) {
       showError("Target harus diisi");
       return;
@@ -794,14 +812,16 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             {newKR.tipe_okr === "waktu" && (
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                  Deadline (hari)
+                  Target Penyelesaian (Hari)
                 </label>
                 <NumberInput
                   value={newKR.durasi_hari ?? 0}
-                  onChange={(v) => setNewKR((prev) => ({ ...prev, durasi_hari: v }))}
+                  onChange={(v) =>
+                    setNewKR((prev) => ({ ...prev, durasi_hari: v, qty_target: Number(v) || 0 }))
+                  }
                 />
                 <p className="mt-1 text-[11px]" style={{ color: C.mute }}>
-                  Progres dihitung dari tanggal mulai sampai hari ini.
+                  Capaian = target hari ÷ realisasi hari. Makin cepat selesai, makin tinggi capaian.
                 </p>
               </div>
             )}
@@ -811,6 +831,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 onChange={(checklist) => setNewKR((prev) => ({ ...prev, checklist }))}
               />
             )}
+            {newKR.tipe_okr !== "waktu" && (
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : " — boleh minus"}
@@ -828,9 +849,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 }
               />
             </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Capaian (hasil){newKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}
+                {newKR.tipe_okr === "waktu"
+                  ? "Realisasi Penyelesaian (Hari)"
+                  : `Capaian (hasil)${newKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}`}
               </label>
               <NumberInput
                 min={newKR.tipe_okr === "1 Atau 0" ? 0 : -999999}
@@ -1046,6 +1070,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 onChange={(checklist) => setEditingKR({ ...editingKR, checklist })}
               />
             )}
+            {editingKR.tipe_okr !== "waktu" && (
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Target (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
@@ -1063,9 +1088,12 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 }
               />
             </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Result (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}
+                {editingKR.tipe_okr === "waktu"
+                  ? "Realisasi Penyelesaian (Hari)"
+                  : `Result (QTY)${editingKR.tipe_okr === "1 Atau 0" ? " — 0 atau 1" : ""}`}
               </label>
               <NumberInput
                 max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}

@@ -196,7 +196,17 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
         // Pengaturan lain (tipe, bobot, target, tanggal, leader, assignee,
         // monitoring, capping) milik Master OKR dan tidak ikut terkirim.
         const kirim = { catatan: form.catatan || null };
-        if (tipe !== "waktu") kirim.qty_result = qty_result;
+        if (tipe === "waktu") {
+          const realisasi = Number(form.qty_result) || 0;
+          if (realisasi <= 0) {
+            showError("Realisasi penyelesaian (hari) harus lebih dari 0");
+            setBusy(false);
+            return;
+          }
+          kirim.qty_result = realisasi;
+        } else {
+          kirim.qty_result = qty_result;
+        }
         if (tipe === "%check") kirim.checklist = itemChecklist;
         await api.updateKeyResult(drawer.data.id, kirim);
       } else {
@@ -514,13 +524,17 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
             {tipeAdaCapping(form.tipe_okr) && (
               <TNumberInput
                 t={t}
-                label="Hasil"
+                label={tipeNormal(form.tipe_okr) === "waktu" ? "Realisasi Penyelesaian (Hari)" : "Hasil"}
                 value={form.qty_result ?? 0}
-                min={-999999}
+                min={tipeNormal(form.tipe_okr) === "waktu" ? 0 : -999999}
                 step={1}
                 onEnter={simpan}
                 onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
-                hint={`Target ${form.qty_target ?? 0}`}
+                hint={
+                  tipeNormal(form.tipe_okr) === "waktu"
+                    ? `Target ${Number(form.durasi_hari ?? form.qty_target) || 0} hari - capaian = target ÷ realisasi`
+                    : `Target ${form.qty_target ?? 0}`
+                }
               />
             )}
 
@@ -601,7 +615,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
                 padding: "8px 11px", borderRadius: t.radius.md, background: t.subtle,
                 border: `1px solid ${t.border}`, fontSize: 11.5, color: t.textSecondary,
               }}>
-                Progres waktu berjalan otomatis ({hariBerjalan(form)} dari {Number(form.durasi_hari) || 0} hari).
+                Capaian = target hari ÷ realisasi hari. Contoh: target 5 hari, realisasi 4 hari → 125%.
               </div>
             )}
 

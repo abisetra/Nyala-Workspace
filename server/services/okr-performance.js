@@ -5,6 +5,7 @@
  * dan endpoint publik landing page (/api/public/okr-performance) supaya
  * angka keduanya tidak pernah berbeda.
  */
+import { persenKR, persenKRmentah } from "./okr-tipe.js";
 import { db } from "../db/connection.js";
 
 export function buildPerformanceRankings(periodId, { userId = null } = {}) {
@@ -50,17 +51,13 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
 
   keyResults.forEach((kr) => {
     const assigneeIds = kr.assignee_ids ? String(kr.assignee_ids).split(",") : [];
-    const percentResult = Number(kr.qty_target) > 0 ? Number(kr.qty_result) / Number(kr.qty_target) : 0;
-
-    let percentFinal = percentResult;
-    if (kr.capping_point === "Cap 100%" && percentResult > 1) percentFinal = 1;
-    else if (kr.capping_point === "Cap 125%" && percentResult > 1.25) percentFinal = 1.25;
-    else if (kr.capping_point === "Cap 150%" && percentResult > 1.5) percentFinal = 1.5;
-    else if (kr.capping_point === "Cap 200%" && percentResult > 2) percentFinal = 2;
-    else if (kr.tipe_okr === "1 Atau 0") percentFinal = Number(kr.qty_result) >= Number(kr.qty_target) ? 1 : 0;
+    // Satu sumber aturan dengan monitoring & raport (termasuk tipe waktu:
+    // target hari / realisasi hari).
+    const percentResult = persenKRmentah(kr) / 100;
+    const percentFinal = persenKR(kr) / 100;
 
     const bobot = Number(kr.bobot) || 1;
-    const totalSkor = (percentResult < percentFinal ? percentResult : percentFinal) * bobot;
+    const totalSkor = percentFinal * bobot;
 
     assigneeIds.forEach((assigneeId) => {
       if (!assigneeId) return;

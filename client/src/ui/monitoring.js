@@ -114,9 +114,16 @@ export function persenKr(kr) {
 
   const target = Number(kr?.qty_target) || 0;
   const hasil = Number(kr?.qty_result) || 0;
+
+  // Tipe waktu: target & realisasi dalam hari, makin cepat makin tinggi.
+  if (tipe === "waktu") {
+    if (target <= 0 || hasil <= 0) return 0;
+    return Math.round(batasAtas((target / hasil) * 100) * 10) / 10;
+  }
+
   if (!target) return 0;
 
-  // Semua tipe memakai rasio capaian/target; nilai negatif dibiarkan minus.
+  // Tipe lain memakai rasio hasil/target; nilai negatif dibiarkan minus.
   return Math.round(batasAtas((hasil / target) * 100));
 }
 
@@ -134,8 +141,9 @@ export function ringkasNilai(kr) {
     };
   }
   if (tipe === "waktu") {
-    const durasi = Number(kr?.durasi_hari) || 0;
-    return { target: durasi, hasil: Math.min(hariBerjalan(kr), durasi), satuan: "hari" };
+    // Target & realisasi sama-sama durasi hari yang diisi pengguna.
+    const target = Number(kr?.durasi_hari) || Number(kr?.qty_target) || 0;
+    return { target, hasil: Number(kr?.qty_result) || 0, satuan: "hari" };
   }
   if (tipe === "1 Atau 0") {
     return { target: 1, hasil: Number(kr?.qty_result) >= 1 ? 1 : 0, satuan: "" };

@@ -5,7 +5,9 @@
  * 2. "Kuantitas" : progres = hasil / target, dibatasi capping point.
  * 3. "%check"    : progres = item tercentang / total item, dibatasi capping point.
  * 4. "%progress" : progres = hasil / target, dibatasi capping point.
- * 5. "waktu"     : tanpa capping. Deadline dalam hari; progres = hari berjalan / durasi.
+ * 5. "waktu"     : target & realisasi dalam HARI. Semakin cepat selesai semakin
+ *                  tinggi capaian: progres = target hari / realisasi hari.
+ *                  (lihat PRD Perhitungan OKR Tipe Waktu, 23 Nov 2026)
  */
 
 export const TIPE_DIDUKUNG = ["1 Atau 0", "Kuantitas", "%check", "%progress", "waktu"];
@@ -59,25 +61,37 @@ export function hariBerjalan(kr, hariIni = new Date()) {
   return Math.max(0, Math.floor((hariIni.getTime() - mulai.getTime()) / 86400000) + 1);
 }
 
-/** Persen capaian KR sesuai tipe & aturan capping. */
-export function persenKR(kr) {
+/** Persen capaian sebelum dibatasi capping point. */
+export function persenKRmentah(kr) {
   const tipe = tipeNormal(kr?.tipe_okr);
-  const batas = batasCapping(kr?.capping_point);
-  const batasAtas = (n) => (batas === null ? n : Math.min(n, batas));
 
   if (tipe === "1 Atau 0") {
-    return Number(kr?.qty_result) >= 1 ? Math.min(100, batas === null ? 100 : batas) : 0;
+    return Number(kr?.qty_result) >= 1 ? 100 : 0;
   }
 
   const target = Number(kr?.qty_target) || 0;
   const hasil = Number(kr?.qty_result) || 0;
+
+  // Tipe waktu: target = durasi rencana, hasil = durasi realisasi.
+  // Lebih cepat selesai (realisasi < target) → capaian di atas 100%.
+  if (tipe === "waktu") {
+    if (target <= 0 || hasil <= 0) return 0;
+    return (target / hasil) * 100;
+  }
+
   if (!target) return 0;
 
-  // Semua tipe memakai rasio capaian/target; nilai negatif dibiarkan minus
+  // Tipe lain memakai rasio hasil/target; nilai negatif dibiarkan minus
   // supaya koreksi penurunan terlihat apa adanya.
-  const nilai = Math.round(batasAtas((hasil / target) * 100));
-  // -0 tidak boleh muncul di tampilan
-  return nilai === 0 ? 0 : nilai;
+  return (hasil / target) * 100;
+}
+
+/** Persen capaian KR sesuai tipe & aturan capping. */
+export function persenKR(kr) {
+  const batas = batasCapping(kr?.capping_point);
+  const mentah = persenKRmentah(kr);
+  if (batas !== null) return Math.round(Math.min(mentah, batas) * 10) / 10;
+  return Math.round(mentah * 10) / 10;
 }
 
 /**
@@ -129,10 +143,15 @@ export function normalisasiKR(masukan = {}) {
       keluaran.qty_result = Number(masukan.qty_result) || 0;
     }
   } else if (tipe === "waktu") {
-    const durasi = Number(masukan.durasi_hari) || 0;
-    keluaran.qty_target = durasi;
-    // Capaian manual dipertahankan; bila kosong, progres dihitung dari tanggal.
-    keluaran.qty_result = adaHasil ? Number(hasilMentah) : Math.min(hariBerjalan(masukan), durasi);
+    // Target & realisasi sama-sama dalam hari (PRD: "Deadline (Hari)" digabung
+    // ke Target Penyelesaian). Nilai realisasi diisi manual oleh pengguna;
+    // sistem tidak lagi menebak dari tanggal berjalan.
+    const targetHari = Number(masukan.durasi_hari) || Number(masukan.qty_target) || 0;
+    keluaran.qty_target = targetHari;
+    keluaran.durasi_hari = targetHari;
+    const realisasi = adaHasil ? Number(hasilMentah) : 0;
+    // Realisasi nol/negatif tidak dihitung (PRD FR-05).
+    keluaran.qty_result = realisasi > 0 ? realisasi : 0;
   } else {
     keluaran.qty_target = Number(masukan.qty_target) || 0;
     keluaran.qty_result = Number(masukan.qty_result) || 0;
