@@ -11,6 +11,7 @@ import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calen
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
+import { tugasTerlambat, lewatTenggat } from "../lib/tenggat.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
 import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty } from "../ui/kit.jsx";
@@ -38,8 +39,8 @@ function modeAktif() {
 const fmtDate = (v, opts = { day: "numeric", month: "short" }) =>
   v ? new Date(v).toLocaleDateString("id-ID", opts) : "";
 
-const isLate = (task) =>
-  task.status !== "done" && task.due_date && new Date(task.due_date).getTime() < Date.now();
+// Terlambat mulai H+1 setelah tenggat (lihat lib/tenggat.js).
+const isLate = (task) => tugasTerlambat(task);
 
 export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelectWorkspace, onBack, embedded = false }) {
   const [mode, setMode] = useState(modeAktif);

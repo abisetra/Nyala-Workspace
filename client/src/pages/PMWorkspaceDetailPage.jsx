@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Calendar, Paperclip, CheckCircle2, Circle, Trash2, Edi
 import { C, FONT_B } from "../constants.js";
 import { api } from "../api.js";
 import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
+import { tugasTerlambat, lewatTenggat } from "../lib/tenggat.js";
 import { Avatar } from "../components/UI.jsx";
 import { MODE_TAMPILAN, ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 
@@ -496,8 +497,8 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
   const fmtTanggal = (d) =>
     d ? new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "—";
 
-  const terlambat = (task) =>
-    task.status !== "done" && task.due_date && new Date(task.due_date).getTime() < Date.now();
+  // Terlambat baru dihitung H+1 setelah tenggat.
+  const terlambat = (task) => tugasTerlambat(task);
 
   const namaKategoriTask = (task) => {
     const list = lists.find((l) => l.id === task.list_id);
@@ -507,9 +508,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
   };
 
   const doneTasks = tasks.filter(t => t.status === "done").length;
-  const overdueTasks = tasks.filter(
-    t => t.status !== "done" && t.due_date && new Date(t.due_date).getTime() < Date.now()
-  );
+  const overdueTasks = tasks.filter((t) => tugasTerlambat(t));
   const completionPct = totalTasks ? Math.round((doneTasks / totalTasks) * 100) : 0;
 
   // Task terdekat yang belum selesai, untuk rail kanan.
@@ -961,9 +960,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                                         task.status === "blocked" ? { l: "Blocked", c: C.red } :
                                         task.status === "on_hold" ? { l: "On Hold", c: C.amber } :
                                         { l: "To Do", c: C.mute };
-                                      const late =
-                                        task.status !== "done" && task.due_date &&
-                                        new Date(task.due_date).getTime() < Date.now();
+                                      const late = tugasTerlambat(task);
 
                                       return (
                                         <div
@@ -1114,8 +1111,7 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                       <p className="py-2 text-[11px]" style={{ color: C.mute }}>Belum ada tenggat</p>
                     ) : (
                       upcoming.map(task => {
-                        const d = new Date(task.due_date);
-                        const late = d.getTime() < Date.now();
+                        const late = lewatTenggat(task.due_date);
                         return (
                           <button
                             key={task.id}
