@@ -347,10 +347,14 @@ export function ActivityLogPage() {
                     </div>
                     <div style={{ fontSize: 12.5, color: C.text, marginTop: 2 }}>{l.summary}</div>
                     {terbuka && perubahan && (
-                      <div style={{
-                        marginTop: 6, padding: "8px 10px", borderRadius: 6,
-                        background: C.paper, border: `1px solid ${C.line}`,
-                      }}>
+                      <div
+                        // Jangan biarkan klik di dalam panel menutup panelnya sendiri
+                        // (baris induk punya onClick buka/tutup).
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                          marginTop: 6, padding: "8px 10px", borderRadius: 6,
+                          background: C.paper, border: `1px solid ${C.line}`,
+                        }}>
                         {barisPerubahan(perubahan).map((b, idx) => (
                           <BarisPerubahan key={`${b.kunci}-${idx}`} baris={b} />
                         ))}

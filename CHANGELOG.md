@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.4] - 2026-11-23
+
+### 🐛 Perbaikan
+
+- **"Lihat JSON mentah" tidak bisa dibuka.** Klik pada `<summary>` ikut memicu
+  handler baris log (buka/tutup detail), sehingga panel langsung tertutup
+  sebelum JSON sempat tampil. Klik di dalam panel perubahan sekarang diisolasi
+  (`stopPropagation`).
+
+---
+
 ## [2.1.3] - 2026-11-23
 
 ### ✨ Fitur
