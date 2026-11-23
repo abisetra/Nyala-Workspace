@@ -667,6 +667,31 @@ const saveKR = async (krId) => {
 
 ## Deployment
 
+### Rilis, tag, dan rollback (GitHub Actions)
+
+Produksi dideploy dari GitHub. Tag adalah titik rollback.
+
+| Aksi | Cara |
+|---|---|
+| Rilis baru | `./deploy/release.sh 2.1.0 "catatan singkat"` |
+| Deploy biasa | `git push origin main` |
+| Rollback | `./deploy/rollback.sh v2.0.0` (atau Actions → Run workflow → isi `ref`) |
+| Maju lagi | `./deploy/rollback.sh main` |
+
+Alur: tag `v*` di-push → workflow `.github/workflows/deploy.yml` menjalankan
+SSH ke VPS → `git fetch --tags` + `git checkout --detach <ref>` di
+`/opt/nyala-workspace` → `deploy/deploy-vps.sh` (backup DB, build, restart,
+tunggu `healthy`, cek `UI=200` & `API=401`).
+
+Model branch:
+
+- `main` = produksi. Setiap push ke `main` langsung deploy.
+- `feat/*`, `fix/*` = kerja harian; merge ke `main` kalau sudah siap.
+- `vX.Y.Z` = rilis. Jangan hapus tag; itu satu-satunya jalan pulang.
+
+Yang TIDAK pernah tersentuh checkout/rollback: `server/db/` dan `uploads/`
+(gitignored + bind-mount di `docker-compose.prod.yml`).
+
 ### Production Build
 
 ```bash

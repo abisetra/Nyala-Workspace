@@ -1,22 +1,29 @@
 name: Deploy ke VPS
 
-# Setiap push ke main, VPS langsung diperbarui.
-# Butuh 3 secret di repo (Settings -> Secrets and variables -> Actions):
+# Rilis produksi dikendalikan dari GitHub.
+#
+#   push ke main      -> deploy otomatis
+#   push tag v*       -> deploy commit yang di-tag (rilis)
+#   Run workflow      -> deploy branch/tag apa pun secara manual (ROLLBACK)
+#
+# Rollback: tab Actions -> "Deploy ke VPS" -> Run workflow -> isi ref dengan tag
+# lama (mis. v2.1.0). Atau dari laptop: ./deploy/rollback.sh v2.1.0
+#
+# Butuh 3 secret repo (Settings -> Secrets and variables -> Actions):
 #   VPS_HOST      = 43.159.59.72
 #   VPS_USER      = root
-#   VPS_SSH_KEY   = isi file ~/.ssh/nyala_cicd (private key, tempel apa adanya)
-#
-# Alternatif tanpa secret sama sekali: aktifkan auto-update berbasis sistem
-# (systemd timer) di VPS — lihat DEPLOY.md bagian "CI/CD tanpa secrets".
+#   VPS_SSH_KEY   = isi private key ~/.ssh/nyala_cicd (tempel apa adanya)
 
 on:
-  # Sengaja manual: deploy otomatis sudah ditangani dual-push (GitHub + bare
-  # repo VPS dengan hook post-receive). Aktifkan mode push di bawah HANYA
-  # setelah 3 secret (VPS_HOST, VPS_USER, VPS_SSH_KEY) terisi — kalau tidak,
-  # setiap push akan menghasilkan workflow gagal.
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Branch atau tag yang di-deploy (pakai tag lama untuk rollback)"
+        required: true
+        default: main
 
 concurrency:
   group: deploy-vps
@@ -25,28 +32,47 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
+      - name: Tentukan ref yang di-deploy
+        id: pilih
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            REF="${{ inputs.ref }}"
+          else
+            REF="${{ github.ref_name }}"
+          fi
+          # Tolak nama ref aneh sebelum dikirim ke shell di VPS.
+          case "$REF" in
+            *[!A-Za-z0-9._/-]*|"") echo "ref tidak valid: $REF"; exit 1 ;;
+          esac
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "==> Deploy ref: $REF"
+
       - name: Siapkan SSH
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
           ssh-keyscan -H "${{ secrets.VPS_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
 
-      - name: Tarik kode terbaru & deploy
+      - name: Tarik ref & deploy
+        env:
+          REF: ${{ steps.pilih.outputs.ref }}
         run: |
-          ssh -i ~/.ssh/deploy_key -o BatchMode=yes "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" '
-            set -e
-            cd /opt/nyala-workspace
-            echo "==> Sebelum: $(git rev-parse --short HEAD 2>/dev/null || echo "bukan repo git")"
-            git fetch --all --prune
-            git reset --hard origin/main
-            echo "==> Sesudah: $(git rev-parse --short HEAD)"
-            chmod +x deploy/deploy-vps.sh
-            ./deploy/deploy-vps.sh
-          '
+          ssh -i ~/.ssh/deploy_key -o BatchMode=yes \
+            "${{ secrets.VPS_USER }}@${{ secrets.VPS_HOST }}" \
+            "set -e
+             cd /opt/nyala-workspace
+             git fetch --all --tags --prune
+             TARGET='$REF'
+             if git rev-parse --verify --quiet \"origin/\$TARGET\" >/dev/null; then TARGET=\"origin/\$TARGET\"; fi
+             if ! git rev-parse --verify --quiet \"\$TARGET\" >/dev/null; then echo \"ref \$TARGET tidak ada di VPS\"; exit 1; fi
+             git checkout -f --detach \"\$TARGET\"
+             echo \"==> Deploy \$(git rev-parse --short HEAD) (\$TARGET)\"
+             chmod +x deploy/deploy-vps.sh
+             ./deploy/deploy-vps.sh"
 
       - name: Verifikasi dari luar
         run: |

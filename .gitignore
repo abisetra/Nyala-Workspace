@@ -60,3 +60,6 @@ client/dist/
 
 # salinan database produksi untuk audit (jangan di-commit)
 db_backup/
+
+# arsip DB/lampiran hasil pull-prod-db.sh (lokal saja)
+backups-local/

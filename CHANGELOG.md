@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.0] - 2026-11-23
+
+### 🐛 Perbaikan
+
+- **Header mobile tertutup scrim sidebar.** Lapisan gelap drawer memakai
+  `inset: 0` sehingga menutupi topbar (z-index 70 > 30): header tampak gelap dan
+  tombol menu/notifikasi/avatar tidak bisa diklik saat drawer terbuka. Scrim
+  sekarang mulai di bawah header (`top: 64`), sesuai posisi drawer.
+
+### 🚀 Rilis & rollback
+
+- **CI/CD lewat GitHub Actions.** Push ke `main` dan push tag `v*` langsung
+  deploy ke VPS; tab Actions bisa menjalankan ulang ref mana pun
+  (`workflow_dispatch`) untuk rollback.
+- **Tag rilis + skrip** `deploy/release.sh` (tag, push, tunggu deploy) dan
+  `deploy/rollback.sh` (deploy ulang tag lama, lalu verifikasi `UI=200`/`API=401`).
+- **VPS menarik kode dari GitHub** (clone dengan deploy key read-only, alias
+  `github-nyala`); hook bare repo `post-receive` dinonaktifkan.
+- **Menjalankan lokal ala produksi**: `docker-compose.local.yml` (satu origin,
+  UI+API di `localhost:5373`).
+
+---
+
 ## [2.0.0] - 2026-08-12
 
 ### 🎯 Major Features Completed
