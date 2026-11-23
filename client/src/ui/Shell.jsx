@@ -7,6 +7,7 @@ import { bolehHalaman } from "../lib/izin.js";
 import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
+import { usePolling } from "../lib/usePolling.js";
 import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
 import { showError } from "../utils/alert.js";
 import { kelompokHalaman } from "../lib/pageGroups.js";
@@ -157,11 +158,11 @@ export default function Shell({
     }
   }, []);
 
+  // Polling berhenti saat tab tersembunyi (lihat lib/usePolling.js).
   React.useEffect(() => {
     muatUnread();
-    const timer = setInterval(muatUnread, 60000);
-    return () => clearInterval(timer);
   }, [muatUnread]);
+  usePolling(muatUnread, 60000);
 
   const muatNotif = React.useCallback(async () => {
     try {

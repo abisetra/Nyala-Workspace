@@ -5,6 +5,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check, ArrowLeft } from "lucide-react";
 import { api } from "../api.js";
+import { usePolling } from "../lib/usePolling.js";
 import { showError } from "../utils/alert.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { TButton, TAvatar, TEmpty, TTag } from "./kit.jsx";
@@ -69,11 +70,9 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
   }, [openConversationId, convs]);
 
   useEffect(() => {
-    if (!aktif) return;
-    muatPesan(aktif.id);
-    const id = setInterval(() => muatPesan(aktif.id), 5000);
-    return () => clearInterval(id);
+    if (aktif) muatPesan(aktif.id);
   }, [aktif?.id]);
+  usePolling(() => (aktif ? muatPesan(aktif.id) : null), 5000, { aktif: !!aktif });
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });

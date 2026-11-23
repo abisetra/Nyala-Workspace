@@ -289,6 +289,7 @@ const MAKS_VERSI = 30;
 function simpanVersi(halaman, sumber, authorId) {
   if (!halaman) return null;
   const id = uid().replace(/^pg_/, "pv_");
+  const tulis = db.transaction(() => {
   db.prepare(`
     INSERT INTO page_versions
       (id, page_id, title, slug, panjang_isi, sumber, author_id, snapshot, created_at)
@@ -309,6 +310,8 @@ function simpanVersi(halaman, sumber, authorId) {
       SELECT id FROM page_versions WHERE page_id = ? ORDER BY created_at DESC LIMIT ?
     )
   `).run(halaman.id, halaman.id, MAKS_VERSI);
+  });
+  tulis();
   return id;
 }
 

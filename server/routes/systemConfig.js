@@ -5,9 +5,18 @@ import * as systemConfig from "../db/systemConfig.js";
 const router = express.Router();
 
 // Get all configs (public - needed for app initialization)
+// Kategori yang hanya boleh dibaca pengelola modulnya (bukan semua yang login).
+const KATEGORI_TERBATAS = { perdin: (u) => Number(u.is_hr) === 1 || u.role === "helpdesk" || !!u.is_admin };
+
 router.get("/", requireAuth, (req, res) => {
   try {
-    const configs = systemConfig.getAllConfigs();
+    // S-9: nilai sensitif (mis. perdin.final_approver_ids) tidak boleh ikut
+    // terkirim ke sembarang pengguna yang sudah login.
+    const semua = systemConfig.getAllConfigs();
+    const configs = semua.filter((c) => {
+      const batas = KATEGORI_TERBATAS[c.category];
+      return !batas || batas(req.user);
+    });
 
     // For Settings page: return raw array of config objects
     // For ConfigContext: group by category (use /grouped endpoint)

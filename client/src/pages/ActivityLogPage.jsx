@@ -3,6 +3,7 @@ import { Activity, Search, Download, ChevronLeft, ChevronRight, ChevronDown, Ref
 import { C, FONT_B } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { usePolling } from "../lib/usePolling.js";
 
 // Label yang enak dibaca untuk jenis entitas di log.
 const LABEL_ENTITAS = {
@@ -222,13 +223,8 @@ export function ActivityLogPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filter]);
 
-  // Segarkan otomatis tiap 30 detik bila diaktifkan.
-  useEffect(() => {
-    if (!otomatis) return undefined;
-    const t = setInterval(muat, 30000);
-    return () => clearInterval(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [otomatis, filter]);
+  // Segarkan otomatis tiap 30 detik bila diaktifkan (berhenti saat tab sembunyi).
+  usePolling(muat, 30000, { aktif: otomatis });
 
   // Filter berubah → kembali ke halaman pertama.
   useEffect(() => {

@@ -150,6 +150,34 @@ await cek("S-5 isi halaman berbahaya disanitasi saat simpan", async () => {
   harus(!/onerror|srcdoc|javascript:/i.test(isi), "tersimpan mentah: " + isi);
 });
 
+// S-10: daftar anggota & divisi tidak boleh terbuka tanpa login --------------
+await cek("GET /api/members tanpa login ditolak", async () => {
+  const r = await req("/api/members");
+  harus(r.status === 401, "status " + r.status);
+});
+
+await cek("GET /api/divisions tanpa login ditolak", async () => {
+  const r = await req("/api/divisions");
+  harus(r.status === 401, "status " + r.status);
+});
+
+// S-9: konfigurasi kategori perdin (daftar approver final) hanya untuk
+// HR/helpdesk/admin ---------------------------------------------------------
+await cek("system-config menyembunyikan kategori perdin dari staf", async () => {
+  const r = await req("/api/system-config", { as: "u3" });
+  harus(r.ok, "status " + r.status);
+  const rows = await r.json();
+  const perdin = (rows || []).filter((c) => c.category === "perdin");
+  harus(perdin.length === 0, "bocor " + perdin.length + " baris perdin");
+});
+
+await cek("system-config penuh untuk helpdesk", async () => {
+  const r = await req("/api/system-config", { as: "helpdesk_acc" });
+  harus(r.ok, "status " + r.status);
+  const rows = await r.json();
+  harus((rows || []).some((c) => c.category === "perdin"), "kategori perdin tidak ada");
+});
+
 // Bersih-bersih ------------------------------------------------------------
 if (wsId) await req(`/api/pm/workspaces/${wsId}`, { as: "u1", method: "DELETE" });
 if (halId) db.prepare("DELETE FROM content_pages WHERE id = ?").run(halId);

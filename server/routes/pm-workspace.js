@@ -562,8 +562,6 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
 
     // Handle assignees update
     if (req.body.assignee_ids !== undefined) {
-      console.log("[UPDATE ASSIGNEES] Task ID:", req.params.id);
-      console.log("[UPDATE ASSIGNEES] Assignee IDs:", req.body.assignee_ids);
 
       const task = db.prepare(`
         SELECT t.name, w.name as workspace_name, w.id as workspace_id
@@ -575,33 +573,25 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
       // Get old assignees
       const oldAssignees = db.prepare("SELECT member_id FROM task_assignees WHERE task_id = ?").all(req.params.id).map(a => a.member_id);
 
-      // Delete all assignees
-      db.prepare("DELETE FROM task_assignees WHERE task_id = ?").run(req.params.id);
-
-      // Insert new assignees
-      if (Array.isArray(req.body.assignee_ids) && req.body.assignee_ids.length > 0) {
+      // Ganti assignee dalam satu transaksi: kalau satu insert gagal, tugas
+      // tidak ditinggalkan tanpa assignee.
+      const assigneeBaru = (Array.isArray(req.body.assignee_ids) ? req.body.assignee_ids : []).filter(Boolean);
+      db.transaction(() => {
+        db.prepare("DELETE FROM task_assignees WHERE task_id = ?").run(req.params.id);
         const insertAssignee = db.prepare("INSERT INTO task_assignees (task_id, member_id) VALUES (?, ?)");
+        for (const assigneeId of assigneeBaru) insertAssignee.run(req.params.id, assigneeId);
+      })();
 
-        for (const assigneeId of req.body.assignee_ids) {
-          // Skip null, undefined, or empty values
-          if (!assigneeId) {
-            console.log("[UPDATE ASSIGNEES] Skipping invalid assignee ID:", assigneeId);
-            continue;
-          }
-
-          console.log("[UPDATE ASSIGNEES] Inserting:", req.params.id, assigneeId);
-          insertAssignee.run(req.params.id, assigneeId);
-
-          // Send notification only to NEW assignees
-          if (!oldAssignees.includes(assigneeId) && assigneeId !== req.user.id) {
-            createNotification(
-              assigneeId,
-              "task_assigned",
-              "Task Ditugaskan",
-              `Anda ditugaskan task "${task.name}" di workspace "${task.workspace_name}"`,
-              `workspaces:${task.workspace_id}:task:${task.id}`
-            );
-          }
+      // Notifikasi dikirim setelah transaksi sukses, hanya untuk assignee baru.
+      for (const assigneeId of assigneeBaru) {
+        if (!oldAssignees.includes(assigneeId) && assigneeId !== req.user.id) {
+          createNotification(
+            assigneeId,
+            "task_assigned",
+            "Task Ditugaskan",
+            `Anda ditugaskan task "${task.name}" di workspace "${task.workspace_name}"`,
+            `workspaces:${task.workspace_id}:task:${task.id}`
+          );
         }
       }
     }
@@ -609,7 +599,7 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
     res.json({ success: true });
   } catch (err) {
     console.error("[UPDATE TASK ERROR]", err);
-    res.status(500).json({ error: "internal error", details: err.message });
+    res.status(500).json({ error: "Gagal memperbarui task" });
   }
 });
 

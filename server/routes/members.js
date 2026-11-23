@@ -70,7 +70,7 @@ router.get("/api/activity-log/export.csv", requireAuth, requirePermission("activ
 // membocorkan kredensial: password_hash sudah dibuang di listMembers(), dan
 // email hanya dikirim kalau sesinya valid.
 // Mutations stay admin-guarded below.
-router.get("/api/members", (req, res) => {
+router.get("/api/members", requireAuth, (req, res) => {
   const includeBot = req.query.include_bot !== "false";
   const rows = listMembers({ includeBot });
   // NIK hanya untuk admin/helpdesk; anggota lain tidak butuh data kepegawaian.
@@ -380,7 +380,7 @@ router.delete("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), 
   res.json({ ok: true });
 });
 
-router.get("/api/divisions", (req, res) => res.json(listDivisions()));
+router.get("/api/divisions", requireAuth, (req, res) => res.json(listDivisions()));
 
 router.post("/api/divisions", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
   const { name, color, vp_member_id } = req.body || {};

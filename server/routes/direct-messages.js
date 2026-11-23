@@ -60,6 +60,19 @@ const dmUpload = multer({
 /** Tandai semua pesan untuk saya sebagai "delivered". */
 function markDelivered(userId, conversationId = null) {
   const now = Date.now();
+
+  // Polling memanggil fungsi ini terus-menerus; jangan menulis bila tidak ada
+  // pesan baru (menghindari WAL churn + lock saat puluhan klien memantau).
+  const belumTerkirim = conversationId
+    ? db.prepare(
+        "SELECT 1 FROM dm_messages WHERE conversation_id = ? AND sender_id != ? AND delivered_at IS NULL LIMIT 1"
+      ).get(conversationId, userId)
+    : db.prepare(
+        `SELECT 1 FROM dm_messages WHERE sender_id != ? AND delivered_at IS NULL
+           AND conversation_id IN (SELECT id FROM dm_conversations WHERE user1_id = ? OR user2_id = ?) LIMIT 1`
+      ).get(userId, userId, userId);
+  if (!belumTerkirim) return;
+
   if (conversationId) {
     db.prepare(
       `UPDATE dm_messages SET delivered_at = ?

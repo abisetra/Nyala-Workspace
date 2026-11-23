@@ -8,6 +8,9 @@ const router = Router();
 // Get user notifications
 router.get("/api/notifications", requireAuth, (req, res) => {
   const { limit = 50, unread_only } = req.query;
+  // Batasi 1..100: nilai -1/0 sebelumnya mengembalikan seluruh tabel pada
+  // endpoint yang dipanggil tiap beberapa detik oleh setiap klien.
+  const batas = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 50));
 
   let query = `
     SELECT * FROM notifications
@@ -21,7 +24,7 @@ router.get("/api/notifications", requireAuth, (req, res) => {
   }
 
   query += " ORDER BY created_at DESC LIMIT ?";
-  params.push(parseInt(limit));
+  params.push(batas);
 
   const notifications = db.prepare(query).all(...params);
   res.json(notifications);

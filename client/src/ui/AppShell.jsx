@@ -6,6 +6,7 @@
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { Target, ChevronRight, ChevronDown, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, CircleDot } from "lucide-react";
 import { api } from "../api.js";
+import { usePolling } from "../lib/usePolling.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
@@ -316,42 +317,37 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const [bukaObjective, setBukaObjective] = useState({});
   const dmSeenRef = React.useRef({});
 
-  React.useEffect(() => {
-    let batal = false;
-
-    async function cekDM() {
-      if (page === "dm") return; // sedang membuka halaman pesan
-      try {
-        const daftar = await api.getDMConversations();
-        const belum = (daftar || []).find(
-          (c) =>
-            Number(c.unread_count) > 0 &&
-            (c.last_message_at || 0) > (dmSeenRef.current[c.id] || 0)
-        );
-        if (!belum || batal) return;
-        dmSeenRef.current[belum.id] = belum.last_message_at || Date.now();
-        setDmPopup({
-          conversationId: belum.id,
-          name: belum.participant_name || "Anggota",
-          init: belum.participant_init,
-          color: belum.participant_color,
-          message: belum.last_message || "",
-          time: belum.last_message_at,
-          count: belum.unread_count || 1,
-          minimized: false,
-        });
-      } catch {
-        /* diamkan bila gagal */
-      }
+  const cekDM = React.useCallback(async () => {
+    if (page === "dm") return; // sedang membuka halaman pesan
+    try {
+      const daftar = await api.getDMConversations();
+      const belum = (daftar || []).find(
+        (c) =>
+          Number(c.unread_count) > 0 && (c.last_message_at || 0) > (dmSeenRef.current[c.id] || 0)
+      );
+      if (!belum) return;
+      dmSeenRef.current[belum.id] = belum.last_message_at || Date.now();
+      setDmPopup({
+        conversationId: belum.id,
+        name: belum.participant_name || "Anggota",
+        init: belum.participant_init,
+        color: belum.participant_color,
+        message: belum.last_message || "",
+        time: belum.last_message_at,
+        count: belum.unread_count || 1,
+        minimized: false,
+      });
+    } catch {
+      /* diamkan bila gagal */
     }
-
-    cekDM();
-    const timer = setInterval(cekDM, 15000);
-    return () => {
-      batal = true;
-      clearInterval(timer);
-    };
   }, [page]);
+
+  // Popup DM dipantau hanya saat pengguna tidak sedang di halaman pesan,
+  // dan berhenti total ketika tab tersembunyi.
+  React.useEffect(() => {
+    cekDM();
+  }, [cekDM]);
+  usePolling(cekDM, 15000, { aktif: page !== "dm" });
 
   useEffect(() => {
     let batal = false;

@@ -3,6 +3,7 @@ import { ChevronDown, Minus, X, MessageSquare, Send, Paperclip } from "lucide-re
 import { C } from "../constants.js";
 import { Avatar } from "./UI.jsx";
 import { api } from "../api.js";
+import { usePolling } from "../lib/usePolling.js";
 import { showError } from "../utils/alert.js";
 
 const jam = (v) =>
@@ -37,18 +38,9 @@ export default function DMChatPopup({ data, currentUser, onOpen, onToggleMinimiz
   }
 
   useEffect(() => {
-    if (!convId || minimized) return undefined;
-    let batal = false;
-    muatPesan();
-    const timer = setInterval(() => {
-      if (batal) return;
-      muatPesan();
-    }, 4000);
-    return () => {
-      batal = true;
-      clearInterval(timer);
-    };
+    if (convId && !minimized) muatPesan();
   }, [convId, minimized]);
+  usePolling(muatPesan, 4000, { aktif: !!convId && !minimized });
 
   useEffect(() => {
     if (!minimized) endRef.current?.scrollIntoView({ block: "end" });
