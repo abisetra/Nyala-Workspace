@@ -88,6 +88,30 @@ npm run build:server     # Prepare server for production
 npm run clean           # Hapus node_modules dan build artifacts
 ```
 
+### Perjalanan Dinas (Perdin)
+
+Spesifikasi lengkap: `docs/perdin/IMPLEMENTASI-PERDIN.md` (Fase 0–3).
+
+```bash
+# Uji modul (dijalankan di dalam container agar DB tidak bentrok)
+docker exec nyala-api-local sh -c 'cd /app/server && node scripts/perdin-smoke.js'
+
+# Pengingat SLA tanpa mengirim notifikasi
+docker exec nyala-api-local sh -c 'cd /app/server && node jobs/perdin-sla.js --dry'
+
+# Terbitkan halaman panduan di Page Control (idempoten)
+docker exec nyala-api-local sh -c 'cd /app/server && node scripts/seed-panduan-perdin.js'
+
+# Impor pengajuan dari prototipe UAT v11 (lihat komentar skrip untuk format)
+docker exec nyala-api-local sh -c 'cd /app/server && node scripts/impor-perdin-v11.js data-v11.json --dry'
+```
+
+Konfigurasi modul ada di **Pengaturan → Konfigurasi Sistem → Perjalanan Dinas**
+(tarif uang makan, hari libur, SLA, kebijakan approval). Peran HR, Finance, dan
+Approver final diatur per anggota di **Pengaturan → Anggota & Tim**.
+Jangan menulis SQLite langsung dari host saat container hidup — pakai API atau
+`docker exec`, karena WAL bisa terbaca setengah jadi.
+
 ---
 
 ## Struktur Proyek

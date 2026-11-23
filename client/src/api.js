@@ -66,6 +66,54 @@ export const api = {
   deleteMember: (id) =>
     fetchJson(`/api/members/${id}`, { method: "DELETE" }),
 
+  // Perjalanan Dinas
+  perdinMeta: () => fetchJson("/api/perdin/meta"),
+  perdinList: (q = {}) => fetchJson("/api/perdin?" + new URLSearchParams(q)),
+  perdinGet: (id) => fetchJson(`/api/perdin/${id}`),
+  perdinCreate: (data) => fetchJson("/api/perdin", { method: "POST", body: JSON.stringify(data) }),
+  perdinUpdate: (id, data) => fetchJson(`/api/perdin/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  perdinDelete: (id) => fetchJson(`/api/perdin/${id}`, { method: "DELETE" }),
+  perdinSubmit: (id, row_rev) =>
+    fetchJson(`/api/perdin/${id}/submit`, { method: "POST", body: JSON.stringify({ row_rev }) }),
+  perdinDecision: (id, data) =>
+    fetchJson(`/api/perdin/${id}/decision`, { method: "POST", body: JSON.stringify(data) }),
+  perdinCancel: (id, reason) =>
+    fetchJson(`/api/perdin/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinRevise: (id, reason) =>
+    fetchJson(`/api/perdin/${id}/revise`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinEvents: (id) => fetchJson(`/api/perdin/${id}/events`),
+  perdinVerifyCost: (id, costId, data) =>
+    fetchJson(`/api/perdin/${id}/costs/${costId}/verify`, { method: "PUT", body: JSON.stringify(data) }),
+  perdinVerifyAll: (id) => fetchJson(`/api/perdin/${id}/costs/verify-all`, { method: "POST", body: "{}" }),
+  perdinAllowance: (id, pid, allowance_status) =>
+    fetchJson(`/api/perdin/${id}/participants/${pid}/allowance`, {
+      method: "PUT",
+      body: JSON.stringify({ allowance_status }),
+    }),
+  perdinActual: (id, costId, amount_actual) =>
+    fetchJson(`/api/perdin/${id}/costs/${costId}/actual`, { method: "PUT", body: JSON.stringify({ amount_actual }) }),
+  perdinBooking: (id, costId, data) =>
+    fetchJson(`/api/perdin/${id}/costs/${costId}/booking`, { method: "PUT", body: JSON.stringify(data) }),
+  perdinStart: (id) => fetchJson(`/api/perdin/${id}/start`, { method: "POST", body: "{}" }),
+  perdinComplete: (id) => fetchJson(`/api/perdin/${id}/complete`, { method: "POST", body: "{}" }),
+  perdinPay: (id, data) => fetchJson(`/api/perdin/${id}/payments`, { method: "POST", body: JSON.stringify(data) }),
+  perdinVoidPay: (id, payId, reason) =>
+    fetchJson(`/api/perdin/${id}/payments/${payId}/void`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinUpload: async (id, file, kind = "other") => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("kind", kind);
+    const res = await fetch(`/api/perdin/${id}/attachments`, { method: "POST", credentials: "include", body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || "Gagal mengunggah berkas");
+    }
+    return res.json();
+  },
+  perdinCsvUrl: (id) => `/api/perdin/${id}/export.csv`,
+  perdinRekapCsvUrl: (q = {}) => "/api/perdin/export.csv?" + new URLSearchParams(q),
+  perdinPrintUrl: (id) => `/api/perdin/${id}/print`,
+
   // Activity Log
   getActivityLog: (params = {}) => {
     const query = new URLSearchParams(params).toString();

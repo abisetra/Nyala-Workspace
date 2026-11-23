@@ -5,6 +5,8 @@ import { listMembers, listDivisions } from "../db/members.js";
 import { listActivityLog, countActivityLog, daftarEntityLog, recordLog } from "../db/activity.js";
 import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission, requireAdminOrHelpdesk } from "../middleware/auth.js";
 import bcrypt from "bcryptjs";
+import { cabutSesiLain } from "../db/sessions.js";
+import { SESSION_COOKIE } from "../config.js";
 
 const router = Router();
 
@@ -71,13 +73,35 @@ router.get("/api/activity-log/export.csv", requireAuth, requireAdminOrHelpdesk, 
 router.get("/api/members", (req, res) => {
   const includeBot = req.query.include_bot !== "false";
   const rows = listMembers({ includeBot });
-  if (req.user) return res.json(rows);
-  res.json(rows.map((m) => ({ ...m, email: null })));
+  // NIK hanya untuk admin/helpdesk; anggota lain tidak butuh data kepegawaian.
+  const bolehNik = !!req.user && (req.user.is_admin || req.user.role === "helpdesk");
+  let approverFinal = [];
+  if (bolehNik) {
+    try {
+      const cfgr = db
+        .prepare("SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'")
+        .get();
+      approverFinal = cfgr ? JSON.parse(cfgr.value) : [];
+      if (!Array.isArray(approverFinal)) approverFinal = [];
+    } catch {
+      approverFinal = [];
+    }
+  }
+  const bersih = rows.map((m) => ({
+    ...m,
+    email: req.user ? m.email : null,
+    employee_id: bolehNik ? m.employee_id : undefined,
+    is_final_approver: bolehNik ? (approverFinal.includes(m.id) ? 1 : 0) : undefined,
+  }));
+  res.json(bersih);
 });
 
 router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
   const { name, short, init, color, division_id, level, email, password, role, jabatan } = req.body || {};
   if (!name || !short) return res.status(400).json({ error: "name & short required" });
+  if (password !== undefined && password !== null && password !== "" && typeof password !== "string") {
+    return res.status(400).json({ error: "password harus berupa teks" });
+  }
   const id = uid();
   // Level tunggal: `role` (key) & `level` (nama) selalu ditulis bersamaan.
   const levelRow =
@@ -85,6 +109,13 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
     db.prepare("SELECT key, name FROM roles WHERE key = 'staff'").get();
   const safeRole = levelRow.key;
   const safeLevel = levelRow.name;
+
+  // HR / pemegang team.edit tidak boleh membuat akun helpdesk (yang melewati
+  // seluruh pengecekan izin).
+  const aktorAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
+  if (!aktorAdmin && safeRole === "helpdesk") {
+    return res.status(403).json({ error: "Hanya admin/helpdesk yang boleh membuat akun helpdesk" });
+  }
 
   let passwordHash = null;
   if (password) {
@@ -107,16 +138,91 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
   res.status(201).json({ id });
 });
 
+/**
+ * Batas untuk HR / pemegang izin team.edit yang bukan admin/helpdesk.
+ * Dibandingkan dengan nilai saat ini (bukan sekadar ada di body), karena form
+ * anggota selalu mengirim seluruh field termasuk yang tidak berubah.
+ * Mengembalikan pesan penolakan, atau null bila boleh.
+ */
+function cekBatasEditNonAdmin(aktor, targetId, body) {
+  const target = db
+    .prepare("SELECT id, role, is_admin, is_hr, is_finance, employee_id FROM members WHERE id = ?")
+    .get(targetId);
+  if (!target) return null; // 404 ditangani alur biasa
+
+  if (Number(target.is_admin) === 1 || target.role === "helpdesk") {
+    return "Akun admin/helpdesk hanya bisa diubah oleh admin/helpdesk";
+  }
+  if (body.is_admin !== undefined) {
+    return "Hanya helpdesk yang boleh mengatur super admin";
+  }
+
+  const berubahBool = (k) => body[k] !== undefined && (body[k] ? 1 : 0) !== (Number(target[k]) ? 1 : 0);
+  const nikBaru = body.employee_id === undefined ? undefined : String(body.employee_id ?? "").trim() || null;
+  const nikBerubah = nikBaru !== undefined && nikBaru !== (target.employee_id ?? null);
+
+  let approverBerubah = false;
+  if (body.is_final_approver !== undefined) {
+    let daftar = [];
+    try {
+      const baris = db
+        .prepare("SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'")
+        .get();
+      daftar = baris ? JSON.parse(baris.value) : [];
+    } catch {
+      daftar = [];
+    }
+    const sekarang = Array.isArray(daftar) && daftar.includes(targetId);
+    approverBerubah = !!body.is_final_approver !== sekarang;
+  }
+
+  if (nikBerubah || berubahBool("is_finance") || approverBerubah) {
+    return "Hanya admin/helpdesk yang boleh mengubah NIK, penanda Finance, atau approver final";
+  }
+  if (berubahBool("is_hr")) {
+    return "Hanya admin/helpdesk yang boleh mengubah penanda HR";
+  }
+
+  const diriSendiri = targetId === aktor.id;
+  const nilaiPeran = body.role ?? body.level;
+  if (nilaiPeran !== undefined) {
+    const peranBaru = db
+      .prepare("SELECT key FROM roles WHERE key = ? OR name = ?")
+      .get(nilaiPeran, nilaiPeran)?.key;
+    if (peranBaru === "helpdesk") {
+      return "Hanya admin/helpdesk yang boleh memberi peran helpdesk";
+    }
+    if (diriSendiri && peranBaru && peranBaru !== target.role) {
+      return "Tidak bisa mengubah level akun sendiri";
+    }
+  }
+  if (diriSendiri && body.password) {
+    return "Ganti password sendiri lewat menu Profil";
+  }
+  return null;
+}
+
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance"];
   const sets = [];
   const vals = [];
+
+  // NIK dan penanda Finance adalah data kepegawaian sensitif (dipakai modul
+  // Perdin) -> hanya admin/helpdesk, walau HR punya izin team.edit.
+  const aktorAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
+  if (!aktorAdmin) {
+    const tolak = cekBatasEditNonAdmin(req.user, req.params.id, req.body || {});
+    if (tolak) return res.status(403).json({ error: tolak });
+  }
 
   for (const k of allowed) {
     if (req.body[k] === undefined) continue;
 
     if (k === "password") {
       // Hash password if provided
+      if (req.body[k] && typeof req.body[k] !== "string") {
+        return res.status(400).json({ error: "password harus berupa teks" });
+      }
       if (req.body[k]) {
         const passwordHash = await bcrypt.hash(req.body[k], 10);
         sets.push("password_hash=?");
@@ -125,6 +231,15 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     } else if (k === "is_hr") {
       sets.push("is_hr=?");
       vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "is_finance") {
+      sets.push("is_finance=?");
+      vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "employee_id") {
+      // String kosong = mengosongkan NIK (bukan string kosong di DB, karena
+      // index unik mengabaikan nilai kosong).
+      const v = String(req.body[k] ?? "").trim();
+      sets.push("employee_id=?");
+      vals.push(v === "" ? null : v);
     } else if (k === "level" || k === "role") {
       // Terima key ("bod") maupun nama ("Direksi"); simpan keduanya sekaligus.
       const baris =
@@ -170,6 +285,33 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     vals.push(mau);
   }
 
+  // Approver final Perdin disimpan sebagai daftar id di system_config, bukan
+  // kolom members — supaya bisa diatur admin tanpa migrasi.
+  if (req.body.is_final_approver !== undefined) {
+    const baris = db
+      .prepare("SELECT id, value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'")
+      .get();
+    let daftar = [];
+    try {
+      daftar = baris ? JSON.parse(baris.value) : [];
+    } catch {
+      daftar = [];
+    }
+    if (!Array.isArray(daftar)) daftar = [];
+
+    const mau = !!req.body.is_final_approver;
+    const ada = daftar.includes(req.params.id);
+    if (mau && !ada) daftar.push(req.params.id);
+    if (!mau && ada) daftar = daftar.filter((x) => x !== req.params.id);
+
+    const nilai = JSON.stringify(daftar);
+    if (baris) db.prepare("UPDATE system_config SET value = ? WHERE id = ?").run(nilai, baris.id);
+    else
+      db.prepare(
+        "INSERT INTO system_config (category, key, value, label, description, type) VALUES ('perdin','final_approver_ids',?,?,?,'json_array')"
+      ).run(nilai, "Approver final (Dirut)", "ID anggota yang berwenang menyetujui tahap akhir");
+  }
+
   if (!sets.length) return res.json({ ok: true });
   vals.push(req.params.id);
 
@@ -178,10 +320,18 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
   try {
     db.prepare(`UPDATE members SET ${sets.join(", ")} WHERE id=?`).run(...vals);
   } catch (err) {
+    if (err.code === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed: members.employee_id/.test(err.message || "")) {
+      return res.status(409).json({ error: "NIK sudah dipakai anggota lain" });
+    }
     if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       return res.status(400).json({ error: "Foreign key constraint failed. Please check division_id or role values." });
     }
     throw err;
+  }
+
+  // Password direset = sesi lama anggota itu dicabut (kecuali sesi aktor ini).
+  if (typeof req.body.password === "string" && req.body.password) {
+    cabutSesiLain(req.params.id, req.cookies?.[SESSION_COOKIE] || null);
   }
 
   recordLog({
@@ -233,11 +383,22 @@ router.delete("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), 
 router.get("/api/divisions", (req, res) => res.json(listDivisions()));
 
 router.post("/api/divisions", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
-  const { name, color } = req.body || {};
+  const { name, color, vp_member_id } = req.body || {};
   if (!name) return res.status(400).json({ error: "name required" });
+
+  // VP divisi opsional, tetapi kalau diisi harus anggota berlevel Vice President.
+  const vp = vp_member_id || null;
+  if (vp) {
+    const org = db.prepare("SELECT level, role FROM members WHERE id = ?").get(vp);
+    if (!org) return res.status(400).json({ error: "Anggota tidak ditemukan" });
+    if (org.level !== "Vice President" && org.role !== "vp") {
+      return res.status(400).json({ error: "VP divisi harus anggota berlevel Vice President" });
+    }
+  }
+
   const id = uid();
-  db.prepare("INSERT INTO divisions (id, name, color, created_at) VALUES (?, ?, ?, ?)")
-    .run(id, name, color || "#94A3B8", Date.now());
+  db.prepare("INSERT INTO divisions (id, name, color, vp_member_id, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(id, name, color || "#94A3B8", vp, Date.now());
   res.status(201).json({ id });
 });
 
@@ -245,6 +406,21 @@ router.patch("/api/divisions/:id", requireAdminOrHrOrPermission("team", "edit"),
   const allowed = ["name", "color"];
   const sets = [], vals = [];
   for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k}=?`); vals.push(req.body[k]); }
+
+  // VP divisi (dipakai Perdin untuk FYI): boleh kosong, kalau diisi harus
+  // anggota berlevel Vice President.
+  if (req.body.vp_member_id !== undefined) {
+    const v = req.body.vp_member_id || null;
+    if (v !== null) {
+      const org = db.prepare("SELECT id, name, level, role FROM members WHERE id = ?").get(v);
+      if (!org) return res.status(400).json({ error: "Anggota tidak ditemukan" });
+      if (org.level !== "Vice President" && org.role !== "vp") {
+        return res.status(400).json({ error: "VP divisi harus anggota berlevel Vice President" });
+      }
+    }
+    sets.push("vp_member_id=?");
+    vals.push(v);
+  }
   // Super Admin (is_admin) melewati seluruh plotting izin. Hanya helpdesk
   // atau super admin yang boleh mengubahnya, dan minimal satu harus tersisa.
   if (req.body.is_admin !== undefined) {

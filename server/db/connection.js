@@ -5,8 +5,8 @@ import { fileURLToPath } from "node:url";
 import { DB_PATH, OKR_SPACE_ID } from "../config.js";
 import { seed } from "./seed.js";
 import { initializeDefaultSettings } from "./settings.js";
-import { initializeRolesAndPermissions } from "./roles.js";
-import { initializeSystemConfig } from "./systemConfig.js";
+import { initializeRolesAndPermissions, pastikanIzinPerdin } from "./roles.js";
+import { initializeSystemConfig, pastikanConfigPerdin } from "./systemConfig.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -24,6 +24,10 @@ export function initDb() {
   const rolesSchema = readFileSync(join(__dirname, "roles.sql"), "utf8");
   db.exec(rolesSchema);
 
+  // Modul Perjalanan Dinas (semua DDL idempoten: IF NOT EXISTS).
+  const perdinSchema = readFileSync(join(__dirname, "perdin.sql"), "utf8");
+  db.exec(perdinSchema);
+
   migrateColumns();
 
   const count = db.prepare("SELECT COUNT(*) n FROM members").get().n;
@@ -40,8 +44,15 @@ export function initDb() {
   // Initialize roles and permissions
   initializeRolesAndPermissions();
 
+  // Izin modul Perdin: idempoten, karena initializeRolesAndPermissions()
+  // berhenti lebih awal ketika tabel roles sudah terisi.
+  pastikanIzinPerdin();
+
   // Initialize system config
   initializeSystemConfig();
+
+  // Konfigurasi modul Perdin (juga idempoten).
+  pastikanConfigPerdin();
 }
 
 // Add columns introduced after the initial schema to existing databases.
@@ -66,6 +77,23 @@ function migrateColumns() {
   }
   if (!cols("okr_periods").has("is_hidden")) {
     db.exec("ALTER TABLE okr_periods ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0");
+  }
+
+  // --- Perdin: master anggota & divisi (Fase 0) ---
+  if (!cols("members").has("employee_id")) {
+    console.log("[db] Menambah kolom members.employee_id...");
+    db.exec("ALTER TABLE members ADD COLUMN employee_id TEXT");
+  }
+  db.exec(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_members_employee_id ON members(employee_id) WHERE employee_id IS NOT NULL AND employee_id <> ''"
+  );
+  if (!cols("members").has("is_finance")) {
+    console.log("[db] Menambah kolom members.is_finance...");
+    db.exec("ALTER TABLE members ADD COLUMN is_finance INTEGER NOT NULL DEFAULT 0");
+  }
+  if (!cols("divisions").has("vp_member_id")) {
+    console.log("[db] Menambah kolom divisions.vp_member_id...");
+    db.exec("ALTER TABLE divisions ADD COLUMN vp_member_id TEXT");
   }
   if (!cols("okr_yearly_periods").has("is_hidden")) {
     db.exec("ALTER TABLE okr_yearly_periods ADD COLUMN is_hidden INTEGER NOT NULL DEFAULT 0");

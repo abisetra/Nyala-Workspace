@@ -4,6 +4,99 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.2.1] - 2026-11-24
+
+### 🔒 Rilis keamanan (Fase A audit `docs/audit/AUDIT-KODE-2026-11.md`)
+
+> **Dampak ke pengguna:** semua orang perlu **login ulang satu kali** setelah rilis
+> ini, karena format ID sesi diganti dan sesi lama dicabut otomatis saat server start.
+
+- **Lampiran (`/api/attachments/:filename`)**: nama berkas kini divalidasi ketat
+  (pola nama buatan server, tidak bisa keluar dari folder uploads atau masuk ke
+  subfolder modul lain). Sebelumnya `..%2F` bisa membaca/menghapus berkas apa pun,
+  termasuk database. Hapus berkas kini khusus admin/helpdesk; ekstensi unggahan dari
+  daftar izin.
+- **Sesi**: ID sesi 256 bit dari `crypto.randomBytes` (sebelumnya 7 karakter
+  `Math.random`). Ganti password mencabut sesi di perangkat lain; reset password oleh
+  HR/admin mencabut sesi anggota tersebut. Ganti password saat menyamar ditolak.
+- **Edit anggota oleh HR / `team.edit`**: tidak bisa lagi memberi peran helpdesk,
+  membuat akun helpdesk, mengubah penanda HR/Finance/NIK/approver final, mengubah
+  akun admin/helpdesk, menaikkan level diri sendiri, atau mengganti password sendiri
+  lewat form anggota. Pengecekan membandingkan nilai lama, jadi form yang mengirim
+  semua field tanpa perubahan tetap bisa disimpan (sebelumnya HR selalu kena 403).
+- **Ketahanan server**: penolakan Promise dari handler `async` kini diteruskan ke error
+  handler Express (`server/lib/async-errors.js`) dan `unhandledRejection` hanya dicatat.
+  Sebelumnya login dengan password berupa angka mematikan proses Node. Input login dan
+  ganti password wajib bertipe teks.
+- **XSS**:
+  - Halaman cetak Perdin meng-escape semua data pengguna + CSP tanpa skrip.
+  - Lampiran DM: tipe konten dari ekstensi (bukan MIME kiriman klien), hanya gambar
+    raster yang tampil inline, plus `CSP: sandbox`.
+  - Isi halaman Page Control disanitasi dengan daftar izin di server
+    (`server/lib/sanitasi-html.js`, `sanitize-html` 2.17.5) saat simpan, pulihkan versi,
+    dan saat dibaca (isi lama ikut aman); sanitizer klien (`bersihkanHtml`) diganti
+    allowlist yang sama dan kini juga dipakai editor sebelum memuat isi.
+  - CSV Perdin menetralkan formula (`= + - @`).
+- **Workspace PM publik**: non-anggota benar-benar hanya-baca di semua endpoint
+  (tugas, list, kategori, komentar, lampiran). Sebelumnya hanya endpoint tingkat
+  workspace yang mengecek.
+- Halaman publik yang sudah di tong sampah tidak lagi bisa dibuka lewat
+  `/api/public/pages/:slug`.
+
+---
+
+## [2.2.0] - 2026-11-23
+
+### ✨ Modul baru: Perjalanan Dinas (Perdin)
+
+Implementasi `docs/perdin/IMPLEMENTASI-PERDIN.md` Fase 0–3.
+
+**Pengajuan & persetujuan**
+- Pengajuan multi-peserta dengan rincian biaya teralokasi per peserta.
+- Alur berjenjang `draft → pic_confirm → hcga_review → vp_review → director_review
+  → approved → processing → completed`, dengan `return` mengembalikan ke draf dan
+  menaikkan versi.
+- Anti-self-approval, larangan aksi tulis saat sesi impersonasi, kunci optimistis
+  `row_rev` (409 bila data berubah di tab lain).
+- Record Approval on Behalf (opsional, nonaktif sampai diaktifkan admin) dengan
+  bukti tertulis wajib.
+
+**HCGA & Finance**
+- Verifikasi per baris atau sekaligus, koreksi wajib beralasan, nominal uang saku
+  ditentukan HCGA.
+- Kelayakan uang saku per peserta, realisasi biaya, pembaruan pemesanan non-material.
+- Pencatatan pembayaran transfer, pembatalan (void) beralasan, pencegahan bayar ganda,
+  dan `finance_status` otomatis (belum dibayar/sebagian/lunas).
+- Ekspor CSV per pengajuan dan rekap lintas pengajuan (BOM + pemisah `;`, NIK hanya
+  untuk Finance/HCGA).
+
+**Privasi**
+- Nominal uang saku hanya untuk HCGA, Finance, dan approver final — admin tanpa peran
+  tersebut tidak menerimanya, termasuk di CSV.
+- Peserta hanya melihat penugasan dirinya tanpa nominal dan tanpa riwayat.
+
+**Fase 3**
+- Notifikasi per kejadian (konfirmasi PIC, verifikasi HCGA, persetujuan VP/akhir,
+  pengembalian, penolakan, persetujuan, pembayaran, selesai) tanpa memuat nominal.
+- Job pengingat SLA harian berbasis hari kerja (libur dilewati), maksimal sekali per
+  hari per pengajuan: `npm run perdin:sla -- --dry`.
+- Cetak PDF per pengajuan sesuai hak pemanggil.
+- Halaman panduan "Perjalanan Dinas" di Page Control
+  (`node scripts/seed-panduan-perdin.js`).
+
+**Master data**
+- Kolom `members.employee_id` (unik), `members.is_finance`, `divisions.vp_member_id`.
+- Peran HR, Finance, dan Approver final diatur di form edit anggota (admin/helpdesk).
+- 5 izin `perdin.*` dan 9 kunci `system_config` kategori `perdin`.
+
+**Perbaikan lain**
+- Simpan profil tidak lagi menuntut email (form tidak mengirimnya) dan inisial avatar
+  tidak berubah saat menyimpan ulang.
+- Pratinjau riwayat halaman tidak lagi kosong.
+- Panel "Lihat JSON mentah" di Activity Log bisa dibuka.
+
+---
+
 ## [2.1.5] - 2026-11-23
 
 ### 🐛 Perbaikan

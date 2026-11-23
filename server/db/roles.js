@@ -325,3 +325,43 @@ export function initializeRolesAndPermissions() {
 
   console.log("[db] initialized roles and permissions");
 }
+
+/**
+ * Izin modul Perdin — idempoten.
+ *
+ * initializeRolesAndPermissions() berhenti lebih awal kalau tabel roles sudah
+ * terisi, sehingga izin baru tidak akan pernah masuk ke DB produksi. Fungsi ini
+ * hanya menambah izin yang belum ada; plotting yang sudah diubah admin tidak
+ * ditimpa.
+ */
+export function pastikanIzinPerdin() {
+  const now = Date.now();
+  const aksi = ["view", "create", "create_on_behalf", "export", "config"];
+  const bawaan = {
+    staff: ["view", "create"],
+    intern: ["view"],
+    manager: ["view", "create", "create_on_behalf"],
+    vp: ["view", "create", "create_on_behalf", "export"],
+    bod: ["view", "create", "create_on_behalf", "export"],
+  };
+  const cari = db.prepare("SELECT id FROM permissions WHERE module = 'perdin' AND action = ?");
+  const tambah = db.prepare(
+    "INSERT INTO permissions (id, module, action, description, created_at) VALUES (?, 'perdin', ?, ?, ?)"
+  );
+  const roleByKey = db.prepare("SELECT id FROM roles WHERE key = ?");
+  const beri = db.prepare(
+    "INSERT OR IGNORE INTO role_permissions (role_id, permission_id, granted_at) VALUES (?, ?, ?)"
+  );
+
+  db.transaction(() => {
+    for (const a of aksi) {
+      if (cari.get(a)) continue;
+      const id = uid();
+      tambah.run(id, a, `${a} perdin`, now);
+      for (const [key, daftar] of Object.entries(bawaan)) {
+        const role = roleByKey.get(key);
+        if (role && daftar.includes(a)) beri.run(role.id, id, now);
+      }
+    }
+  })();
+}

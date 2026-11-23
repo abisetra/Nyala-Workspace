@@ -6,7 +6,7 @@ import {
   AlignRight, Table2, Highlighter, ChevronDown, Eye, FileCode2, Maximize2, Trash2, RotateCcw, Lock, Unlock, LayoutGrid,
 } from "lucide-react";
 import { api } from "../api.js";
-import { IsiHalaman } from "../lib/pageContent.jsx";
+import { IsiHalaman, bersihkanHtml } from "../lib/pageContent.jsx";
 
 const ukuranFile = (n) => {
   if (!n) return "0 KB";
@@ -135,7 +135,8 @@ export default function PageEditor({
 
   useEffect(() => {
     if (mode === "tulis" && editorRef.current) {
-      editorRef.current.innerHTML = form.content || "";
+      // Sanitasi dulu: innerHTML menjalankan handler seperti <img onerror>.
+      editorRef.current.innerHTML = bersihkanHtml(form.content || "");
       netralkanTautan(editorRef.current);
     }
   }, [mode, form.id]);

@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { boleh } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
@@ -17,6 +17,16 @@ const MENU = [
   { id: "raport-okr", label: "Raport OKR", icon: BarChart3, khusus: "hr" },
   { id: "workspaces", label: "Workspaces", icon: Box },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
+  {
+    id: "perdin",
+    label: "Perjalanan Dinas",
+    icon: Plane,
+    // Submenu konfigurasi hanya untuk HR/helpdesk (lihat bolehKonfigurasiPerdin).
+    submenu: [
+      { id: "perdin", label: "Pengajuan" },
+      { id: "perdin-konfigurasi", label: "Konfigurasi", khususKonfig: true },
+    ],
+  },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
@@ -30,6 +40,11 @@ const MENU_ADMIN = [
 
 /** Raport OKR: hanya HR, helpdesk, dan admin. */
 function bolehRaport(user) {
+  return !!(user?.is_admin || user?.role === "helpdesk" || Number(user?.is_hr) === 1);
+}
+
+/** Konfigurasi modul Perdin: HR, helpdesk, dan admin saja. */
+function bolehKonfigurasiPerdin(user) {
   return !!(user?.is_admin || user?.role === "helpdesk" || Number(user?.is_hr) === 1);
 }
 
@@ -56,6 +71,19 @@ export default function Shell({
   children,
 }) {
   const [menuUser, setMenuUser] = React.useState(false);
+  // Hash dipakai agar submenu bisa menandai halaman aktif (Pengajuan/Konfigurasi).
+  const [hashKini, setHashKini] = React.useState(() => String(window.location.hash || ""));
+  const [bukaSubmenu, setBukaSubmenu] = React.useState(() => String(window.location.hash || "").startsWith("#perdin"));
+
+  React.useEffect(() => {
+    const onHash = () => {
+      const h = String(window.location.hash || "");
+      setHashKini(h);
+      if (h.startsWith("#perdin")) setBukaSubmenu(true);
+    };
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
   const [halaman, setHalaman] = React.useState([]);
   const [kecil, setKecil] = React.useState(() => (typeof window !== "undefined" ? window.innerWidth < 1024 : false));
   const [menuMobil, setMenuMobil] = React.useState(false);
@@ -725,6 +753,92 @@ export default function Shell({
           {[...MENU.filter((m) => (m.khusus === "hr" ? bolehRaport(user) : true)), ...MENU_ADMIN.filter((m) => bolehMenuAdmin(m, user))].map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
+
+            // Menu dengan submenu: induk membuka/menutup daftar anak, dan tetap
+            // bisa diklik untuk masuk ke halaman pertama. Bila pengguna hanya
+            // berhak atas satu anak (mis. bukan HR/helpdesk), menu ditampilkan
+            // sebagai tombol biasa — tidak ada panah atau daftar anak.
+            const anakMenu = (item.submenu || []).filter((a) =>
+              a.khususKonfig ? bolehKonfigurasiPerdin(user) : true
+            );
+            if (item.submenu?.length && anakMenu.length > 1) {
+              const anak = anakMenu;
+              const terbuka = bukaSubmenu;
+              const aktifAnak =
+                anak.find((a) => (a.id === "perdin" ? hashKini === "" || hashKini === "#perdin" : hashKini === `#${a.id}`))?.id ||
+                (page === item.id ? anak[0]?.id : null);
+
+              return (
+                <div key={item.id}>
+                  <button
+                    onClick={() => {
+                      const jadi = !terbuka;
+                      setBukaSubmenu(jadi);
+                      // Menutup tidak memindahkan halaman; membuka langsung ke submenu pertama.
+                      if (jadi) {
+                        onNavigate?.(item.id);
+                        setMenuMobil(false);
+                      }
+                    }}
+                    style={itemStyle(active)}>
+                    <Icon size={18} style={{ color: active ? t.accent : t.gray500 }} />
+                    <span style={{ flex: 1, textAlign: "left" }}>{item.label}</span>
+                    <ChevronDown
+                      size={14}
+                      style={{
+                        color: t.gray500,
+                        transition: "transform .15s",
+                        transform: terbuka ? "rotate(180deg)" : "none",
+                      }}
+                    />
+                  </button>
+
+                  {terbuka && (
+                    <div style={{ marginLeft: 30, marginTop: 2, display: "grid", gap: 2 }}>
+                      {anak.map((a) => {
+                        const aktifAnakIni = aktifAnak === a.id;
+                        return (
+                          <button
+                            key={a.id}
+                            onClick={() => {
+                              onNavigate?.("perdin");
+                              window.location.hash = a.id === "perdin" ? "perdin" : a.id;
+                              setMenuMobil(false);
+                            }}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                              padding: "7px 10px",
+                              borderRadius: t.radius.sm,
+                              border: 0,
+                              cursor: "pointer",
+                              fontFamily: t.font,
+                              fontSize: 12.5,
+                              textAlign: "left",
+                              background: aktifAnakIni ? t.subtle : "transparent",
+                              color: aktifAnakIni ? t.text : t.textSecondary,
+                              fontWeight: aktifAnakIni ? 600 : 500,
+                            }}>
+                            <span
+                              style={{
+                                width: 5,
+                                height: 5,
+                                borderRadius: 999,
+                                background: aktifAnakIni ? t.accent : t.border,
+                                flex: "none",
+                              }}
+                            />
+                            {a.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             return (
               <button key={item.id} onClick={() => { onNavigate?.(item.id); setMenuMobil(false); }} style={itemStyle(active)}>
                 <Icon size={18} style={{ color: active ? t.accent : t.gray500 }} />

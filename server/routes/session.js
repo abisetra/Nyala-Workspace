@@ -2,7 +2,7 @@ import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { SESSION_COOKIE, SESSION_TTL } from "../config.js";
 import { db } from "../db/connection.js";
-import { createSession, getSession, deleteSession } from "../db/sessions.js";
+import { createSession, getSession, deleteSession, cabutSesiLain } from "../db/sessions.js";
 import { requireAuth, requireAdminOrHelpdesk } from "../middleware/auth.js";
 import { recordLog } from "../db/activity.js";
 
@@ -44,8 +44,12 @@ loginCleanup.unref?.();
 // Login with email/password
 router.post("/api/session/login", async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password) {
+  // Tipe wajib string: bcrypt.compare melempar untuk angka/objek.
+  if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
     return res.status(400).json({ error: "email and password required" });
+  }
+  if (email.length > 254 || password.length > 200) {
+    return res.status(400).json({ error: "invalid credentials" });
   }
 
   const ipKey = "ip:" + (req.ip || "unknown");
@@ -161,8 +165,16 @@ router.post("/api/session/impersonate", requireAdminOrHelpdesk, (req, res) => {
 router.post("/api/session/change-password", requireAuth, async (req, res) => {
   const { old_password, new_password } = req.body || {};
 
-  if (!old_password || !new_password) {
+  if (typeof old_password !== "string" || typeof new_password !== "string" || !old_password || !new_password) {
     return res.status(400).json({ error: "old_password and new_password required" });
+  }
+
+  if (req.user.impersonated_by) {
+    return res.status(403).json({ error: "Tidak bisa mengganti password saat menyamar sebagai pengguna lain" });
+  }
+
+  if (new_password.length > 200) {
+    return res.status(400).json({ error: "new password too long" });
   }
 
   if (new_password.length < 6) {
@@ -186,6 +198,9 @@ router.post("/api/session/change-password", requireAuth, async (req, res) => {
 
   // Update password
   db.prepare("UPDATE members SET password_hash = ? WHERE id = ?").run(newHash, req.user.id);
+
+  // Password baru = sesi di perangkat lain dicabut; sesi ini tetap aktif.
+  cabutSesiLain(req.user.id, req.cookies?.[SESSION_COOKIE] || null);
 
   res.json({ ok: true });
 });

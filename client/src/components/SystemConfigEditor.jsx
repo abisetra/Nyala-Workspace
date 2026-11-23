@@ -343,7 +343,7 @@ export function SystemConfigEditor() {
         </div>
       </div>
 
-      {categories.map((category) => {
+      {categories.filter((c) => c !== "perdin").map((category) => {
         const meta = CATEGORY_META[category] || { title: category, desc: "" };
         const rows = items.filter((i) => i.category === category);
 

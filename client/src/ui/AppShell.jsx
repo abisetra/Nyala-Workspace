@@ -4,6 +4,7 @@
  */
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { Target, ChevronRight, ChevronDown, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, CircleDot } from "lucide-react";
+import { PerdinPage } from "../pages/PerdinPage.jsx";
 import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -91,12 +92,15 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => themeTokens(mode), [mode]);
 
-  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "dm", "settings", "theme-design", "pages", "halaman"];
+  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "theme-design", "pages", "halaman"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
     const h = String(window.location.hash || "").replace("#", "").split(":")[0];
-    return HALAMAN.includes(h) ? h : "dashboard";
+    // Sub-halaman perdin memakai hash sendiri (#perdin-konfigurasi) tetapi
+    // dirender oleh halaman induk "perdin".
+    const induk = h.startsWith("perdin-") ? "perdin" : h;
+    return HALAMAN.includes(induk) ? induk : "dashboard";
   });
 
   // Halaman konten (Page Control) yang sedang dibuka.
@@ -245,8 +249,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   }, [halamanSlug]);
 
   useEffect(() => {
-    // Jangan menimpa sub-tab pengaturan (#settings:<tab>).
+    // Jangan menimpa sub-tab pengaturan (#settings:<tab>) maupun deep link
+    // perjalanan dinas (#perdin:<id>) — keduanya bagian dari halaman induknya.
     if (page === "settings" && String(window.location.hash).startsWith("#settings:")) return;
+    if (page === "perdin" && /^#perdin(:|-)/.test(String(window.location.hash))) return;
     const target =
       page === "halaman" && halamanSlug
         ? `#halaman:${halamanSlug}`
@@ -839,6 +845,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       </div>
     );
 
+  } else if (page === "perdin") {
+    isi = (
+      <div style={{ padding: 20, overflowY: "auto" }}>
+        <PerdinPage currentUser={currentUser} />
+      </div>
+    );
   } else if (page === "workspaces") {
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>

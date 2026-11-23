@@ -1,5 +1,6 @@
 // Page Control — halaman konten (mirip blog) yang dikelola helpdesk/admin.
 import { Router } from "express";
+import { sanitasiHtml } from "../lib/sanitasi-html.js";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, requireAdminOrHrOrPermission } from "../middleware/auth.js";
@@ -47,6 +48,16 @@ function slugUnik(slug, kecualiId = null) {
  * browser akan meminta akses ke localhost (Private Network Access) lalu
  * permintaannya gagal 401 karena cookie sesi tidak ikut ke origin lain.
  */
+/**
+ * Isi halaman berupa HTML disanitasi (allowlist) saat disimpan DAN saat
+ * dikirim, sehingga isi lama yang tersimpan sebelum 2.2.1 juga aman.
+ * Isi Markdown (halaman lama tanpa tag) dibiarkan apa adanya.
+ */
+function bersihkanIsi(teks) {
+  if (typeof teks !== "string" || !/<[a-z][\s\S]*>/i.test(teks)) return teks;
+  return sanitasiHtml(teks);
+}
+
 function tautanLampiranNormal(teks) {
   if (typeof teks !== "string") return teks;
   return teks
@@ -100,7 +111,7 @@ const bersih = (baris) => {
   }
   return {
     ...baris,
-    content: tautanLampiranNormal(baris.content),
+    content: bersihkanIsi(tautanLampiranNormal(baris.content)),
     cover_url: tautanLampiranNormal(baris.cover_url),
     in_sidebar: Number(baris.in_sidebar) === 1,
     attachments: Array.isArray(lampiran) ? lampiran : [],
@@ -125,7 +136,7 @@ router.get("/api/public/pages", (req, res) => {
 // Satu halaman terbit berdasarkan slug.
 router.get("/api/public/pages/:slug", (req, res) => {
   const page = db
-    .prepare("SELECT * FROM content_pages WHERE slug = ? AND status = 'published'")
+    .prepare("SELECT * FROM content_pages WHERE slug = ? AND status = 'published' AND deleted_at IS NULL")
     .get(req.params.slug);
   if (!page) return res.status(404).json({ error: "Halaman tidak ditemukan" });
   res.json(bersih(page));
@@ -324,6 +335,7 @@ router.get("/api/pages/:id/versions/:versiId", requireAuth, hanyaPengelola, (req
   } catch {
     isi = {};
   }
+  if (isi && typeof isi.content === "string") isi.content = bersihkanIsi(isi.content);
   res.json({ ...row, snapshot: isi });
 });
 
@@ -357,7 +369,7 @@ router.post("/api/pages/:id/versions/:versiId/pulihkan", requireAuth, hanyaPenge
     isi.title ?? sekarang.title,
     sekarang.slug, // slug dibiarkan agar tautan lama tetap hidup
     isi.excerpt ?? sekarang.excerpt,
-    isi.content ?? sekarang.content,
+    bersihkanIsi(isi.content ?? sekarang.content),
     isi.cover_url ?? sekarang.cover_url,
     isi.status ?? sekarang.status,
     isi.in_sidebar === undefined ? sekarang.in_sidebar : (isi.in_sidebar ? 1 : 0),
@@ -405,7 +417,7 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
     slugFinal,
     String(title).trim(),
     excerpt || null,
-    tautanLampiranNormal(tautanNormal(content)),
+    bersihkanIsi(tautanLampiranNormal(tautanNormal(content))),
     tautanLampiranNormal(cover_url) || null,
     status === "published" ? "published" : "draft",
     in_sidebar === false ? 0 : 1,
@@ -484,7 +496,7 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
       updates.push(`${f} = ?`);
       values.push(
         f === "content"
-          ? tautanLampiranNormal(tautanNormal(b[f]))
+          ? bersihkanIsi(tautanLampiranNormal(tautanNormal(b[f])))
           : tautanLampiranNormal(b[f])
       );
     }
