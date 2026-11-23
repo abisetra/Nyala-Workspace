@@ -28,14 +28,13 @@ export default {
         slate2: "var(--c-slate)",
       },
       fontFamily: {
-        // Mengikuti varian tema (lihat src/theme.js): nyala = Inter/DM Sans,
-        // tka = Roboto. Nilainya di-set sebagai CSS variable saat applyTheme.
-        sans: ["var(--font-b, Inter)", "system-ui", "-apple-system", "sans-serif"],
-        display: ["var(--font-d, DM Sans)", "Inter", "sans-serif"],
+        // Roboto (ui/tokens.js), di-set sebagai CSS variable saat applyTheme.
+        sans: ["var(--font-b, Roboto)", "system-ui", "-apple-system", "sans-serif"],
+        display: ["var(--font-d, Roboto)", "system-ui", "sans-serif"],
       },
       borderRadius: {
-        ui: "var(--radius-ui, 10px)",
-        card: "var(--radius-card, 15px)",
+        ui: "var(--radius-ui, 12px)",
+        card: "var(--radius-card, 16px)",
       },
       boxShadow: {
         card: "var(--sd-2)",

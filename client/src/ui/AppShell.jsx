@@ -20,7 +20,6 @@ import DMChatPopup from "../components/DMChatPopup.jsx";
 const malas = (loader, nama) => React.lazy(() => loader().then((m) => ({ default: m[nama] })));
 const RoleManagementPage = malas(() => import("../pages/RoleManagementPage.jsx"), "RoleManagementPage");
 const PerdinPage = malas(() => import("../pages/PerdinPage.jsx"), "PerdinPage");
-const ThemePanel = malas(() => import("./ThemePanel.jsx"), "default");
 const OkrReportPage = malas(() => import("../pages/OkrReportPage.jsx"), "OkrReportPage");
 const MessagesPage = malas(() => import("./MessagesPage.jsx"), "default");
 const SettingsView = malas(() => import("./SettingsView.jsx"), "default");
@@ -98,7 +97,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Semua halaman yang punya cabang render di bawah. "activity" dan
   // "role-management" sebelumnya tidak terdaftar sehingga refresh/deep-link
   // ke sana jatuh ke dashboard.
-  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "theme-design", "pages", "halaman", "activity", "role-management"];
+  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
@@ -470,7 +469,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     : 0;
 
   /* ------------------------------------------------------------- halaman */
-  const bolehTema = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
 
   const navigasi = (id) => {
     const teks = String(id);
@@ -1013,8 +1011,6 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         <RoleManagementPage currentUser={currentUser} />
       </Suspense>
     );
-  } else if (page === "theme-design") {
-    isi = <ThemePanel currentUser={currentUser} />;
   } else if (page === "settings") {
     isi = (
       <SettingsView t={t} currentUser={currentUser} />

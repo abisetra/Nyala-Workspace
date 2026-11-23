@@ -12,7 +12,6 @@
  */
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import { api } from "./api.js";
-import { getVariant, setVariant } from "./theme.js";
 import { ErrorBoundary } from "./ui/kit.jsx";
 
 const lazyPage = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
@@ -61,7 +60,7 @@ export default function App() {
       .finally(() => setAuthChecked(true));
   }, []);
 
-  // Daftar workspace untuk AppShell + sinkron varian warna global (sekali).
+  // Daftar workspace untuk AppShell.
   useEffect(() => {
     if (!currentUser || MODE_CETAK_RAPORT) return;
     let batal = false;
@@ -69,18 +68,6 @@ export default function App() {
       .getPMWorkspaces()
       .then((d) => !batal && setWorkspaces(Array.isArray(d) ? d : []))
       .catch(() => !batal && setWorkspaces([]));
-    api
-      .getUIDesign()
-      .then((cfg) => {
-        if (batal || !cfg?.variant || cfg.variant === getVariant()) return;
-        const kunci = `nyala-variant-sync-${cfg.variant}`;
-        setVariant(cfg.variant);
-        if (!sessionStorage.getItem(kunci)) {
-          sessionStorage.setItem(kunci, "1");
-          window.location.reload();
-        }
-      })
-      .catch(() => {});
     return () => {
       batal = true;
     };

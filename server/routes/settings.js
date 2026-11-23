@@ -1,6 +1,5 @@
 import express from 'express';
 import { getAllSettings, setSetting, getActiveOKRPeriod, setActiveOKRPeriod } from '../db/settings.js';
-import { db } from '../db/connection.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -85,65 +84,8 @@ router.post('/:key', requireAuth, requirePermission("settings", "edit"), (req, r
 // salah di produksi, dan hanya dijaga izin yang bisa diberikan ke level mana
 // pun. Gunakan /api/admin/restore-database.
 
-/**
- * GET /api/settings/ui-design
- * Tema & desain global (dibaca semua pengguna yang login, diubah admin).
- */
-router.get('/ui-design', requireAuth, (req, res) => {
-  try {
-    const s = getAllSettings();
-    const row = db
-      .prepare(
-        `SELECT ss.updated_at, m.name AS updated_by_name
-           FROM system_settings ss
-           LEFT JOIN members m ON m.id = ss.updated_by
-          WHERE ss.key = 'ui_design'`
-      )
-      .get();
-
-    res.json({
-      design: s.ui_design || 'fresh',
-      variant: s.ui_variant || 'navy',
-      updated_at: row?.updated_at || null,
-      updated_by_name: row?.updated_by_name || null,
-    });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-/**
- * PATCH /api/settings/ui-design
- * Hanya admin / helpdesk. Berlaku untuk seluruh pengguna.
- */
-router.patch('/ui-design', requireAuth, (req, res) => {
-  const user = req.user || {};
-  const boleh =
-    user.is_admin === 1 ||
-    user.is_admin === true ||
-    user.role === 'helpdesk' ||
-    (Array.isArray(user.permissions) && user.permissions.includes('*'));
-
-  if (!boleh) {
-    return res.status(403).json({ error: 'Hanya admin/helpdesk yang boleh mengubah tema' });
-  }
-
-  const { design, variant } = req.body || {};
-  if (design !== undefined && !['classic', 'fresh'].includes(design)) {
-    return res.status(400).json({ error: 'design harus classic atau fresh' });
-  }
-  if (variant !== undefined && !['nyala', 'navy'].includes(variant)) {
-    return res.status(400).json({ error: 'variant harus nyala atau navy' });
-  }
-
-  try {
-    if (design !== undefined) setSetting('ui_design', design, user.id);
-    if (variant !== undefined) setSetting('ui_variant', variant, user.id);
-    const s = getAllSettings();
-    res.json({ ok: true, design: s.ui_design || 'fresh', variant: s.ui_variant || 'navy' });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
+// GET/PATCH /api/settings/ui-design dihapus di 2.5.0: hanya ada satu tampilan
+// (Modern) dan satu palet (navy, dari client/src/ui/tokens.js). Baris
+// ui_design/ui_variant lama di system_settings dibiarkan; tidak dibaca lagi.
 
 export default router;
