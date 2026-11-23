@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.5] - 2026-11-23
+
+### 🐛 Perbaikan
+
+- **Simpan profil gagal** dengan pesan *"name, short, and email are required"*.
+  Form profil hanya mengirim nama & nama singkat (email dikelola admin), tetapi
+  server mewajibkan ketiganya. Email kini opsional: kalau tidak dikirim, nilai
+  lama yang dipakai.
+- **Inisial avatar tidak lagi berubah** hanya karena menyimpan ulang profil —
+  `init` dipertahankan selama nama singkat tidak diubah.
+
+---
+
 ## [2.1.4] - 2026-11-23
 
 ### 🐛 Perbaikan

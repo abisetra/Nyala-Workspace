@@ -214,27 +214,40 @@ router.patch("/api/session/notification-settings", requireAuth, (req, res) => {
 router.patch("/api/session/profile", requireAuth, (req, res) => {
   const { name, short, email } = req.body || {};
 
-  if (!name || !short || !email) {
-    return res.status(400).json({ error: "name, short, and email are required" });
+  // Nama & nama singkat wajib; email opsional — form profil hanya mengirim
+  // keduanya (email dikelola admin), jadi jangan menolak permintaan yang sah.
+  if (!String(name || "").trim() || !String(short || "").trim()) {
+    return res.status(400).json({ error: "name dan short wajib diisi" });
+  }
+
+  const emailBaru = email === undefined ? req.user.email : String(email).trim();
+  if (!emailBaru) {
+    return res.status(400).json({ error: "email wajib diisi" });
   }
 
   // Email harus unik (kecuali milik sendiri)
-  const dupe = db.prepare("SELECT id FROM members WHERE email = ? AND id != ?").get(email, req.user.id);
+  const dupe = db.prepare("SELECT id FROM members WHERE email = ? AND id != ?").get(emailBaru, req.user.id);
   if (dupe) {
     return res.status(400).json({ error: "email sudah dipakai user lain" });
   }
 
-  const init = String(short).slice(0, 2).toUpperCase();
+  const namaBersih = String(name).trim();
+  const shortBersih = String(short).trim();
+  // Inisial avatar jangan berubah hanya karena menyimpan ulang profil: pakai
+  // nilai lama kalau `short` tidak diubah, baru hitung ulang kalau berubah.
+  const shortSama = String(req.user.short || "").trim().toLowerCase() === shortBersih.toLowerCase();
+  const init = shortSama && req.user.init ? req.user.init : shortBersih.slice(0, 2).toUpperCase();
   db.prepare("UPDATE members SET name = ?, short = ?, init = ?, email = ? WHERE id = ?")
-    .run(name, short, init, email, req.user.id);
+    .run(namaBersih, shortBersih, init, emailBaru, req.user.id);
 
   recordLog({
     actorId: req.user.id,
     action: "update",
     entityType: "member",
     entityId: req.user.id,
-    entityName: name,
-    summary: `Memperbarui profil sendiri: ${name}`
+    entityName: namaBersih,
+    summary: `Memperbarui profil sendiri: ${namaBersih}`,
+    changes: { name: req.user.name, short: req.user.short, email: req.user.email },
   });
 
   res.json({ ok: true });
