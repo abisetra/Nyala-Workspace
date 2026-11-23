@@ -922,7 +922,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   <TTag t={t} tone={w.status === "archived" ? "neutral" : "success"}>
                     {w.status === "archived" ? "Archived" : "Aktif"}
                   </TTag>
-                  <TTag t={t} tone="brand">{w.visibility === "private" ? "Private" : "Public"}</TTag>
+                  <TTag t={t} tone="brand">{Number(w.is_private) === 1 ? "Private" : "Public"}</TTag>
 
                   {bolehKelolaWs(w) && (
                     <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>

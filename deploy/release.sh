@@ -36,10 +36,19 @@ git fetch --tags --quiet origin
 
 # 3. Uji cepat sebelum produksi disentuh (opsional bila server lokal mati).
 if [ "${SKIP_SMOKE:-0}" != "1" ]; then
-  echo "==> Smoke test API lokal"
-  npm --prefix server run smoke || {
-    echo "Smoke test gagal. Perbaiki dulu, atau jalankan dengan SKIP_SMOKE=1."; exit 1;
-  }
+  echo "==> Smoke test API"
+  # Kalau stack Docker lokal hidup, jalankan di dalam container: skrip smoke
+  # menulis ke SQLite, dan menulis DB yang sama dari host saat container
+  # berjalan bisa memicu SQLITE_IOERR_SHORT_READ.
+  if docker ps --format '{{.Names}}' 2>/dev/null | grep -qx "nyala-api-local"; then
+    docker exec nyala-api-local sh -c "cd /app/server && npm run smoke" || {
+      echo "Smoke test gagal. Perbaiki dulu, atau jalankan dengan SKIP_SMOKE=1."; exit 1;
+    }
+  else
+    npm --prefix server run smoke || {
+      echo "Smoke test gagal. Perbaiki dulu, atau jalankan dengan SKIP_SMOKE=1."; exit 1;
+    }
+  fi
 fi
 
 # 4. Tag + push (push ini yang memicu deploy).

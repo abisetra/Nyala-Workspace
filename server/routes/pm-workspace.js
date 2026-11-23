@@ -18,6 +18,13 @@ const router = Router();
 // WORKSPACES
 // ============================================================
 
+// Menambahkan `visibility` hasil turunan is_private supaya klien tidak perlu
+// menebak: "public" = semua orang, "private" = hanya pemilik & anggota.
+function denganVisibilitas(w) {
+  if (!w) return w;
+  return { ...w, visibility: Number(w.is_private) === 1 ? "private" : "public" };
+}
+
 // Get all workspaces (user has access to)
 router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", "view"), (req, res) => {
   const { status } = req.query; // 'active' or 'archived'
@@ -48,7 +55,7 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
     ORDER BY w.updated_at DESC
   `).all(...params);
 
-  res.json(workspaces);
+  res.json(workspaces.map(denganVisibilitas));
 });
 
 // Get single workspace
@@ -75,7 +82,7 @@ router.get("/api/pm/workspaces/:id", requireAuth, requirePermission("pm_workspac
     return res.status(403).json({ error: "Access denied" });
   }
 
-  res.json(workspace);
+  res.json(denganVisibilitas(workspace));
 });
 
 // Create workspace
@@ -125,13 +132,18 @@ router.post("/api/pm/workspaces", requireAuth, (req, res) => {
 
 // Update workspace
 router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
-  const { name, description, color, icon, status, is_private } = req.body;
+  const { name, description, color, icon, status, is_private, visibility } = req.body;
 
   // Check ownership
   const workspace = db.prepare("SELECT owner_id FROM pm_workspaces WHERE id = ?").get(req.params.id);
   if (!workspace || workspace.owner_id !== req.user.id) {
     return res.status(403).json({ error: "Access denied" });
   }
+
+  // Klien boleh mengirim `is_private` (0/1) atau `visibility` ("public"/"private").
+  let privat;
+  if (is_private !== undefined) privat = is_private ? 1 : 0;
+  else if (visibility !== undefined) privat = visibility === "private" ? 1 : 0;
 
   const updates = [];
   const values = [];
@@ -141,7 +153,7 @@ router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
   if (color !== undefined) { updates.push("color = ?"); values.push(color); }
   if (icon !== undefined) { updates.push("icon = ?"); values.push(icon); }
   if (status !== undefined) { updates.push("status = ?"); values.push(status); }
-  if (is_private !== undefined) { updates.push("is_private = ?"); values.push(is_private ? 1 : 0); }
+  if (privat !== undefined) { updates.push("is_private = ?"); values.push(privat); }
 
   if (updates.length > 0) {
     updates.push("updated_at = ?");
@@ -150,7 +162,8 @@ router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
     db.prepare(`UPDATE pm_workspaces SET ${updates.join(", ")} WHERE id = ?`).run(...values);
   }
 
-  res.json({ success: true });
+  const sesudah = db.prepare("SELECT is_private FROM pm_workspaces WHERE id = ?").get(req.params.id);
+  res.json({ success: true, ...denganVisibilitas(sesudah) });
 });
 
 // Delete workspace

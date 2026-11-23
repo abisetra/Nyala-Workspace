@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.1] - 2026-11-23
+
+### ✨ Fitur
+
+- **Visibilitas workspace bisa diubah kapan saja** lewat Pengaturan workspace
+  (tombol **Atur**) di halaman workspace: **Public** (terlihat seluruh tim) atau
+  **Private** (hanya pemilik dan anggota yang di-assign). Sebelumnya visibilitas
+  hanya bisa dipilih saat membuat workspace.
+- Server kini mengirim field turunan `visibility` (`"public"`/`"private"`) dan
+  `PATCH /api/pm/workspaces/:id` menerima `is_private` maupun `visibility`.
+
+### 🐛 Perbaikan
+
+- **Badge visibilitas selalu "Public".** Klien membaca `workspace.visibility`
+  yang tidak pernah dikirim server (server hanya punya `is_private`), sehingga
+  workspace privat pun tampil Public. Badge di daftar dan halaman detail kini
+  membaca `is_private` dan ikut berubah setelah disimpan.
+
+---
+
 ## [2.1.0] - 2026-11-23
 
 ### 🐛 Perbaikan

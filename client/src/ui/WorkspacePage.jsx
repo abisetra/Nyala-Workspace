@@ -64,7 +64,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
 
   const [notifOpen, setNotifOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsForm, setSettingsForm] = useState({ name: "", description: "", color: "#11267d" });
+  const [settingsForm, setSettingsForm] = useState({ name: "", description: "", color: "#11267d", is_private: false });
   const [modal, setModal] = useState(null);
   const [form, setForm] = useState({});
 
@@ -138,6 +138,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
       name: workspace?.name || "",
       description: workspace?.description || "",
       color: workspace?.color || "#11267d",
+      is_private: Number(workspace?.is_private) === 1,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace?.id]);
@@ -412,8 +413,13 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
         name: settingsForm.name.trim(),
         description: settingsForm.description,
         color: settingsForm.color,
+        is_private: !!settingsForm.is_private,
       });
-      showSuccess("Pengaturan workspace disimpan");
+      showSuccess(
+        settingsForm.is_private
+          ? "Workspace kini privat — hanya pemilik & anggota yang di-assign"
+          : "Workspace kini publik — terlihat semua orang"
+      );
       setSettingsOpen(false);
       onSelectWorkspace?.({ ...workspace, ...settingsForm });
     } catch (e) {
@@ -541,7 +547,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                   {workspace.name}
                 </h1>
                 <TTag t={t} tone="success">Aktif</TTag>
-                <TTag t={t} tone="brand">{workspace.visibility === "private" ? "Private" : "Public"}</TTag>
+                <TTag t={t} tone="brand">{Number(workspace.is_private) === 1 ? "Private" : "Public"}</TTag>
               </div>
               <p style={{ margin: "5px 0 0", fontSize: 12.5, color: t.textSecondary }}>
                 {workspace.description || "Kelola category, list, dan task workspace ini"}
@@ -1337,6 +1343,38 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                 title={w}
               />
             ))}
+          </div>
+        </div>
+
+        {/* Visibilitas — sama pola dengan form buat workspace di AppShell */}
+        <div>
+          <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Visibilitas</div>
+          <div style={{ display: "flex", gap: 8 }}>
+            {[
+              { nilai: false, judul: "Public", ket: "Terlihat seluruh tim" },
+              { nilai: true, judul: "Private", ket: "Hanya anggota workspace" },
+            ].map((opsi) => {
+              const aktif = !!settingsForm.is_private === opsi.nilai;
+              return (
+                <button
+                  key={opsi.judul}
+                  type="button"
+                  onClick={() => setSettingsForm({ ...settingsForm, is_private: opsi.nilai })}
+                  style={{
+                    flex: 1, textAlign: "left", cursor: "pointer", padding: "8px 10px",
+                    borderRadius: t.radius.sm, fontFamily: t.font,
+                    background: aktif ? t.accentSoft : t.card,
+                    border: `1px solid ${aktif ? t.accent : t.border}`,
+                  }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: aktif ? t.accent : t.text }}>{opsi.judul}</div>
+                  <div style={{ fontSize: 10.5, color: t.textMuted }}>{opsi.ket}</div>
+                </button>
+              );
+            })}
+          </div>
+          <div style={{ marginTop: 6, fontSize: 10.5, color: t.textMuted }}>
+            Private: hanya pemilik dan anggota yang di-assign bisa membuka workspace ini.
+            Saat diubah, {members.length} anggota yang ada tetap punya akses.
           </div>
         </div>
 
