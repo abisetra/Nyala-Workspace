@@ -1,4 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;700&family=Inter:wght@400;450;500;600;700;800&family=Roboto:wght@400;500;700;900&display=swap');
+/* Satu keluarga font (ui/tokens.js FONT_FAMILY). DM Sans/Inter dihapus di 2.5.0. */
+@import url('https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;600;700;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -94,17 +95,19 @@
     padding: 11px 17px;
   }
 
+  /* Sama dengan TButton variant="primary" (ui/kit.jsx): aksen solid. */
   .ui-btn-primary {
-    background: linear-gradient(135deg, var(--c-flame), var(--c-amber));
+    background: var(--c-flame);
+    border-color: var(--c-flame);
     @apply text-white;
-    box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--c-flame) 75%, transparent),
-      inset 0 1px 0 rgba(255, 255, 255, 0.24);
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--c-flame) 67%, transparent);
   }
   .ui-btn-primary:hover {
-    filter: brightness(1.06);
+    background: var(--c-ember);
+    border-color: var(--c-ember);
   }
   html.dark .ui-btn-primary {
-    color: #140803;
+    color: var(--c-paper);
   }
 
   .ui-btn-secondary {
@@ -154,9 +157,10 @@
     background: var(--c-card);
   }
 
+  /* Sama dengan label TInput/TSelect (ui/kit.jsx). */
   .ui-label {
-    @apply mb-1.5 block text-[10.5px] font-bold uppercase tracking-wide;
-    color: color-mix(in srgb, var(--c-mute) 62%, var(--c-text));
+    @apply mb-1.5 block text-[12px] font-semibold;
+    color: var(--c-mute);
   }
 
   /* ---------- Card ---------- */
@@ -208,33 +212,6 @@
     content: "";
     @apply h-[5px] w-[5px] shrink-0 rounded-full;
     background: currentColor;
-  }
-
-  /* ---------- Nav item (sidebar) ---------- */
-  .ui-nav-item {
-    @apply relative flex w-full items-center gap-2.5 rounded-ui text-[12.5px] font-medium
-           transition-colors duration-150;
-    padding: 8.5px 10px;
-    color: #9aa5b5;
-  }
-  .ui-nav-item:hover {
-    background: rgba(255, 255, 255, 0.055);
-    color: #e4e9f1;
-  }
-  .ui-nav-item-active {
-    background: linear-gradient(90deg, rgba(232, 89, 12, 0.2), rgba(232, 89, 12, 0.03));
-    color: #fff;
-    font-weight: 600;
-  }
-  .ui-nav-item-active::before {
-    content: "";
-    @apply absolute rounded-r-[3px];
-    left: -10px;
-    top: 8px;
-    bottom: 8px;
-    width: 2.5px;
-    background: linear-gradient(var(--c-flame), var(--c-amber));
-    box-shadow: 0 0 12px color-mix(in srgb, var(--c-flame) 70%, transparent);
   }
 
   /* ---------- Tabel ---------- */

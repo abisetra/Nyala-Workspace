@@ -1,14 +1,18 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
 import { ukuranInisial } from "../lib/inisial.js";
 
 // ============================================================================
-// Primitif UI Nyala Workspace
-// Semua komponen memakai kelas .ui-* dari index.css (berbasis CSS variable),
-// jadi otomatis ikut tema terang/gelap.
-// API ekspor dipertahankan agar 14 halaman lama tetap jalan tanpa diubah.
+// Lapisan kompatibilitas komponen lama.
+//
+// Halaman yang belum dipindah ke ui/kit.jsx (Perdin, Raport OKR, Activity Log,
+// Level & Hak Akses, Master OKR, Team, Periode OKR, Konfigurasi Sistem) masih
+// memakai API ini. Sejak 2.5.0 warnanya TIDAK lagi punya palet sendiri:
+// `C` dan kelas .ui-* di index.css diturunkan dari ui/tokens.js, sama dengan kit.
+//
+// Komponen BARU: pakai ui/kit.jsx (TButton, TCard, TInput, ...), bukan file ini.
 // ============================================================================
 
 /* ---------------------------------- Avatar --------------------------------- */
@@ -416,33 +420,6 @@ export function NumberInput({
   );
 }
 
-/** Tombol ikon persegi (topbar, aksi tabel). */
-export function IconButton({ children, onClick, title, active, badge }) {
-  return (
-    <button
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className={`relative grid h-[34px] w-[34px] place-items-center rounded-ui border transition-colors ${
-        active ? "border-transparent" : ""
-      }`}
-      style={{
-        background: active ? C.paper : C.card,
-        borderColor: active ? C.flame + "44" : C.line,
-        color: active ? C.flame : C.text,
-      }}>
-      {children}
-      {badge > 0 && (
-        <span
-          className="absolute -right-1 -top-1 grid h-4 min-w-[16px] place-items-center rounded-full px-1 text-[9px] font-bold text-white"
-          style={{ background: C.red, boxShadow: `0 0 0 2px ${C.card}` }}>
-          {badge > 99 ? "99+" : badge}
-        </span>
-      )}
-    </button>
-  );
-}
-
 /** Segmented control (periode: Bulanan/Tahunan). */
 export function Segmented({ value, onChange, options }) {
   return (
@@ -523,12 +500,6 @@ export function Skeleton({ h = 12, w = "100%", radius = 6, className = "" }) {
       style={{ height: h, width: w, borderRadius: radius, background: C.paper }}
     />
   );
-}
-
-/* --------------------------- Konteks bantu label --------------------------- */
-export const FormLabelContext = createContext(null);
-export function useFormLabel() {
-  return useContext(FormLabelContext);
 }
 
 /* ------------------------------ AssigneeStack ------------------------------ */

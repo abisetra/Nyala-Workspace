@@ -4,6 +4,33 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.5.0] - 2026-11-24
+
+### 🎨 Satu design system (Fase C tahap 2 — adapter)
+
+> **Dampak ke pengguna:** menu **Tema & Desain** dihapus, dan palet oranye ("nyala")
+> tidak ada lagi. Semua halaman memakai palet navy, font Roboto, dan tombol utama
+> warna aksen solid, sama seperti shell. Mode terang/gelap tetap pilihan tiap pengguna.
+
+- **Satu sumber warna**: palet lama `C` (constants.js) dan CSS variable `--c-*`
+  (Tailwind & kelas `.ui-*`) kini diturunkan dari `ui/tokens.js`. Halaman yang masih
+  memakai `components/UI.jsx` (Perdin, Raport OKR, Activity Log, Level & Hak Akses,
+  Master OKR, Team, Periode OKR, Konfigurasi Sistem) tampil identik dengan kit baru,
+  terang maupun gelap.
+- **Varian "nyala" (oranye) dihapus**: shell selalu navy, sehingga varian itu hanya
+  membuat sebagian halaman oranye di dalam shell navy. Logika varian di `theme.js`
+  (±170 baris), sinkron varian di `App.jsx`, dan `?variant=` dihapus.
+- **Menu Tema & Desain** (`ThemePanel`) dan endpoint `GET/PATCH /api/settings/ui-design`
+  dihapus. Baris `ui_design`/`ui_variant` lama di database dibiarkan, tidak dibaca lagi.
+- **Kelas `.ui-*` diselaraskan dengan `ui/kit.jsx`**: tombol utama aksen solid
+  (bukan gradien), label form gaya kit, radius 12/16; kelas sidebar klasik yang tidak
+  dipakai dihapus.
+- **Font**: hanya Roboto (DM Sans & Inter tidak diunduh lagi).
+- `components/UI.jsx` kini lapisan kompatibilitas; export mati (`IconButton`,
+  `FormLabelContext`, `useFormLabel`) dihapus. Komponen baru wajib memakai `ui/kit.jsx`.
+
+---
+
 ## [2.4.0] - 2026-11-24
 
 ### 🧭 Satu tampilan (Fase C audit, tahap 1)

@@ -435,9 +435,14 @@ Urutannya dipilih supaya tiap fase mengurangi risiko untuk fase berikutnya. Esti
 > - butir 5 (`React.lazy`)
 > - sebagian butir 4: shell klasik, 7 halaman duplikat, `ThemeContext`, dan polling `App.jsx` dihapus (±8.400 baris)
 >
-> **Sisa (tahap 2):**
-> - butir 2: port halaman yang masih memakai `components/UI.jsx`/palet `C` ke `ui/kit.jsx`
-> - setelah itu hapus `components/UI.jsx` dan palet `C` di `theme.js`/`constants.js`
+> **Tahap 2 (2.5.0, pendekatan adapter):**
+> - palet `C` dan `--c-*` diturunkan dari `ui/tokens.js`
+> - varian oranye dan menu Tema & Desain dihapus
+> - kelas `.ui-*` diselaraskan dengan kit
+>
+> Hasilnya, satu sumber warna dan tampilan yang seragam di semua halaman.
+>
+> **Sisa (opsional, bertahap):** ganti pemakaian `Button/Card/Input/...` dari `components/UI.jsx` di 8 halaman dengan `T*` dari `ui/kit.jsx` saat halaman itu disentuh. Setelah tidak ada pemakai, hapus file tersebut.
 1. Pindahkan rendering raport PDF ke route cetak khusus yang tidak bergantung pada shell klasik.
 2. Port halaman klasik yang masih dipinjam shell baru (Perdin, Laporan OKR, Activity Log, Role, Master OKR, Team) ke `ui/kit.jsx` dan token `t`. Untuk Perdin, sekaligus lengkapi tombol Fase 2 (B-4).
 3. Samakan fitur yang hanya ada di salah satu shell (hapus semua pesan, kelola anggota).
