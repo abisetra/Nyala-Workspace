@@ -153,7 +153,7 @@ Semua file client terjangkau dari `main.jsx`. Yang mati ada di level export:
 - Workspace generasi 1 (ikut dihapus bersama router-nya): `getWorkspaces`, `createWorkspace`, `updateWorkspace`, `deleteWorkspace`, `getWorkspaceTasks`, `getWorkspaceKeyResults`, `createWorkspaceTask`, `updateWorkspaceTask`, `deleteWorkspaceTask`, `getTaskComments`, `addTaskComment`, `deleteTaskComment`, `getTaskAttachments`, `addTaskAttachment`, `deleteTaskAttachment`
 - Pembungkus `/api/attachments` yang tidak dipakai (route-nya tetap dipakai editor halaman lewat URL langsung): `deleteAttachment`, `downloadAttachment`
 - Lainnya: `addSystemConfig`, `deleteSystemConfig`, `getSystemConfigByCategory`, `deleteDMMessage`, `deleteNotification`, `getActivePeriod`, `getMyPMTasks`, `getPage`, `getPublicPages`, `getRole`, `updatePMTaskComment`, `updateYearlyObjective`
-- Perdin (bukan dead code, tetapi fitur yang belum ada UI-nya, lihat B-4): `perdinDelete`, `perdinBooking`, `perdinRekapCsvUrl`
+- Perdin: `perdinDelete`, `perdinBooking`, `perdinRekapCsvUrl` — **bukan dead code** (dipakai UI sejak 2.6.0; catatan awal audit per 2.2.0 sudah usang)
 
 Untuk metode "lainnya", putuskan per kasus. Hapus kalau memang tidak direncanakan. Kalau endpoint server-nya juga tak dipakai, hapus keduanya.
 
@@ -394,7 +394,7 @@ Urutannya dipilih supaya tiap fase mengurangi risiko untuk fase berikutnya. Esti
 > - reset/ganti password mencabut sesi lain
 >
 > Uji di salinan DB lokal (Node 20):
-> - 37 skenario keamanan lulus
+> - 23 skenario keamanan lulus (jumlah pemeriksaan per skrip saat ini; "37" pada draf awal menghitung juga asersi berulang)
 > - `smoke-test.js` lulus 9/9
 > - `perdin-smoke.js` lulus 59/60; satu yang gagal adalah PDF, karena Chromium tidak ada di `/usr/bin` laptop. Dengan `CHROME_PATH` ke Chrome lokal, PDF terbit normal.
 > - Sanitasi tidak mengubah teks maupun struktur 17 halaman yang sudah tersimpan, baik di server maupun di klien.

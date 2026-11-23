@@ -4,6 +4,62 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.7.0] - 2026-11-24
+
+### 🧹 Fase D — bersih-bersih & efisiensi
+
+> **Dampak ke pengguna:** tampilan dan alur kerja tidak berubah. Aplikasi terasa
+> lebih ringan karena polling berhenti saat tab ditinggal, dan beberapa data
+> sensitif tidak lagi ikut terkirim ke sembarang pengguna yang login.
+
+**Kode mati dibuang (±2.300 baris)**
+- 8 file server yatim (termasuk tiga yang meng-import modul yang sudah tidak ada).
+- 12 export server tanpa pemakai + `migrateOkrFolders()`.
+- Router `/api/workspaces` generasi 1 dicabut (menutup S-7: hapus tugas tanpa cek
+  kepemilikan) beserta 15 metode `api.js`.
+- 17 metode `api.js` lain dan 12 export klien tanpa pemakai.
+
+**Tabel mati dibuang (migrasi 004)**
+- 19 tabel model lama: `spaces`/`folders`/`lists`/`tasks`/`goals` beserta anaknya,
+  workspace generasi 1 (`project_workspaces`, `workspace_*`, `workspaces`),
+  `direct_messages`, dan `automations` (FK-nya menggantung ke `lists`).
+- `schema.sql` & `seed.js` dibersihkan; seed sekarang hanya divisi + anggota.
+- Data lama tetap tersimpan di backup pra-deploy VPS sebelum migrasi berjalan.
+
+**Efisiensi**
+- `usePolling` baru: notifikasi (60 dtk), popup DM (15 dtk), pesan DM (5 dtk),
+  popup chat (4 dtk), Activity Log (30 dtk) berhenti total saat tab tersembunyi
+  dan langsung menyegarkan sekali ketika tab kembali terlihat.
+- `requireAuth` tidak lagi membaca sesi dua kali per request.
+- `getSession` memakai prepared statement tingkat modul.
+- `markDelivered` DM hanya menulis bila ada pesan belum terkirim.
+- Cetak PDF dibatasi 2 proses bersamaan (semaphore) agar RAM 420 MB tidak jebol.
+- `limit` notifikasi dibatasi 1–100 (sebelumnya `-1` mengembalikan semua baris).
+
+**Keamanan**
+- S-9: `GET /api/system-config` menyaring kategori `perdin` (berisi daftar approver
+  final) — hanya HR/helpdesk/admin.
+- S-10: `GET /api/members` dan `/api/divisions` sekarang membutuhkan login.
+
+**Konsistensi data**
+- Ganti assignee tugas PM dan penyimpanan versi halaman dibungkus transaksi.
+- Log `req.body`/assignee di `pm-workspace.js` dihapus; pesan error internal tidak
+  lagi dikirim ke klien.
+
+**Repo**
+- `yarn.lock` (proyek memakai npm) dan 7 PDF ganda di `docs/` dihapus; PDF panduan
+  disajikan hanya dari `client/public/panduan/` (+1 berkas yang sebelumnya hanya
+  ada di `docs/`).
+- Empat laporan lama diganti `docs/SECURITY.md` + `docs/PANDUAN.md`.
+- `.gitignore` dirapikan (entri `.bak` spesifik dan `client/dist/` ganda).
+
+**Verifikasi:** `node --check` seluruh server, build klien, migrasi di DB kosong
+dan di salinan DB produksi (integrity ok, data hidup utuh), smoke 9/9,
+perdin 60/60, keamanan 23/23, dan uji browser: tab tersembunyi 16 detik = 0
+request, tab kembali = polling jalan lagi.
+
+---
+
 ## [2.6.0] - 2026-11-24
 
 ### 🔐 Semua menu & halaman diatur dari Level & Hak Akses

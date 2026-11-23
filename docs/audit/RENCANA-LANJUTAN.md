@@ -3,7 +3,8 @@
 > **Untuk siapa:** developer manusia ATAU agen AI (Claude, GPT, dll.) yang melanjutkan pekerjaan
 > di repo ini. Ditulis supaya bisa dikerjakan tanpa konteks percakapan sebelumnya.
 >
-> **Status per:** 24 November 2026 · `main` @ `d83802f` · versi **2.6.0** (sudah live di produksi).
+> **Status per:** 24 November 2026 · versi **2.7.0** (Fase D selesai di branch, belum dirilis).
+> Versi live produksi saat dokumen ini ditulis: **2.6.0**.
 >
 > **Dokumen terkait:**
 > - [`AUDIT-KODE-2026-11.md`](AUDIT-KODE-2026-11.md) — audit lengkap, alasan di balik setiap temuan. ID temuan (S-1, B-2, dst.) merujuk ke sana.
@@ -34,7 +35,7 @@
 | C1 — Satu shell | Shell klasik & 7 halaman duplikat dihapus, raport PDF mandiri, lazy loading | ✅ 2.4.0 |
 | C2 — Satu design system | Palet `C` diturunkan dari `ui/tokens.js`, varian oranye & menu Tema & Desain dihapus | ✅ 2.5.0 |
 | Izin semua halaman | Semua menu/tab diatur dari Level & Hak Akses (`IZIN_HALAMAN`), migrasi 003 | ✅ 2.6.0 |
-| **D — Bersih-bersih & efisiensi** | dead code, tabel mati, helper bersama, polling, sisa keamanan sedang | ⏳ **berikutnya** |
+| **D — Bersih-bersih & efisiensi** | dead code, tabel mati, helper bersama, polling, sisa keamanan sedang | 🟡 **D1–D6, D9, D11, D12 sebagian selesai di 2.7.0** |
 | C3 — Port komponen (opsional) | 8 halaman dari `components/UI.jsx` ke `ui/kit.jsx` | ⏳ |
 | E — Kebiasaan jangka panjang | lint, uji per modul, SSE, tipe | ⏳ |
 
@@ -42,7 +43,7 @@
 
 ```
 client/ (React 18 + Vite 4, Tailwind 3)
-  src/main.jsx → App.jsx (sesi, /login, PublicDashboard, mode cetak raport) → ui/AppShell.jsx (satu-satunya shell)
+  src/main.jsx → App.jsx (sesi, /login, PublicDashboard, mode cetak raport) → ui/AppShell.jsx (shell utama; layout/sidebar ada di ui/Shell.jsx)
   src/ui/            shell, kit komponen baru (kit.jsx), tokens.js (SUMBER WARNA), halaman baru
   src/pages/         8 halaman yang masih memakai components/UI.jsx (lapisan kompatibilitas)
   src/lib/izin.js    IZIN_HALAMAN: peta halaman → izin (sidebar, routing, tab)
@@ -115,30 +116,34 @@ node scripts/smoke-test.js && node scripts/perdin-smoke.js && node scripts/keama
 
 Risiko rendah–sedang. Disarankan dipecah jadi 3–4 PR: **D-dead**, **D-keamanan**, **D-efisiensi**, **D-repo**.
 
-### D1 · Hapus file server mati `[ ]`
+### D1 · Hapus file server mati `[x]` ✅ 2.7.0
 - **File** (tidak di-import dari `server/index.js`; tiga pertama bahkan meng-import modul yang sudah tidak ada sehingga akan crash bila di-import):
   `server/db/index.js`, `server/db/tasks.js`, `server/middleware/guards.js`, `server/db/seed-okr.js`, `server/utils/password.js`, `server/scripts/set-password.js` (duplikat `set-password.mjs`), `server/scripts/import-okr-yearly.js`, `server/scripts/import-okr-yearly-v2.js` (impor sekali pakai 2026 dengan ID hardcode).
 - **Jangan hapus**: `server/seed-production.js` (entrypoint seeder produksi), skrip lain di `server/scripts/`.
 - **Kriteria selesai**: file terhapus; `node --check` semua file server lulus; uji §2.4 lulus.
 
-### D2 · Hapus fungsi/konstanta server mati `[ ]`
+### D2 · Hapus fungsi/konstanta server mati `[x]` ✅ 2.7.0
 - `server/config.js`: `C_FLAME`, `DEFAULT_STATUSES` · `server/db/members.js`: `getDivision` · `server/db/perdin.js`: `ubahStatus` · `server/db/roles.js`: `createPermission`, `hasPermission` · `server/db/systemConfig.js`: `getConfig` · `server/lib/pdf-sederhana.js`: `UKURAN_A4` · `server/services/okr-dashboard.js`: `statusDariPersen` · `server/services/perdin-workflow.js`: `STATUS_FINAL`, `TAHAP_APPROVAL` (cek dulu tidak dipakai di dalam file) · `server/utils.js`: `fmtDate` · `server/db/connection.js`: fungsi `migrateOkrFolders()` (didefinisikan, tidak pernah dipanggil).
 - **Verifikasi sebelum hapus**: `git grep -n "<nama>"` harus hanya menemukan definisinya.
 
-### D3 · Cabut router workspace generasi 1 `[ ]` (juga menutup S-7)
+### D3 · Cabut router workspace generasi 1 `[x]` (menutup S-7) ✅ 2.7.0
 - `server/routes/workspaces.js` + `app.use(workspaceRoutes)` di `server/app.js`. Tidak dipanggil klien; `DELETE /api/workspaces/:id/tasks/:taskId` tanpa cek kepemilikan.
 - Hapus juga metode `client/src/api.js` yang hanya memanggilnya: `getWorkspaces`, `createWorkspace`, `updateWorkspace`, `deleteWorkspace`, `getWorkspaceTasks`, `getWorkspaceKeyResults`, `createWorkspaceTask`, `updateWorkspaceTask`, `deleteWorkspaceTask`, `getTaskComments`, `addTaskComment`, `deleteTaskComment`, `getTaskAttachments`, `addTaskAttachment`, `deleteTaskAttachment`.
 - ⚠️ **JANGAN** cabut `server/routes/attachments.js` (`/api/attachments/*`): dipakai editor Page Control untuk gambar.
 
-### D4 · Metode `api.js` mati lainnya `[ ]`
+### D4 · Metode `api.js` mati lainnya `[x]` ✅ 2.7.0
 - Tidak dipanggil dari mana pun (per `d83802f`): `addSystemConfig`, `deleteSystemConfig`, `getSystemConfigByCategory`, `deleteDMMessage`, `deleteNotification`, `deleteAllDMMessages`, `getActivePeriod`, `getHistory`, `getMyPMTasks`, `getPMTask`, `getPMWorkspace`, `getPage`, `getPublicPages`, `getRole`, `updatePMTaskComment`, `deleteAttachment`, `downloadAttachment`.
 - Untuk tiap metode, cek endpoint server-nya. Hapus endpoint juga **hanya bila** tidak ada pemakai lain (grep di `client/src` untuk URL literal, mis. `/api/attachments/`).
 - ⚠️ `deleteAllDMMessages`: lihat kartu **K2** sebelum menghapus endpoint-nya.
 
-### D5 · Export klien mati `[ ]`
+> **Koreksi 2.7.0:** catatan lama bahwa `perdinDelete`, `perdinBooking`, dan
+> `perdinRekapCsvUrl` belum ada UI-nya sudah **tidak berlaku** — ketiganya dipakai
+> `PerdinDetailPage.jsx` (hapus draft, booking) dan `PerdinListPage.jsx` (rekap CSV).
+
+### D5 · Export klien mati `[x]` ✅ 2.7.0
 - `client/src/constants.js`: `PERFORMER_STATUS`, `OKR_TYPES`, `CAPPING_OPTIONS`, `MONITORING_STATUS`, `APPROVAL_STATUS` · `client/src/lib/tenggat.js`: `hariTerlambat` · `client/src/ui/charts.jsx`: `DonutChart` · `client/src/ui/kit.jsx`: `TModal` (biarkan bila kartu C3 akan memakainya) · `client/src/ui/tokens.js`: `initials` · `client/src/utils/alert.js`: `showInfo`, `showAlert`.
 
-### D6 · Tabel database mati (lewat migrasi) `[ ]`
+### D6 · Tabel database mati (lewat migrasi `004`) `[x]` ✅ 2.7.0
 - **Tabel tanpa pemakai di kode aplikasi**: `spaces`, `folders`, `lists`, `list_members`, `tasks`, `comments`, `goals`, `goal_members`, `goal_comments`, `project_workspaces`, `workspace_members`, `workspace_categories`, `workspace_lists`, `workspace_tasks`, `workspace_task_comments`, `workspace_task_attachments`, `workspaces`, `direct_messages`.
 - **Masih dipakai (JANGAN di-drop)**: `task_assignees` (assignee tugas PM), `automations` (dibaca ekspor data di `routes/admin.js` — hapus pembacaannya dulu bila ingin drop).
 - **Urutan**:
@@ -152,7 +157,7 @@ Risiko rendah–sedang. Disarankan dipecah jadi 3–4 PR: **D-dead**, **D-keaman
 ### D7 · Ganti nama `task_assignees` → `pm_task_assignees` `[ ]` (opsional, sesudah D6)
 - Migrasi: buat tabel baru (FK ke `pm_tasks` & `members`), salin, drop lama. Ubah semua query di `server/routes/pm-workspace.js` dan `server/jobs/deadline-notifier.js`, serta DDL di `server/db/schema.sql` (cek ulang dengan `git grep -n task_assignees -- server`). Indeks dari migrasi 002 ikut terhapus bersama tabel lama → buat ulang di migrasi baru (jangan ubah file migrasi lama).
 
-### D8 · Sisa keamanan tingkat sedang `[ ]`
+### D8 · Sisa keamanan tingkat sedang `[~]` 🟡 S-9 & S-10 selesai 2.7.0; sisanya menunggu keputusan
 Masing-masing kecil; boleh satu PR. Tambahkan uji negatif ke `server/scripts/keamanan-smoke.js` untuk setiap butir.
 | # | Masalah (per `d83802f`) | Lokasi | Perbaikan |
 |---|---|---|---|
@@ -166,7 +171,7 @@ Masing-masing kecil; boleh satu PR. Tambahkan uji negatif ke `server/scripts/kea
 | — | DM: buat percakapan tidak cek peserta ada; tidak ada constraint pasangan unik; hapus percakapan menghapus pesan pihak lain & meninggalkan berkas | `server/routes/direct-messages.js` | validasi peserta; `UNIQUE(min(user1,user2), max(...))` via migrasi; lihat K2 |
 | — | `GET /api/notifications?limit=-1` mengembalikan semua; tabel tak pernah dipangkas; 2 `console.log` per notifikasi | `server/routes/notifications.js` | clamp `limit` 1–100; job pangkas notifikasi terbaca > 90 hari |
 
-### D9 · Efisiensi polling & sesi `[ ]`
+### D9 · Efisiensi polling & sesi `[x]` ✅ 2.7.0
 - **Polling yang tidak berhenti saat tab tersembunyi** (per `d83802f`): `client/src/ui/Shell.jsx` (unread, 60 dtk), `client/src/ui/AppShell.jsx` (`cekDM`, 15 dtk), `client/src/ui/MessagesPage.jsx` (pesan, 5 dtk), `client/src/components/DMChatPopup.jsx` (4 dtk), `client/src/pages/ActivityLogPage.jsx` (30 dtk, opt-in).
   → buat `client/src/lib/usePolling.js` (`usePolling(fn, ms, { aktif })`, berhenti saat `document.hidden`, jalan sekali saat tab kembali terlihat) lalu pakai di semua tempat.
 - **Server**: `requireAuth` memanggil `getSession` lagi padahal `attachSession` sudah mengisi `req.user` (`server/middleware/auth.js`) → cukup cek `req.user`. `getSession` mem-`prepare` 3 statement tiap panggilan → angkat ke tingkat modul.
@@ -184,7 +189,7 @@ Masing-masing kecil; boleh satu PR. Tambahkan uji negatif ke `server/scripts/kea
 | Handler async tanpa pembungkus | — | `lib/async-errors.js` sudah global; hapus `try/catch` yang hanya `res.status(500).json({error: e.message})` |
 - Kerjakan bertahap per file; jangan satu PR raksasa.
 
-### D11 · Transaksi untuk tulis multi-langkah `[ ]`
+### D11 · Transaksi untuk tulis multi-langkah `[x]` ✅ 2.7.0
 - `PATCH /api/pm/tasks/:id` (update tugas + hapus/isi ulang `task_assignees`) di `server/routes/pm-workspace.js`.
 - `server/routes/pages.js`: simpan versi + update halaman; ganti nama kategori; hapus kategori.
 - Bungkus dengan `db.transaction(() => { … })()`.
@@ -194,8 +199,8 @@ Masing-masing kecil; boleh satu PR. Tambahkan uji negatif ke `server/scripts/kea
 - Chromium (`server/lib/cetak-html.js`): tidak ada batas concurrency → semaphore 1–2 slot di sekitar `sekaliCetak`.
 - Kirim raport massal (`kirimRaportPeriode` di `server/services/okr-raport.js`, dipanggil `POST /api/okr/raport/kirim`) berjalan sinkron dalam satu request HTTP → job latar + endpoint status/progres.
 
-### D13 · Rapikan isi repo `[ ]`
-- 7 PDF panduan tersimpan dua kali: `docs/*.pdf` dan `client/public/panduan/*.pdf` (±8,6 MB × 2) → simpan di `client/public/panduan/` saja; `docs/` berisi tautan.
+### D13 · Rapikan isi repo `[~]` 🟡 lockfile, PDF ganda, laporan lama selesai 2.7.0; `design/` menunggu pemilik
+- ✅ 2.7.0: PDF panduan hanya di `client/public/panduan/` (7 berkas, termasuk satu yang tadinya hanya ada di `docs/`); `docs/PANDUAN.md` menjelaskan tautannya.
 - `design/` (±27 MB mockup PNG/HTML) → pindah ke Drive/arsip (🧑 tanya pemilik dulu).
 - `yarn.lock` di root padahal proyek memakai npm → hapus.
 - `SECURITY-AUDIT.md` & `SECURITY_AUDIT.md` (usang, sebagian klaimnya terbantah) + `COMPLETION_REPORT.md` + `SUMMARY.md` → ganti satu `docs/SECURITY.md` ringkas (status S-1…S-11 + temuan D8).
