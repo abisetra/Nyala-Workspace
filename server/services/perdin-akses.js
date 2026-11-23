@@ -169,6 +169,21 @@ export function serialisasi(lengkap, user, cfg) {
     totals,
     // Riwayat: peserta-saja & VP divisi tidak menerima timeline.
     approvals: bolehLihatSemuaBiaya ? lengkap.approvals : [],
+    // Pembayaran hanya untuk pemegang hak keuangan; peserta & VP divisi tidak.
+    pembayaran:
+      lihatUangSaku || r.admin
+        ? (lengkap.pembayaran || []).map((x) => ({
+            id: x.id,
+            cost_id: x.cost_id,
+            amount: x.amount,
+            recipient_member_id: x.recipient_member_id,
+            paid_at: x.paid_at,
+            reference: x.reference,
+            status: x.status,
+            void_reason: x.void_reason,
+            recorded_at: x.recorded_at,
+          }))
+        : [],
     izin,
     relasi: r,
   };

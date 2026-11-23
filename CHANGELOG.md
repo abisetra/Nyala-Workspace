@@ -4,6 +4,58 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.2.0] - 2026-11-23
+
+### ✨ Modul baru: Perjalanan Dinas (Perdin)
+
+Implementasi `docs/perdin/IMPLEMENTASI-PERDIN.md` Fase 0–3.
+
+**Pengajuan & persetujuan**
+- Pengajuan multi-peserta dengan rincian biaya teralokasi per peserta.
+- Alur berjenjang `draft → pic_confirm → hcga_review → vp_review → director_review
+  → approved → processing → completed`, dengan `return` mengembalikan ke draf dan
+  menaikkan versi.
+- Anti-self-approval, larangan aksi tulis saat sesi impersonasi, kunci optimistis
+  `row_rev` (409 bila data berubah di tab lain).
+- Record Approval on Behalf (opsional, nonaktif sampai diaktifkan admin) dengan
+  bukti tertulis wajib.
+
+**HCGA & Finance**
+- Verifikasi per baris atau sekaligus, koreksi wajib beralasan, nominal uang saku
+  ditentukan HCGA.
+- Kelayakan uang saku per peserta, realisasi biaya, pembaruan pemesanan non-material.
+- Pencatatan pembayaran transfer, pembatalan (void) beralasan, pencegahan bayar ganda,
+  dan `finance_status` otomatis (belum dibayar/sebagian/lunas).
+- Ekspor CSV per pengajuan dan rekap lintas pengajuan (BOM + pemisah `;`, NIK hanya
+  untuk Finance/HCGA).
+
+**Privasi**
+- Nominal uang saku hanya untuk HCGA, Finance, dan approver final — admin tanpa peran
+  tersebut tidak menerimanya, termasuk di CSV.
+- Peserta hanya melihat penugasan dirinya tanpa nominal dan tanpa riwayat.
+
+**Fase 3**
+- Notifikasi per kejadian (konfirmasi PIC, verifikasi HCGA, persetujuan VP/akhir,
+  pengembalian, penolakan, persetujuan, pembayaran, selesai) tanpa memuat nominal.
+- Job pengingat SLA harian berbasis hari kerja (libur dilewati), maksimal sekali per
+  hari per pengajuan: `npm run perdin:sla -- --dry`.
+- Cetak PDF per pengajuan sesuai hak pemanggil.
+- Halaman panduan "Perjalanan Dinas" di Page Control
+  (`node scripts/seed-panduan-perdin.js`).
+
+**Master data**
+- Kolom `members.employee_id` (unik), `members.is_finance`, `divisions.vp_member_id`.
+- Peran HR, Finance, dan Approver final diatur di form edit anggota (admin/helpdesk).
+- 5 izin `perdin.*` dan 9 kunci `system_config` kategori `perdin`.
+
+**Perbaikan lain**
+- Simpan profil tidak lagi menuntut email (form tidak mengirimnya) dan inisial avatar
+  tidak berubah saat menyimpan ulang.
+- Pratinjau riwayat halaman tidak lagi kosong.
+- Panel "Lihat JSON mentah" di Activity Log bisa dibuka.
+
+---
+
 ## [2.1.5] - 2026-11-23
 
 ### 🐛 Perbaikan

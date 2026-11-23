@@ -57,6 +57,10 @@ async function main() {
   const PESERTA = sid("u2");
   const OUTSIDER = sid("u3");
   const ADMIN = sid("helpdesk_acc");
+  const FINANCE = sid("u12");
+
+  const financeLama = db.prepare("SELECT is_finance FROM members WHERE id='u12'").get()?.is_finance;
+  db.prepare("UPDATE members SET is_finance = 1 WHERE id='u12'").run();
 
   try {
     // --- buat draf on-behalf oleh manager untuk PIC lain
@@ -260,6 +264,178 @@ async function main() {
     cek("PUT pertama dengan row_rev lama → 200", ubah1.status === 200, JSON.stringify(ubah1.data));
     cek("PUT kedua dengan row_rev sama → 409", ubah2.status === 409, JSON.stringify(ubah2.data));
 
+    // ================= Fase 2: verifikasi & pembayaran =================
+    // Setelah revisi + uji optimistic lock di atas, status kembali draf:
+    // jalankan lagi alur approval sampai approved sebelum memproses.
+    await panggil("POST", `/api/perdin/${id}/submit`, PIC, {});
+    await panggil("POST", `/api/perdin/${id}/decision`, PIC, { stage: "pic_confirm", decision: "confirm" });
+    // Baris biaya diganti saat uji optimistic lock -> verifikasi ulang.
+    await panggil("POST", `/api/perdin/${id}/costs/verify-all`, HCGA, {});
+    // Uang saku tidak diajukan PIC (amount_requested 0), jadi HCGA yang mengisi.
+    const biayaSegar = (await panggil("GET", `/api/perdin/${id}`, HCGA)).data.biaya;
+    const barisUangSaku = biayaSegar.find((b) => b.category === "Uang saku");
+    if (barisUangSaku) {
+      const vUangSaku = await panggil("PUT", `/api/perdin/${id}/costs/${barisUangSaku.id}/verify`, HCGA, {
+        amount_verified: 250000,
+        correction_reason: "Dihitung HCGA",
+      });
+      cek("HCGA mengisi nominal uang saku", vUangSaku.status === 200, JSON.stringify(vUangSaku.data?.error));
+    }
+    const majuUlang = await panggil("POST", `/api/perdin/${id}/decision`, HCGA, { stage: "hcga_review", decision: "forward" });
+    cek("HCGA forward setelah verifikasi ulang", majuUlang.data?.status === "vp_review", JSON.stringify(majuUlang.data?.error));
+    await panggil("POST", `/api/perdin/${id}/decision`, VP, { stage: "vp_review", decision: "approve" });
+    const setujuUlang = await panggil("POST", `/api/perdin/${id}/decision`, DIRUT, {
+      stage: "director_review",
+      decision: "approve",
+    });
+    cek("pengajuan disetujui ulang sebelum diproses", setujuUlang.data?.status === "approved", JSON.stringify(setujuUlang.data?.error));
+    const mulai = await panggil("POST", `/api/perdin/${id}/start`, HCGA);
+    cek("HCGA mulai proses → processing", mulai.status === 200 && mulai.data?.status === "processing", JSON.stringify(mulai.data?.error));
+
+    // realisasi semua baris
+    const detailProses = (await panggil("GET", `/api/perdin/${id}`, HCGA)).data;
+    for (const b of detailProses.biaya) {
+      const real = await panggil("PUT", `/api/perdin/${id}/costs/${b.id}/actual`, HCGA, {
+        amount_actual: (b.amount_verified ?? 0) - 25000 >= 0 ? (b.amount_verified ?? 0) - 25000 : 0,
+      });
+      cek(`realisasi ${b.category}`, real.status === 200, JSON.stringify(real.data?.error));
+    }
+
+    // kelayakan uang saku
+    const pesertaHcga = (await panggil("GET", `/api/perdin/${id}`, HCGA)).data.peserta[0];
+    const allow = await panggil("PUT", `/api/perdin/${id}/participants/${pesertaHcga.id}/allowance`, HCGA, {
+      allowance_status: "eligible",
+    });
+    cek("HCGA ubah kelayakan uang saku", allow.status === 200);
+
+    // Finance: bayar baris kantor harus ditolak
+    const semuaBiaya = (await panggil("GET", `/api/perdin/${id}`, FINANCE)).data.biaya;
+    const barisKantor = semuaBiaya.find((b) => b.payment_method === "office");
+    const bayarKantor = await panggil("POST", `/api/perdin/${id}/payments`, FINANCE, {
+      cost_id: barisKantor.id,
+      amount: barisKantor.amount_verified,
+      paid_at: "2026-12-10",
+      reference: "UJI-KANTOR",
+    });
+    cek("bayar baris kantor → 422", bayarKantor.status === 422, JSON.stringify(bayarKantor.data));
+
+    // HCGA tidak boleh membayar
+    const hcgaBayar = await panggil("POST", `/api/perdin/${id}/payments`, HCGA, {
+      cost_id: barisKantor.id,
+      amount: 1,
+      paid_at: "2026-12-10",
+      reference: "x",
+    });
+    cek("HCGA catat pembayaran → 403", hcgaBayar.status === 403);
+
+    // bayar semua baris transfer
+    const barisTransfer = semuaBiaya.filter((b) => b.payment_method === "transfer");
+    const idBayar = [];
+    for (const b of barisTransfer) {
+      const bayar = await panggil("POST", `/api/perdin/${id}/payments`, FINANCE, {
+        cost_id: b.id,
+        amount: b.amount_verified,
+        paid_at: "2026-12-10",
+        reference: `TRF-${b.id.slice(-4)}`,
+      });
+      cek(`Finance bayar ${b.category}`, bayar.status === 200, JSON.stringify(bayar.data?.error));
+      const pembayaran = (bayar.data?.pembayaran || []).find((x) => x.cost_id === b.id && x.status === "paid");
+      if (pembayaran) idBayar.push(pembayaran.id);
+    }
+
+    // bayar ganda
+    const bayarGanda = await panggil("POST", `/api/perdin/${id}/payments`, FINANCE, {
+      cost_id: barisTransfer[0].id,
+      amount: barisTransfer[0].amount_verified,
+      paid_at: "2026-12-11",
+      reference: "DOBEL",
+    });
+    cek("bayar baris yang sama dua kali → 409", bayarGanda.status === 409, JSON.stringify(bayarGanda.data));
+
+    // status keuangan
+    const setelahBayar = (await panggil("GET", `/api/perdin/${id}`, FINANCE)).data;
+    cek("finance_status = paid", setelahBayar.finance_status === "paid", setelahBayar.finance_status);
+
+    // void lalu bayar ulang
+    const void1 = await panggil("POST", `/api/perdin/${id}/payments/${idBayar[0]}/void`, FINANCE, { reason: "Salah transfer uji" });
+    cek("void pembayaran", void1.status === 200 && void1.data?.finance_status !== "paid");
+    const bayarUlang = await panggil("POST", `/api/perdin/${id}/payments`, FINANCE, {
+      cost_id: barisTransfer[0].id,
+      amount: barisTransfer[0].amount_verified,
+      paid_at: "2026-12-12",
+      reference: "TRF-ULANG",
+    });
+    cek("bayar ulang setelah void", bayarUlang.status === 200);
+
+    // selesai
+    const selesai = await panggil("POST", `/api/perdin/${id}/complete`, HCGA);
+    cek("HCGA selesaikan → completed", selesai.status === 200 && selesai.data?.status === "completed", JSON.stringify(selesai.data?.error));
+
+    // CSV
+    const csv = await fetch(`${BASE}/api/perdin/${id}/export.csv`, {
+      headers: { Cookie: `nyalaos_session=${FINANCE}` },
+    });
+    const isiCsv = await csv.text();
+    cek("CSV pengajuan bisa diunduh", csv.status === 200 && isiCsv.includes("Kode"));
+    cek("CSV memuat NIK penerima (Finance)", /NIK Penerima/.test(isiCsv));
+    const csvAdmin = await fetch(`${BASE}/api/perdin/${id}/export.csv`, {
+      headers: { Cookie: `nyalaos_session=${ADMIN}` },
+    });
+    const teksAdmin = await csvAdmin.text();
+    cek(
+      "CSV admin: nominal uang saku disensor",
+      csvAdmin.status === 200 && /"Uang saku"[^\r\n]*"••"/.test(teksAdmin),
+      teksAdmin.split("\r\n").find((b) => b.includes("Uang saku")) || "baris uang saku tidak ada"
+    );
+    const rekap = await fetch(`${BASE}/api/perdin/export.csv`, {
+      headers: { Cookie: `nyalaos_session=${FINANCE}` },
+    });
+    const teksRekap = await rekap.text();
+    cek(
+      "rekap CSV lintas pengajuan",
+      rekap.status === 200 && teksRekap.includes("Kode"),
+      `status=${rekap.status} isi=${teksRekap.slice(0, 120)}`
+    );
+
+    // PDF
+    const pdf = await fetch(`${BASE}/api/perdin/${id}/print`, {
+      headers: { Cookie: `nyalaos_session=${PIC}` },
+    });
+    const buf = Buffer.from(await pdf.arrayBuffer());
+    cek("PDF pengajuan terbit", pdf.status === 200 && buf.subarray(0, 4).toString() === "%PDF", `status=${pdf.status}`);
+
+    // lampiran
+    const fd = new FormData();
+    fd.append("kind", "receipt");
+    fd.append("file", new Blob([Buffer.from("bukti uji")], { type: "text/plain" }), "bukti.txt");
+    const unggahTxt = await fetch(`${BASE}/api/perdin/${id}/attachments`, {
+      method: "POST",
+      headers: { Cookie: `nyalaos_session=${PIC}` },
+      body: fd,
+    });
+    cek("lampiran .txt ditolak", unggahTxt.status >= 400, `status=${unggahTxt.status}`);
+
+    const fd2 = new FormData();
+    fd2.append("kind", "receipt");
+    fd2.append("file", new Blob([Buffer.from("%PDF-1.4 uji")], { type: "application/pdf" }), "bukti.pdf");
+    const unggahPdf = await fetch(`${BASE}/api/perdin/${id}/attachments`, {
+      method: "POST",
+      headers: { Cookie: `nyalaos_session=${PIC}` },
+      body: fd2,
+    });
+    cek("lampiran PDF diterima", unggahPdf.status === 201, `status=${unggahPdf.status}`);
+
+    // notifikasi
+    const jumlahNotif = db
+      .prepare("SELECT COUNT(*) n FROM notifications WHERE type LIKE 'perdin_%'")
+      .get().n;
+    cek("notifikasi perdin terkirim", jumlahNotif > 0, `n=${jumlahNotif}`);
+
+    // ================= Fase 3: SLA =================
+    const { checkPerdinSla } = await import("../jobs/perdin-sla.js");
+    const sla = checkPerdinSla({ dry: true });
+    cek("job SLA berjalan tanpa error", typeof sla.terlapor === "number");
+
     // --- tabel audit append-only
     let triggerJalan = false;
     try {
@@ -277,15 +453,27 @@ async function main() {
     // dihapus, jadi pengajuan uji hanya di-soft-delete.
     const uji = db.prepare("SELECT id FROM travel_requests WHERE title LIKE 'Uji Modul Perdin%'").all();
     for (const r of uji) {
-      db.prepare(
-        "DELETE FROM travel_cost_participants WHERE cost_id IN (SELECT id FROM travel_cost_items WHERE request_id = ?)"
-      ).run(r.id);
-      db.prepare("DELETE FROM travel_cost_items WHERE request_id = ?").run(r.id);
-      db.prepare("DELETE FROM travel_participants WHERE request_id = ?").run(r.id);
+      // Baris yang sudah punya pembayaran tidak boleh dihapus (FK + trigger),
+      // jadi pembersihan dibuat best-effort dan pengajuan di-soft-delete.
+      for (const sql of [
+        "DELETE FROM travel_cost_participants WHERE cost_id IN (SELECT id FROM travel_cost_items WHERE request_id = ?)",
+        "DELETE FROM travel_cost_items WHERE request_id = ?",
+        "DELETE FROM travel_participants WHERE request_id = ?",
+        "DELETE FROM travel_attachments WHERE request_id = ?",
+      ]) {
+        try {
+          db.prepare(sql).run(r.id);
+        } catch {
+          /* biarkan baris tersisa */
+        }
+      }
       db.prepare("UPDATE travel_requests SET deleted_at = ? WHERE id = ?").run(Date.now(), r.id);
     }
     if (cfgLama !== undefined) {
       db.prepare("UPDATE system_config SET value = ? WHERE category='perdin' AND key='final_approver_ids'").run(cfgLama);
+    }
+    if (financeLama !== undefined) {
+      db.prepare("UPDATE members SET is_finance = ? WHERE id='u12'").run(financeLama);
     }
   }
 

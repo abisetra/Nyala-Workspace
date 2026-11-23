@@ -246,8 +246,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   }, [halamanSlug]);
 
   useEffect(() => {
-    // Jangan menimpa sub-tab pengaturan (#settings:<tab>).
+    // Jangan menimpa sub-tab pengaturan (#settings:<tab>) maupun deep link
+    // perjalanan dinas (#perdin:<id>) — keduanya bagian dari halaman induknya.
     if (page === "settings" && String(window.location.hash).startsWith("#settings:")) return;
+    if (page === "perdin" && String(window.location.hash).startsWith("#perdin:")) return;
     const target =
       page === "halaman" && halamanSlug
         ? `#halaman:${halamanSlug}`

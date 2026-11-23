@@ -1,4 +1,8 @@
 import express from "express";
+import multer from "multer";
+import path, { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { existsSync, mkdirSync } from "node:fs";
 import { db } from "../db/connection.js";
 import { requireAuth, punyaIzin } from "../middleware/auth.js";
 import {
@@ -22,6 +26,8 @@ import {
   putuskan,
 } from "../services/perdin-workflow.js";
 import { relasi, bolehLihat, serialisasi } from "../services/perdin-akses.js";
+import { kabariPerdin } from "../services/perdin-notifikasi.js";
+import { pdfDariHalaman } from "../lib/cetak-html.js";
 
 const router = express.Router();
 
@@ -149,6 +155,95 @@ function lihatSemua(user, cfg) {
     user.role === "helpdesk" ||
     (cfg.final_approver_ids || []).includes(user.id)
   );
+}
+
+// ---------------------------------------------------------------- lampiran
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const folderLampiran = join(__dirname, "..", "..", "uploads", "perdin");
+if (!existsSync(folderLampiran)) mkdirSync(folderLampiran, { recursive: true });
+
+const EKSTENSI = new Set([".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic"]);
+const unggah = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, folderLampiran),
+    filename: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || "").toLowerCase();
+      cb(null, `${idBaru("pl")}${ext}`);
+    },
+  }),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const ext = path.extname(file.originalname || "").toLowerCase();
+    if (!EKSTENSI.has(ext)) return cb(new Error("Tipe file tidak diizinkan: " + (ext || "tanpa ekstensi")));
+    cb(null, true);
+  },
+});
+
+/** Perubahan material setelah disetujui harus lewat revisi, bukan edit langsung. */
+function pastikanBukanMaterial(p, cfg, { totalBaru }) {
+  if (!["approved", "processing"].includes(p.status)) return;
+  const dasar = Number(p.approved_total || 0);
+  if (!dasar) return;
+  const batas = dasar * (1 + Number(cfg.material_change_pct || 0) / 100);
+  if (totalBaru > batas) {
+    throw httpError(
+      422,
+      `Perubahan material — PIC perlu mengajukan revisi (total terverifikasi naik melebihi ${cfg.material_change_pct}%)`
+    );
+  }
+}
+
+/** Baris CSV dengan escape tanda kutip ala spreadsheet. */
+function sel(nilai) {
+  const teks = nilai === null || nilai === undefined ? "" : String(nilai);
+  return `"${teks.replace(/"/g, '""')}"`;
+}
+
+function csvPerdin(lengkap, { denganNik, lihatUangSaku = true }) {
+  const kepala = [
+    "Kode",
+    "Tanggal Kebutuhan",
+    "Kategori",
+    "Penerima",
+    denganNik ? "NIK Penerima" : null,
+    "Keterangan",
+    "Nominal Verifikasi",
+    "Status",
+    "Tanggal Transfer",
+    "Referensi",
+  ].filter(Boolean);
+
+  const petaPeserta = new Map(lengkap.peserta.map((x) => [x.member_id, x]));
+  const bayar = new Map(
+    lengkap.pembayaran.filter((x) => x.status === "paid").map((x) => [x.cost_id, x])
+  );
+  const baris = lengkap.biaya
+    .filter((b) => b.payment_method === "transfer")
+    .map((b) => {
+      const penerima = petaPeserta.get(b.recipient_member_id);
+      const bayarBaris = bayar.get(b.id);
+      return [
+        lengkap.pengajuan.code,
+        b.service_date || "",
+        b.category,
+        penerima?.name || b.recipient_member_id || "",
+        denganNik ? penerima?.employee_id || "" : null,
+        b.description || "",
+        b.category === "Uang saku" && !lihatUangSaku ? "••" : b.amount_verified ?? b.amount_requested ?? "",
+        bayarBaris ? "Dibayar" : "Belum dibayar",
+        bayarBaris?.paid_at || "",
+        bayarBaris?.reference || "",
+      ]
+        .filter((x) => x !== null)
+        .map(sel)
+        .join(";");
+    });
+
+  return "\uFEFF" + [kepala.map(sel).join(";"), ...baris].join("\r\n");
+}
+
+function bolehUangSaku(user, cfg) {
+  return Number(user.is_hr) === 1 || Number(user.is_finance) === 1 || (cfg.final_approver_ids || []).includes(user.id);
 }
 
 // ---------------------------------------------------------------- meta
@@ -279,6 +374,37 @@ router.post(
   })
 );
 
+// Rekap transfer lintas pengajuan (Finance/HCGA).
+router.get(
+  "/api/perdin/export.csv",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    if (!(Number(user.is_finance) === 1 || Number(user.is_hr) === 1)) {
+      throw httpError(403, "Rekap ekspor hanya untuk Finance dan HCGA");
+    }
+
+    const { items } = daftarPengajuan({ ...req.query, semua: true, limit: 200 }, user, configPerdin());
+    const bagian = [];
+    let kepalaDipakai = false;
+    for (const it of items) {
+      const lengkap = ambilPengajuan(it.id);
+      if (!lengkap) continue;
+      const csv = csvPerdin(lengkap, { denganNik: true }).replace("\uFEFF", "");
+      const baris = csv.split("\r\n");
+      if (!kepalaDipakai) {
+        bagian.push(baris[0]);
+        kepalaDipakai = true;
+      }
+      bagian.push(...baris.slice(1).filter(Boolean));
+    }
+
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", 'attachment; filename="rekap-perdin.csv"');
+    res.send("\uFEFF" + bagian.join("\r\n"));
+  })
+);
+
 // ---------------------------------------------------------------- detail
 router.get(
   "/api/perdin/:id",
@@ -375,6 +501,7 @@ router.post(
       catatEvent({ requestId: p.id, actor: user, action: "submit", after: { status: statusBaru }, kode: p.code });
     })();
 
+    kabariPerdin("submit", { ...lengkap, pengajuan: { ...p, status: statusBaru } });
     const { data } = muat(p.id, user, cfg);
     res.json(data);
   })
@@ -445,13 +572,53 @@ router.post(
     const lengkap = ambilPengajuan(req.params.id);
     if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
 
-    const { stage, decision, comment = "" } = req.body || {};
+    const { stage, decision, comment = "", on_behalf_of, evidence_attachment_id, decided_at } = req.body || {};
     if (!stage || !decision) throw httpError(422, "Tahap dan keputusan wajib dikirim");
 
-    const hasil = putuskan({ user, pengajuan: lengkap.pengajuan, stage, decision, comment, cfg, lengkap });
+    // Record Approval on Behalf: HCGA mencatat keputusan pihak lain secara
+    // tertulis. Kewenangan dinilai terhadap pengambil keputusan, bukan perekam.
+    let pengambilKeputusan = user;
+    let buktiId = null;
+    if (on_behalf_of) {
+      if (!cfg.allow_record_on_behalf) {
+        throw httpError(403, "Record approval on behalf belum diaktifkan admin");
+      }
+      if (!(Number(user.is_hr) === 1 || user.is_admin || user.role === "helpdesk")) {
+        throw httpError(403, "Hanya HCGA/admin yang boleh mencatat keputusan atas nama pihak lain");
+      }
+      const anggota = db.prepare("SELECT id, name, is_hr, is_finance, is_admin, role FROM members WHERE id = ?").get(on_behalf_of);
+      if (!anggota) throw httpError(422, "Pengambil keputusan tidak ditemukan");
+      pengambilKeputusan = {
+        id: anggota.id,
+        name: anggota.name,
+        is_hr: Number(anggota.is_hr),
+        is_finance: Number(anggota.is_finance),
+        is_admin: Number(anggota.is_admin),
+        role: anggota.role,
+      };
+
+      if (!evidence_attachment_id) {
+        throw httpError(422, "Bukti tertulis wajib dilampirkan untuk record on behalf");
+      }
+      const bukti = db
+        .prepare("SELECT id FROM travel_attachments WHERE id = ? AND request_id = ?")
+        .get(evidence_attachment_id, lengkap.pengajuan.id);
+      if (!bukti) throw httpError(422, "Lampiran bukti tidak ditemukan pada pengajuan ini");
+      buktiId = evidence_attachment_id;
+    }
+
+    const hasil = putuskan({
+      user: pengambilKeputusan,
+      pengajuan: lengkap.pengajuan,
+      stage,
+      decision,
+      comment,
+      cfg,
+      lengkap,
+    });
 
     const p = lengkap.pengajuan;
-    const sekarang = Date.now();
+    const sekarang = decided_at ? Number(decided_at) : Date.now();
 
     db.transaction(() => {
       // Approval dicatat dengan versi SEBELUM dinaikkan (return) — jejaknya jelas.
@@ -460,9 +627,10 @@ router.post(
         requestVersion: p.version,
         stage,
         decision,
-        decisionMaker: user,
+        decisionMaker: pengambilKeputusan,
         recorder: user,
         decidedAt: sekarang,
+        evidenceAttachmentId: buktiId,
         comment,
       });
 
@@ -480,11 +648,26 @@ router.post(
         actor: user,
         action: decision === "confirm" ? "pic_confirm" : decision,
         before: { status: p.status },
-        after: { status: hasil.statusBaru },
+        after: { status: hasil.statusBaru, atas_nama: on_behalf_of || undefined },
         reason: comment,
         kode: p.code,
       });
     })();
+
+    const lengkapBaru = { ...lengkap, pengajuan: { ...p, status: hasil.statusBaru } };
+    if (hasil.statusBaru === STATUS.HCGA) {
+      kabariPerdin("hcga_needed", lengkapBaru);
+    } else if (hasil.statusBaru === STATUS.VP) {
+      kabariPerdin("vp_needed", lengkapBaru);
+    } else if (hasil.statusBaru === STATUS.DIRUT) {
+      kabariPerdin("director_needed", lengkapBaru, { approverIds: cfg.final_approver_ids || [] });
+    } else if (hasil.statusBaru === STATUS.DISETUJUI) {
+      kabariPerdin("approved", lengkapBaru);
+    } else if (hasil.statusBaru === STATUS.DITOLAK) {
+      kabariPerdin("rejected", lengkapBaru);
+    } else if (hasil.statusBaru === STATUS.DRAFT) {
+      kabariPerdin("returned", lengkapBaru);
+    }
 
     const { data } = muat(p.id, user, cfg);
     res.json(data);
@@ -603,6 +786,543 @@ function safeJson(v) {
   } catch {
     return null;
   }
+}
+
+
+// ---------------------------------------------------------------- Fase 2 & 3
+// Verifikasi semua baris yang belum diverifikasi (satu transaksi, satu event).
+router.post(
+  "/api/perdin/:id/costs/verify-all",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh memverifikasi biaya");
+
+    const p = lengkap.pengajuan;
+    if (p.status !== STATUS.HCGA) throw httpError(409, "Verifikasi biaya hanya bisa saat tahap HCGA");
+
+    const belum = lengkap.biaya.filter((b) => b.amount_verified === null || b.amount_verified === undefined);
+    if (!belum.length) throw httpError(409, "Semua baris sudah diverifikasi");
+
+    db.transaction(() => {
+      const update = db.prepare(
+        "UPDATE travel_cost_items SET amount_verified = amount_requested, updated_at = ? WHERE id = ?"
+      );
+      for (const b of belum) update.run(Date.now(), b.id);
+      catatEvent({
+        requestId: p.id,
+        actor: user,
+        action: "verify_cost",
+        after: { jumlah_baris: belum.length, hasil: "sesuai pengajuan" },
+        reason: "Verifikasi semua sesuai pengajuan",
+        kode: p.code,
+      });
+    })();
+
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Kelayakan uang saku per peserta (HCGA).
+router.put(
+  "/api/perdin/:id/participants/:pid/allowance",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh mengubah status uang saku");
+
+    const status = String(req.body?.allowance_status || "");
+    if (!["pending", "eligible", "not_eligible"].includes(status)) {
+      throw httpError(422, "Status uang saku tidak dikenal");
+    }
+    const peserta = lengkap.peserta.find((x) => x.id === req.params.pid);
+    if (!peserta) throw httpError(404, "Peserta tidak ditemukan");
+
+    db.transaction(() => {
+      db.prepare("UPDATE travel_participants SET allowance_status = ? WHERE id = ?").run(status, peserta.id);
+      catatEvent({
+        requestId: lengkap.pengajuan.id,
+        actor: user,
+        action: "allowance_status",
+        before: { allowance_status: peserta.allowance_status },
+        after: { allowance_status: status, peserta: peserta.name },
+        sensitive: 1,
+        kode: lengkap.pengajuan.code,
+      });
+    })();
+
+    const { data } = muat(lengkap.pengajuan.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Realisasi biaya (HCGA), saat tahap Diproses.
+router.put(
+  "/api/perdin/:id/costs/:costId/actual",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh mencatat realisasi");
+
+    const p = lengkap.pengajuan;
+    if (p.status !== STATUS.DIPROSES) throw httpError(409, "Realisasi hanya bisa dicatat saat status Diproses");
+
+    const baris = lengkap.biaya.find((b) => b.id === req.params.costId);
+    if (!baris) throw httpError(404, "Baris biaya tidak ditemukan");
+
+    const nominal = Math.round(Number(req.body?.amount_actual));
+    if (!Number.isFinite(nominal) || nominal < 0) throw httpError(422, "Nominal realisasi tidak valid");
+
+    const biayaBaru = lengkap.biaya.map((b) => (b.id === baris.id ? { ...b, amount_actual: nominal } : b));
+    pastikanBukanMaterial(p, cfg, { totalBaru: hitungTotal(biayaBaru).terverifikasi });
+
+    db.transaction(() => {
+      db.prepare("UPDATE travel_cost_items SET amount_actual = ?, updated_at = ? WHERE id = ?").run(nominal, Date.now(), baris.id);
+      catatEvent({
+        requestId: p.id,
+        actor: user,
+        action: "actual_cost",
+        before: { amount_actual: baris.amount_actual },
+        after: { amount_actual: nominal },
+        sensitive: baris.category === "Uang saku" ? 1 : 0,
+        kode: p.code,
+      });
+    })();
+
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Perubahan non-material (rincian pemesanan) selama Disetujui/Diproses.
+router.put(
+  "/api/perdin/:id/costs/:costId/booking",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh memperbarui pemesanan");
+
+    const p = lengkap.pengajuan;
+    if (![STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status)) {
+      throw httpError(409, "Pembaruan pemesanan hanya saat status Disetujui atau Diproses");
+    }
+    const baris = lengkap.biaya.find((b) => b.id === req.params.costId);
+    if (!baris) throw httpError(404, "Baris biaya tidak ditemukan");
+
+    const deskripsi = req.body?.description === undefined ? baris.description : String(req.body.description);
+    const tanggalLayanan =
+      req.body?.service_date === undefined ? baris.service_date : req.body.service_date || null;
+    const catatan = req.body?.hcga_note === undefined ? baris.hcga_note : String(req.body.hcga_note);
+
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE travel_cost_items SET description = ?, service_date = ?, hcga_note = ?, updated_at = ? WHERE id = ?"
+      ).run(deskripsi, tanggalLayanan, catatan, Date.now(), baris.id);
+      catatEvent({
+        requestId: p.id,
+        actor: user,
+        action: "booking_update",
+        before: { description: baris.description, service_date: baris.service_date },
+        after: { description: deskripsi, service_date: tanggalLayanan },
+        kode: p.code,
+      });
+    })();
+
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Mulai proses (Disetujui -> Diproses) oleh HCGA.
+router.post(
+  "/api/perdin/:id/start",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh memproses");
+
+    const p = lengkap.pengajuan;
+    if (p.status !== STATUS.DISETUJUI) throw httpError(409, "Hanya pengajuan berstatus Disetujui yang bisa diproses");
+
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE travel_requests SET status = 'processing', stage_entered_at = ?, row_rev = row_rev + 1, updated_at = ? WHERE id = ?"
+      ).run(Date.now(), Date.now(), p.id);
+      catatEvent({ requestId: p.id, actor: user, action: "start_processing", kode: p.code });
+    })();
+
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Selesaikan (Diproses -> Selesai). Semua biaya punya realisasi, transfer lunas.
+router.post(
+  "/api/perdin/:id/complete",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_hr)) throw httpError(403, "Hanya HCGA yang boleh menyelesaikan");
+
+    const p = lengkap.pengajuan;
+    if (p.status !== STATUS.DIPROSES) throw httpError(409, "Hanya pengajuan Diproses yang bisa diselesaikan");
+
+    const tanpaRealisasi = lengkap.biaya.filter((b) => b.amount_actual === null || b.amount_actual === undefined);
+    if (tanpaRealisasi.length) {
+      throw httpError(422, `Masih ada ${tanpaRealisasi.length} baris biaya tanpa nominal realisasi`);
+    }
+    const statusKeuangan = hitungStatusKeuangan(p.id);
+    if (!["paid", "not_applicable"].includes(statusKeuangan)) {
+      throw httpError(422, "Masih ada transfer yang belum dibayar");
+    }
+
+    db.transaction(() => {
+      db.prepare(
+        "UPDATE travel_requests SET status = 'completed', stage_entered_at = ?, row_rev = row_rev + 1, updated_at = ? WHERE id = ?"
+      ).run(Date.now(), Date.now(), p.id);
+      catatEvent({ requestId: p.id, actor: user, action: "complete", kode: p.code });
+    })();
+
+    kabariPerdin("completed", lengkap);
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Catat pembayaran transfer (Finance).
+router.post(
+  "/api/perdin/:id/payments",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_finance)) throw httpError(403, "Hanya Finance yang boleh mencatat pembayaran");
+
+    const p = lengkap.pengajuan;
+    if (![STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status)) {
+      throw httpError(409, "Pembayaran hanya untuk pengajuan Disetujui atau Diproses");
+    }
+
+    const baris = lengkap.biaya.find((b) => b.id === req.body?.cost_id);
+    if (!baris) throw httpError(404, "Baris biaya tidak ditemukan");
+    if (baris.payment_method !== "transfer") {
+      throw httpError(422, "Biaya ini dibayar kantor, bukan transfer");
+    }
+    if (baris.amount_verified === null || baris.amount_verified === undefined) {
+      throw httpError(422, "Baris ini belum diverifikasi HCGA");
+    }
+
+    const nominal = Math.round(Number(req.body?.amount));
+    if (!Number.isFinite(nominal) || nominal <= 0) {
+      throw httpError(422, "Nominal pembayaran harus lebih dari nol");
+    }
+    if (nominal !== baris.amount_verified) {
+      throw httpError(422, "Nominal pembayaran harus sama dengan nominal terverifikasi");
+    }
+    if (!baris.recipient_member_id) throw httpError(422, "Baris ini belum punya penerima transfer");
+
+    const paidAt = String(req.body?.paid_at || "").trim();
+    if (!TANGGAL.test(paidAt)) throw httpError(422, "Tanggal transfer harus YYYY-MM-DD");
+    const referensi = String(req.body?.reference || "").trim();
+
+    let idBayar = null;
+    try {
+      db.transaction(() => {
+        idBayar = idBaru("tpay");
+      db.prepare(
+        `INSERT INTO travel_payments
+           (id, request_id, cost_id, amount, recipient_member_id, paid_at, reference, status, recorded_by, recorded_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?)`
+      ).run(
+        idBayar,
+        p.id,
+        baris.id,
+        nominal,
+        baris.recipient_member_id,
+        paidAt,
+        referensi,
+        user.id,
+        Date.now()
+      );
+        catatEvent({
+          requestId: p.id,
+          actor: user,
+          action: "payment_recorded",
+          after: { baris: baris.category, jumlah: nominal, penerima: baris.recipient_member_id, referensi },
+          sensitive: 1,
+          kode: p.code,
+        });
+        hitungStatusKeuangan(p.id);
+      })();
+    } catch (err) {
+      // Indeks unik aktif mencegah dua pembayaran untuk baris yang sama.
+      if (err.code === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed/.test(err.message || "")) {
+        throw httpError(409, "Baris ini sudah dibayar");
+      }
+      throw err;
+    }
+
+    if (!idBayar) throw httpError(500, "Pembayaran gagal dicatat");
+    kabariPerdin("paid", lengkap, { penerimaId: baris.recipient_member_id });
+
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Void pembayaran (Finance) — baris tidak dihapus, hanya dibatalkan.
+router.post(
+  "/api/perdin/:id/payments/:payId/void",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_finance)) throw httpError(403, "Hanya Finance yang boleh membatalkan pembayaran");
+
+    const bayar = lengkap.pembayaran.find((x) => x.id === req.params.payId && x.status === "paid");
+    if (!bayar) throw httpError(404, "Pembayaran aktif tidak ditemukan");
+
+    const alasan = String(req.body?.reason || "").trim();
+    if (alasan.length < 5) throw httpError(422, "Alasan pembatalan wajib diisi minimal 5 karakter");
+
+    db.transaction(() => {
+      db.prepare("UPDATE travel_payments SET status = 'void', void_reason = ? WHERE id = ?").run(alasan, bayar.id);
+      catatEvent({
+        requestId: lengkap.pengajuan.id,
+        actor: user,
+        action: "payment_void",
+        before: { jumlah: bayar.amount, referensi: bayar.reference },
+        reason: alasan,
+        sensitive: 1,
+        kode: lengkap.pengajuan.code,
+      });
+      hitungStatusKeuangan(lengkap.pengajuan.id);
+    })();
+
+    const { data } = muat(lengkap.pengajuan.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Lampiran (bukti approval, struk, dll).
+router.post(
+  "/api/perdin/:id/attachments",
+  requireAuth,
+  unggah.single("file"),
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+
+    const r = relasi(user, lengkap);
+    r.approverFinal = (cfg.final_approver_ids || []).includes(user.id);
+    const bolehUnggah = r.pic || r.hcga || r.finance || r.admin || r.pembuat;
+    if (!bolehUnggah) throw httpError(403, "Tidak berhak menambah lampiran");
+    if (!req.file) throw httpError(422, "Berkas wajib dikirim");
+
+    const idLampiran = idBaru("lat");
+    db.transaction(() => {
+      db.prepare(
+        `INSERT INTO travel_attachments (id, request_id, kind, file_name, original_name, mime, size, uploaded_by, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        idLampiran,
+        lengkap.pengajuan.id,
+        String(req.body?.kind || "other"),
+        req.file.filename,
+        req.file.originalname,
+        req.file.mimetype,
+        req.file.size,
+        user.id,
+        Date.now()
+      );
+      catatEvent({
+        requestId: lengkap.pengajuan.id,
+        actor: user,
+        action: "attachment_added",
+        after: { berkas: req.file.originalname, jenis: req.body?.kind || "other" },
+        kode: lengkap.pengajuan.code,
+      });
+    })();
+
+    res.status(201).json({ id: idLampiran, original_name: req.file.originalname });
+  })
+);
+
+router.get(
+  "/api/perdin/:id/attachments/:attId",
+  requireAuth,
+  tangani(async (req, res) => {
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+
+    const r = relasi(req.user, lengkap);
+    r.approverFinal = (cfg.final_approver_ids || []).includes(req.user.id);
+    if (!bolehLihat(r)) throw httpError(404, "Pengajuan tidak ditemukan");
+
+    const lampiran = db
+      .prepare("SELECT * FROM travel_attachments WHERE id = ? AND request_id = ?")
+      .get(req.params.attId, lengkap.pengajuan.id);
+    if (!lampiran) throw httpError(404, "Lampiran tidak ditemukan");
+
+    res.download(join(folderLampiran, lampiran.file_name), lampiran.original_name);
+  })
+);
+
+// Ekspor CSV satu pengajuan.
+router.get(
+  "/api/perdin/:id/export.csv",
+  requireAuth,
+  tangani(async (req, res) => {
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+
+    const r = relasi(req.user, lengkap);
+    r.approverFinal = (cfg.final_approver_ids || []).includes(req.user.id);
+    const boleh = r.finance || r.hcga || punyaIzin(req.user, "perdin", "export");
+    if (!boleh) throw httpError(403, "Tidak punya izin ekspor perjalanan dinas");
+
+    const denganNik = r.finance || r.hcga;
+    // Administrator tanpa peran HCGA/Finance tetap boleh mengekspor, tetapi
+    // nominal uang saku disensor (AC-06).
+    const lihatUangSaku = r.finance || r.hcga || r.approverFinal;
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="perdin-${lengkap.pengajuan.code}.csv"`);
+    res.send(csvPerdin(lengkap, { denganNik, lihatUangSaku }));
+  })
+);
+
+// Halaman cetak (HTML) & PDF — Fase 3.
+router.get(
+  "/api/perdin/:id/cetak",
+  requireAuth,
+  tangani(async (req, res) => {
+    const cfg = configPerdin();
+    const { data } = muat(req.params.id, req.user, cfg);
+    res.type("html").send(halamanCetak(data));
+  })
+);
+
+router.get(
+  "/api/perdin/:id/print",
+  requireAuth,
+  tangani(async (req, res) => {
+    const cfg = configPerdin();
+    const { data } = muat(req.params.id, req.user, cfg);
+
+    const dasar = `http://127.0.0.1:${process.env.PORT || 5170}`;
+    const pdf = await pdfDariHalaman({
+      url: `${dasar}/api/perdin/${data.id}/cetak`,
+      cookieHeader: req.headers.cookie || "",
+    });
+    if (!pdf) throw httpError(503, "PDF gagal dibuat — coba lagi beberapa saat");
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="perdin-${data.code}.pdf"`);
+    res.send(pdf);
+  })
+);
+
+function halamanCetak(data) {
+  const barisBiaya = (data.biaya || [])
+    .map(
+      (b) => `<tr>
+        <td>${b.service_date || "—"}</td>
+        <td>${b.category}</td>
+        <td>${b.description || "—"}</td>
+        <td>${b.payment_method === "transfer" ? "Transfer" : "Kantor"}</td>
+        <td class="num">${b.masked ? "••" : rupiahTeks(b.amount_verified ?? b.amount_requested)}</td>
+      </tr>`
+    )
+    .join("");
+
+  const barisPeserta = (data.peserta || [])
+    .map(
+      (p) => `<tr><td>${p.name}</td><td>${p.division_name || "—"}</td>
+        <td>${p.departure_date || "—"}</td><td>${p.return_date || "—"}</td></tr>`
+    )
+    .join("");
+
+  return `<!doctype html><html lang="id"><head><meta charset="utf-8">
+<title>${data.code} — ${data.title}</title>
+<style>
+  @page { margin: 18mm; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; font-size: 12px; }
+  h1 { font-size: 16px; margin: 0 0 2px; }
+  .muted { color: #6b7280; font-size: 11px; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border-bottom: 1px solid #e5e7eb; padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+  .num { text-align: right; white-space: nowrap; }
+  .kepala { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 8px; }
+  .kotak { margin-top: 12px; display: flex; gap: 18px; flex-wrap: wrap; }
+  .kotak div { min-width: 120px; }
+  .label { color: #6b7280; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+</style></head><body>
+  <div class="raport-kertas">
+  <div class="kepala">
+    <div>
+      <h1>${data.title}</h1>
+      <div class="muted">${data.code} · ${data.program || "—"} · ${data.location || "—"}</div>
+      <div class="muted">${data.start_date || "—"} s.d. ${data.end_date || "—"} · PIC ${data.pic_name || "—"}</div>
+    </div>
+    <div class="muted">Dicetak ${new Date().toLocaleString("id-ID")}</div>
+  </div>
+
+  <div class="kotak">
+    <div><div class="label">Status</div>${data.status}</div>
+    <div><div class="label">Peserta</div>${(data.peserta || []).length} orang</div>
+    ${data.totals ? `<div><div class="label">Total terverifikasi</div>${rupiahTeks(data.totals.terverifikasi)}</div>` : ""}
+  </div>
+
+  <h1 style="font-size:13px;margin-top:18px">Peserta</h1>
+  <table><thead><tr><th>Nama</th><th>Divisi</th><th>Berangkat</th><th>Kembali</th></tr></thead>
+  <tbody>${barisPeserta}</tbody></table>
+
+  <h1 style="font-size:13px;margin-top:18px">Rincian biaya</h1>
+  <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Rincian</th><th>Metode</th><th class="num">Nominal</th></tr></thead>
+  <tbody>${barisBiaya}</tbody></table>
+  </div>
+</body></html>`;
+}
+
+function rupiahTeks(n) {
+  if (n === null || n === undefined) return "—";
+  return "Rp" + Math.round(Number(n)).toLocaleString("id-ID");
 }
 
 export default router;

@@ -1,6 +1,7 @@
 import app from "./app.js";
 import { PORT } from "./config.js";
 import { checkDeadlines } from "./jobs/deadline-notifier.js";
+import { checkPerdinSla } from "./jobs/perdin-sla.js";
 import { pruneSessions } from "./db/sessions.js";
 import fs from "fs";
 import path from "path";
@@ -12,7 +13,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsRoot = path.join(__dirname, "..", "uploads");
 const uploadDirs = [
   uploadsRoot,
-  path.join(uploadsRoot, "pm-attachments")
+  path.join(uploadsRoot, "pm-attachments"),
+  path.join(uploadsRoot, "perdin")
 ];
 
 uploadDirs.forEach(dir => {
@@ -35,3 +37,19 @@ setInterval(() => {
 
 // Run once on startup
 checkDeadlines();
+
+// Pengingat SLA perjalanan dinas: sekali sehari pukul 07:00 waktu server.
+function jadwalkanSlaPerdin() {
+  const sekarang = new Date();
+  const berikutnya = new Date(sekarang);
+  berikutnya.setHours(7, 0, 0, 0);
+  if (berikutnya <= sekarang) berikutnya.setDate(berikutnya.getDate() + 1);
+
+  const jeda = berikutnya.getTime() - sekarang.getTime();
+  setTimeout(() => {
+    checkPerdinSla();
+    setInterval(() => checkPerdinSla(), 24 * 60 * 60 * 1000).unref?.();
+  }, jeda).unref?.();
+  console.log(`[nyalaos] pengingat SLA perdin dijadwalkan ${berikutnya.toISOString()}`);
+}
+jadwalkanSlaPerdin();

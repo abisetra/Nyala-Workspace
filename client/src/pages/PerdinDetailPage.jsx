@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane } from "lucide-react";
+import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane, Printer, Download, Play, CheckCheck, Wallet } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, Modal, Input, EmptyState } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -23,6 +23,9 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
   const [komentar, setKomentar] = useState("");
   const [proses, setProses] = useState(false);
   const [verifikasi, setVerifikasi] = useState({}); // { costId: { nominal, alasan } }
+  const [realisasi, setRealisasi] = useState({}); // { costId: nominal }
+  const [modalBayar, setModalBayar] = useState(null); // baris biaya yang dibayar
+  const [formBayar, setFormBayar] = useState({ paid_at: "", reference: "" });
   const [bukaKategori, setBukaKategori] = useState({});
 
   async function muat() {
@@ -37,6 +40,9 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
             { nominal: b.amount_verified ?? "", alasan: b.correction_reason || "" },
           ])
         )
+      );
+      setRealisasi(
+        Object.fromEntries((d.biaya || []).map((b) => [b.id, b.amount_actual ?? ""]))
       );
       if (d.izin?.bolehLihatUangSaku || d.izin?.bolehVerifikasi) {
         setEvents(await api.perdinEvents(id));
@@ -126,6 +132,79 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     }
   }
 
+  async function verifikasiSemua() {
+    setProses(true);
+    try {
+      await api.perdinVerifyAll(id);
+      showSuccess("Semua baris diverifikasi sesuai pengajuan");
+      muat();
+    } catch (e) {
+      showError("Gagal verifikasi: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function ubahAllowance(pid, nilai) {
+    setProses(true);
+    try {
+      await api.perdinAllowance(id, pid, nilai);
+      showSuccess("Status uang saku diperbarui");
+      muat();
+    } catch (e) {
+      showError("Gagal mengubah status uang saku: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function simpanRealisasi(costId) {
+    setProses(true);
+    try {
+      await api.perdinActual(id, costId, Number(realisasi[costId]) || 0);
+      showSuccess("Realisasi tersimpan");
+      muat();
+    } catch (e) {
+      showError("Gagal menyimpan realisasi: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function jalankan(aksi, pesan) {
+    setProses(true);
+    try {
+      await aksi();
+      showSuccess(pesan);
+      muat();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  async function catatPembayaran() {
+    const baris = modalBayar;
+    setProses(true);
+    try {
+      await api.perdinPay(id, {
+        cost_id: baris.id,
+        amount: baris.amount_verified,
+        paid_at: formBayar.paid_at,
+        reference: formBayar.reference,
+      });
+      showSuccess("Pembayaran dicatat");
+      setModalBayar(null);
+      setFormBayar({ paid_at: "", reference: "" });
+      muat();
+    } catch (e) {
+      showError("Gagal mencatat pembayaran: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
   if (memuat) {
     return (
       <Card>
@@ -191,6 +270,38 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               <Ban size={14} className="mr-1" /> Batalkan
             </Button>
           )}
+          {data.relasi?.hcga && data.status === "hcga_review" && (
+            <Button variant="secondary" disabled={proses} onClick={verifikasiSemua}>
+              <CheckCheck size={14} className="mr-1" /> Verifikasi semua
+            </Button>
+          )}
+          {data.relasi?.hcga && data.status === "approved" && (
+            <Button variant="secondary" disabled={proses} onClick={() => jalankan(() => api.perdinStart(id), "Pengajuan mulai diproses")}>
+              <Play size={14} className="mr-1" /> Mulai proses
+            </Button>
+          )}
+          {izin.bolehSelesai && (
+            <Button
+              variant="secondary"
+              disabled={proses}
+              onClick={async () => {
+                if (!(await showConfirm("Tandai pengajuan ini selesai?"))) return;
+                jalankan(() => api.perdinComplete(id), "Pengajuan selesai");
+              }}>
+              <CheckCheck size={14} className="mr-1" /> Selesaikan
+            </Button>
+          )}
+          {data.relasi?.finance && ["approved", "processing"].includes(data.status) && (
+            <a href={api.perdinCsvUrl(id)} className="rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}`, color: C.text }}>
+              <Download size={14} className="mr-1 inline" /> CSV
+            </a>
+          )}
+          <a
+            href={api.perdinPrintUrl(id)}
+            className="rounded-lg px-3 py-2 text-sm"
+            style={{ border: `1px solid ${C.line}`, color: C.text }}>
+            <Printer size={14} className="mr-1 inline" /> PDF
+          </a>
         </div>
       </div>
 
@@ -255,7 +366,24 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                     {tanggal(p.return_date)}
                   </td>
                   <td className="px-4 py-2" style={{ color: C.mute }}>
-                    {p.allowance_status === "eligible" ? "Berhak" : p.allowance_status === "not_eligible" ? "Tidak berhak" : "Menunggu"}
+                    {izin.bolehVerifikasi || data.relasi?.hcga ? (
+                      <select
+                        className="ui-input"
+                        style={{ width: 130 }}
+                        value={p.allowance_status}
+                        disabled={proses}
+                        onChange={(e) => ubahAllowance(p.id, e.target.value)}>
+                        <option value="pending">Menunggu</option>
+                        <option value="eligible">Berhak</option>
+                        <option value="not_eligible">Tidak berhak</option>
+                      </select>
+                    ) : p.allowance_status === "eligible" ? (
+                      "Berhak"
+                    ) : p.allowance_status === "not_eligible" ? (
+                      "Tidak berhak"
+                    ) : (
+                      "Menunggu"
+                    )}
                   </td>
                   <td className="px-4 py-2" style={{ color: C.mute }}>
                     {p.note || "—"}
@@ -340,7 +468,22 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                                 {b.masked ? "••" : rupiah(b.amount_verified)}
                               </td>
                               <td className="px-4 py-2" style={{ color: C.mute }}>
-                                {b.masked ? "••" : rupiah(b.amount_actual)}
+                                {b.masked ? "••" : data.relasi?.hcga && data.status === "processing" ? (
+                                  <div className="flex items-center gap-1">
+                                    <input
+                                      type="number"
+                                      className="ui-input"
+                                      style={{ width: 110 }}
+                                      value={realisasi[b.id] ?? ""}
+                                      onChange={(e) => setRealisasi((r) => ({ ...r, [b.id]: e.target.value }))}
+                                    />
+                                    <Button variant="secondary" disabled={proses} onClick={() => simpanRealisasi(b.id)}>
+                                      <Check size={13} />
+                                    </Button>
+                                  </div>
+                                ) : (
+                                  rupiah(b.amount_actual)
+                                )}
                               </td>
                               <td className="px-4 py-2" style={{ color: C.mute, minWidth: 200 }}>
                                 {b.hcga_note || b.correction_reason || "—"}
@@ -407,6 +550,103 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
         </Card>
       )}
 
+      {/* Pembayaran transfer (Finance) */}
+      {data.biaya.some((b) => b.payment_method === "transfer") && (
+        <Card padded={false}>
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3" style={{ borderColor: C.line }}>
+            <div className="flex items-center gap-2 text-sm font-semibold" style={{ fontFamily: FONT_B, color: C.text }}>
+              <Wallet size={15} /> Pembayaran transfer
+            </div>
+            <div className="text-xs" style={{ color: C.mute }}>
+              {data.relasi?.finance
+                ? "Catat pembayaran setelah transfer dilakukan. Nominal harus sama dengan verifikasi HCGA."
+                : "Hanya Finance yang dapat mencatat pembayaran."}
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ color: C.mute }}>
+                  {["Penerima", "Keterangan", "Terverifikasi", "Status", "Tanggal transfer", "Referensi", ""].map((h) => (
+                    <th key={h} className="px-4 py-2 text-left text-xs font-semibold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {data.biaya
+                  .filter((b) => b.payment_method === "transfer")
+                  .map((b) => {
+                    const bayar = (data.pembayaran || []).find((x) => x.cost_id === b.id && x.status === "paid");
+                    const penerima = data.peserta.find((p) => p.member_id === b.recipient_member_id);
+                    return (
+                      <tr key={b.id} className="border-t" style={{ borderColor: C.line }}>
+                        <td className="px-4 py-2" style={{ color: C.text }}>
+                          {penerima?.name || b.recipient_member_id || "—"}
+                        </td>
+                        <td className="px-4 py-2" style={{ color: C.mute }}>
+                          {b.category} · {b.description || "—"}
+                        </td>
+                        <td className="px-4 py-2" style={{ color: C.text }}>
+                          {b.masked ? "••" : rupiah(b.amount_verified)}
+                        </td>
+                        <td className="px-4 py-2">
+                          <StatusBadge tone={bayar ? "success" : b.masked ? "neutral" : "warn"}>
+                            {bayar ? "Dibayar" : b.masked ? "—" : "Belum dibayar"}
+                          </StatusBadge>
+                        </td>
+                        <td className="px-4 py-2" style={{ color: C.mute }}>
+                          {bayar ? tanggal(bayar.paid_at) : "—"}
+                        </td>
+                        <td className="px-4 py-2" style={{ color: C.mute }}>
+                          {bayar?.reference || "—"}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          {data.relasi?.finance && !b.masked && (
+                            bayar ? (
+                              <Button
+                                variant="secondary"
+                                disabled={proses}
+                                onClick={async () => {
+                                  const alasan = window.prompt("Alasan pembatalan pembayaran (min. 5 karakter):", "");
+                                  if (!alasan) return;
+                                  jalankan(() => api.perdinVoidPay(id, bayar.id, alasan), "Pembayaran dibatalkan");
+                                }}>
+                                Batalkan
+                              </Button>
+                            ) : (
+                              <Button
+                                variant="secondary"
+                                disabled={proses}
+                                onClick={() => {
+                                  setFormBayar({ paid_at: new Date().toISOString().slice(0, 10), reference: "" });
+                                  setModalBayar(b);
+                                }}>
+                                Catat bayar
+                              </Button>
+                            )
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+          {data.relasi?.finance || data.relasi?.hcga ? (
+            <div className="border-t px-4 py-3 text-xs" style={{ borderColor: C.line, color: C.mute }}>
+              Total transfer terverifikasi:{" "}
+              <strong style={{ color: C.text }}>{rupiah(data.totals?.transfer ?? 0)}</strong>
+              {" · "}Sudah dibayar:{" "}
+              <strong style={{ color: C.text }}>
+                {rupiah((data.pembayaran || []).filter((x) => x.status === "paid").reduce((n, x) => n + x.amount, 0))}
+              </strong>
+            </div>
+          ) : null}
+        </Card>
+      )}
+
       {/* Timeline */}
       {events.length > 0 && (
         <Card>
@@ -438,6 +678,36 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
       )}
 
       {/* Modal keputusan / batal / revisi */}
+      {modalBayar && (
+        <Modal title={`Catat pembayaran — ${modalBayar.category}`} onClose={() => setModalBayar(null)}>
+          <div className="space-y-3">
+            <div className="text-sm" style={{ color: C.mute }}>
+              Nominal terverifikasi: <strong style={{ color: C.text }}>{rupiah(modalBayar.amount_verified)}</strong>
+            </div>
+            <Input
+              label="Tanggal transfer"
+              type="date"
+              value={formBayar.paid_at}
+              onChange={(v) => setFormBayar((f) => ({ ...f, paid_at: v }))}
+            />
+            <Input
+              label="Referensi transfer"
+              value={formBayar.reference}
+              onChange={(v) => setFormBayar((f) => ({ ...f, reference: v }))}
+              placeholder="cth. TRF-2026-1123-001"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setModalBayar(null)}>
+                Batal
+              </Button>
+              <Button disabled={proses} onClick={catatPembayaran}>
+                Simpan
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {modal && (
         <Modal
           title={
