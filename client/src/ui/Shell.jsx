@@ -700,7 +700,9 @@ export default function Shell({
         {kecil && menuMobil && (
           <div
             onClick={() => setMenuMobil(false)}
-            style={{ position: "fixed", inset: 0, background: "rgba(10,17,48,.42)", zIndex: 70 }}
+            // Mulai dari bawah header (64px). Dengan `inset: 0` scrim menutupi
+            // topbar: header jadi gelap dan tombol menu/tema tidak bisa diklik.
+            style={{ position: "fixed", top: 64, left: 0, right: 0, bottom: 0, background: "rgba(10,17,48,.42)", zIndex: 70 }}
           />
         )}
         {(!kecil || menuMobil) && (
