@@ -4,6 +4,38 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.3] - 2026-11-23
+
+### ✨ Fitur
+
+- **Activity Log untuk helpdesk.** Menu baru di sidebar (khusus admin/helpdesk):
+  pencarian, filter pelaku/jenis entitas/rentang tanggal, paginasi, detail
+  perubahan, segarkan otomatis tiap 30 detik, dan **unduh CSV**.
+- **Cakupan log diperluas**: halaman (buat/ubah/hapus/pulihkan/pulihkan-versi —
+  termasuk panjang isi sebelum→sesudah), login & logout, serta workspace
+  (buat/hapus/ubah visibilitas).
+- **Detail perubahan berupa collapse "sebelum → sesudah"** — panjang isi
+  ditampilkan seperti `6.627 kar. → 6.682 kar. (+55)` (merah bila menyusut),
+  status/sidebar/visibilitas diterjemahkan jadi teks. JSON mentah tetap
+  tersedia di dalam collapse.
+
+### 🐛 Perbaikan
+
+- **Pratinjau riwayat halaman kosong.** `IsiHalaman` dipanggil dengan prop yang
+  salah (`html` alih-alih `isi` + `palet`), sehingga panel pratinjau tidak
+  merender apa pun.
+- **Tampilan Pengaturan di mobile.** Panel menu tadinya setinggi 780 px
+  (menghabiskan satu layar) sehingga isi pengaturan terdorong ke bawah; kini
+  jadi strip horizontal yang bisa digeser (76 px) dan isi langsung terlihat.
+
+### 🔒 Keamanan
+
+- Endpoint activity log (termasuk ekspor CSV) kini dibatasi **admin/helpdesk**.
+  Sebelumnya semua pemegang izin `activity_log.view` — termasuk staff — bisa
+  membaca seluruh log organisasi.
+
+---
+
 ## [2.1.2] - 2026-11-23
 
 ### ✨ Fitur
