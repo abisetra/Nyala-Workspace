@@ -1,0 +1,10 @@
+[Unit]
+Description=Nyala Workspace — jadwal backup database (02:15 WIB setiap hari)
+
+[Timer]
+OnCalendar=*-*-* 02:15:00 Asia/Jakarta
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,6 @@
 import { hitungTotal } from "../db/perdin.js";
 import { STATUS } from "./perdin-workflow.js";
+import { punyaIzin } from "../middleware/auth.js";
 
 /**
  * Resolusi relasi pemakai terhadap satu pengajuan + serializer per peran.
@@ -232,7 +233,11 @@ function izinPemanggil(r, p, user, cfg) {
     bolehBayar: r.finance && [STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status),
     bolehSelesai: r.hcga && p.status === STATUS.DIPROSES,
     bolehRevisi: r.pic && [STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status),
-    bolehHapus: draft && p.version === 1 && r.pembuat,
+    bolehHapus: draft && p.version === 1 && !p.submitted_at && r.pembuat,
+    // Rincian pemesanan non-material (deskripsi, tanggal layanan, catatan).
+    bolehBooking: r.hcga && [STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status),
+    // Sama dengan penjaga GET /api/perdin/:id/export.csv.
+    bolehEkspor: !!(r.finance || r.hcga || punyaIzin(user, "perdin", "export")),
     bolehLihatUangSaku: bolehLihatUangSaku(r),
   };
 }

@@ -7,14 +7,21 @@ import { seed } from "./seed.js";
 import { initializeDefaultSettings } from "./settings.js";
 import { initializeRolesAndPermissions, pastikanIzinPerdin } from "./roles.js";
 import { initializeSystemConfig, pastikanConfigPerdin } from "./systemConfig.js";
+import { jalankanMigrasi } from "./migrasi.js";
+import { terapkanPemulihanTertunda } from "./pemulihan.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // SINGLE shared better-sqlite3 instance. Every other module imports { db }
 // from here so they all talk to the same connection / WAL state.
+// Restore yang dijadwalkan admin diterapkan sebelum koneksi dibuka.
+terapkanPemulihanTertunda(DB_PATH);
 export const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
+// Tunggu hingga 5 detik bila DB sedang dikunci proses lain (skrip seed/impor,
+// backup) alih-alih langsung gagal SQLITE_BUSY.
+db.pragma("busy_timeout = 5000");
 
 export function initDb() {
   const schema = readFileSync(join(__dirname, "schema.sql"), "utf8");
@@ -53,12 +60,26 @@ export function initDb() {
 
   // Konfigurasi modul Perdin (juga idempoten).
   pastikanConfigPerdin();
+
+  // Migrasi bernomor (mulai 2.3.0). Selalu terakhir: berjalan di atas skema
+  // baseline di atas, baik untuk database lama maupun install baru.
+  jalankanMigrasi(db);
 }
 
 // Add columns introduced after the initial schema to existing databases.
 // Each addition is guarded by a column check so it is idempotent.
 function migrateColumns() {
-  const cols = (table) => new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+  // null bila tabel belum ada, supaya penjaga `cols(t) && ...` benar-benar
+  // melewati tabel yang dibuat belakangan (sebelumnya Set kosong tetap truthy).
+  const cols = (table) => {
+    const daftar = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+    return daftar.length ? new Set(daftar) : null;
+  };
+
+  // Tabel workspace PM dibuat lebih dulu: ALTER di bawah (mis. kolom
+  // pm_task_attachments.mimetype) mengandaikan tabelnya sudah ada. Di install
+  // baru urutan lama membuat start crash.
+  migrateStandaloneWorkspace();
 
   if (!cols("members").has("email")) {
     db.exec("ALTER TABLE members ADD COLUMN email TEXT");
@@ -69,7 +90,12 @@ function migrateColumns() {
   if (!cols("members").has("role")) {
     db.exec("ALTER TABLE members ADD COLUMN role TEXT NOT NULL DEFAULT 'staff'");
   }
-  if (!cols("workspaces").has("my_tasks_label")) {
+  // Tabel `workspaces` (generasi 1) hanya ada di database lama; tidak ada
+  // DDL-nya lagi. Lewati di install baru supaya start tidak crash.
+  const adaWorkspaces = db
+    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'")
+    .get();
+  if (adaWorkspaces && !cols("workspaces").has("my_tasks_label")) {
     db.exec("ALTER TABLE workspaces ADD COLUMN my_tasks_label TEXT DEFAULT 'My Tasks'");
   }
   if (!cols("members").has("notif_deadline_days")) {
@@ -413,9 +439,6 @@ function migrateColumns() {
     db.exec("ALTER TABLE okr_periods ADD COLUMN restructure_start_date TEXT");
     db.exec("ALTER TABLE okr_periods ADD COLUMN restructure_end_date TEXT");
   }
-
-  // Standalone workspace tables
-  migrateStandaloneWorkspace();
 
   // Activity log table
   migrateActivityLog();

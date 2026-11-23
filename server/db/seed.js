@@ -301,7 +301,6 @@ export function seed(db, { divisions, members, spaces, goals, automations }) {
   const fInsert  = db.prepare(`INSERT INTO folders (id, space_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)`);
   const lInsert  = db.prepare(`INSERT INTO lists (id, space_id, folder_id, name, statuses, custom_fields, position, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
   const tInsert  = db.prepare(`INSERT INTO tasks (id, list_id, title, description, status_id, priority, due_date, custom_values, subtasks, attachments, created_at, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const taInsert = db.prepare(`INSERT INTO task_assignees (task_id, member_id) VALUES (?, ?)`);
   const cInsert  = db.prepare(`INSERT INTO comments (id, task_id, author_id, text, created_at) VALUES (?, ?, ?, ?, ?)`);
 
   const task = (listId, o) => {
@@ -311,7 +310,8 @@ export function seed(db, { divisions, members, spaces, goals, automations }) {
       JSON.stringify(o.cf || {}), JSON.stringify(o.subtasks || []), JSON.stringify(o.attachments || []),
       Date.now(), o.position || 0
     );
-    for (const a of (o.assigneeIds || [])) taInsert.run(id, a);
+    // task_assignees kini milik tugas PM (FK ke pm_tasks); assignee model
+    // `tasks` lama tidak disimpan lagi. Seluruh data demo ini dihapus di Fase D.
     for (const c of (o.comments || [])) cInsert.run(c.id || uid(), id, c.authorId, c.text, c.at || Date.now());
     return id;
   };

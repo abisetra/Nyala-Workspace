@@ -123,13 +123,15 @@ function DataTab({ t, currentUser }) {
       setBusy("impor");
       const data = new FormData();
       data.append("database", berkas);
-      const res = await fetch("/api/admin/import-database", {
+      const res = await fetch("/api/admin/restore-database", {
         method: "POST",
         credentials: "include",
         body: data,
       });
-      if (!res.ok) throw new Error("Server menolak berkas (" + res.status + ")");
-      showSuccess("Database diimport. Muat ulang halaman beberapa saat lagi.");
+      const hasil = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(hasil.error || "Server menolak berkas (" + res.status + ")");
+      showSuccess("Database tervalidasi. Server dimulai ulang; halaman dimuat ulang otomatis.");
+      setTimeout(() => window.location.reload(), 6000);
     } catch (err) {
       showError("Gagal import: " + err.message);
     } finally {

@@ -95,9 +95,57 @@ yang diminta, lalu `./deploy/deploy-vps.sh`. Lihat bagian 8.
 | Lihat log | `docker logs -f nyala-api` |
 | Restart | `docker compose -f docker-compose.prod.yml restart` |
 | Stop | `docker compose -f docker-compose.prod.yml down` |
-| Backup DB manual | `cp server/db/nyalaos.sqlite server/db/backups/manual-$(date +%F).sqlite` |
+| Backup DB manual | `docker exec -w /app/server nyala-api node scripts/backup-db.js --awalan manual` |
+| Pulihkan DB | Pengaturan → Data & Privasi → Import (admin). Lihat §6.2. |
 | Masuk container | `docker exec -it nyala-api sh` |
 | Smoke test API | `docker exec -it nyala-api npm run smoke` |
+
+### 6.1 Backup harian (wajib dipasang sekali)
+
+`scripts/backup-db.js` membuat salinan online yang konsisten untuk mode WAL
+(API backup better-sqlite3, tanpa CLI `sqlite3`), memverifikasi
+`integrity_check`, mengompres `.gz`, lalu menghapus berkas di
+`server/db/backups/` yang lebih tua dari 14 hari (`RETENSI_HARI`).
+
+```bash
+cd /opt/nyala-workspace
+chmod +x deploy/backup-harian.sh
+cp deploy/nyala-backup.service deploy/nyala-backup.timer /etc/systemd/system/
+systemctl daemon-reload && systemctl enable --now nyala-backup.timer
+systemctl start nyala-backup.service && journalctl -u nyala-backup.service -n 20
+```
+
+**Salinan ke luar VPS** (sangat disarankan — tanpa ini backup ada di disk yang
+sama dengan database): pasang `rclone`, konfigurasikan tujuan, lalu isi
+`/etc/default/nyala-backup`:
+
+```bash
+BACKUP_REMOTE=gdrive:nyala-backup
+```
+
+**Uji pulihkan minimal sekali per kuartal:** ambil satu `harian-*.sqlite.gz`,
+`gunzip`, lalu jalankan aplikasi lokal dengan `DB_PATH=<berkas>` dan pastikan bisa
+login.
+
+### 6.2 Cara kerja restore dari UI
+
+Restore tidak menimpa database yang sedang dipakai:
+1. Berkas unggahan divalidasi (`integrity_check`, tabel inti, ada anggota).
+2. DB live dicadangkan ke `backups/pre-restore-*.sqlite`.
+3. Berkas disimpan sebagai `nyalaos.sqlite.restore-pending`, server mati rapi.
+4. Container menyala lagi (`restart: unless-stopped`); sebelum koneksi dibuka,
+   DB lama (+ `-wal/-shm`) dipindah ke `backups/replaced-*` dan berkas pending
+   dipakai.
+
+### 6.3 Auto-update via timer (dinonaktifkan)
+
+Sejak 2.3.0 deploy **hanya** lewat GitHub Actions karena ada gerbang uji.
+`deploy/auto-update.sh` kini berhenti tanpa melakukan apa pun kecuali
+`AUTO_UPDATE_AKTIF=1`. Kalau timer-nya pernah dipasang, matikan:
+
+```bash
+systemctl disable --now nyala-autoupdate.timer
+```
 
 ## 7. Catatan keamanan
 
@@ -124,6 +172,10 @@ dinonaktifkan: `post-receive.disabled`.)
 
 ### Cara kerja
 
+0. Job **`uji`** (setiap push): `npm ci`, build klien, start server di database
+   **kosong** + `scripts/fixture-uji.js`, lalu `smoke-test.js`,
+   `perdin-smoke.js`, dan `keamanan-smoke.js`. Job `deploy` hanya jalan bila
+   `uji` lulus. Untuk *Run workflow* manual (rollback) job `uji` dilewati.
 1. Workflow `.github/workflows/deploy.yml` login SSH ke VPS memakai secret
    `VPS_SSH_KEY`, lalu di VPS:
    ```bash
@@ -132,7 +184,7 @@ dinonaktifkan: `post-receive.disabled`.)
    git checkout -f --detach <ref>
    ./deploy/deploy-vps.sh
    ```
-2. `deploy-vps.sh`: backup DB → `docker compose -f docker-compose.prod.yml up -d --build`
+2. `deploy-vps.sh`: backup DB online (`scripts/backup-db.js --awalan predeploy`) → `docker compose -f docker-compose.prod.yml up -d --build`
    → tunggu `healthy` → cek `UI=200` & `API=401`.
 3. Workflow memverifikasi dari luar (HTTPS) sebelum dianggap sukses.
 

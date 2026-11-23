@@ -171,6 +171,33 @@ client/src/
 
 ## Database Schema
 
+### Perubahan skema (wajib dibaca, berlaku sejak 2.3.0)
+
+Skema produksi pernah menyimpang dari kode karena diubah langsung di database
+(FK `task_assignees`). Mulai 2.3.0:
+
+1. **Setiap** perubahan skema baru = satu berkas
+   `server/db/migrations/NNN-nama-singkat.js` yang mengekspor `naik(db)`, lalu
+   didaftarkan di `server/db/migrations/index.js` (nomor berikutnya, urut).
+2. Runner `server/db/migrasi.js` menjalankan migrasi yang nomornya lebih besar
+   dari `PRAGMA user_version`, masing-masing dalam satu transaksi. Gagal = server
+   tidak start (lebih baik daripada skema setengah jadi).
+3. Migrasi harus aman untuk **dua** kondisi: database produksi yang sudah ada dan
+   database kosong (CI menjalankan semuanya di DB kosong setiap push).
+4. **Jangan pernah** mengubah skema langsung di database produksi, dan jangan
+   mengubah/menghapus migrasi yang sudah masuk `main`.
+5. Blok cek-kolom lama di `db/connection.js` (`migrateColumns`) adalah baseline
+   sebelum 2.3.0 — jangan ditambah lagi.
+
+Uji lokal di database kosong, sama seperti CI:
+
+```bash
+export DB_PATH=/tmp/ci.sqlite PORT=5196 SMOKE_BASE=http://localhost:5196
+rm -f $DB_PATH*; IZINKAN_FIXTURE=1 node server/scripts/fixture-uji.js
+(cd server && node index.js &) ; sleep 3
+(cd server && node scripts/smoke-test.js && node scripts/perdin-smoke.js && node scripts/keamanan-smoke.js)
+```
+
 ### Core Tables
 
 **members** - User accounts

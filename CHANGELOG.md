@@ -4,6 +4,59 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.3.0] - 2026-11-24
+
+### 🧱 Fondasi rilis (Fase B audit `docs/audit/AUDIT-KODE-2026-11.md`)
+
+> **Dampak ke pengguna:** pengingat tenggat tugas Workspace mulai benar-benar
+> terkirim (H-1/H-3/H-7 sesuai profil + sekali saat terlambat). Pada hari deploy,
+> anggota yang tugasnya lewat tenggat kemarin akan menerima satu notifikasi.
+
+**Perbaikan bug**
+- **Install baru gagal start** (B-1): migrasi mengubah tabel `workspaces` yang tidak
+  pernah dibuat, dan kolom `pm_task_attachments` diubah sebelum tabelnya ada. Database
+  kosong kini bisa start dan lulus seluruh smoke test.
+- **Skema `task_assignees`** (B-1): FK di `schema.sql` menunjuk tabel `tasks` lama,
+  padahal produksi sudah ke `pm_tasks` (diubah manual). Disamakan lewat migrasi 001.
+- **Pengingat tenggat tidak pernah terkirim** (B-2): job membaca tabel lama
+  `workspace_tasks` (kosong). Kini membaca `pm_tasks` dan semua assignee, memakai
+  tanggal kalender Asia/Jakarta, anti-duplikat dengan link yang sama dengan yang
+  dibuat, dan pemberitahuan terlambat hanya sekali (H+1), tidak tiap hari.
+- **Edit komentar tugas PM** (B-3) menulis ke tabel `workspace_task_comments`; kini
+  `pm_task_comments` dan membalas 404 bila tidak ada yang berubah.
+- **Restore DB dari tampilan baru** (B-5) memanggil endpoint yang tidak ada.
+- **Backup/restore DB** memanggil CLI `sqlite3` yang tidak ada di image produksi,
+  dan restore menimpa DB yang sedang dipakai (berisiko rusak karena WAL lama).
+  Diganti API backup better-sqlite3 + restore bertahap (validasi → cadangan →
+  `restore-pending` → diterapkan saat start). Endpoint duplikat
+  `POST /api/settings/database/import` dihapus.
+- **Konfirmasi Perdin tidak bisa dibatalkan**: "Selesaikan", "Simpan keputusan", dan
+  "Ajukan" tetap jalan walau pengguna menekan Batal.
+
+**Perdin (B-4)**
+- Tombol **Hapus draf** (pembuat, draf versi 1 yang belum pernah diajukan).
+- **Ubah pemesanan** per baris biaya untuk HCGA saat Disetujui/Diproses (deskripsi,
+  tanggal layanan, catatan; tercatat di riwayat).
+- **CSV** per pengajuan untuk Finance, HCGA, dan pemegang izin `perdin.export`;
+  **Rekap CSV** di daftar (Finance/HCGA) mengikuti filter aktif.
+
+**Operasional**
+- **Migrasi bernomor** (`server/db/migrations/`, `PRAGMA user_version`), tiap migrasi
+  dalam satu transaksi. Migrasi 002 menambah indeks untuk polling notifikasi/DM dan
+  relasi assignee/Perdin. Aturan di DEVELOPMENT.md → "Perubahan skema".
+- **Gerbang CI**: job `uji` (build klien + `smoke-test`, `perdin-smoke`,
+  `keamanan-smoke` di database kosong) wajib lulus sebelum `deploy`.
+  `deploy/auto-update.sh` dinonaktifkan (deploy tanpa uji).
+- **Backup**: `scripts/backup-db.js` (online, terverifikasi, gzip, rotasi 14 hari),
+  timer harian `deploy/nyala-backup.timer`, opsi salinan ke luar VPS via rclone.
+  Backup pra-deploy tidak lagi `cp` database yang sedang ditulis.
+- **Ketahanan**: `busy_timeout` 5 detik, shutdown rapi pada SIGTERM (tutup HTTP,
+  Chromium, DB), job latar dibungkus agar gagalnya tidak mematikan server.
+- `.nvmrc` (20.20.2) dan `engines` di semua `package.json`.
+- `scripts/keamanan-smoke.js`: 23 uji regresi keamanan Fase A (uji negatif izin).
+
+---
+
 ## [2.2.1] - 2026-11-24
 
 ### 🔒 Rilis keamanan (Fase A audit `docs/audit/AUDIT-KODE-2026-11.md`)

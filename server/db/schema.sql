@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS task_assignees (
   task_id TEXT NOT NULL,
   member_id TEXT NOT NULL,
   PRIMARY KEY (task_id, member_id),
-  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE,
+  -- Dipakai sebagai assignee tugas PM (pm_tasks), bukan model `tasks` lama.
+  FOREIGN KEY (task_id) REFERENCES pm_tasks(id) ON DELETE CASCADE,
   FOREIGN KEY (member_id) REFERENCES members(id) ON DELETE CASCADE
 );
 

@@ -8,7 +8,10 @@
     "dev:docker": "nodemon --legacy-watch --watch . --ext js,mjs,json --ignore db/ --ignore node_modules/ index.js",
     "start": "node index.js",
     "smoke": "node scripts/smoke-test.js",
-    "perdin:sla": "node jobs/perdin-sla.js"
+    "perdin:sla": "node jobs/perdin-sla.js",
+    "smoke:perdin": "node scripts/perdin-smoke.js",
+    "smoke:keamanan": "node scripts/keamanan-smoke.js",
+    "backup": "node scripts/backup-db.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -22,5 +25,8 @@
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
+  },
+  "engines": {
+    "node": ">=20.19 <21"
   }
 }
