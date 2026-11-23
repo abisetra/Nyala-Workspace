@@ -30,6 +30,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
   const [divisionForm, setDivisionForm] = useState({
     name: "",
     color: "#94A3B8",
+    vp_member_id: "",
   });
 
   const PALETTE = ["#E8590C", "#0EA5E9", "#8B5CF6", "#16A34A", "#F59F00", "#DC2626", "#94A3B8"];
@@ -123,6 +124,8 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       password: "",
       role: "staff",
       jabatan: "",
+      employee_id: "",
+      is_finance: 0,
     });
     setShowMemberModal(true);
   }
@@ -138,6 +141,8 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       password: "",
       role: m.role || "staff",
       jabatan: m.jabatan || "",
+      employee_id: m.employee_id || "",
+      is_finance: Number(m.is_finance || 0),
     });
     setShowMemberModal(true);
   }
@@ -177,13 +182,13 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
 
   function openAddDivision() {
     setEditingDivision(null);
-    setDivisionForm({ name: "", color: PALETTE[0] });
+    setDivisionForm({ name: "", color: PALETTE[0], vp_member_id: "" });
     setShowDivisionModal(true);
   }
 
   function openEditDivision(d) {
     setEditingDivision(d);
-    setDivisionForm({ name: d.name, color: d.color });
+    setDivisionForm({ name: d.name, color: d.color, vp_member_id: d.vp_member_id || "" });
     setShowDivisionModal(true);
   }
 
@@ -662,6 +667,33 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 Dipakai sebagai identitas pada raport OKR.
               </div>
             </div>
+            {bolehKelolaAnggota && (currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+              <div className="rounded-lg p-3" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
+                <div className="mb-2 text-xs font-semibold" style={{ color: C.mute }}>
+                  Data Kepegawaian (modul Perjalanan Dinas)
+                </div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  NIK / Employee ID
+                </label>
+                <Input
+                  value={memberForm.employee_id || ""}
+                  onChange={(v) => setMemberForm((prev) => ({ ...prev, employee_id: v }))}
+                  placeholder="cth. NYK-0021"
+                />
+                <label className="mt-3 flex items-center gap-2 text-sm" style={{ color: C.text }}>
+                  <input
+                    type="checkbox"
+                    checked={Number(memberForm.is_finance) === 1}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
+                    style={{ accentColor: C.text }}
+                  />
+                  Penanda Finance (boleh membayar perdin)
+                </label>
+                <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
+                  NIK dipakai pada rekap transfer Finance dan tidak ditampilkan ke anggota lain.
+                </div>
+              </div>
+            )}
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
                 Warna Avatar
@@ -722,6 +754,28 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     }}
                   />
                 ))}
+              </div>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                VP Divisi
+              </label>
+              <select
+                value={divisionForm.vp_member_id || ""}
+                onChange={(e) => setDivisionForm({ ...divisionForm, vp_member_id: e.target.value })}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
+                <option value="">Belum ditentukan</option>
+                {members
+                  .filter((m) => m.role === "vp" && !m.is_bot)
+                  .map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                    </option>
+                  ))}
+              </select>
+              <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
+                Dipakai modul Perdin sebagai penerima informasi (FYI) pengajuan peserta divisi ini.
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-4">

@@ -145,3 +145,32 @@ export function initializeSystemConfig() {
 
   console.log("System config initialized with default values");
 }
+
+// Tarif uang makan prototipe v11 (Rp per makan) — area x level.
+export const TARIF_MAKAN_V11 = {
+  "Luar Solo Raya": { Staff: 30000, Manager: 40000, "Vice President": 50000, Direksi: 50000 },
+  "Jawa–Bali": { Staff: 30000, Manager: 40000, "Vice President": 50000, Direksi: 50000 },
+  "Luar Jawa–Bali": { Staff: 40000, Manager: 40000, "Vice President": 60000, Direksi: 60000 },
+};
+
+/**
+ * Konfigurasi modul Perdin — idempoten (INSERT OR IGNORE), aman dijalankan
+ * setiap start. Nilai yang sudah diubah admin tidak ditimpa.
+ */
+export function pastikanConfigPerdin() {
+  const isi = [
+    ["vp_project_required", "true", "VP project wajib", "D-1: VP project wajib diisi saat submit", "text"],
+    ["skip_vp_if_pic_is_vp", "true", "Lewati VP bila PIC = VP", "D-2", "text"],
+    ["allow_record_on_behalf", "false", "Izinkan Record Approval on Behalf", "D-3, aktifkan setelah SK", "text"],
+    ["material_change_pct", "10", "Ambang perubahan material (%)", "D-4", "number"],
+    ["sla_days", JSON.stringify({ pic_confirm: 2, hcga_review: 2, vp_review: 2, director_review: 3 }), "SLA per tahap (hari kerja)", "D-6", "json_object"],
+    ["final_approver_ids", "[]", "Approver final (Dirut)", "ID anggota yang berwenang menyetujui tahap akhir", "json_array"],
+    ["meal_rates", JSON.stringify(TARIF_MAKAN_V11), "Tarif uang makan", "Area x level (Rp per makan)", "json_object"],
+    ["cost_categories", JSON.stringify(["Tiket pergi", "Tiket pulang", "Akomodasi", "Transportasi", "Konsumsi", "Uang saku", "Biaya lainnya"]), "Kategori biaya", "", "json_array"],
+    ["holidays", "[]", "Hari libur", "Daftar tanggal YYYY-MM-DD", "json_array"],
+  ];
+  const stmt = db.prepare(
+    "INSERT OR IGNORE INTO system_config (category, key, value, label, description, type) VALUES ('perdin', ?, ?, ?, ?, ?)"
+  );
+  db.transaction(() => isi.forEach((r) => stmt.run(...r)))();
+}

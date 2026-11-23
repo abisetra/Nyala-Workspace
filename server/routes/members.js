@@ -71,8 +71,14 @@ router.get("/api/activity-log/export.csv", requireAuth, requireAdminOrHelpdesk, 
 router.get("/api/members", (req, res) => {
   const includeBot = req.query.include_bot !== "false";
   const rows = listMembers({ includeBot });
-  if (req.user) return res.json(rows);
-  res.json(rows.map((m) => ({ ...m, email: null })));
+  // NIK hanya untuk admin/helpdesk; anggota lain tidak butuh data kepegawaian.
+  const bolehNik = !!req.user && (req.user.is_admin || req.user.role === "helpdesk");
+  const bersih = rows.map((m) => ({
+    ...m,
+    email: req.user ? m.email : null,
+    employee_id: bolehNik ? m.employee_id : undefined,
+  }));
+  res.json(bersih);
 });
 
 router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
@@ -108,9 +114,15 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
 });
 
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance"];
   const sets = [];
   const vals = [];
+
+  // NIK dan penanda Finance adalah data kepegawaian sensitif (dipakai modul
+  // Perdin) -> hanya admin/helpdesk, walau HR punya izin team.edit.
+  if (("employee_id" in req.body || "is_finance" in req.body) && !(req.user.is_admin || req.user.role === "helpdesk")) {
+    return res.status(403).json({ error: "Hanya admin/helpdesk yang boleh mengubah NIK atau penanda Finance" });
+  }
 
   for (const k of allowed) {
     if (req.body[k] === undefined) continue;
@@ -125,6 +137,15 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     } else if (k === "is_hr") {
       sets.push("is_hr=?");
       vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "is_finance") {
+      sets.push("is_finance=?");
+      vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "employee_id") {
+      // String kosong = mengosongkan NIK (bukan string kosong di DB, karena
+      // index unik mengabaikan nilai kosong).
+      const v = String(req.body[k] ?? "").trim();
+      sets.push("employee_id=?");
+      vals.push(v === "" ? null : v);
     } else if (k === "level" || k === "role") {
       // Terima key ("bod") maupun nama ("Direksi"); simpan keduanya sekaligus.
       const baris =
@@ -178,6 +199,9 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
   try {
     db.prepare(`UPDATE members SET ${sets.join(", ")} WHERE id=?`).run(...vals);
   } catch (err) {
+    if (err.code === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed: members.employee_id/.test(err.message || "")) {
+      return res.status(409).json({ error: "NIK sudah dipakai anggota lain" });
+    }
     if (err.code === 'SQLITE_CONSTRAINT_FOREIGNKEY') {
       return res.status(400).json({ error: "Foreign key constraint failed. Please check division_id or role values." });
     }
@@ -233,11 +257,22 @@ router.delete("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), 
 router.get("/api/divisions", (req, res) => res.json(listDivisions()));
 
 router.post("/api/divisions", requireAdminOrHrOrPermission("team", "edit"), (req, res) => {
-  const { name, color } = req.body || {};
+  const { name, color, vp_member_id } = req.body || {};
   if (!name) return res.status(400).json({ error: "name required" });
+
+  // VP divisi opsional, tetapi kalau diisi harus anggota berlevel Vice President.
+  const vp = vp_member_id || null;
+  if (vp) {
+    const org = db.prepare("SELECT level, role FROM members WHERE id = ?").get(vp);
+    if (!org) return res.status(400).json({ error: "Anggota tidak ditemukan" });
+    if (org.level !== "Vice President" && org.role !== "vp") {
+      return res.status(400).json({ error: "VP divisi harus anggota berlevel Vice President" });
+    }
+  }
+
   const id = uid();
-  db.prepare("INSERT INTO divisions (id, name, color, created_at) VALUES (?, ?, ?, ?)")
-    .run(id, name, color || "#94A3B8", Date.now());
+  db.prepare("INSERT INTO divisions (id, name, color, vp_member_id, created_at) VALUES (?, ?, ?, ?, ?)")
+    .run(id, name, color || "#94A3B8", vp, Date.now());
   res.status(201).json({ id });
 });
 
@@ -245,6 +280,21 @@ router.patch("/api/divisions/:id", requireAdminOrHrOrPermission("team", "edit"),
   const allowed = ["name", "color"];
   const sets = [], vals = [];
   for (const k of allowed) if (req.body[k] !== undefined) { sets.push(`${k}=?`); vals.push(req.body[k]); }
+
+  // VP divisi (dipakai Perdin untuk FYI): boleh kosong, kalau diisi harus
+  // anggota berlevel Vice President.
+  if (req.body.vp_member_id !== undefined) {
+    const v = req.body.vp_member_id || null;
+    if (v !== null) {
+      const org = db.prepare("SELECT id, name, level, role FROM members WHERE id = ?").get(v);
+      if (!org) return res.status(400).json({ error: "Anggota tidak ditemukan" });
+      if (org.level !== "Vice President" && org.role !== "vp") {
+        return res.status(400).json({ error: "VP divisi harus anggota berlevel Vice President" });
+      }
+    }
+    sets.push("vp_member_id=?");
+    vals.push(v);
+  }
   // Super Admin (is_admin) melewati seluruh plotting izin. Hanya helpdesk
   // atau super admin yang boleh mengubahnya, dan minimal satu harus tersisa.
   if (req.body.is_admin !== undefined) {
