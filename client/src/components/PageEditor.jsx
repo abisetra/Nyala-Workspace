@@ -317,6 +317,125 @@ export default function PageEditor({
     return () => ed.removeEventListener("mousedown", onDown, true);
   }, [mode]);
 
+  /**
+   * Geser gambar di dalam isi halaman (drag untuk mengubah posisi).
+   *
+   * Yang dipindahkan adalah BLOK teratas yang memuat gambar (mis. <figure> atau
+   * <p>), bukan <img> sendirian — supaya caption, tautan, dan gaya tidak lepas.
+   * Sebuah placeholder bergaris putus-putus menandai posisi tujuan; saat tombol
+   * dilepas, blok dipindah ke sana lalu isi disinkronkan ke state.
+   */
+  React.useEffect(() => {
+    const ed = editorRef.current;
+    if (!ed || mode !== "tulis") return undefined;
+
+    const AMBANG = 4; // px sebelum klik dianggap geser
+    let calon = null; // { img, x, y, aktif, blok, placeholder }
+    ed.dataset.editorTulis = "1"; // penanda CSS: kursor "grab" pada gambar
+
+    const blokTeratas = (el) => {
+      let n = el;
+      while (n && n.parentElement && n.parentElement !== ed) n = n.parentElement;
+      return n && n.parentElement === ed ? n : null;
+    };
+
+    const bersihkan = () => {
+      if (calon?.placeholder) calon.placeholder.remove();
+      if (calon?.blok) {
+        calon.blok.style.display = "";
+        calon.blok.style.opacity = "";
+      }
+      calon = null;
+      delete ed.dataset.seretGambar;
+    };
+
+    const onDown = (ev) => {
+      if (ev.button !== 0) return;
+      const img = ev.target?.closest?.("img");
+      if (!img || !ed.contains(img)) return;
+      calon = { img, x: ev.clientX, y: ev.clientY, aktif: false };
+    };
+
+    const mulaiSeret = () => {
+      const blok = blokTeratas(calon.img);
+      if (!blok) return bersihkan();
+      const r = blok.getBoundingClientRect();
+      const placeholder = document.createElement("div");
+      placeholder.setAttribute("data-seret-placeholder", "1");
+      placeholder.style.cssText = `height:${Math.max(24, Math.round(r.height))}px;margin:8px 0;border:2px dashed ${
+        getComputedStyle(ed).color || "#94a3b8"
+      };border-radius:10px;background:rgba(148,163,184,.10);`;
+      blok.parentElement.insertBefore(placeholder, blok);
+      blok.style.display = "none";
+      calon = { ...calon, aktif: true, blok, placeholder };
+      ed.dataset.seretGambar = "1";
+      document.body.style.userSelect = "none";
+    };
+
+    const onMove = (ev) => {
+      if (!calon) return;
+      if (!calon.aktif) {
+        if (Math.abs(ev.clientX - calon.x) < AMBANG && Math.abs(ev.clientY - calon.y) < AMBANG) return;
+        mulaiSeret();
+        if (!calon?.aktif) return;
+        ev.preventDefault();
+      }
+
+      const anak = [...ed.children].filter(
+        (n) => n !== calon.placeholder && n !== calon.blok && !n.hasAttribute("data-seret-placeholder")
+      );
+      let sisipSebelum = null;
+      for (const n of anak) {
+        const r = n.getBoundingClientRect();
+        if (ev.clientY < r.top + r.height / 2) {
+          sisipSebelum = n;
+          break;
+        }
+      }
+      if (sisipSebelum) ed.insertBefore(calon.placeholder, sisipSebelum);
+      else ed.appendChild(calon.placeholder);
+      ev.preventDefault();
+    };
+
+    const onUp = () => {
+      if (!calon) return;
+      const { aktif, blok, placeholder } = calon;
+      if (!aktif) {
+        calon = null;
+        return;
+      }
+      if (blok && placeholder && placeholder.parentElement) {
+        placeholder.parentElement.insertBefore(blok, placeholder);
+        blok.style.display = "";
+        blok.style.opacity = "";
+        const img = blok.querySelector("img");
+        if (img) pilihGambarEl(img); // tetap terpilih supaya panel ukuran aktif
+      }
+      document.body.style.userSelect = "";
+      bersihkan();
+      sinkronIsi();
+    };
+
+    const cegahDragBawaan = (ev) => {
+      if (ev.target?.closest?.("img")) ev.preventDefault();
+    };
+
+    ed.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointermove", onMove, { passive: false });
+    window.addEventListener("pointerup", onUp);
+    ed.addEventListener("dragstart", cegahDragBawaan);
+
+    return () => {
+      document.body.style.userSelect = "";
+      bersihkan();
+      delete ed.dataset.editorTulis;
+      ed.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      ed.removeEventListener("dragstart", cegahDragBawaan);
+    };
+  }, [mode]);
+
   /** Terapkan ukuran (piksel) ke gambar terpilih. */
   function aturGambar(lebar, tinggi) {
     const img = imgRef.current;

@@ -63,3 +63,6 @@ db_backup/
 
 # arsip DB/lampiran hasil pull-prod-db.sh (lokal saja)
 backups-local/
+
+# alat bantu diagnosa lokal (jangan di-commit)
+.dryrun/

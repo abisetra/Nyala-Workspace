@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, ChevronUp, Paperclip, X, ArrowLeft, RotateCcw, Tag, Check,
+  FileText, Plus, Pencil, Trash2, Eye, Globe, EyeOff, ChevronDown, ChevronUp, Paperclip, X, ArrowLeft, RotateCcw, Tag, Check, History,
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman } from "../lib/pageContent.jsx";
@@ -54,6 +54,11 @@ export function PageControlUI({ palet: p, onLihat }) {
   const [kategoriList, setKategoriList] = useState([]);
   const [kategoriBaru, setKategoriBaru] = useState("");
   const [kategoriEdit, setKategoriEdit] = useState({});
+  // Riwayat versi halaman (pemulihan konten yang tertimpa/terhapus).
+  const [riwayatTarget, setRiwayatTarget] = useState(null);
+  const [riwayatList, setRiwayatList] = useState([]);
+  const [riwayatMemuat, setRiwayatMemuat] = useState(false);
+  const [riwayatPratinjau, setRiwayatPratinjau] = useState(null);
 
   async function muat() {
     try {
@@ -213,6 +218,53 @@ export function PageControlUI({ palet: p, onLihat }) {
       await muat();
     } catch (e) {
       setGalat(e.message || "Gagal mengubah status");
+    }
+  }
+
+  /* ----------------------------- riwayat versi ---------------------------- */
+
+  async function bukaRiwayat(row) {
+    setRiwayatTarget(row);
+    setRiwayatPratinjau(null);
+    setRiwayatList([]);
+    setRiwayatMemuat(true);
+    try {
+      setRiwayatList(await api.getPageVersions(row.id));
+    } catch (e) {
+      setGalat(e.message || "Gagal memuat riwayat");
+    } finally {
+      setRiwayatMemuat(false);
+    }
+  }
+
+  async function pratinjauVersi(row, versi) {
+    try {
+      const isi = await api.getPageVersion(row.id, versi.id);
+      setRiwayatPratinjau({ ...isi, ringkas: versi });
+    } catch (e) {
+      setGalat(e.message || "Gagal membuka versi");
+    }
+  }
+
+  async function pulihkanVersi(row, versi) {
+    const yakin = window.confirm(
+      `Pulihkan halaman "${row.title}" ke versi ${tanggal(versi.created_at)} ` +
+        `(${versi.panjang_isi} karakter)?\n\nIsi yang sekarang akan disimpan dulu sebagai versi baru, ` +
+        `jadi masih bisa dibatalkan.`
+    );
+    if (!yakin) return;
+    setRiwayatMemuat(true);
+    try {
+      const hasil = await api.restorePageVersion(row.id, versi.id);
+      await muat();
+      setRiwayatList(await api.getPageVersions(row.id));
+      setRiwayatPratinjau(null);
+      setGalat("");
+      window.alert(`Halaman dipulihkan (${hasil.panjang_isi} karakter).`);
+    } catch (e) {
+      setGalat(e.message || "Gagal memulihkan versi");
+    } finally {
+      setRiwayatMemuat(false);
     }
   }
 
@@ -384,6 +436,7 @@ export function PageControlUI({ palet: p, onLihat }) {
                             ) : (
                               <>
                                 <button onClick={() => onLihat?.(row.slug)} title="Lihat halaman" style={ikonBtn(p)}><Eye size={13} /></button>
+                                <button onClick={() => bukaRiwayat(row)} title="Riwayat versi & pulihkan" style={ikonBtn(p)}><History size={13} /></button>
                                 <button onClick={() => edit(row)} title="Edit halaman" style={ikonBtn(p)}><Pencil size={13} /></button>
                                 <button onClick={() => setHapusTarget(row)} title="Pindahkan ke sampah" style={{ ...ikonBtn(p), color: p.danger }}><Trash2 size={13} /></button>
                               </>
@@ -398,6 +451,59 @@ export function PageControlUI({ palet: p, onLihat }) {
             )}
           </div>
         ))
+      )}
+
+      {riwayatTarget && (
+        <div onClick={() => setRiwayatTarget(null)} style={{ position: "fixed", inset: 0, zIndex: 265, background: "rgba(15,23,42,.45)", display: "grid", placeItems: "center", padding: 16 }}>
+          <div onClick={(e) => e.stopPropagation()} style={{ width: "min(680px,96vw)", maxHeight: "86vh", display: "flex", flexDirection: "column", background: p.card, border: `1px solid ${p.border}`, borderRadius: 12, overflow: "hidden" }}>
+            <div style={{ padding: "12px 16px", borderBottom: `1px solid ${p.border}`, display: "flex", alignItems: "center", gap: 8 }}>
+              <History size={15} color={p.accent} />
+              <div style={{ fontSize: 13.5, fontWeight: 800, color: p.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                Riwayat: {riwayatTarget.title}
+              </div>
+              <button onClick={() => setRiwayatTarget(null)} style={ikonBtn(p)} title="Tutup"><X size={14} /></button>
+            </div>
+
+            <div style={{ padding: "12px 16px", overflowY: "auto", display: "grid", gap: 8 }}>
+              {riwayatMemuat && riwayatList.length === 0 && (
+                <div style={{ fontSize: 12.5, color: p.muted }}>Memuat riwayat…</div>
+              )}
+              {!riwayatMemuat && riwayatList.length === 0 && (
+                <div style={{ fontSize: 12.5, color: p.muted }}>
+                  Belum ada riwayat. Versi tercatat mulai sekarang: setiap penyuntingan, penghapusan,
+                  dan pemulihan akan menyimpan isi sebelumnya.
+                </div>
+              )}
+              {riwayatList.map((v) => (
+                <div key={v.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "8px 10px", borderRadius: 8, border: `1px solid ${p.border}`, background: p.surface }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: p.text }}>
+                      {tanggal(v.created_at)} · {v.panjang_isi} karakter
+                    </div>
+                    <div style={{ fontSize: 10.5, color: p.muted }}>
+                      {v.sumber || "ubah"} · oleh {v.author || "-"}
+                    </div>
+                  </div>
+                  <button onClick={() => pratinjauVersi(riwayatTarget, v)} style={tombolKecil(p)}>Lihat</button>
+                  <button onClick={() => pulihkanVersi(riwayatTarget, v)} style={{ ...tombolKecil(p), color: p.accent, borderColor: p.accent }}>
+                    <RotateCcw size={12} /> Pulihkan
+                  </button>
+                </div>
+              ))}
+
+              {riwayatPratinjau && (
+                <div style={{ marginTop: 6, borderTop: `1px solid ${p.border}`, paddingTop: 10 }}>
+                  <div style={{ fontSize: 11.5, fontWeight: 700, color: p.text, marginBottom: 6 }}>
+                    Pratinjau versi {tanggal(riwayatPratinjau.created_at)} ({riwayatPratinjau.panjang_isi} karakter)
+                  </div>
+                  <div style={{ maxHeight: 220, overflowY: "auto", border: `1px solid ${p.border}`, borderRadius: 8, padding: 10, background: "#fff" }}>
+                    <IsiHalaman html={riwayatPratinjau.snapshot?.content || ""} />
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {kategoriBuka && (
