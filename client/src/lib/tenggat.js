@@ -4,29 +4,38 @@
  * Tenggat 23 Nov → masih wajar sepanjang 23 Nov, terlambat mulai 24 Nov.
  */
 
-function akhirHari(tanggal) {
-  const d = new Date(tanggal);
-  if (Number.isNaN(d.getTime())) return null;
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 23, 59, 59, 999);
+function tanggalLokal(d = new Date()) {
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-export function lewatTenggat(dueDate) {
-  const akhir = akhirHari(dueDate);
-  if (!akhir) return false;
-  return Date.now() > akhir.getTime();
+function tanggalDari(nilai) {
+  const teks = String(nilai || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(teks) ? teks : null;
+}
+
+/** true bila tanggal tenggat sudah lewat (H+1 dan seterusnya). */
+export function lewatTenggat(dueDate, sekarang = new Date()) {
+  const tenggat = tanggalDari(dueDate);
+  if (!tenggat) return false;
+  // Bandingkan tanggal kalender lokal: 23 Nov belum lewat pada 23 Nov,
+  // baru lewat ketika tanggal lokal sudah 24 Nov.
+  return tanggalLokal(sekarang) > tenggat;
 }
 
 /** Jumlah hari terlambat (0 bila belum lewat). */
-export function hariTerlambat(dueDate) {
-  const akhir = akhirHari(dueDate);
-  if (!akhir) return 0;
-  const selisih = Date.now() - akhir.getTime();
+export function hariTerlambat(dueDate, sekarang = new Date()) {
+  const tenggat = tanggalDari(dueDate);
+  if (!tenggat) return 0;
+  const [y, m, d] = tenggat.split("-").map(Number);
+  const akhir = new Date(y, m - 1, d, 23, 59, 59, 999);
+  const selisih = sekarang.getTime() - akhir.getTime();
   if (selisih <= 0) return 0;
   return Math.ceil(selisih / (1000 * 60 * 60 * 24));
 }
 
-/** Tugas dianggap terlambat hanya kalau belum selesai dan tenggatnya lewat. */
-export function tugasTerlambat(task) {
+/** Tugas terlambat = belum selesai dan tanggal tenggatnya sudah lewat. */
+export function tugasTerlambat(task, sekarang = new Date()) {
   if (!task || task.status === "done") return false;
-  return lewatTenggat(task.due_date);
+  return lewatTenggat(task.due_date, sekarang);
 }
