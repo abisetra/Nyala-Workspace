@@ -1,6 +1,6 @@
 /**
  * Shell "tampilan baru": topbar 64px + sidebar 248px putih bergaya menu Ant Design.
- * Dipakai seluruh aplikasi versi baru (?design=fresh) — bukan hanya workspace.
+ * Kerangka (sidebar + topbar) satu-satunya shell aplikasi sejak 2.4.0.
  */
 import React from "react";
 import { boleh } from "../lib/izin.js";

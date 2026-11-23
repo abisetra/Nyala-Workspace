@@ -347,7 +347,7 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
     if (!dipakaiUlang) {
       const basis = process.env.CETAK_URL_BASE || "http://127.0.0.1:5170";
       const urlCetak =
-        `${basis}/?design=classic&cetak=1` +
+        `${basis}/?cetak=1` +
         `&period=${encodeURIComponent(periode.id)}&member=${encodeURIComponent(anggota.id)}` +
         `#raport-okr`;
 

@@ -1,10 +1,10 @@
 /**
- * Aplikasi versi baru: seluruh menu utama memakai design system internal
- * (bukan hanya halaman workspace). Aktif lewat URL `?design=fresh`.
+ * Shell aplikasi (satu-satunya sejak 2.4.0): sidebar, routing hash, dashboard,
+ * dan wadah semua halaman. Halaman selain dashboard dimuat malas (React.lazy)
+ * supaya muatan awal setelah login kecil.
  */
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { Target, ChevronRight, ChevronDown, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, CircleDot } from "lucide-react";
-import { PerdinPage } from "../pages/PerdinPage.jsx";
 import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -13,19 +13,22 @@ import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TPr
 import { rupiahSingkat, persenCapaian, formatPersen } from "../lib/rupiah.js";
 import Shell from "./Shell.jsx";
 import { AreaChart, BarList } from "./charts.jsx";
-import ThemePanel from "./ThemePanel.jsx";
-import OkrReportPage from "../pages/OkrReportPage.jsx";
-import MessagesPage from "./MessagesPage.jsx";
-import SettingsView from "./SettingsView.jsx";
 import DMChatPopup from "../components/DMChatPopup.jsx";
-import { ActivityLogPage } from "../pages/ActivityLogPage.jsx";
 
-const RoleManagementPage = React.lazy(() =>
-  import("../pages/RoleManagementPage.jsx").then((m) => ({ default: m.RoleManagementPage }))
-);
-import { WorkspacePage } from "./WorkspacePage.jsx";
-import { OkrMonitoring } from "./OkrMonitoring.jsx";
-import { PagesAdmin, PageViewer } from "./PagesAdmin.jsx";
+// Halaman dimuat saat dibuka (code splitting). Dashboard tetap statis karena
+// itu halaman pertama setelah login.
+const malas = (loader, nama) => React.lazy(() => loader().then((m) => ({ default: m[nama] })));
+const RoleManagementPage = malas(() => import("../pages/RoleManagementPage.jsx"), "RoleManagementPage");
+const PerdinPage = malas(() => import("../pages/PerdinPage.jsx"), "PerdinPage");
+const ThemePanel = malas(() => import("./ThemePanel.jsx"), "default");
+const OkrReportPage = malas(() => import("../pages/OkrReportPage.jsx"), "OkrReportPage");
+const MessagesPage = malas(() => import("./MessagesPage.jsx"), "default");
+const SettingsView = malas(() => import("./SettingsView.jsx"), "default");
+const ActivityLogPage = malas(() => import("../pages/ActivityLogPage.jsx"), "ActivityLogPage");
+const WorkspacePage = malas(() => import("./WorkspacePage.jsx"), "WorkspacePage");
+const OkrMonitoring = malas(() => import("./OkrMonitoring.jsx"), "OkrMonitoring");
+const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
+const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { monitoringMeta, persenKr } from "./monitoring.js";
 
@@ -92,7 +95,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => themeTokens(mode), [mode]);
 
-  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "theme-design", "pages", "halaman"];
+  // Semua halaman yang punya cabang render di bawah. "activity" dan
+  // "role-management" sebelumnya tidak terdaftar sehingga refresh/deep-link
+  // ke sana jatuh ke dashboard.
+  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "theme-design", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
@@ -220,7 +226,21 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     muatWorkspace(nilai ? "archived" : "active");
   }
 
-  const [workspace, setWorkspace] = useState(null);
+  // #workspaces:<id> (refresh, bookmark, tautan lama #pm-workspace-detail:<id>)
+  // langsung membuka workspace tersebut. Nama dilengkapi setelah daftar dimuat.
+  const idWsDariHash = () => {
+    const m = String(window.location.hash || "").match(/^#workspaces:([^:]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
+  };
+  const [workspace, setWorkspace] = useState(() => {
+    const id = idWsDariHash();
+    return id ? { id, name: "" } : null;
+  });
+  useEffect(() => {
+    if (!workspace || workspace.name) return;
+    const lengkap = daftarWs.find((w) => String(w.id) === String(workspace.id));
+    if (lengkap) setWorkspace(lengkap);
+  }, [daftarWs, workspace]);
 
   useEffect(() => {
     const onHash = () => {
@@ -238,6 +258,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           setHalamanSlug(slugBaru);
         }
         if (target !== "workspaces") setWorkspace(null);
+        else {
+          const id = idWsDariHash();
+          if (id) setWorkspace((w) => (w && String(w.id) === String(id) ? w : { id, name: "" }));
+        }
       }
     };
     window.addEventListener("hashchange", onHash);
@@ -1210,6 +1234,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         </div>
       </TDrawer>
 
+      <Suspense fallback={<div style={{ padding: 24, color: t.textMuted, fontSize: 13 }}>Memuat halaman…</div>}>
       {page === "okr" ? (
         <OkrMonitoring
           t={t}
@@ -1219,10 +1244,13 @@ export default function AppShell({ currentUser, workspaces = [] }) {
           period={period}
           currentUser={currentUser}
           onReload={() => setMuatUlangOkr((n) => n + 1)}
+          mode={okrModeDash}
+          onModeChange={setOkrModeDash}
         />
       ) : (
         isi
       )}
+      </Suspense>
     </Shell>
     </>
   );
