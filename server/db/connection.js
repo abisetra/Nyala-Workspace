@@ -24,6 +24,10 @@ export function initDb() {
   const rolesSchema = readFileSync(join(__dirname, "roles.sql"), "utf8");
   db.exec(rolesSchema);
 
+  // Modul Perjalanan Dinas (semua DDL idempoten: IF NOT EXISTS).
+  const perdinSchema = readFileSync(join(__dirname, "perdin.sql"), "utf8");
+  db.exec(perdinSchema);
+
   migrateColumns();
 
   const count = db.prepare("SELECT COUNT(*) n FROM members").get().n;

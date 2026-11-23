@@ -66,6 +66,25 @@ export const api = {
   deleteMember: (id) =>
     fetchJson(`/api/members/${id}`, { method: "DELETE" }),
 
+  // Perjalanan Dinas
+  perdinMeta: () => fetchJson("/api/perdin/meta"),
+  perdinList: (q = {}) => fetchJson("/api/perdin?" + new URLSearchParams(q)),
+  perdinGet: (id) => fetchJson(`/api/perdin/${id}`),
+  perdinCreate: (data) => fetchJson("/api/perdin", { method: "POST", body: JSON.stringify(data) }),
+  perdinUpdate: (id, data) => fetchJson(`/api/perdin/${id}`, { method: "PUT", body: JSON.stringify(data) }),
+  perdinDelete: (id) => fetchJson(`/api/perdin/${id}`, { method: "DELETE" }),
+  perdinSubmit: (id, row_rev) =>
+    fetchJson(`/api/perdin/${id}/submit`, { method: "POST", body: JSON.stringify({ row_rev }) }),
+  perdinDecision: (id, data) =>
+    fetchJson(`/api/perdin/${id}/decision`, { method: "POST", body: JSON.stringify(data) }),
+  perdinCancel: (id, reason) =>
+    fetchJson(`/api/perdin/${id}/cancel`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinRevise: (id, reason) =>
+    fetchJson(`/api/perdin/${id}/revise`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinEvents: (id) => fetchJson(`/api/perdin/${id}/events`),
+  perdinVerifyCost: (id, costId, data) =>
+    fetchJson(`/api/perdin/${id}/costs/${costId}/verify`, { method: "PUT", body: JSON.stringify(data) }),
+
   // Activity Log
   getActivityLog: (params = {}) => {
     const query = new URLSearchParams(params).toString();

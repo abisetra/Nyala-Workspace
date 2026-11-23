@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { LayoutDashboard, Target, Users, LogIn, Box, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette, FileText, BarChart3 } from "lucide-react";
+import { LayoutDashboard, Target, Users, LogIn, Box, Plane, Settings, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Bell, X, Shield, Moon, Sun, LogOut, Hash, User, Palette, FileText, BarChart3 } from "lucide-react";
 import { C, FONT_D } from "./constants.js";
 import { getVariant, setVariant } from "./theme.js";
 import { Avatar, IconButton, Button } from "./components/UI.jsx";
@@ -14,6 +14,7 @@ const lazyPage = (loader, name) =>
 
 const DashboardPage = lazyPage(() => import("./pages/DashboardPage.jsx"), "DashboardPage");
 const ActivityLogPage = lazyPage(() => import("./pages/ActivityLogPage.jsx"), "ActivityLogPage");
+const PerdinPage = lazyPage(() => import("./pages/PerdinPage.jsx"), "PerdinPage");
 const SettingsPage = lazyPage(() => import("./pages/SettingsPage.jsx"), "SettingsPage");
 const OKRMonitoringPage = lazyPage(() => import("./pages/OKRMonitoringPage.jsx"), "OKRMonitoringPage");
 const OkrReportPage = lazyPage(() => import("./pages/OkrReportPage.jsx"), "OkrReportPage");
@@ -63,6 +64,7 @@ const NAV_IDS = new Set([
   "raport-okr",
   "pm-workspaces",
   "pm-workspace-detail",
+  "perdin",
   "direct-messages",
   "activity",
   "settings",
@@ -603,6 +605,7 @@ export default function App() {
     { id: "okr-monitoring", icon: Target, label: "OKR Monitoring", permission: "okr_monthly.view" },
     { id: "raport-okr", icon: BarChart3, label: "Raport OKR", khusus: "hr" },
     { id: "pm-workspaces", icon: Box, label: "Workspaces", permission: "pm_workspace.view" },
+    { id: "perdin", icon: Plane, label: "Perjalanan Dinas", permission: "perdin.view" },
     {
       id: "direct-messages",
       icon: Users,
@@ -1246,6 +1249,7 @@ export default function App() {
               onConversationOpened={() => setPendingDMConversation(null)}
             />
           )}
+          {nav === "perdin" && <PerdinPage currentUser={currentUser} />}
           {nav === "activity" && <ActivityLogPage currentUser={currentUser} />}
           {nav === "settings" && (
             <SettingsPage

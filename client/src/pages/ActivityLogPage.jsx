@@ -16,6 +16,7 @@ const LABEL_ENTITAS = {
   okr_raport: "Raport OKR",
   role: "Hak Akses",
   settings: "Pengaturan",
+  perdin: "Perjalanan Dinas",
 };
 
 const WARNA_AKSI = {

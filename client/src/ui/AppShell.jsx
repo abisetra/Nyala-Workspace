@@ -4,6 +4,7 @@
  */
 import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { Target, ChevronRight, ChevronDown, CheckCircle2, TrendingUp, Wallet, Users, FolderOpen, Archive, ArchiveRestore, Plus, Trash2, CircleDot } from "lucide-react";
+import { PerdinPage } from "../pages/PerdinPage.jsx";
 import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -91,7 +92,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   );
   const t = useMemo(() => themeTokens(mode), [mode]);
 
-  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "dm", "settings", "theme-design", "pages", "halaman"];
+  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "theme-design", "pages", "halaman"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
@@ -839,6 +840,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       </div>
     );
 
+  } else if (page === "perdin") {
+    isi = (
+      <div style={{ padding: 20, overflowY: "auto" }}>
+        <PerdinPage currentUser={currentUser} />
+      </div>
+    );
   } else if (page === "workspaces") {
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>

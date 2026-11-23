@@ -1,0 +1,245 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { Plane, Plus, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { C, FONT_B } from "../constants.js";
+import { Card, Button, Input, StatusBadge, EmptyState, Skeleton } from "../components/UI.jsx";
+import { api } from "../api.js";
+import { LABEL_STATUS, NADA_STATUS, LABEL_KEUANGAN, rupiah, rentangTanggal } from "../lib/perdin.js";
+import { showError } from "../utils/alert.js";
+
+const PER_HALAMAN = 25;
+
+export function PerdinListPage({ currentUser, onBuat, onBuka }) {
+  const [items, setItems] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [memuat, setMemuat] = useState(true);
+  const [tab, setTab] = useState("inbox");
+  const [q, setQ] = useState("");
+  const [status, setStatus] = useState("");
+  const [halaman, setHalaman] = useState(0);
+
+  async function muat() {
+    setMemuat(true);
+    try {
+      const hasil = await api.perdinList({
+        ...(tab === "inbox" ? { inbox: 1 } : {}),
+        ...(q.trim() ? { q: q.trim() } : {}),
+        ...(status ? { status } : {}),
+        limit: PER_HALAMAN,
+        offset: halaman * PER_HALAMAN,
+      });
+      setItems(hasil.items || []);
+      setTotal(hasil.total || 0);
+    } catch (e) {
+      showError("Gagal memuat pengajuan: " + e.message);
+    } finally {
+      setMemuat(false);
+    }
+  }
+
+  useEffect(() => {
+    muat();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab, status, halaman]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setHalaman(0);
+      muat();
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
+  const metrik = useMemo(() => {
+    const dalamProses = items.filter((i) => !["completed", "rejected", "cancelled", "draft"].includes(i.status)).length;
+    const selesai = items.filter((i) => i.status === "completed").length;
+    return { total: items.length, dalamProses, selesai };
+  }, [items]);
+
+  const bolehBuat = !!currentUser;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2" style={{ fontFamily: FONT_B, color: C.text }}>
+            <Plane size={18} />
+            <h1 className="text-lg font-semibold">Perjalanan Dinas</h1>
+          </div>
+          <p className="text-xs" style={{ color: C.mute }}>
+            Pengajuan, verifikasi HCGA, dan persetujuan berjenjang.
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Button variant="secondary" onClick={muat}>
+            <RefreshCw size={14} className="mr-1" /> Segarkan
+          </Button>
+          {bolehBuat && (
+            <Button onClick={onBuat}>
+              <Plus size={14} className="mr-1" /> Buat Pengajuan
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        {[
+          ["Pengajuan terlihat", metrik.total],
+          ["Dalam proses", metrik.dalamProses],
+          ["Selesai", metrik.selesai],
+        ].map(([label, nilai]) => (
+          <Card key={label}>
+            <div className="text-xs" style={{ color: C.mute }}>
+              {label}
+            </div>
+            <div className="mt-1 text-2xl font-semibold" style={{ color: C.text, fontFamily: FONT_B }}>
+              {nilai}
+            </div>
+          </Card>
+        ))}
+      </div>
+
+      <Card padded={false}>
+        <div className="flex flex-wrap items-center gap-2 border-b p-3" style={{ borderColor: C.line }}>
+          {[
+            ["inbox", "Perlu tindakan saya"],
+            ["semua", "Semua yang saya lihat"],
+          ].map(([kunci, label]) => (
+            <button
+              key={kunci}
+              onClick={() => {
+                setTab(kunci);
+                setHalaman(0);
+              }}
+              className="rounded-lg px-3 py-1.5 text-sm"
+              style={{
+                background: tab === kunci ? C.text : "transparent",
+                color: tab === kunci ? "#fff" : C.mute,
+                fontFamily: FONT_B,
+              }}>
+              {label}
+            </button>
+          ))}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search size={14} style={{ position: "absolute", left: 10, top: 10, color: C.mute }} />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Cari kode, kegiatan, PIC, peserta"
+                className="ui-input pl-8"
+                style={{ minWidth: 240 }}
+              />
+            </div>
+            <select
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setHalaman(0);
+              }}
+              className="ui-input"
+              style={{ width: 190 }}>
+              <option value="">Semua status</option>
+              {Object.entries(LABEL_STATUS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        {memuat ? (
+          <div className="space-y-2 p-4">
+            {[0, 1, 2, 3].map((i) => (
+              <Skeleton key={i} h={16} />
+            ))}
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={<Plane size={18} />}
+            title="Belum ada pengajuan"
+            description={
+              tab === "inbox"
+                ? "Tidak ada pengajuan yang menunggu tindakan Anda."
+                : "Pilih “Buat Pengajuan” untuk mulai."
+            }
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr style={{ color: C.mute }}>
+                  {["Kode", "Kegiatan / Lokasi", "PIC", "Peserta", "Total terverifikasi", "Status", ""].map((h) => (
+                    <th key={h} className="px-3 py-2 text-left text-xs font-semibold">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((r) => (
+                  <tr key={r.id} className="border-t" style={{ borderColor: C.line }}>
+                    <td className="px-3 py-2" style={{ fontFamily: FONT_B }}>
+                      {r.code}
+                      <div className="text-xs" style={{ color: C.mute }}>
+                        {rentangTanggal(r.start_date, r.end_date)}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">
+                      <div style={{ color: C.text }}>{r.title}</div>
+                      <div className="text-xs" style={{ color: C.mute }}>
+                        {r.location || "—"}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2" style={{ color: C.text }}>
+                      {r.pic_name || "—"}
+                    </td>
+                    <td className="px-3 py-2" style={{ color: C.text }}>
+                      {r.peserta_count}
+                    </td>
+                    <td className="px-3 py-2" style={{ color: C.text }}>
+                      {r.total_terverifikasi === null ? "—" : rupiah(r.total_terverifikasi)}
+                      {r.finance_status !== "not_applicable" && (
+                        <div className="text-xs" style={{ color: C.mute }}>
+                          {LABEL_KEUANGAN[r.finance_status]}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3 py-2">
+                      <StatusBadge tone={NADA_STATUS[r.status] || "neutral"}>{LABEL_STATUS[r.status] || r.status}</StatusBadge>
+                    </td>
+                    <td className="px-3 py-2 text-right">
+                      <Button variant="secondary" onClick={() => onBuka(r.id)}>
+                        Detail
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {total > PER_HALAMAN && (
+          <div className="flex items-center justify-between border-t p-3 text-xs" style={{ borderColor: C.line, color: C.mute }}>
+            <span>
+              {halaman * PER_HALAMAN + 1}–{Math.min((halaman + 1) * PER_HALAMAN, total)} dari {total}
+            </span>
+            <div className="flex gap-2">
+              <Button variant="secondary" disabled={halaman === 0} onClick={() => setHalaman((h) => Math.max(0, h - 1))}>
+                <ChevronLeft size={14} />
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={(halaman + 1) * PER_HALAMAN >= total}
+                onClick={() => setHalaman((h) => h + 1)}>
+                <ChevronRight size={14} />
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
+    </div>
+  );
+}

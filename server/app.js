@@ -23,6 +23,7 @@ import settingsRoutes from "./routes/settings.js";
 import adminRoutes from "./routes/admin.js";
 import roleRoutes from "./routes/roles.js";
 import systemConfigRoutes from "./routes/systemConfig.js";
+import perdinRoutes from "./routes/perdin.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
 initDb();
@@ -95,6 +96,7 @@ app.use('/api/settings', settingsRoutes);
 app.use('/api/system-config', systemConfigRoutes);
 app.use(adminRoutes);
 app.use(roleRoutes);
+app.use(perdinRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 // ---------------------------------------------------------------------------

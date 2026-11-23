@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { boleh } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
@@ -17,6 +17,7 @@ const MENU = [
   { id: "raport-okr", label: "Raport OKR", icon: BarChart3, khusus: "hr" },
   { id: "workspaces", label: "Workspaces", icon: Box },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
+  { id: "perdin", label: "Perjalanan Dinas", icon: Plane },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
