@@ -256,9 +256,14 @@ router.get(
       kategori: cfg.cost_categories,
       region: ["Luar Solo Raya", "Jawa–Bali", "Luar Jawa–Bali"],
       statusLabels: LABEL_STATUS,
+      // Tarif & hari libur dipakai UI untuk bantuan hitung konsumsi dan
+      // peringatan tanggal. Daftar approver final tidak pernah dikirim.
+      meal_rates: cfg.meal_rates,
+      holidays: cfg.holidays,
       config: {
         vp_project_required: cfg.vp_project_required,
         material_change_pct: cfg.material_change_pct,
+        vp_divisi_fyi: true,
       },
     });
   })

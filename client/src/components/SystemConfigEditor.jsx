@@ -3,6 +3,7 @@ import { Save, Plus, Trash2, RotateCcw, Code2, Info, AlertTriangle } from "lucid
 import { C } from "../constants.js";
 import { showSuccess, showError } from "../utils/alert.js";
 import { api } from "../api.js";
+import { PerdinConfigEditor } from "./PerdinConfigEditor.jsx";
 
 // ============================================================================
 // Editor Konfigurasi Sistem — ramah pengguna non-teknis.
@@ -343,7 +344,17 @@ export function SystemConfigEditor() {
         </div>
       </div>
 
-      {categories.map((category) => {
+      {categories.includes("perdin") && (
+        <PerdinConfigEditor
+          items={items.filter((i) => i.category === "perdin")}
+          onSave={async (item, nilai) => {
+            await api.updateSystemConfig(item.id, nilai);
+            await load();
+          }}
+        />
+      )}
+
+      {categories.filter((c) => c !== "perdin").map((category) => {
         const meta = CATEGORY_META[category] || { title: category, desc: "" };
         const rows = items.filter((i) => i.category === category);
 

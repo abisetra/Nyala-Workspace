@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane, Printer, Download, Play, CheckCheck, Wallet } from "lucide-react";
+import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane, Printer, Download, Play, CheckCheck, Wallet, CalendarDays } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, Modal, Input, EmptyState } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -27,11 +27,14 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
   const [modalBayar, setModalBayar] = useState(null); // baris biaya yang dibayar
   const [formBayar, setFormBayar] = useState({ paid_at: "", reference: "" });
   const [bukaKategori, setBukaKategori] = useState({});
+  const [meta, setMeta] = useState({ meal_rates: {}, holidays: [] });
+  const [jamMakan, setJamMakan] = useState({}); // { costId: jumlah makan }
 
   async function muat() {
     setMemuat(true);
     try {
-      const d = await api.perdinGet(id);
+      const [d, m] = await Promise.all([api.perdinGet(id), api.perdinMeta()]);
+      setMeta(m || { meal_rates: {}, holidays: [] });
       setData(d);
       setVerifikasi(
         Object.fromEntries(
@@ -69,6 +72,42 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     }
     return [...peta.entries()];
   }, [data]);
+
+  /** Tarif makan untuk satu peserta: area pengajuan × level peserta. */
+  function tarifMakan(peserta) {
+    const area = meta?.meal_rates?.[data?.region] || meta?.meal_rates?.["Luar Jawa–Bali"] || {};
+    return Number(area[peserta?.level] ?? area.Staff ?? 0);
+  }
+
+  /** Saran nominal konsumsi = jumlah makan × tarif tiap peserta yang terlibat. */
+  function saranKonsumsi(b) {
+    const jumlah = Number(jamMakan[b.id]) || 0;
+    const pesertaBaris = (b.participant_ids || []).length
+      ? data.peserta.filter((p) => (b.participant_ids || []).includes(p.member_id))
+      : data.peserta;
+    const perOrang = pesertaBaris.reduce((n, p) => n + tarifMakan(p), 0);
+    return { total: perOrang * jumlah, jumlah, perOrang };
+  }
+
+  /** Tanggal perjalanan peserta yang jatuh pada hari libur (peringatan, bukan blokir). */
+  const liburTerkait = useMemo(() => {
+    const libur = new Set(meta?.holidays || []);
+    if (!libur.size) return [];
+    const hasil = [];
+    for (const p of data?.peserta || []) {
+      const mulai = p.departure_date;
+      const selesai = p.return_date;
+      if (!mulai || !selesai) continue;
+      const cursor = new Date(mulai);
+      const akhir = new Date(selesai);
+      while (cursor <= akhir) {
+        const iso = cursor.toISOString().slice(0, 10);
+        if (libur.has(iso)) hasil.push(`${p.name} · ${iso}`);
+        cursor.setDate(cursor.getDate() + 1);
+      }
+    }
+    return [...new Set(hasil)];
+  }, [data, meta]);
 
   async function kirimKeputusan(decision) {
     setProses(true);
@@ -252,6 +291,13 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               {data.location || "—"} · {rentangTanggal(data.start_date, data.end_date)} · PIC {data.pic_name || "—"} ·
               dibuat oleh {data.creator_name || "—"}
             </div>
+            {liburTerkait.length > 0 && (
+              <div
+                className="mt-1 inline-flex flex-wrap items-center gap-1 rounded px-2 py-1 text-[11px]"
+                style={{ background: "#FEF3C7", color: "#92400E" }}>
+                <CalendarDays size={12} /> Tanggal perjalanan bertepatan hari libur: {liburTerkait.join(", ")}
+              </div>
+            )}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -487,6 +533,33 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                               </td>
                               <td className="px-4 py-2" style={{ color: C.mute, minWidth: 200 }}>
                                 {b.hcga_note || b.correction_reason || "—"}
+                                {izin.bolehVerifikasi && !b.masked && b.category === "Konsumsi" && (
+                                  <div className="mt-1 flex flex-wrap items-center gap-1 rounded px-2 py-1"
+                                    style={{ background: C.paper, border: `1px dashed ${C.line}` }}>
+                                    <span style={{ color: C.mute }}>Bantuan:</span>
+                                    <input
+                                      type="number"
+                                      className="ui-input"
+                                      style={{ width: 70 }}
+                                      placeholder="makan"
+                                      value={jamMakan[b.id] ?? ""}
+                                      onChange={(e) => setJamMakan((v) => ({ ...v, [b.id]: e.target.value }))}
+                                    />
+                                    <span style={{ color: C.mute }}>× tarif</span>
+                                    <strong style={{ color: C.text }}>{rupiah(saranKonsumsi(b).total)}</strong>
+                                    <Button
+                                      variant="secondary"
+                                      disabled={!saranKonsumsi(b).total}
+                                      onClick={() =>
+                                        setVerifikasi((v) => ({
+                                          ...v,
+                                          [b.id]: { ...v[b.id], nominal: String(saranKonsumsi(b).total) },
+                                        }))
+                                      }>
+                                      Pakai
+                                    </Button>
+                                  </div>
+                                )}
                                 {izin.bolehVerifikasi && !b.masked && (
                                   <div className="mt-1 flex flex-wrap items-end gap-1">
                                     <input

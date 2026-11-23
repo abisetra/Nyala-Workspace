@@ -15,7 +15,14 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
   const [tab, setTab] = useState("inbox");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
+  const [financeStatus, setFinanceStatus] = useState("");
+  const [pic, setPic] = useState("");
+  const [divisi, setDivisi] = useState("");
+  const [dari, setDari] = useState("");
+  const [sampai, setSampai] = useState("");
   const [halaman, setHalaman] = useState(0);
+  const [anggota, setAnggota] = useState([]);
+  const [daftarDivisi, setDaftarDivisi] = useState([]);
 
   async function muat() {
     setMemuat(true);
@@ -24,6 +31,11 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
         ...(tab === "inbox" ? { inbox: 1 } : {}),
         ...(q.trim() ? { q: q.trim() } : {}),
         ...(status ? { status } : {}),
+        ...(financeStatus ? { finance_status: financeStatus } : {}),
+        ...(pic ? { pic } : {}),
+        ...(divisi ? { division: divisi } : {}),
+        ...(dari ? { from: dari } : {}),
+        ...(sampai ? { to: sampai } : {}),
         limit: PER_HALAMAN,
         offset: halaman * PER_HALAMAN,
       });
@@ -37,9 +49,20 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
   }
 
   useEffect(() => {
+    api
+      .members()
+      .then((rows) => {
+        const bersih = (rows || []).filter((m) => !m.is_bot);
+        setAnggota(bersih);
+        setDaftarDivisi([...new Set(bersih.map((m) => m.division_name).filter(Boolean))].sort());
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     muat();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab, status, halaman]);
+  }, [tab, status, financeStatus, pic, divisi, dari, sampai, halaman]);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -138,7 +161,7 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
                 setHalaman(0);
               }}
               className="ui-input"
-              style={{ width: 190 }}>
+              style={{ width: 180 }}>
               <option value="">Semua status</option>
               {Object.entries(LABEL_STATUS).map(([k, v]) => (
                 <option key={k} value={k}>
@@ -146,6 +169,77 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
                 </option>
               ))}
             </select>
+
+            <select
+              value={financeStatus}
+              onChange={(e) => {
+                setFinanceStatus(e.target.value);
+                setHalaman(0);
+              }}
+              className="ui-input"
+              style={{ width: 160 }}>
+              <option value="">Semua pembayaran</option>
+              {Object.entries(LABEL_KEUANGAN).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={pic}
+              onChange={(e) => {
+                setPic(e.target.value);
+                setHalaman(0);
+              }}
+              className="ui-input"
+              style={{ width: 170 }}>
+              <option value="">Semua PIC</option>
+              {anggota.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={divisi}
+              onChange={(e) => {
+                setDivisi(e.target.value);
+                setHalaman(0);
+              }}
+              className="ui-input"
+              style={{ width: 150 }}>
+              <option value="">Semua divisi</option>
+              {daftarDivisi.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              className="ui-input"
+              style={{ width: 140 }}
+              value={dari}
+              title="Periode mulai"
+              onChange={(e) => {
+                setDari(e.target.value);
+                setHalaman(0);
+              }}
+            />
+            <input
+              type="date"
+              className="ui-input"
+              style={{ width: 140 }}
+              value={sampai}
+              title="Periode selesai"
+              onChange={(e) => {
+                setSampai(e.target.value);
+                setHalaman(0);
+              }}
+            />
           </div>
         </div>
 
