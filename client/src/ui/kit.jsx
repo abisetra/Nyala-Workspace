@@ -7,6 +7,7 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { avatarColor } from "./tokens.js";
+import { inisialNama, ukuranInisial } from "../lib/inisial.js";
 
 /* ------------------------------------------------------------------ tombol */
 export function TButton({ t, variant = "default", size = "md", icon, children, ...rest }) {
@@ -254,22 +255,30 @@ export function TTabs({ t, items, value, onChange }) {
 /* ------------------------------------------------------------------ avatar */
 export function TAvatar({ t, name, size = 28, title }) {
   const c = avatarColor(name || "");
-  // Ikon silhouette (path SVG), bukan teks inisial yang bisa diseleksi.
+  const huruf = inisialNama(title || name);
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
+    <span
       role="img"
       aria-label={title || name || "Avatar"}
-      style={{ flex: "none", display: "block", userSelect: "none" }}>
-      <title>{title || name || "Avatar"}</title>
-      <circle cx="12" cy="12" r="11" fill={c.bg} stroke={t.card} strokeWidth="1.5" />
-      <path
-        d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 1.5c-4.14 0-7.5 2.06-7.5 4.6V19h15v-.9c0-2.54-3.36-4.6-7.5-4.6Z"
-        fill={c.fg}
-      />
-    </svg>
+      title={title || name || "Avatar"}
+      style={{
+        flex: "none",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: c.bg,
+        color: c.fg,
+        fontSize: ukuranInisial(size),
+        fontWeight: 700,
+        lineHeight: 1,
+        userSelect: "none",
+        boxShadow: `inset 0 0 0 1.5px ${t.card}`,
+      }}>
+      {huruf}
+    </span>
   );
 }
 

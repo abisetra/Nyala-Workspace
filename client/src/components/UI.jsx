@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
+import { ukuranInisial } from "../lib/inisial.js";
 
 // ============================================================================
 // Primitif UI Nyala Workspace
@@ -55,23 +56,33 @@ export function Avatar({ user, size = 36 }) {
 
   const bg = user.color || C.slate;
   const fg = readableOn(bg);
+  const huruf = initialsOf(user);
 
-  // Ikon silhouette (path SVG), bukan teks inisial yang bisa diseleksi.
+  // Inisial nama di dalam lingkaran berwarna (bukan ikon siluet).
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
+    <span
       role="img"
       aria-label={user.name || "Avatar"}
-      style={{ flex: "none", display: "block", userSelect: "none" }}>
-      <title>{user.name || "Avatar"}</title>
-      <circle cx="12" cy="12" r="11" fill={bg} stroke="var(--c-card)" strokeWidth="1.5" />
-      <path
-        d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm0 1.5c-4.14 0-7.5 2.06-7.5 4.6V19h15v-.9c0-2.54-3.36-4.6-7.5-4.6Z"
-        fill={fg}
-      />
-    </svg>
+      title={user.name || "Avatar"}
+      style={{
+        flex: "none",
+        display: "inline-flex",
+        alignItems: "center",
+        justifyContent: "center",
+        width: size,
+        height: size,
+        borderRadius: "50%",
+        background: bg,
+        color: fg,
+        fontSize: ukuranInisial(size),
+        fontWeight: 700,
+        letterSpacing: ".01em",
+        lineHeight: 1,
+        userSelect: "none",
+        boxShadow: "inset 0 0 0 1.5px var(--c-card)",
+      }}>
+      {huruf}
+    </span>
   );
 }
 
