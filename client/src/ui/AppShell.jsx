@@ -249,7 +249,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     // Jangan menimpa sub-tab pengaturan (#settings:<tab>) maupun deep link
     // perjalanan dinas (#perdin:<id>) — keduanya bagian dari halaman induknya.
     if (page === "settings" && String(window.location.hash).startsWith("#settings:")) return;
-    if (page === "perdin" && String(window.location.hash).startsWith("#perdin:")) return;
+    if (page === "perdin" && /^#perdin(:|-)/.test(String(window.location.hash))) return;
     const target =
       page === "halaman" && halamanSlug
         ? `#halaman:${halamanSlug}`
