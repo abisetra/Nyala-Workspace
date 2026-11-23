@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.2] - 2026-11-23
+
+### ✨ Fitur
+
+- **Riwayat & pemulihan isi halaman.** Setiap penyuntingan, penghapusan, dan
+  pemulihan halaman menyimpan isi sebelumnya ke tabel `page_versions`
+  (maks 30 versi/halaman). Di Page Control ada tombol **Riwayat** untuk
+  melihat daftar versi, mempratinjau, dan memulihkannya. Pemulihan menyimpan
+  keadaan sekarang dulu, jadi bisa dibatalkan.
+- **Gambar di editor halaman bisa digeser.** Tahan & geser gambar untuk
+  memindahkan bloknya (figure/paragraf ikut utuh: caption, tautan, gaya),
+  dengan placeholder penanda posisi tujuan.
+
+### 🛡 Pengaman
+
+- **PATCH yang mengosongkan konten ditolak** (`400`) kecuali klien mengirim
+  `konfirmasi_kosong: true`. Ini mencegah kejadian 4 halaman yang isinya
+  hilang tanpa jejak.
+- Endpoint versi: `GET /api/pages/:id/versions`,
+  `GET /api/pages/:id/versions/:versiId`,
+  `POST /api/pages/:id/versions/:versiId/pulihkan`.
+
+---
+
 ## [2.1.1] - 2026-11-23
 
 ### ✨ Fitur
