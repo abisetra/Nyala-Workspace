@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Activity, Search, Download, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Activity, Search, Download, ChevronLeft, ChevronRight, ChevronDown, RefreshCw } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -31,6 +31,113 @@ const WARNA_AKSI = {
 };
 
 const PER_HALAMAN = 50;
+
+// Label & format untuk kolom yang sering muncul di `changes`.
+const LABEL_KOLOM = {
+  isi: "Panjang isi",
+  status: "Status",
+  "in_sidebar": "Sidebar",
+  is_private: "Visibilitas",
+  kolom: "Bagian berubah",
+  versi_id: "Versi",
+};
+
+function angka(n) {
+  return Number(n || 0).toLocaleString("id-ID");
+}
+
+/** 0/1 atau true/false → teks yang dimengerti. */
+function teksBool(kunci, nilai) {
+  const ya = nilai === 1 || nilai === true || nilai === "1" || nilai === "true";
+  if (kunci === "in_sidebar") return ya ? "Tampil" : "Disembunyikan";
+  if (kunci === "is_private") return ya ? "Privat" : "Publik";
+  if (kunci === "status") return String(nilai || "-");
+  return ya ? "Ya" : "Tidak";
+}
+
+/** Pecah `changes` menjadi baris "sebelum → sesudah" + baris nilai tunggal. */
+function barisPerubahan(changes) {
+  if (!changes || typeof changes !== "object") return [];
+  const baris = [];
+  const dipakai = new Set();
+
+  for (const kunci of Object.keys(changes)) {
+    if (!kunci.endsWith("_sebelum")) continue;
+    const dasar = kunci.slice(0, -"_sebelum".length);
+    const pasangan = `${dasar}_sesudah`;
+    if (!(pasangan in changes)) continue;
+    baris.push({
+      kunci: dasar,
+      label: LABEL_KOLOM[dasar] || dasar,
+      sebelum: changes[kunci],
+      sesudah: changes[pasangan],
+    });
+    dipakai.add(kunci);
+    dipakai.add(pasangan);
+  }
+
+  for (const kunci of Object.keys(changes)) {
+    if (dipakai.has(kunci)) continue;
+    baris.push({ kunci, label: LABEL_KOLOM[kunci] || kunci, nilai: changes[kunci] });
+  }
+  return baris;
+}
+
+/** Satu baris perubahan: label + (sebelum → sesudah) atau nilai tunggal. */
+function BarisPerubahan({ baris }) {
+  const { kunci, label, sebelum, sesudah, nilai } = baris;
+  const adaPasangan = sebelum !== undefined || sesudah !== undefined;
+
+  const renderNilai = (v) => {
+    if (kunci === "isi") return `${angka(v)} kar.`;
+    if (Array.isArray(v)) return v.join(", ");
+    if (typeof v === "object" && v !== null) return JSON.stringify(v);
+    if (kunci === "in_sidebar" || kunci === "is_private" || kunci === "status") return teksBool(kunci, v);
+    return v === null || v === undefined || v === "" ? "—" : String(v);
+  };
+
+  // Angka isi: sorot kalau mengecil (potensi kehilangan konten).
+  let warnaSesudah = C.text;
+  let selisih = null;
+  if (adaPasangan && kunci === "isi") {
+    const d = Number(sesudah || 0) - Number(sebelum || 0);
+    selisih = d;
+    warnaSesudah = d < 0 ? "#a82121" : d > 0 ? "#1c7c47" : C.text;
+  }
+
+  if (Array.isArray(nilai)) {
+    return (
+      <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", padding: "3px 0" }}>
+        <span style={{ fontSize: 11.5, color: C.mute, minWidth: 96 }}>{label}</span>
+        <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap" }}>
+          {nilai.map((v, i) => (
+            <span key={i} style={{ fontSize: 10.5, padding: "2px 7px", borderRadius: 999, background: C.paper, color: C.text }}>{String(v)}</span>
+          ))}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ display: "flex", gap: 8, alignItems: "baseline", flexWrap: "wrap", padding: "3px 0" }}>
+      <span style={{ fontSize: 11.5, color: C.mute, minWidth: 96 }}>{label}</span>
+      {adaPasangan ? (
+        <span style={{ fontSize: 12, display: "inline-flex", gap: 6, alignItems: "baseline", flexWrap: "wrap" }}>
+          <span style={{ color: C.mute, textDecoration: "line-through" }}>{renderNilai(sebelum)}</span>
+          <span style={{ color: C.mute }}>→</span>
+          <span style={{ color: warnaSesudah, fontWeight: 700 }}>{renderNilai(sesudah)}</span>
+          {selisih !== null && selisih !== 0 && (
+            <span style={{ fontSize: 10.5, color: warnaSesudah }}>
+              ({selisih > 0 ? "+" : ""}{angka(selisih)})
+            </span>
+          )}
+        </span>
+      ) : (
+        <span style={{ fontSize: 12, color: C.text }}>{renderNilai(nilai)}</span>
+      )}
+    </div>
+  );
+}
 
 function waktuRingkas(ts) {
   const selisih = Date.now() - Number(ts);
@@ -240,14 +347,37 @@ export function ActivityLogPage() {
                     </div>
                     <div style={{ fontSize: 12.5, color: C.text, marginTop: 2 }}>{l.summary}</div>
                     {terbuka && perubahan && (
-                      <pre style={{
-                        marginTop: 6, padding: 8, borderRadius: 6, background: C.paper,
-                        fontSize: 11, color: C.mute, overflowX: "auto", whiteSpace: "pre-wrap",
-                      }}>{JSON.stringify(perubahan, null, 2)}</pre>
+                      <div style={{
+                        marginTop: 6, padding: "8px 10px", borderRadius: 6,
+                        background: C.paper, border: `1px solid ${C.line}`,
+                      }}>
+                        {barisPerubahan(perubahan).map((b, idx) => (
+                          <BarisPerubahan key={`${b.kunci}-${idx}`} baris={b} />
+                        ))}
+                        <details style={{ marginTop: 6 }}>
+                          <summary style={{ fontSize: 11, color: C.mute, cursor: "pointer", userSelect: "none" }}>
+                            Lihat JSON mentah
+                          </summary>
+                          <pre style={{
+                            marginTop: 6, padding: 8, borderRadius: 6, background: C.card,
+                            fontSize: 11, color: C.mute, overflowX: "auto", whiteSpace: "pre-wrap",
+                          }}>{JSON.stringify(perubahan, null, 2)}</pre>
+                        </details>
+                      </div>
                     )}
                   </div>
-                  <div style={{ fontSize: 11, color: C.mute, whiteSpace: "nowrap" }} title={waktuPenuh(l.created_at)}>
+                  <div style={{ fontSize: 11, color: C.mute, whiteSpace: "nowrap", display: "inline-flex", alignItems: "center", gap: 4 }}>
                     {waktuRingkas(l.created_at)}
+                    {perubahan && (
+                      <ChevronDown
+                        size={13}
+                        style={{
+                          color: C.mute, flex: "none",
+                          transform: terbuka ? "rotate(180deg)" : "none",
+                          transition: "transform .15s ease",
+                        }}
+                      />
+                    )}
                   </div>
                 </div>
               );
