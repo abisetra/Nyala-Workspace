@@ -75,16 +75,18 @@ Kalau Cloudflare dipasang **proxied**, set SSL/TLS mode ke *Full (strict)*.
 
 ## 5. Update versi berikutnya
 
-```bash
-# lokal: kirim source baru
-git archive --format=tar.gz -o /tmp/nyala-src.tar.gz HEAD
-scp /tmp/nyala-src.tar.gz root@VPS:/tmp/
+Deploy tidak lagi dikirim manual lewat `scp`. Cukup lewat Git:
 
-# VPS: timpa source (db & uploads aman karena tidak ada di tar)
-cd /opt/nyala-workspace
-tar -xzf /tmp/nyala-src.tar.gz -C /opt/nyala-workspace
-./deploy/deploy-vps.sh          # otomatis backup DB dulu
+```bash
+# deploy biasa (push ke main)
+git push origin main
+
+# rilis yang diberi tag (titik rollback)
+./deploy/release.sh 2.1.1 "catatan singkat"
 ```
+
+GitHub Actions yang menjalankan SSH ke VPS, `git fetch --tags`, checkout ref
+yang diminta, lalu `./deploy/deploy-vps.sh`. Lihat bagian 8.
 
 ## 6. Operasional
 
@@ -106,56 +108,62 @@ tar -xzf /tmp/nyala-src.tar.gz -C /opt/nyala-workspace
 - `TRUST_PROXY=4` dipakai agar rate limit login membaca IP asli di balik
   Cloudflare + nginx.
 
-## 8. CI/CD — VPS ter-update otomatis
+## 8. CI/CD — deploy dari GitHub Actions
 
-**Status: aktif.** `git push` biasa langsung meng-update GitHub **dan** VPS.
+**Status: aktif.** Sumber kebenaran rilis adalah **GitHub**, bukan lagi dual-push
+ke VPS. (Bare repo `/opt/nyala-git.git` dan hook `post-receive` sudah
+dinonaktifkan: `post-receive.disabled`.)
 
-Remote `origin` punya dua pushurl, jadi satu perintah mengirim ke keduanya:
+### Pemicu
 
-```
-origin  git@github-nyala:abisetra/Nyala-Workspace.git  (GitHub, private)
-origin  vps-nyala:/opt/nyala-git.git                   (VPS, memicu deploy)
-```
+| Kejadian | Hasil |
+|---|---|
+| `git push origin main` | deploy otomatis |
+| push tag `v*` | deploy commit yang di-tag |
+| Actions → *Run workflow* → isi `ref` | deploy branch/tag apa pun (**rollback**) |
 
 ### Cara kerja
 
-1. `git push` → objek dikirim ke GitHub dan ke bare repo `/opt/nyala-git.git` di VPS.
-2. Hook `post-receive` di bare repo menjalankan:
-   - `git checkout -f main` ke `/opt/nyala-workspace` (hanya file yang di-track —
-     `server/db/` dan `uploads/` tidak tersentuh karena di-`.gitignore`)
-   - `./deploy/deploy-vps.sh` → backup DB, build image, restart container, tunggu
-     healthy, lalu cek `UI=200` & `API=401`.
-3. Hasil verifikasi tampil di terminal push (lewat `remote:`), jadi kalau deploy
-   gagal langsung terlihat.
+1. Workflow `.github/workflows/deploy.yml` login SSH ke VPS memakai secret
+   `VPS_SSH_KEY`, lalu di VPS:
+   ```bash
+   cd /opt/nyala-workspace
+   git fetch --all --tags --prune
+   git checkout -f --detach <ref>
+   ./deploy/deploy-vps.sh
+   ```
+2. `deploy-vps.sh`: backup DB → `docker compose -f docker-compose.prod.yml up -d --build`
+   → tunggu `healthy` → cek `UI=200` & `API=401`.
+3. Workflow memverifikasi dari luar (HTTPS) sebelum dianggap sukses.
 
-Alias SSH yang dipakai (di `~/.ssh/config` mesin developer):
-
-```
-Host github-nyala      HostName github.com        IdentityFile ~/.ssh/id_ed25519_github
-Host vps-nyala         HostName 43.159.59.72      IdentityFile ~/.ssh/id_ed25519_tepatwaktu
-```
-
-### Opsional: tangkap push dari mesin lain
-
-Alur di atas hanya jalan untuk push yang dikirim dari mesin developer ini.
-Kalau ingin perubahan yang di-push dari tempat lain (atau lewat web GitHub)
-ikut ter-deploy, tambahkan Deploy Key lalu aktifkan timer:
-
-1. Repo → **Settings → Deploy keys → Add deploy key** → tempel public key VPS
-   (`/root/.ssh/nyala_github.pub` di VPS), biarkan read-only.
-2. Di VPS:
+### Rollback
 
 ```bash
-cd /opt/nyala-workspace
-git init -q && git remote add origin git@github.com:abisetra/Nyala-Workspace.git
-git fetch origin main && git reset --hard origin/main
-GIT_SSH_COMMAND="ssh -i /root/.ssh/nyala_github" git fetch origin   # uji akses
-chmod +x deploy/auto-update.sh
-cp deploy/nyala-autoupdate.{service,timer} /etc/systemd/system/
-systemctl daemon-reload && systemctl enable --now nyala-autoupdate.timer
+./deploy/rollback.sh v2.0.0     # kembali ke rilis sebelumnya
+./deploy/rollback.sh main       # maju lagi ke main
 ```
 
-Timer mengecek `origin/main` tiap 2 menit; build hanya kalau ada commit baru.
+Atau: tab **Actions → Deploy ke VPS → Run workflow**, isi `ref` dengan tag lama.
+Verifikasi terakhir: `v2.1.0 → v2.0.0` berhasil dalam 1m7s dan data tetap utuh.
+
+### Kredensial yang dipakai
+
+- **Deploy key** read-only di repo (Settings → Deploy keys) → dipakai VPS untuk
+  `git fetch` lewat alias SSH `github-nyala` (`/root/.ssh/nyala_github`).
+- **Secrets repo**: `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (kunci
+  `~/.ssh/nyala_cicd`) → dipakai Actions untuk SSH ke VPS.
+- Alias SSH di VPS **wajib terpisah** dari `Host github.com`, karena host itu
+  sudah dipakai deploy key proyek lain (TepatWaktu).
+
+### Push dari mesin lain
+
+Tidak perlu setup tambahan: karena deploy berjalan di GitHub Actions, push dari
+laptop mana pun (atau lewat web GitHub) tetap memicu deploy yang sama.
+
+Timer `nyala-autoupdate.timer` (skrip `deploy/auto-update.sh`) **tidak dipakai**
+dan statusnya inactive — Actions sudah menggantikannya. Kalau suatu saat Actions
+dimatikan, timer itu masih bisa dihidupkan sebagai jalur cadangan (menarik
+`origin/main` tiap 2 menit).
 
 ### Yang TIDAK pernah tertimpa saat update
 
