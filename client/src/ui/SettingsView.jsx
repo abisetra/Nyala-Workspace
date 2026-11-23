@@ -406,11 +406,14 @@ export default function SettingsView({ t, currentUser }) {
 
   return (
     <div className="grid h-full min-h-0 grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)]">
-      {/* sub-navigasi */}
-      <div style={{
-        borderRight: `1px solid ${t.border}`, background: t.card, padding: 12, overflowY: "auto",
-      }}>
-        <div style={{ padding: "6px 10px 10px", fontSize: 15, fontWeight: 700, color: t.text }}>Pengaturan</div>
+      {/* sub-navigasi: rail vertikal di desktop, strip geser horizontal di HP */}
+      <div
+        className="flex gap-2 overflow-x-auto border-b self-start lg:block lg:gap-0 lg:overflow-y-auto lg:border-b-0 lg:border-r lg:self-stretch"
+        style={{
+          borderColor: t.border, background: t.card, padding: 12,
+          WebkitOverflowScrolling: "touch",
+        }}>
+        <div className="hidden lg:block" style={{ padding: "6px 10px 10px", fontSize: 15, fontWeight: 700, color: t.text }}>Pengaturan</div>
         {terlihat.map((j) => {
           const on = tab === j.id;
           const Icon = j.icon;
@@ -418,9 +421,10 @@ export default function SettingsView({ t, currentUser }) {
             <button
               key={j.id}
               onClick={() => setTab(j.id)}
+              className="shrink-0 whitespace-nowrap lg:w-full"
               style={{
-                width: "100%", display: "flex", alignItems: "center", gap: 9, height: 38,
-                padding: "0 10px", margin: "2px 0", borderRadius: t.radius.sm, border: 0,
+                display: "flex", alignItems: "center", gap: 9, height: 38,
+                padding: "0 12px", margin: "2px 0", borderRadius: t.radius.sm, border: 0,
                 cursor: "pointer", textAlign: "left", fontFamily: t.font, fontSize: 13,
                 background: on ? t.accentSoft : "transparent",
                 color: on ? t.accent : t.textSecondary,

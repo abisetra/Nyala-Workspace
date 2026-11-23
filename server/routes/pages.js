@@ -1,6 +1,7 @@
 // Page Control — halaman konten (mirip blog) yang dikelola helpdesk/admin.
 import { Router } from "express";
 import { db } from "../db/connection.js";
+import { recordLog } from "../db/activity.js";
 import { requireAuth, requireAdminOrHrOrPermission } from "../middleware/auth.js";
 
 const router = Router();
@@ -166,6 +167,15 @@ router.post("/api/pages/:id/pulihkan", requireAuth, hanyaPengelola, (req, res) =
   const hasil = db
     .prepare("UPDATE content_pages SET deleted_at = NULL, updated_at = ? WHERE id = ?")
     .run(Date.now(), req.params.id);
+  const halaman = db.prepare("SELECT title FROM content_pages WHERE id = ?").get(req.params.id);
+  recordLog({
+    actorId: req.user.id,
+    action: "pulihkan",
+    entityType: "page",
+    entityId: req.params.id,
+    entityName: halaman?.title || null,
+    summary: `Memulihkan halaman "${halaman?.title || req.params.id}" dari sampah`,
+  });
   res.json({ ok: true, dipulihkan: hasil.changes });
 });
 
@@ -360,6 +370,20 @@ router.post("/api/pages/:id/versions/:versiId/pulihkan", requireAuth, hanyaPenge
     req.params.id
   );
 
+  recordLog({
+    actorId: req.user.id,
+    action: "pulihkan-versi",
+    entityType: "page",
+    entityId: sekarang.id,
+    entityName: sekarang.title,
+    summary: `Memulihkan isi halaman "${sekarang.title}" dari versi ${new Date(versi.created_at).toLocaleString("id-ID")}`,
+    changes: {
+      isi_sebelum: String(sekarang.content || "").length,
+      isi_sesudah: String(isi.content || "").length,
+      versi_id: versi.id,
+    },
+  });
+
   res.json({ ok: true, panjang_isi: String(isi.content || "").length, dari_versi: versi.id });
 });
 
@@ -394,6 +418,16 @@ router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
     JSON.stringify(Array.isArray(attachments) ? attachments : []),
     JSON.stringify(title_style && typeof title_style === "object" ? title_style : {})
   );
+  recordLog({
+    actorId: req.user.id,
+    action: "buat",
+    entityType: "page",
+    entityId: id,
+    entityName: String(title).trim(),
+    summary: `Membuat halaman "${String(title).trim()}" (${String(content || "").length} karakter)`,
+    changes: { status: status === "published" ? "published" : "draft", in_sidebar: in_sidebar === false ? 0 : 1 },
+  });
+
   res.status(201).json({ id, slug: slugFinal });
 });
 
@@ -477,6 +511,27 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   values.push(Date.now());
   values.push(req.params.id);
   db.prepare(`UPDATE content_pages SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+
+  // Catat ke activity log — khususnya panjang isi sebelum/sesudah, supaya
+  // penghapusan konten (yang dulu tak berjejak) bisa dilacak.
+  const isiSebelum = String(ada.content || "").length;
+  const isiSesudah = b.content !== undefined ? String(b.content || "").length : isiSebelum;
+  const bagianUbah = [];
+  if (b.title !== undefined) bagianUbah.push("judul");
+  if (b.content !== undefined) bagianUbah.push(`isi ${isiSebelum}->${isiSesudah} kar.`);
+  if (b.in_sidebar !== undefined) bagianUbah.push(b.in_sidebar ? "tampil di sidebar" : "disembunyikan dari sidebar");
+  if (b.status !== undefined) bagianUbah.push(`status ${b.status}`);
+
+  recordLog({
+    actorId: req.user.id,
+    action: "ubah",
+    entityType: "page",
+    entityId: ada.id,
+    entityName: ada.title,
+    summary: `Mengubah halaman "${b.title || ada.title}"${bagianUbah.length ? ": " + bagianUbah.join(", ") : ""}`,
+    changes: { isi_sebelum: isiSebelum, isi_sesudah: isiSesudah, kolom: bagianUbah },
+  });
+
   res.json({ ok: true });
 });
 
@@ -489,11 +544,27 @@ router.delete("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   // menghapus benar-benar.
   if (String(req.query.permanen || "") === "1") {
     const hasil = db.prepare("DELETE FROM content_pages WHERE id = ?").run(req.params.id);
+    recordLog({
+      actorId: req.user.id,
+      action: "hapus-permanen",
+      entityType: "page",
+      entityId: req.params.id,
+      entityName: ada?.title || null,
+      summary: `Menghapus permanen halaman "${ada?.title || req.params.id}" (${String(ada?.content || "").length} karakter)`,
+    });
     return res.json({ ok: true, dihapus: hasil.changes, permanen: true });
   }
   const hasil = db
     .prepare("UPDATE content_pages SET deleted_at = ?, updated_at = ? WHERE id = ?")
     .run(Date.now(), Date.now(), req.params.id);
+  recordLog({
+    actorId: req.user.id,
+    action: "hapus",
+    entityType: "page",
+    entityId: req.params.id,
+    entityName: ada?.title || null,
+    summary: `Memindahkan halaman "${ada?.title || req.params.id}" ke sampah (${String(ada?.content || "").length} karakter)`,
+  });
   res.json({ ok: true, dihapus: hasil.changes, keSampah: true });
 });
 

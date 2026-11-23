@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { boleh } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3 } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, Palette, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
@@ -21,6 +21,8 @@ const MENU = [
 ];
 
 const MENU_ADMIN = [
+  // Log aktivitas: hanya admin/helpdesk (bukan semua pemegang izin view).
+  { id: "activity", label: "Activity Log", icon: History, khususAdmin: true },
   { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert, izin: "role_management.view" },
   { id: "theme-design", label: "Tema & Desain", icon: Palette, izin: "settings.edit" },
   { id: "pages", label: "Page Control", icon: FileText, izin: "settings.edit" },
@@ -33,7 +35,9 @@ function bolehRaport(user) {
 
 /** Menu administrasi: admin/helpdesk atau pemegang izin hasil plotting. */
 function bolehMenuAdmin(item, user) {
-  return !!(user?.is_admin || user?.role === "helpdesk" || boleh(user, item.izin));
+  const adminAtauHelpdesk = !!(user?.is_admin || user?.role === "helpdesk" || user?.role === "hr");
+  if (item.khususAdmin) return adminAtauHelpdesk;
+  return !!(adminAtauHelpdesk || boleh(user, item.izin));
 }
 
 export default function Shell({

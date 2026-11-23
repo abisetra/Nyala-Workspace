@@ -17,6 +17,7 @@ import OkrReportPage from "../pages/OkrReportPage.jsx";
 import MessagesPage from "./MessagesPage.jsx";
 import SettingsView from "./SettingsView.jsx";
 import DMChatPopup from "../components/DMChatPopup.jsx";
+import { ActivityLogPage } from "../pages/ActivityLogPage.jsx";
 
 const RoleManagementPage = React.lazy(() =>
   import("../pages/RoleManagementPage.jsx").then((m) => ({ default: m.RoleManagementPage }))
@@ -982,6 +983,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     isi = (
       <SettingsView t={t} currentUser={currentUser} />
     );
+  } else if (page === "activity") {
+    isi = <ActivityLogPage currentUser={currentUser} />;
   } else if (page === "pages") {
     isi = <PagesAdmin t={t} onNavigate={navigasi} />;
   } else if (page === "halaman") {

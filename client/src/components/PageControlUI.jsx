@@ -497,7 +497,7 @@ export function PageControlUI({ palet: p, onLihat }) {
                     Pratinjau versi {tanggal(riwayatPratinjau.created_at)} ({riwayatPratinjau.panjang_isi} karakter)
                   </div>
                   <div style={{ maxHeight: 220, overflowY: "auto", border: `1px solid ${p.border}`, borderRadius: 8, padding: 10, background: "#fff" }}>
-                    <IsiHalaman html={riwayatPratinjau.snapshot?.content || ""} />
+                    <IsiHalaman isi={riwayatPratinjau.snapshot?.content || ""} palet={p} />
                   </div>
                 </div>
               )}

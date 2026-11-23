@@ -2,21 +2,64 @@ import { Router } from "express";
 import { uid } from "../utils.js";
 import { db } from "../db/connection.js";
 import { listMembers, listDivisions } from "../db/members.js";
-import { listActivityLog, recordLog } from "../db/activity.js";
-import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission } from "../middleware/auth.js";
+import { listActivityLog, countActivityLog, daftarEntityLog, recordLog } from "../db/activity.js";
+import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission, requireAdminOrHelpdesk } from "../middleware/auth.js";
 import bcrypt from "bcryptjs";
 
 const router = Router();
 
 // ---------- Activity log ----------
-router.get("/api/activity-log", requireAuth, requirePermission("activity_log", "view"), (req, res) => {
-  const { limit = 50, offset = 0, actorId, entityType } = req.query;
-  res.json(listActivityLog({
+router.get("/api/activity-log", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+  const { limit = 50, offset = 0, actorId, entityType, q, dari, sampai } = req.query;
+  const filter = {
     limit: Math.min(200, Number(limit) || 50),
     offset: Number(offset) || 0,
     actorId: actorId || null,
     entityType: entityType || null,
-  }));
+    q: q ? String(q).trim().slice(0, 80) : null,
+    from: dari ? Number(dari) : null,
+    to: sampai ? Number(sampai) : null,
+  };
+  res.json({ items: listActivityLog(filter), total: countActivityLog(filter) });
+});
+
+// Daftar jenis entitas + jumlahnya (untuk dropdown filter).
+router.get("/api/activity-log/entity", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+  res.json(daftarEntityLog());
+});
+
+// Ekspor CSV sesuai filter aktif (maks 10.000 baris terbaru).
+router.get("/api/activity-log/export.csv", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+  const { actorId, entityType, q, dari, sampai } = req.query;
+  const filter = {
+    limit: 10000,
+    offset: 0,
+    actorId: actorId || null,
+    entityType: entityType || null,
+    q: q ? String(q).trim().slice(0, 80) : null,
+    from: dari ? Number(dari) : null,
+    to: sampai ? Number(sampai) : null,
+  };
+  const rows = listActivityLog(filter);
+  const sel = (v) => {
+    const s = v === null || v === undefined ? "" : String(v);
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const isi = ["Waktu,Pelaku,Aksi,Tipe,Objek,Ringkasan"];
+  for (const r of rows) {
+    isi.push([
+      sel(new Date(r.created_at).toLocaleString("id-ID")),
+      sel(r.actor_name),
+      sel(r.action),
+      sel(r.entity_type),
+      sel(r.entity_name),
+      sel(r.summary),
+    ].join(","));
+  }
+  const tanggal = new Date().toISOString().slice(0, 10);
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="activity-log-${tanggal}.csv"`);
+  res.send("\uFEFF" + isi.join("\n")); // BOM agar Excel membaca UTF-8
 });
 
 // ---------- Members & Divisions (admin-managed) ----------

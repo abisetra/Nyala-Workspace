@@ -72,6 +72,14 @@ router.post("/api/session/login", async (req, res) => {
 
   loginHits.delete(mailKey);
   const sid = createSession(member.id);
+  recordLog({
+    actorId: member.id,
+    action: "login",
+    entityType: "session",
+    entityId: sid,
+    entityName: member.name,
+    summary: `Masuk ke aplikasi sebagai ${member.name}`,
+  });
   res.cookie(SESSION_COOKIE, sid, {
     httpOnly: true,
     sameSite: "lax",
@@ -106,6 +114,16 @@ router.delete("/api/session", (req, res) => {
   }
 
   // Normal logout
+  if (sid && req.user) {
+    recordLog({
+      actorId: req.user.id,
+      action: "logout",
+      entityType: "session",
+      entityId: sid,
+      entityName: req.user.name,
+      summary: `Keluar dari aplikasi (${req.user.name})`,
+    });
+  }
   if (sid) deleteSession(sid);
   res.clearCookie(SESSION_COOKIE, { path: "/" });
   res.json({ ok: true });

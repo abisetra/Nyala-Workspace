@@ -71,6 +71,11 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return fetchJson(`/api/activity-log${query ? "?" + query : ""}`);
   },
+  getActivityEntities: () => fetchJson("/api/activity-log/entity"),
+  activityLogExportUrl: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return `/api/activity-log/export.csv${query ? "?" + query : ""}`;
+  },
 
   // Divisions
   getDivisions: () => fetchJson("/api/divisions"),

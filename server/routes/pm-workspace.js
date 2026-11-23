@@ -1,6 +1,7 @@
 // Project Management Workspace Routes
 import { Router } from "express";
 import { db } from "../db/connection.js";
+import { recordLog } from "../db/activity.js";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import {
@@ -127,6 +128,16 @@ router.post("/api/pm/workspaces", requireAuth, (req, res) => {
     });
   }
 
+  recordLog({
+    actorId: req.user.id,
+    action: "buat",
+    entityType: "workspace",
+    entityId: id,
+    entityName: name,
+    summary: `Membuat workspace "${name}" (${is_private ? "privat" : "publik"}, ${anggotaAwal.length} anggota)`,
+    changes: { is_private: is_private ? 1 : 0 },
+  });
+
   res.json({ id, anggota: anggotaAwal.length });
 });
 
@@ -163,6 +174,20 @@ router.patch("/api/pm/workspaces/:id", requireAuth, (req, res) => {
   }
 
   const sesudah = db.prepare("SELECT is_private FROM pm_workspaces WHERE id = ?").get(req.params.id);
+
+  if (privat !== undefined) {
+    const nama = db.prepare("SELECT name FROM pm_workspaces WHERE id = ?").get(req.params.id);
+    recordLog({
+      actorId: req.user.id,
+      action: "ubah-visibilitas",
+      entityType: "workspace",
+      entityId: req.params.id,
+      entityName: nama?.name || null,
+      summary: `Mengubah visibilitas workspace "${nama?.name || req.params.id}" menjadi ${privat ? "privat (hanya anggota)" : "publik"}`,
+      changes: { is_private: privat },
+    });
+  }
+
   res.json({ success: true, ...denganVisibilitas(sesudah) });
 });
 
@@ -173,7 +198,16 @@ router.delete("/api/pm/workspaces/:id", requireAuth, (req, res) => {
     return res.status(403).json({ error: "Access denied" });
   }
 
+  const namaWs = db.prepare("SELECT name FROM pm_workspaces WHERE id = ?").get(req.params.id);
   db.prepare("DELETE FROM pm_workspaces WHERE id = ?").run(req.params.id);
+  recordLog({
+    actorId: req.user.id,
+    action: "hapus",
+    entityType: "workspace",
+    entityId: req.params.id,
+    entityName: namaWs?.name || null,
+    summary: `Menghapus workspace "${namaWs?.name || req.params.id}"`,
+  });
   res.json({ success: true });
 });
 
