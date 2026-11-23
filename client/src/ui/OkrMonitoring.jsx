@@ -21,7 +21,23 @@ const krPct = (kr) => persenKr(kr);
 const MONITORING = ["kick off", "on track", "problem", "tertinggal"];
 const CAPPING = ["unlimited", "Cap 100%", "Cap 125%", "Cap 150%", "Cap 200%"];
 
-export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, period, currentUser, onReload }) {
+export function OkrMonitoring({
+  t,
+  objectives,
+  krsByObjective,
+  objectivePct,
+  period,
+  currentUser,
+  onReload,
+  mode = "monthly", // "monthly" | "yearly" — menentukan API yang dipakai
+  onModeChange,
+}) {
+  // KR/objective tahunan disimpan lewat /api/okr-yearly/*. Sebelumnya semua
+  // simpan/hapus memakai API bulanan sehingga gagal saat mode Tahunan.
+  const tahunan = mode === "yearly";
+  const apiKr = tahunan
+    ? { update: api.updateYearlyKeyResult, hapus: api.deleteYearlyKeyResult, updateObjective: api.updateYearlyObjective }
+    : { update: api.updateKeyResult, hapus: api.deleteKeyResult, updateObjective: api.updateObjective };
   const [buka, setBuka] = useState({});
   const [members, setMembers] = useState([]);
 
@@ -208,9 +224,9 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
           kirim.qty_result = qty_result;
         }
         if (tipe === "%check") kirim.checklist = itemChecklist;
-        await api.updateKeyResult(drawer.data.id, kirim);
+        await apiKr.update(drawer.data.id, kirim);
       } else {
-        await api.updateObjective(drawer.data.id, {
+        await apiKr.updateObjective(drawer.data.id, {
           name: form.name,
           description: form.description,
         });
@@ -229,7 +245,7 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
     const ok = await showConfirm(`Hapus key result "${kr.name}"?`);
     if (!ok.isConfirmed) return;
     try {
-      await api.deleteKeyResult(kr.id);
+      await apiKr.hapus(kr.id);
       showSuccess("Key result dihapus");
       onReload?.();
     } catch (e) {
@@ -258,6 +274,37 @@ export function OkrMonitoring({ t, objectives, krsByObjective, objectivePct, per
             {`Periode ${labelPeriode(period)}`} · {objectivesTampil.length} objective · {semuaKrTampil.length} key result
           </p>
         </div>
+
+        {/* switch periode: bulanan / tahunan (sama dengan pilihan di dashboard) */}
+        {onModeChange && (
+          <div style={{
+            display: "inline-flex", padding: 3, gap: 2, borderRadius: 999,
+            background: t.subtle, border: `1px solid ${t.border}`, flex: "none",
+          }}>
+            {[
+              { id: "monthly", label: "Bulanan" },
+              { id: "yearly", label: "Tahunan" },
+            ].map((opsi) => {
+              const aktif = mode === opsi.id;
+              return (
+                <button
+                  key={opsi.id}
+                  onClick={() => onModeChange(opsi.id)}
+                  aria-pressed={aktif}
+                  style={{
+                    height: 30, padding: "0 14px", borderRadius: 999, cursor: "pointer",
+                    border: 0, fontFamily: t.font, fontSize: 12, fontWeight: 700,
+                    background: aktif ? t.card : "transparent",
+                    color: aktif ? t.accent : t.textSecondary,
+                    boxShadow: aktif ? "0 1px 2px rgba(16,24,40,.10)" : "none",
+                    transition: "background .15s ease, color .15s ease",
+                  }}>
+                  {opsi.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* switch lingkup: OKR saya / semua OKR */}
         <div style={{

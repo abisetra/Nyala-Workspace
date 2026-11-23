@@ -427,7 +427,17 @@ Urutannya dipilih supaya tiap fase mengurangi risiko untuk fase berikutnya. Esti
 4. Backup `.backup` harian + salinan ke luar VPS. Uji restore sekali sampai berhasil.
 5. `.nvmrc`, `engines`, `busy_timeout`, shutdown yang rapi.
 
-### Fase C: Satu shell (2–3 minggu) 🟡
+### Fase C: Satu shell (2–3 minggu) 🟡 tahap 1 selesai di 2.4.0
+
+> Selesai:
+> - butir 1 (raport PDF lepas dari shell klasik)
+> - butir 3 (paritas: OKR tahunan diperbaiki; "hapus semua pesan" sengaja tidak dibawa)
+> - butir 5 (`React.lazy`)
+> - sebagian butir 4: shell klasik, 7 halaman duplikat, `ThemeContext`, dan polling `App.jsx` dihapus (±8.400 baris)
+>
+> **Sisa (tahap 2):**
+> - butir 2: port halaman yang masih memakai `components/UI.jsx`/palet `C` ke `ui/kit.jsx`
+> - setelah itu hapus `components/UI.jsx` dan palet `C` di `theme.js`/`constants.js`
 1. Pindahkan rendering raport PDF ke route cetak khusus yang tidak bergantung pada shell klasik.
 2. Port halaman klasik yang masih dipinjam shell baru (Perdin, Laporan OKR, Activity Log, Role, Master OKR, Team) ke `ui/kit.jsx` dan token `t`. Untuk Perdin, sekaligus lengkapi tombol Fase 2 (B-4).
 3. Samakan fitur yang hanya ada di salah satu shell (hapus semua pesan, kelola anggota).

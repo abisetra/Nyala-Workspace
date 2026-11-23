@@ -4,6 +4,44 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.4.0] - 2026-11-24
+
+### 🧭 Satu tampilan (Fase C audit, tahap 1)
+
+> **Dampak ke pengguna:** tampilan "Klasik" tidak ada lagi; semua orang memakai
+> tampilan Modern. Tautan dan bookmark lama (`#pm-workspace-detail:<id>`,
+> `#okr-monitoring`, `#direct-messages`, `#page:<slug>`) otomatis diarahkan ke
+> halaman yang sama di tampilan baru. Pilihan "Design system" di Tema & Desain dihapus.
+
+**Dihapus (±8.400 baris)**
+- Shell klasik di `App.jsx` (sidebar, topbar, notifikasi & polling 5 detik yang tetap
+  berjalan di tampilan Modern dan me-render ulang seluruh aplikasi tiap 5 detik).
+- Halaman klasik duplikat: `DashboardPage`, `OKRMonitoringPage`, `PMWorkspacesPage`,
+  `PMWorkspaceDetailPage`, `DirectMessagesPage`, `SettingsPage`, `PagesAdminPage`.
+- `ThemeContext` (tidak dipakai shell Modern).
+- "Hapus semua pesan" (hanya ada di klasik) sengaja tidak dibawa: endpoint-nya
+  menghapus pesan kedua pihak (temuan audit §3).
+
+**Perbaikan**
+- **Raport OKR PDF** tidak lagi dirender lewat shell klasik
+  (`/?design=classic&cetak=1`); kini `/?cetak=1#raport-okr` merender kartu raport
+  saja.
+- **OKR Monitoring mode Tahunan**: simpan/hapus KR dan ubah objective memakai API
+  tahunan (sebelumnya API bulanan sehingga gagal). Ada tombol Bulanan/Tahunan di
+  halaman OKR Monitoring.
+- **Deep link**: refresh di `#activity`, `#role-management`, dan
+  `#workspaces:<id>` kini tetap di halaman itu (sebelumnya jatuh ke dashboard / daftar).
+
+**Performa**
+- Halaman di dalam AppShell dimuat malas (`React.lazy`). Muatan JS awal setelah login
+  turun dari ±635 KB menjadi ±357 KB (mentah); total JS 980 KB → 784 KB.
+
+**Belum (Fase C tahap 2)**: halaman yang masih memakai komponen klasik
+(`components/UI.jsx` + palet `C`): Perdin, Raport OKR, Activity Log, Level & Hak
+Akses, Master OKR, Team, Periode OKR, Konfigurasi Sistem.
+
+---
+
 ## [2.3.0] - 2026-11-24
 
 ### 🧱 Fondasi rilis (Fase B audit `docs/audit/AUDIT-KODE-2026-11.md`)
