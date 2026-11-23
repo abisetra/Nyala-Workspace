@@ -335,13 +335,22 @@ export function NumberInput({
   ...rest
 }) {
   const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
+  // Minus otomatis boleh bila batas bawahnya negatif, walau prop izinkanMinus
+  // tidak dikirim (mis. field hasil yang boleh minus untuk koreksi).
+  const bolehMinus = izinkanMinus || (typeof min === "number" && min < 0);
   const batasBawah = min ?? (izinkanMinus ? -Infinity : 0);
   const [teks, setTeks] = React.useState(keTeks(value));
+
+  // Tanda minus / titik yang baru diketik belum jadi angka; teks tidak boleh
+  // ditimpa dulu supaya pengguna bisa menulis "-25" dari awal.
+  const setengahJadi = (t) => /^-?\.?$/.test(t);
 
   // Sinkronkan bila nilai dari luar berubah (mis. saat drawer dibuka).
   React.useEffect(() => {
     const luar = keTeks(value);
-    if (luar !== teks && !(luar === "" && teks === "")) setTeks(luar);
+    if (luar === teks) return;
+    if (luar === "" && setengahJadi(teks)) return;
+    setTeks(luar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
@@ -371,13 +380,15 @@ export function NumberInput({
       }}
       onChange={(e) => {
         const v = e.target.value.replace(",", ".");
-        const pola = izinkanMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
+        const pola = bolehMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
         if (v !== "" && !pola.test(v)) return;
         setTeks(v);
-        onChange?.(v === "" ? "" : Number(v));
+        // "-" / "." belum angka: jangan kirim NaN ke induk.
+        const angka = Number(v);
+        onChange?.(v === "" || !Number.isFinite(angka) ? "" : angka);
       }}
       onBlur={() => {
-        if (teks === "" || teks === ".") {
+        if (teks === "" || teks === "." || teks === "-" || teks === "-.") {
           setTeks("");
           onChange?.("");
           return;

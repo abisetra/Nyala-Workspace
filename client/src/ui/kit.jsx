@@ -704,13 +704,17 @@ export function TTextarea({ t, label, rows = 3, style, ...rest }) {
  * isi, panah atas/bawah menaikkan nilai, dan Enter menjalankan aksi simpan.
  */
 export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus = false, step = 1, suffix, onEnter, hint, ...rest }) {
+  const bolehMinus = izinkanMinus || (typeof min === "number" && min < 0);
   const batasBawah = min ?? (izinkanMinus ? -Infinity : 0);
+  const setengahJadi = (t) => /^-?\.?$/.test(t);
   const keTeks = (v) => (v === "" || v === null || v === undefined ? "" : String(v));
   const [teks, setTeks] = React.useState(keTeks(value));
 
   React.useEffect(() => {
     const luar = keTeks(value);
-    if (luar !== teks && !(luar === "" && teks === "")) setTeks(luar);
+    if (luar === teks) return;
+    if (luar === "" && setengahJadi(teks)) return;
+    setTeks(luar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
 
@@ -743,13 +747,14 @@ export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus
           }}
           onChange={(e) => {
             const v = e.target.value.replace(",", ".");
-            const pola = izinkanMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
+            const pola = bolehMinus ? /^-?[0-9]*[.]?[0-9]*$/ : /^[0-9]*[.]?[0-9]*$/;
             if (v !== "" && !pola.test(v)) return;
             setTeks(v);
-            onChange?.(v === "" ? "" : Number(v));
+            const angka = Number(v);
+            onChange?.(v === "" || !Number.isFinite(angka) ? "" : angka);
           }}
           onBlur={() => {
-            if (teks === "" || teks === ".") {
+            if (teks === "" || teks === "." || teks === "-" || teks === "-.") {
               setTeks("");
               onChange?.("");
               return;
