@@ -90,7 +90,32 @@ router.post("/api/pm/workspaces", requireAuth, (req, res) => {
     VALUES (?, ?, 'owner', ?)
   `).run(id, req.user.id, now);
 
-  res.json({ id });
+  // Anggota yang dipilih saat membuat workspace langsung ditambahkan,
+  // sehingga pengaturan awal tidak perlu dibuka dua kali.
+  const anggotaAwal = Array.isArray(req.body?.member_ids) ? req.body.member_ids : [];
+  if (anggotaAwal.length) {
+    const tambah = db.prepare(`
+      INSERT OR IGNORE INTO pm_workspace_members (workspace_id, member_id, role, added_at)
+      VALUES (?, ?, 'member', ?)
+    `);
+    anggotaAwal.forEach((memberId) => {
+      if (!memberId || memberId === req.user.id) return;
+      tambah.run(id, memberId, now);
+      try {
+        createNotification(
+          memberId,
+          "workspace_added",
+          "Ditambahkan ke Workspace",
+          `Anda ditambahkan ke workspace "${name}"`,
+          `workspaces:${id}`
+        );
+      } catch {
+        /* notifikasi opsional */
+      }
+    });
+  }
+
+  res.json({ id, anggota: anggotaAwal.length });
 });
 
 // Update workspace

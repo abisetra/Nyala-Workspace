@@ -8,7 +8,7 @@ import { api } from "../api.js";
 import { getTheme, setTheme } from "../theme.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { themeTokens } from "./tokens.js";
-import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TProgress, TInput, TEmpty, TDrawer } from "./kit.jsx";
+import { TButton, TIconButton, TCard, TStatCard, TTag, TAvatar, TAvatarList, TProgress, TInput, TTextarea, TSelect, TEmpty, TDrawer } from "./kit.jsx";
 import { rupiahSingkat, persenCapaian, formatPersen } from "../lib/rupiah.js";
 import Shell from "./Shell.jsx";
 import { AreaChart, BarList } from "./charts.jsx";
@@ -111,8 +111,26 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   /* ------------------------------------------------- pengelolaan workspace */
   const [daftarWs, setDaftarWs] = useState(workspaces);
   const [tampilArsip, setTampilArsip] = useState(false);
-  const [modalWs, setModalWs] = useState(null); // { name, description }
+  const [modalWs, setModalWs] = useState(null); // { name, description, color, icon, is_private, member_ids }
   const [busyWs, setBusyWs] = useState(false);
+  const [anggotaPilih, setAnggotaPilih] = useState([]); // daftar anggota untuk dipilih
+  const [memuatAnggota, setMemuatAnggota] = useState(false);
+
+  const WARNA_WS = ["#11267d", "#3e5bd6", "#b04557", "#2b8a57", "#e9943c", "#7f8a9e"];
+  const IKON_WS = ["📁", "🚀", "🎯", "💼", "📊", "🛠️", "🎨", "🧩", "📣", "💡"];
+
+  function bukaModalWorkspace() {
+    setModalWs({ name: "", description: "", color: "#11267d", icon: "📁", is_private: false, member_ids: [] });
+    setMemuatAnggota(true);
+    api
+      .members()
+      .then((d) => {
+        const daftar = Array.isArray(d) ? d : d?.members || [];
+        setAnggotaPilih(daftar.filter((m) => !m.is_bot && String(m.id) !== String(currentUser?.id)));
+      })
+      .catch(() => setAnggotaPilih([]))
+      .finally(() => setMemuatAnggota(false));
+  }
 
   useEffect(() => {
     setDaftarWs(workspaces);
@@ -170,9 +188,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       await api.createPMWorkspace({
         name: modalWs.name.trim(),
         description: modalWs.description || "",
-        color: "#11267d",
-        icon: "📁",
-        is_private: false,
+        color: modalWs.color || "#11267d",
+        icon: modalWs.icon || "📁",
+        is_private: !!modalWs.is_private,
+        member_ids: modalWs.member_ids || [],
       });
       setModalWs(null);
       await muatWorkspace("active");
@@ -850,7 +869,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               </button>
             ))}
           </div>
-          <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={() => setModalWs({ name: "", description: "" })}>
+          <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={bukaModalWorkspace}>
             Workspace
           </TButton>
         </div>
@@ -1021,6 +1040,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         open={!!modalWs}
         onClose={() => setModalWs(null)}
         title="Workspace baru"
+        width={520}
         footer={(
           <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
             <TButton t={t} onClick={() => setModalWs(null)}>Batal</TButton>
@@ -1029,7 +1049,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             </TButton>
           </div>
         )}>
-        <div style={{ display: "grid", gap: 12 }}>
+        <div style={{ display: "grid", gap: 14 }}>
           <TInput
             t={t}
             label="Nama workspace"
@@ -1038,13 +1058,140 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             placeholder="Contoh: Marketing 2027"
             autoFocus
           />
-          <TInput
+          <TTextarea
             t={t}
             label="Deskripsi (opsional)"
+            rows={2}
             value={modalWs?.description || ""}
             onChange={(e) => setModalWs((p) => ({ ...p, description: e.target.value }))}
             placeholder="Tujuan singkat workspace"
           />
+
+          {/* Ikon */}
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Ikon</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {IKON_WS.map((ikon) => {
+                const aktif = (modalWs?.icon || "📁") === ikon;
+                return (
+                  <button
+                    key={ikon}
+                    type="button"
+                    onClick={() => setModalWs((p) => ({ ...p, icon: ikon }))}
+                    style={{
+                      width: 34, height: 34, borderRadius: t.radius.sm, cursor: "pointer", fontSize: 16,
+                      background: aktif ? t.accentSoft : t.card,
+                      border: `1px solid ${aktif ? t.accent : t.border}`,
+                    }}
+                    title={ikon}>
+                    {ikon}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Warna */}
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Warna</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {WARNA_WS.map((warna) => (
+                <button
+                  key={warna}
+                  type="button"
+                  onClick={() => setModalWs((p) => ({ ...p, color: warna }))}
+                  title={warna}
+                  style={{
+                    width: 28, height: 28, borderRadius: 8, background: warna, cursor: "pointer",
+                    border: (modalWs?.color || "#11267d") === warna ? `2px solid ${t.text}` : `1px solid ${t.border}`,
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+
+          {/* Visibilitas */}
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Visibilitas</div>
+            <div style={{ display: "flex", gap: 8 }}>
+              {[
+                { nilai: false, judul: "Public", ket: "Terlihat seluruh tim" },
+                { nilai: true, judul: "Private", ket: "Hanya anggota workspace" },
+              ].map((opsi) => {
+                const aktif = !!modalWs?.is_private === opsi.nilai;
+                return (
+                  <button
+                    key={opsi.judul}
+                    type="button"
+                    onClick={() => setModalWs((p) => ({ ...p, is_private: opsi.nilai }))}
+                    style={{
+                      flex: 1, textAlign: "left", cursor: "pointer", padding: "8px 10px",
+                      borderRadius: t.radius.sm, fontFamily: t.font,
+                      background: aktif ? t.accentSoft : t.card,
+                      border: `1px solid ${aktif ? t.accent : t.border}`,
+                    }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: aktif ? t.accent : t.text }}>{opsi.judul}</div>
+                    <div style={{ fontSize: 10.5, color: t.textMuted }}>{opsi.ket}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Anggota */}
+          <div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: 6, marginBottom: 6 }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>Anggota</span>
+              <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                {(modalWs?.member_ids || []).length
+                  ? `${(modalWs?.member_ids || []).length} dipilih`
+                  : "opsional - bisa ditambah nanti"}
+              </span>
+            </div>
+            <div
+              style={{
+                maxHeight: 190, overflowY: "auto", border: `1px solid ${t.border}`,
+                borderRadius: t.radius.sm, background: t.card,
+              }}>
+              {memuatAnggota && (
+                <div style={{ padding: 12, fontSize: 11.5, color: t.textMuted }}>Memuat anggota...</div>
+              )}
+              {!memuatAnggota && anggotaPilih.length === 0 && (
+                <div style={{ padding: 12, fontSize: 11.5, color: t.textMuted }}>Tidak ada anggota lain.</div>
+              )}
+              {!memuatAnggota && anggotaPilih.map((m) => {
+                const dipilih = (modalWs?.member_ids || []).includes(m.id);
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() =>
+                      setModalWs((p) => {
+                        const ada = (p.member_ids || []).includes(m.id);
+                        return {
+                          ...p,
+                          member_ids: ada
+                            ? (p.member_ids || []).filter((x) => x !== m.id)
+                            : [...(p.member_ids || []), m.id],
+                        };
+                      })
+                    }
+                    style={{
+                      display: "flex", alignItems: "center", gap: 8, width: "100%", textAlign: "left",
+                      padding: "7px 10px", border: 0, borderTop: `1px solid ${t.border}`,
+                      background: dipilih ? t.accentSoft : "transparent", cursor: "pointer", fontFamily: t.font,
+                    }}>
+                    <TAvatar t={t} name={m.name} size={24} />
+                    <span style={{ minWidth: 0, flex: 1, fontSize: 12, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {m.name}
+                      <span style={{ marginLeft: 6, fontSize: 10.5, color: t.textMuted }}>{m.level || m.division_name || ""}</span>
+                    </span>
+                    {dipilih && <CheckCircle2 size={15} color={t.accent} />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </TDrawer>
 
