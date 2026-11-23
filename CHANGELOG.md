@@ -4,6 +4,46 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.6.0] - 2026-11-24
+
+### 🔐 Semua menu & halaman diatur dari Level & Hak Akses
+
+> **Dampak ke pengguna:** tidak ada perubahan akses untuk level yang ada sekarang.
+> Migrasi 003 menyesuaikan pemberian izin supaya menu yang terlihat tetap sama.
+> Bedanya, kini setiap menu benar-benar mengikuti centang di Level & Hak Akses.
+
+**Masalah sebelumnya**
+- Menu utama di shell baru (Dashboard, OKR Monitoring, Workspaces, Direct Messages,
+  Perjalanan Dinas) tampil untuk semua orang; izin per level diabaikan.
+- Raport OKR (khusus HR) dan Page Control (menumpang `settings.edit`) tidak punya
+  modul izin sendiri.
+- Beberapa centang tidak berpengaruh apa pun: Activity Log (menu & API selalu
+  khusus admin), Data & Privasi, Konfigurasi Perdin, DM Kirim.
+
+**Perubahan**
+- Peta halaman → izin tunggal (`client/src/lib/izin.js` `IZIN_HALAMAN`) dipakai
+  sidebar, routing AppShell (halaman terlarang menampilkan "Tidak punya akses"),
+  submenu Konfigurasi Perdin, dan Raport OKR.
+- Tab Pengaturan mengikuti izin: Konfigurasi Sistem & Threshold → `settings.edit`,
+  Data & Privasi → `data_privacy.view`, Anggota & Tim → `team.edit` (HR selalu boleh).
+- Modul izin baru: `raport_okr.view`, `raport_okr.send`, `page_control.edit`.
+- Penjaga API disamakan: Activity Log → `activity_log.view`; kirim raport →
+  `raport_okr.send`; Page Control → `page_control.edit`; kirim DM/lampiran/percakapan
+  baru → `direct_messages.send`; konfigurasi Perdin → `perdin.config`; simpan threshold
+  → `settings.edit`; ekspor data → `data_privacy.export`; unduh backup →
+  `data_privacy.backup` (restore tetap khusus admin).
+- **Migrasi 003**: buat modul baru; berikan `page_control.edit` & `data_privacy.view`
+  ke level yang punya `settings.edit` (Direksi); cabut `activity_log.view` dari semua
+  level (selama ini Activity Log khusus admin; tanpa pencabutan, Staff s.d. Direksi
+  tiba-tiba bisa membaca seluruh log).
+- Level & Hak Akses: nama modul & aksi berbahasa Indonesia, urut sesuai menu, dengan
+  keterangan menu/halaman yang dikendalikan.
+- **Perbaikan**: ekspor data per anggota (Data & Privasi) selalu gagal 500 karena
+  kolom salah (`activity_log.actor_id`, `notifications.user_id`).
+- `keamanan-smoke.js` memilih akun admin dari data, bukan id tetap.
+
+---
+
 ## [2.5.0] - 2026-11-24
 
 ### 🎨 Satu design system (Fase C tahap 2 — adapter)

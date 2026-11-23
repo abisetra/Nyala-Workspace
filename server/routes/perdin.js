@@ -273,14 +273,18 @@ router.get(
 );
 
 // ---------------------------------------------------------------- konfigurasi
+/** Konfigurasi modul: HR, helpdesk, admin, atau pemegang izin perdin.config. */
+function bolehKonfigPerdin(user) {
+  return Number(user?.is_hr) === 1 || user?.role === "helpdesk" || !!user?.is_admin || punyaIzin(user, "perdin", "config");
+}
+
 // Subset publik untuk layar form; nilai lengkap hanya untuk pemegang perdin.config.
 router.get(
   "/api/perdin/config",
   requireAuth,
   tangani(async (req, res) => {
     const cfg = configPerdin();
-    const bolehSemua =
-      Number(req.user.is_hr) === 1 || req.user.role === "helpdesk" || !!req.user.is_admin;
+    const bolehSemua = bolehKonfigPerdin(req.user);
     res.json({
       vp_project_required: cfg.vp_project_required,
       skip_vp_if_pic_is_vp: cfg.skip_vp_if_pic_is_vp,
@@ -304,10 +308,8 @@ router.put(
   requireAuth,
   tangani(async (req, res) => {
     tolakImpersonasi(req.user);
-    // Konfigurasi modul terbatas pada HR, helpdesk, dan admin — bukan semua
-    // pemegang izin perdin.config.
-    if (!(Number(req.user.is_hr) === 1 || req.user.role === "helpdesk" || req.user.is_admin)) {
-      throw httpError(403, "Hanya HR, helpdesk, atau admin yang boleh mengubah konfigurasi perjalanan dinas");
+    if (!bolehKonfigPerdin(req.user)) {
+      throw httpError(403, "Butuh izin perdin.config (atau HR/helpdesk/admin) untuk mengubah konfigurasi perjalanan dinas");
     }
     const body = req.body || {};
     const diizinkan = [

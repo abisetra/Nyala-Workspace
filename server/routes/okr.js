@@ -731,7 +731,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
 
   // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
-  router.post("/api/okr/raport/kirim", requireAuth, requireHrOrHelpdesk, async (req, res) => {
+  router.post("/api/okr/raport/kirim", requireAuth, requireAdminOrHrOrPermission("raport_okr", "send"), async (req, res) => {
     try {
       const hasil = await kirimRaportPeriode({
         periodeId: req.body?.period_id,
@@ -772,7 +772,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json(thresholds);
   });
 
-  router.patch("/api/okr/thresholds/:id", requireAdmin, (req, res) => {
+  router.patch("/api/okr/thresholds/:id", requirePermission("settings", "edit"), (req, res) => {
     const { min_percent, max_percent, label } = req.body;
     const updates = [];
     const values = [];

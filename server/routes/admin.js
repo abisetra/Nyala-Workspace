@@ -1,7 +1,7 @@
 // Admin Routes - Data & Privacy
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAdmin } from "../middleware/auth.js";
+import { requireAdmin, requirePermission } from "../middleware/auth.js";
 import fs from "fs";
 import path from "path";
 import multer from "multer";
@@ -27,7 +27,7 @@ const upload = multer({
 
 // Backup database: salinan online konsisten (aman untuk WAL) lewat API
 // better-sqlite3, lalu diunduh. Salinan juga tertinggal di db/backups.
-router.get("/api/admin/backup-database", requireAdmin, async (req, res) => {
+router.get("/api/admin/backup-database", requirePermission("data_privacy", "backup"), async (req, res) => {
   const tanggal = new Date().toISOString().slice(0, 10);
   const jalur = await buatCadangan("unduhan");
   recordLog({
@@ -78,7 +78,7 @@ router.post("/api/admin/restore-database", requireAdmin, upload.single("database
 });
 
 // Export All Data or Per User
-router.get("/api/admin/export-data", requireAdmin, (req, res) => {
+router.get("/api/admin/export-data", requirePermission("data_privacy", "export"), (req, res) => {
   try {
     const { user_id } = req.query;
     const exportData = {};
@@ -123,12 +123,12 @@ router.get("/api/admin/export-data", requireAdmin, (req, res) => {
 
       // Activity log for user
       exportData.activity_log = db.prepare(`
-        SELECT * FROM activity_log WHERE member_id = ? ORDER BY created_at DESC LIMIT 1000
+        SELECT * FROM activity_log WHERE actor_id = ? ORDER BY created_at DESC LIMIT 1000
       `).all(user_id);
 
       // Notifications for user
       exportData.notifications = db.prepare(`
-        SELECT * FROM notifications WHERE recipient_id = ? ORDER BY created_at DESC LIMIT 1000
+        SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 1000
       `).all(user_id);
 
     } else {

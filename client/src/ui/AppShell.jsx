@@ -30,6 +30,7 @@ const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
 const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { monitoringMeta, persenKr } from "./monitoring.js";
+import { bolehHalaman } from "../lib/izin.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -999,12 +1000,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       />
     );
   } else if (page === "raport-okr") {
-    const boleh = currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1;
-    isi = boleh ? (
-      <OkrReportPage currentUser={currentUser} />
-    ) : (
-      <div style={{ padding: 24, color: t.textMuted }}>Halaman ini khusus HR dan helpdesk.</div>
-    );
+    isi = <OkrReportPage currentUser={currentUser} />;
   } else if (page === "role-management") {
     isi = (
       <Suspense fallback={<div style={{ padding: 24, color: t.textMuted }}>Memuat…</div>}>
@@ -1231,7 +1227,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       </TDrawer>
 
       <Suspense fallback={<div style={{ padding: 24, color: t.textMuted, fontSize: 13 }}>Memuat halaman…</div>}>
-      {page === "okr" ? (
+      {!bolehHalaman(currentUser, page) ? (
+        <div style={{ padding: 24, color: t.textMuted, fontSize: 13 }}>
+          <div style={{ fontSize: 15, fontWeight: 700, color: t.text, marginBottom: 4 }}>Tidak punya akses</div>
+          Level Anda belum diberi izin untuk halaman ini. Minta admin mengaturnya di menu Level &amp; Hak Akses.
+        </div>
+      ) : page === "okr" ? (
         <OkrMonitoring
           t={t}
           objectives={objectives}

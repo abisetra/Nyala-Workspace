@@ -151,30 +151,43 @@ export function RoleManagementPage({ currentUser }) {
     setSelectedPermissions(newSet);
   }
 
-  // Module display names
-  const moduleNames = {
-    dashboard: "Dashboard",
-    okr_monthly: "OKR Monthly",
-    okr_yearly: "OKR Yearly",
-    master_okr: "Master OKR",
-    monitoring: "Monitoring",
-    pm_workspace: "PM Workspace",
-    direct_messages: "Direct Messages",
-    team: "Team Management",
-    activity_log: "Activity Log",
-    settings: "Settings",
-    data_privacy: "Data & Privacy",
-    role_management: "Role Management"
+  // Nama modul + menu/halaman yang dikendalikannya. Urutan = urutan tampil.
+  // Peta halaman → izin ada di lib/izin.js (IZIN_HALAMAN) dan tab Pengaturan.
+  const MODUL = [
+    ["dashboard", "Dashboard", "Menu Dashboard"],
+    ["monitoring", "OKR Monitoring", "Menu OKR Monitoring & ambang performa"],
+    ["okr_monthly", "OKR Bulanan", "Data OKR bulanan; Edit = tab Periode OKR & Master OKR Bulanan"],
+    ["okr_yearly", "OKR Tahunan", "Data OKR tahunan; Edit = tab Master OKR Tahunan"],
+    ["master_okr", "Master OKR", "Edit = tab Master OKR Bulanan"],
+    ["raport_okr", "Raport OKR", "Menu Raport OKR; Kirim = kirim raport lewat DM (HR selalu boleh)"],
+    ["pm_workspace", "Workspaces", "Menu Workspaces"],
+    ["direct_messages", "Direct Messages", "Menu Direct Messages; Kirim = mengirim pesan & lampiran"],
+    ["perdin", "Perjalanan Dinas", "Menu Perjalanan Dinas; Konfigurasi = submenu Konfigurasi (HR selalu boleh)"],
+    ["team", "Anggota & Tim", "Edit = tab Anggota & Tim di Pengaturan (HR selalu boleh)"],
+    ["settings", "Pengaturan Sistem", "Edit = tab Konfigurasi Sistem & Threshold Performa"],
+    ["data_privacy", "Data & Privasi", "Lihat = tab Data & Privasi; Backup berisi SELURUH database"],
+    ["page_control", "Page Control", "Menu Page Control (HR selalu boleh)"],
+    ["activity_log", "Activity Log", "Menu Activity Log (riwayat semua perubahan)"],
+    ["role_management", "Level & Hak Akses", "Menu ini"],
+  ];
+  const moduleNames = Object.fromEntries(MODUL.map(([k, nama]) => [k, nama]));
+  const moduleKet = Object.fromEntries(MODUL.map(([k, , ket]) => [k, ket]));
+  const urutanModul = (a, b) => {
+    const ia = MODUL.findIndex(([k]) => k === a);
+    const ib = MODUL.findIndex(([k]) => k === b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
   };
 
   const actionNames = {
-    view: "View",
-    create: "Create",
+    view: "Lihat",
+    create: "Buat",
     edit: "Edit",
-    delete: "Delete",
-    send: "Send",
-    export: "Export",
-    backup: "Backup"
+    delete: "Hapus",
+    send: "Kirim",
+    export: "Ekspor",
+    backup: "Backup",
+    create_on_behalf: "Buat atas nama orang lain",
+    config: "Konfigurasi",
   };
 
   if (loading) {
@@ -505,11 +518,16 @@ export function RoleManagementPage({ currentUser }) {
             </p>
 
             <div className="mt-6 max-h-[60vh] space-y-6 overflow-y-auto pr-2">
-              {Object.entries(permissions).map(([module, perms]) => (
+              {Object.entries(permissions).sort(([a], [b]) => urutanModul(a, b)).map(([module, perms]) => (
                 <div key={module}>
-                  <h3 className="mb-3 font-bold" style={{ color: C.text }}>
+                  <h3 className="font-bold" style={{ color: C.text }}>
                     {moduleNames[module] || module}
                   </h3>
+                  {moduleKet[module] && (
+                    <p className="mb-3 mt-0.5 text-xs" style={{ color: C.mute }}>
+                      {moduleKet[module]}
+                    </p>
+                  )}
                   <div className="grid gap-2 sm:grid-cols-2">
                     {perms.map(perm => (
                       <label

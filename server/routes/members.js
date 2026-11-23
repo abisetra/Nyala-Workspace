@@ -11,7 +11,7 @@ import { SESSION_COOKIE } from "../config.js";
 const router = Router();
 
 // ---------- Activity log ----------
-router.get("/api/activity-log", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+router.get("/api/activity-log", requireAuth, requirePermission("activity_log", "view"), (req, res) => {
   const { limit = 50, offset = 0, actorId, entityType, q, dari, sampai } = req.query;
   const filter = {
     limit: Math.min(200, Number(limit) || 50),
@@ -26,12 +26,12 @@ router.get("/api/activity-log", requireAuth, requireAdminOrHelpdesk, (req, res) 
 });
 
 // Daftar jenis entitas + jumlahnya (untuk dropdown filter).
-router.get("/api/activity-log/entity", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+router.get("/api/activity-log/entity", requireAuth, requirePermission("activity_log", "view"), (req, res) => {
   res.json(daftarEntityLog());
 });
 
 // Ekspor CSV sesuai filter aktif (maks 10.000 baris terbaru).
-router.get("/api/activity-log/export.csv", requireAuth, requireAdminOrHelpdesk, (req, res) => {
+router.get("/api/activity-log/export.csv", requireAuth, requirePermission("activity_log", "view"), (req, res) => {
   const { actorId, entityType, q, dari, sampai } = req.query;
   const filter = {
     limit: 10000,

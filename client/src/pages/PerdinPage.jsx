@@ -1,3 +1,4 @@
+import { bolehHalaman } from "../lib/izin.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { C, FONT_B } from "../constants.js";
 import { Card } from "../components/UI.jsx";
@@ -21,11 +22,8 @@ import { PerdinConfigEditor } from "../components/PerdinConfigEditor.jsx";
 export function PerdinPage({ currentUser }) {
   const [tampilan, setTampilan] = useState(() => bacaHash());
 
-  // Konfigurasi modul: hanya HR, helpdesk, dan admin (bukan pemegang izin lain).
-  const bolehKonfigurasi = useMemo(
-    () => !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1),
-    [currentUser]
-  );
+  // Konfigurasi modul: izin perdin.config, atau HR/helpdesk/admin (lib/izin.js).
+  const bolehKonfigurasi = useMemo(() => bolehHalaman(currentUser, "perdin-konfigurasi"), [currentUser]);
 
   useEffect(() => {
     const onHash = () => setTampilan(bacaHash());

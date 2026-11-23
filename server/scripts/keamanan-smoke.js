@@ -17,8 +17,14 @@ const BASE = process.env.SMOKE_BASE || "http://localhost:5170";
 let gagal = 0;
 let lulus = 0;
 
+// Target "akun admin" dipilih dari data, bukan id tetap: status Super Admin
+// bisa berubah lewat Level & Hak Akses (u17 belum tentu admin).
+const ADMIN_TARGET =
+  db.prepare("SELECT id FROM members WHERE is_admin = 1 AND is_bot = 0 AND id <> 'u25' ORDER BY id LIMIT 1").get()?.id ||
+  "helpdesk_acc";
+
 const sesi = {};
-for (const id of ["u1", "u2", "u3", "u17", "u25", "helpdesk_acc"]) sesi[id] = createSession(id);
+for (const id of ["u1", "u2", "u3", "u25", "helpdesk_acc"]) sesi[id] = createSession(id);
 
 const req = (path, { as, method = "GET", body } = {}) =>
   fetch(BASE + path, {
@@ -78,7 +84,7 @@ await cek("S-3 HR naikkan level diri sendiri → 403", async () =>
   status(await req("/api/members/u25", { as: "u25", method: "PATCH", body: { role: "bod" } }), 403)
 );
 await cek("S-3 HR ubah akun admin → 403", async () =>
-  status(await req("/api/members/u17", { as: "u25", method: "PATCH", body: { password: "abcdef123" } }), 403)
+  status(await req(`/api/members/${ADMIN_TARGET}`, { as: "u25", method: "PATCH", body: { password: "abcdef123" } }), 403)
 );
 await cek("S-3 HR beri penanda HR → 403", async () =>
   status(await req("/api/members/u3", { as: "u25", method: "PATCH", body: { is_hr: 1 } }), 403)
@@ -130,7 +136,7 @@ await cek("B-3 pemilik bisa edit komentarnya sendiri", async () => {
 let halId;
 await cek("S-5 isi halaman berbahaya disanitasi saat simpan", async () => {
   const r = await req("/api/pages", {
-    as: "u17",
+    as: "helpdesk_acc",
     method: "POST",
     body: {
       title: "Uji keamanan " + Date.now(),

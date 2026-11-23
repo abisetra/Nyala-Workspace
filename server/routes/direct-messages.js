@@ -145,7 +145,7 @@ router.get("/api/dm-conversations", requireAuth, requirePermission("direct_messa
 });
 
 // Get or create conversation with another user
-router.post("/api/dm-conversations", requireAuth, (req, res) => {
+router.post("/api/dm-conversations", requireAuth, requirePermission("direct_messages", "send"), (req, res) => {
   const { participant_id } = req.body;
 
   if (participant_id === req.user.id) {
@@ -206,7 +206,7 @@ router.get("/api/dm-conversations/:id/messages", requireAuth, requirePermission(
 });
 
 // Kirim pesan dengan lampiran (multipart: file, conversation_id, message?)
-router.post("/api/dm-attachments", requireAuth, dmUpload.single("file"), (req, res) => {
+router.post("/api/dm-attachments", requireAuth, requirePermission("direct_messages", "send"), dmUpload.single("file"), (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: "Berkas tidak ditemukan" });
 
@@ -278,7 +278,7 @@ router.get("/api/dm-attachments/:messageId", requireAuth, (req, res) => {
 });
 
 // Send a message
-router.post("/api/dm-messages", requireAuth, (req, res) => {
+router.post("/api/dm-messages", requireAuth, requirePermission("direct_messages", "send"), (req, res) => {
   const { conversation_id, message } = req.body;
 
   // Check if user is participant

@@ -9,7 +9,7 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { User, Bell, Calendar, Sliders, Target, Users, Gauge, Database, Shield, ShieldCheck, Save } from "lucide-react";
 import { api } from "../api.js";
-import { bolehModul } from "../lib/izin.js";
+import { boleh } from "../lib/izin.js";
 
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty, TAvatar } from "./kit.jsx";
@@ -33,17 +33,18 @@ const TeamPage = lazy(() =>
 const JENIS = [
   { id: "profil", label: "Profil", icon: User },
   { id: "notifikasi", label: "Notifikasi", icon: Bell },
-  { id: "periode", label: "Periode OKR", icon: Calendar, izin: ["okr_monthly.edit"] },
-  { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, admin: true },
-  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, izin: ["okr_yearly.edit"] },
-  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, izin: ["okr_monthly.edit", "master_okr.edit"] },
-  { id: "tim", label: "Anggota & Tim", icon: Users, hr: true },
-  { id: "threshold", label: "Threshold Performa", icon: Gauge, admin: true },
-  { id: "data", label: "Data & Privasi", icon: Database, admin: true },
+  // Tab admin mengikuti izin di Level & Hak Akses (sama dengan penjaga API-nya).
+  // hr: true = anggota bertanda HR selalu boleh.
+  { id: "periode", label: "Periode OKR", icon: Calendar, izin: ["okr_monthly.edit"], hr: true },
+  { id: "konfigurasi", label: "Konfigurasi Sistem", icon: Sliders, izin: ["settings.edit"] },
+  { id: "tahunan", label: "Master OKR Tahunan", icon: Target, izin: ["okr_yearly.edit"], hr: true },
+  { id: "bulanan", label: "Master OKR Bulanan", icon: Target, izin: ["okr_monthly.edit", "master_okr.edit"], hr: true },
+  { id: "tim", label: "Anggota & Tim", icon: Users, izin: ["team.edit"], hr: true },
+  { id: "threshold", label: "Threshold Performa", icon: Gauge, izin: ["settings.edit"] },
+  { id: "data", label: "Data & Privasi", icon: Database, izin: ["data_privacy.view"] },
   { id: "keamanan", label: "Keamanan", icon: Shield },
 ];
 
-const ROLE_LEVEL = { intern: 0, staff: 0, manager: 1, vp: 2, bod: 3, admin: 5, helpdesk: 5 };
 
 // Alias tab lama (dipakai tautan pada tampilan klasik) -> id tab baru.
 const ALIAS_TAB = {
@@ -368,19 +369,16 @@ export default function SettingsView({ t, currentUser }) {
   const admin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
   // HR: boleh mengelola periode OKR, master OKR tahunan, dan bulanan.
   const hr = admin || Number(currentUser?.is_hr) === 1;
-  const role = currentUser?.role || "staff";
-  const level = ROLE_LEVEL[role] || 0;
 
   const terlihat = useMemo(
     () =>
       JENIS.filter((j) => {
-        if (j.izin) return hr || bolehModul(currentUser, ...j.izin); // plotting Level & Hak Akses
-        if (j.hr) return hr; // periode & master OKR: HR atau admin
-        if (j.admin) return admin || role === "bod";
-        if (j.minRole) return level >= (ROLE_LEVEL[j.minRole] || 0) || admin;
-        return true;
+        if (!j.izin) return true; // profil, notifikasi, keamanan: milik semua orang
+        if (admin) return true;
+        if (j.hr && hr) return true;
+        return j.izin.some((i) => boleh(currentUser, i)); // plotting Level & Hak Akses
       }),
-    [admin, role, level, hr, currentUser]
+    [admin, hr, currentUser]
   );
 
   const [tab, setTab] = useState(() => {
