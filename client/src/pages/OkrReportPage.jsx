@@ -1,3 +1,4 @@
+import { boleh, bolehHalaman } from "../lib/izin.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "../constants.js";
@@ -31,12 +32,16 @@ export function OkrReportPage({ currentUser }) {
   const [hasilKirim, setHasilKirim] = useState(null);
   const [progres, setProgres] = useState(null);
 
-  // Fitur raport (lihat & kirim) hanya untuk HR, helpdesk, dan admin.
-  const bolehRaport = !!(
+  // Lihat: izin raport_okr.view; kirim: raport_okr.send. HR/admin/helpdesk
+  // selalu boleh (sama dengan penjaga server). Pemegang izin kirim juga harus
+  // bisa membuka halaman ini karena PDF dicetak memakai sesinya.
+  const bolehKirim = !!(
     currentUser?.is_admin ||
     currentUser?.role === "helpdesk" ||
-    Number(currentUser?.is_hr) === 1
+    Number(currentUser?.is_hr) === 1 ||
+    boleh(currentUser, "raport_okr.send")
   );
+  const bolehRaport = bolehHalaman(currentUser, "raport-okr") || bolehKirim;
 
   useEffect(() => {
     let batal = false;
@@ -265,6 +270,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             <button onClick={() => window.print()} className="ui-btn ui-btn-secondary" style={{ padding: "9px 14px" }}>
               <Printer size={15} /> Cetak / PDF
             </button>
+            {bolehKirim && (<>
             <button
               onClick={kirimSatuAnggota}
               disabled={mengirimSatu || !memberId}
@@ -285,6 +291,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                   : "Mengirim…"
                 : "Kirim Ke Semua Anggota"}
             </button>
+            </>)}
           </div>
         </div>
 

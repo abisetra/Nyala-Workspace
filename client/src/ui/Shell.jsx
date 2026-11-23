@@ -3,7 +3,7 @@
  * Kerangka (sidebar + topbar) satu-satunya shell aplikasi sejak 2.4.0.
  */
 import React from "react";
-import { boleh } from "../lib/izin.js";
+import { bolehHalaman } from "../lib/izin.js";
 import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
@@ -14,45 +14,30 @@ import { kelompokHalaman } from "../lib/pageGroups.js";
 const MENU = [
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
   { id: "okr", label: "OKR Monitoring", icon: Target },
-  { id: "raport-okr", label: "Raport OKR", icon: BarChart3, khusus: "hr" },
+  { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
   { id: "workspaces", label: "Workspaces", icon: Box },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
   {
     id: "perdin",
     label: "Perjalanan Dinas",
     icon: Plane,
-    // Submenu konfigurasi hanya untuk HR/helpdesk (lihat bolehKonfigurasiPerdin).
+    // Submenu konfigurasi: izin perdin.config (atau HR/admin/helpdesk).
     submenu: [
       { id: "perdin", label: "Pengajuan" },
-      { id: "perdin-konfigurasi", label: "Konfigurasi", khususKonfig: true },
+      { id: "perdin-konfigurasi", label: "Konfigurasi" },
     ],
   },
   { id: "settings", label: "Pengaturan", icon: Settings },
 ];
 
 const MENU_ADMIN = [
-  // Log aktivitas: hanya admin/helpdesk (bukan semua pemegang izin view).
-  { id: "activity", label: "Activity Log", icon: History, khususAdmin: true },
-  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert, izin: "role_management.view" },
-  { id: "pages", label: "Page Control", icon: FileText, izin: "settings.edit" },
+  { id: "activity", label: "Activity Log", icon: History },
+  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
+  { id: "pages", label: "Page Control", icon: FileText },
 ];
 
-/** Raport OKR: hanya HR, helpdesk, dan admin. */
-function bolehRaport(user) {
-  return !!(user?.is_admin || user?.role === "helpdesk" || Number(user?.is_hr) === 1);
-}
-
-/** Konfigurasi modul Perdin: HR, helpdesk, dan admin saja. */
-function bolehKonfigurasiPerdin(user) {
-  return !!(user?.is_admin || user?.role === "helpdesk" || Number(user?.is_hr) === 1);
-}
-
-/** Menu administrasi: admin/helpdesk atau pemegang izin hasil plotting. */
-function bolehMenuAdmin(item, user) {
-  const adminAtauHelpdesk = !!(user?.is_admin || user?.role === "helpdesk" || user?.role === "hr");
-  if (item.khususAdmin) return adminAtauHelpdesk;
-  return !!(adminAtauHelpdesk || boleh(user, item.izin));
-}
+/** Menu & submenu mengikuti peta izin halaman (lib/izin.js → Level & Hak Akses). */
+const menuBoleh = (item, user) => bolehHalaman(user, item.id);
 
 export default function Shell({
   t,
@@ -749,7 +734,7 @@ export default function Shell({
             Menu utama
           </div>
 
-          {[...MENU.filter((m) => (m.khusus === "hr" ? bolehRaport(user) : true)), ...MENU_ADMIN.filter((m) => bolehMenuAdmin(m, user))].map((item) => {
+          {[...MENU, ...MENU_ADMIN].filter((m) => menuBoleh(m, user)).map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
 
@@ -757,9 +742,7 @@ export default function Shell({
             // bisa diklik untuk masuk ke halaman pertama. Bila pengguna hanya
             // berhak atas satu anak (mis. bukan HR/helpdesk), menu ditampilkan
             // sebagai tombol biasa — tidak ada panah atau daftar anak.
-            const anakMenu = (item.submenu || []).filter((a) =>
-              a.khususKonfig ? bolehKonfigurasiPerdin(user) : true
-            );
+            const anakMenu = (item.submenu || []).filter((a) => menuBoleh(a, user));
             if (item.submenu?.length && anakMenu.length > 1) {
               const anak = anakMenu;
               const terbuka = bukaSubmenu;

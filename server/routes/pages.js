@@ -9,7 +9,8 @@ const router = Router();
 
 // Pengelola halaman: admin/helpdesk/HR atau pemegang izin settings.edit
 // (hasil plotting Level & Hak Akses).
-const hanyaPengelola = requireAdminOrHrOrPermission("settings", "edit");
+// Admin/helpdesk/HR atau pemegang page_control.edit (Level & Hak Akses).
+const hanyaPengelola = requireAdminOrHrOrPermission("page_control", "edit");
 
 function uid() {
   return "pg_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

@@ -18,3 +18,37 @@ export function bolehModul(user, ...izin) {
   if (user.is_admin || user.role === "helpdesk" || Number(user.is_hr) === 1) return true;
   return izin.some((i) => boleh(user, i));
 }
+
+/**
+ * Peta halaman → izin (satu sumber untuk sidebar, routing AppShell, dan uji).
+ * Setiap halaman di aplikasi punya baris di sini sehingga semuanya bisa diatur
+ * dari menu Level & Hak Akses. `hr: true` = anggota bertanda HR selalu boleh
+ * (sama dengan penjaga server requireAdminOrHrOrPermission).
+ * Admin/helpdesk selalu boleh (izin `*`).
+ */
+export const IZIN_HALAMAN = {
+  dashboard: { izin: "dashboard.view" },
+  okr: { izin: "monitoring.view" },
+  "raport-okr": { izin: "raport_okr.view", hr: true },
+  workspaces: { izin: "pm_workspace.view" },
+  dm: { izin: "direct_messages.view" },
+  perdin: { izin: "perdin.view" },
+  "perdin-konfigurasi": { izin: "perdin.config", hr: true },
+  activity: { izin: "activity_log.view" },
+  "role-management": { izin: "role_management.view" },
+  pages: { izin: "page_control.edit", hr: true },
+  // Pengaturan (profil, notifikasi, keamanan) & halaman konten selalu terbuka;
+  // tab admin di dalam Pengaturan diatur di SettingsView.
+  settings: null,
+  halaman: null,
+};
+
+/** Boleh membuka halaman `id`? Halaman tak terdaftar = boleh (mis. sub-halaman). */
+export function bolehHalaman(user, id) {
+  if (!user) return false;
+  const aturan = IZIN_HALAMAN[id];
+  if (!aturan) return true;
+  if (user.is_admin || user.role === "helpdesk") return true;
+  if (aturan.hr && Number(user.is_hr) === 1) return true;
+  return boleh(user, aturan.izin);
+}
