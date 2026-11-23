@@ -494,6 +494,9 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
     done: { label: "Done", color: C.green },
   };
 
+  // Workspace publik yang bukan milik/diikuti: hanya bisa dilihat.
+  const hanyaLihat = !workspace?.my_role && Number(workspace?.is_private) !== 1;
+
   const fmtTanggal = (d) =>
     d ? new Date(d).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : "—";
 
@@ -612,13 +615,22 @@ export function PMWorkspaceDetailPage({ currentUser, workspace, onBack }) {
                 )}
               </button>
 
-              <button
-                onClick={() => setShowSettingsModal(true)}
-                className="ui-btn ui-btn-secondary ui-btn-sm"
-                title="Pengaturan workspace">
-                <Settings size={13} />
-                Atur
-              </button>
+              {hanyaLihat ? (
+                <span
+                  className="rounded-full px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wide"
+                  style={{ background: C.paper, color: C.mute, border: `1px solid ${C.line}` }}
+                  title="Workspace publik: minta ditambahkan sebagai anggota untuk mengubah">
+                  Hanya lihat
+                </span>
+              ) : (
+                <button
+                  onClick={() => setShowSettingsModal(true)}
+                  className="ui-btn ui-btn-secondary ui-btn-sm"
+                  title="Pengaturan workspace">
+                  <Settings size={13} />
+                  Atur
+                </button>
+              )}
 
               <button
                 onClick={() => setShowCategoryModal(true)}

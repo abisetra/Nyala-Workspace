@@ -23,9 +23,10 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
   const { status } = req.query; // 'active' or 'archived'
   const statusFilter = status === 'archived' ? 'archived' : 'active';
 
-  // Workspace privat: hanya owner/anggota. Admin/helpdesk tidak otomatis
-  // melihat workspace orang lain.
-  const filterAkses = "(w.owner_id = ? OR wm.member_id IS NOT NULL)";
+  // Publik: terlihat semua orang. Privat: hanya pemilik & anggota yang
+  // di-assign. (Admin platform tidak otomatis melihat workspace privat.)
+  const filterAkses =
+    "(w.owner_id = ? OR wm.member_id IS NOT NULL OR COALESCE(w.is_private, 0) = 0)";
   const params = [req.user.id, req.user.id, req.user.id, statusFilter, statusFilter];
 
   const workspaces = db.prepare(`
@@ -37,7 +38,10 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
     FROM pm_workspaces w
     LEFT JOIN members m ON w.owner_id = m.id
     LEFT JOIN pm_workspace_members wm ON w.id = wm.workspace_id AND wm.member_id = ?
-    LEFT JOIN notifications n ON n.user_id = ? AND n.link LIKE ('/pm/workspace/' || w.id || '%') AND n.is_read = 0
+    LEFT JOIN notifications n ON n.user_id = ? AND (
+        n.link LIKE ('workspaces:' || w.id || '%')
+        OR n.link LIKE ('/pm/workspace/' || w.id || '%')
+      ) AND n.is_read = 0
     WHERE ${filterAkses}
       AND (w.status = ? OR (w.status IS NULL AND ? = 'active'))
     GROUP BY w.id
@@ -51,11 +55,12 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
 router.get("/api/pm/workspaces/:id", requireAuth, requirePermission("pm_workspace", "view"), (req, res) => {
   const workspace = db.prepare(`
     SELECT w.*,
-      m.name as owner_name, m.short as owner_short, m.color as owner_color
+      m.name as owner_name, m.short as owner_short, m.color as owner_color,
+      (SELECT role FROM pm_workspace_members WHERE workspace_id = w.id AND member_id = ?) as my_role
     FROM pm_workspaces w
     LEFT JOIN members m ON w.owner_id = m.id
     WHERE w.id = ?
-  `).get(req.params.id);
+  `).get(req.user.id, req.params.id);
 
   if (!workspace) {
     return res.status(404).json({ error: "Workspace not found" });
@@ -66,7 +71,7 @@ router.get("/api/pm/workspaces/:id", requireAuth, requirePermission("pm_workspac
     SELECT role FROM pm_workspace_members WHERE workspace_id = ? AND member_id = ?
   `).get(req.params.id, req.user.id);
 
-  if (workspace.owner_id !== req.user.id && !access) {
+  if (workspace.owner_id !== req.user.id && !access && Number(workspace.is_private) === 1) {
     return res.status(403).json({ error: "Access denied" });
   }
 

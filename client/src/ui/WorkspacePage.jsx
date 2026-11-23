@@ -55,6 +55,9 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
   const [loading, setLoading] = useState(true);
 
   const [tab, setTab] = useState("active");
+  // Workspace publik yang bukan milik/diikuti: hanya bisa dilihat.
+  const hanyaLihat =
+    !!workspace && !workspace.my_role && Number(workspace.is_private) !== 1;
   const [view, setView] = useState("list"); // list | board | timeline | box
   const [expanded, setExpanded] = useState({});
   const [busy, setBusy] = useState(false);
@@ -561,14 +564,20 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                   </span>
                 )}
               </div>
-              <TButton t={t} icon={<Settings size={14} />} onClick={() => setSettingsOpen(true)}>Atur</TButton>
-              <TButton
-                t={t}
-                variant="primary"
-                icon={<Plus size={15} />}
-                onClick={() => bukaModal("category", { initial: { name: "", color: "#11267d" } })}>
-                Category
-              </TButton>
+              {hanyaLihat ? (
+                <TTag t={t} tone="neutral">Hanya lihat</TTag>
+              ) : (
+                <>
+                  <TButton t={t} icon={<Settings size={14} />} onClick={() => setSettingsOpen(true)}>Atur</TButton>
+                  <TButton
+                    t={t}
+                    variant="primary"
+                    icon={<Plus size={15} />}
+                    onClick={() => bukaModal("category", { initial: { name: "", color: "#11267d" } })}>
+                    Category
+                  </TButton>
+                </>
+              )}
             </div>
           </div>
         </div>

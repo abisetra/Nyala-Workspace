@@ -18,7 +18,7 @@ export function isPrivilegedUser() {
 
 export function checkWorkspaceAccess(workspaceId, userId) {
   const access = db.prepare(`
-    SELECT w.owner_id, wm.role
+    SELECT w.owner_id, w.is_private, wm.role
     FROM pm_workspaces w
     LEFT JOIN pm_workspace_members wm
       ON w.id = wm.workspace_id AND wm.member_id = ?
@@ -27,14 +27,19 @@ export function checkWorkspaceAccess(workspaceId, userId) {
 
   if (!access) return null;
 
-  // Owner always has full access
+  // Owner selalu punya akses penuh.
   if (access.owner_id === userId) {
-    return { role: 'owner', isOwner: true };
+    return { role: 'owner', isOwner: true, readOnly: false };
   }
 
-  // Member access
+  // Anggota yang di-assign: akses penuh sesuai perannya.
   if (access.role) {
-    return { role: access.role, isOwner: false };
+    return { role: access.role, isOwner: false, readOnly: false };
+  }
+
+  // Workspace publik: terlihat semua orang, tetapi hanya lihat.
+  if (Number(access.is_private) !== 1) {
+    return { role: 'viewer', isOwner: false, readOnly: true };
   }
 
   return null;
@@ -55,6 +60,14 @@ export function requireWorkspaceAccess(req, res, next) {
 
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
+  }
+
+  // Workspace publik boleh dibaca siapa saja yang login, tapi perubahan data
+  // hanya untuk pemilik/anggota.
+  if (access.readOnly && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    return res.status(403).json({
+      error: "Workspace publik hanya bisa dilihat. Minta ditambahkan sebagai anggota untuk mengubah.",
+    });
   }
 
   // Attach access info and workspace ID to request for later use
