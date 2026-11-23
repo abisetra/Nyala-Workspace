@@ -150,9 +150,14 @@ jobs:
              ./deploy/deploy-vps.sh"
 
       - name: Verifikasi dari luar
+        # Dicoba ulang: tepat setelah container restart, Cloudflare/nginx kadang
+        # memutus satu request (pernah: UI=000 padahal deploy sukses, v2.6.0).
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/ || echo 000)
-          api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/api/session || echo 000)
-          echo "UI=$code API=$api"
-          test "$code" = "200" || (echo "UI tidak 200" && exit 1)
-          test "$api" = "401" || (echo "API tidak 401" && exit 1)
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/ || true)
+            api=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 https://workspace.nyalanesia.id/api/session || true)
+            echo "percobaan $i: UI=$code API=$api"
+            if [ "$code" = "200" ] && [ "$api" = "401" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "Verifikasi gagal setelah 6 percobaan"; exit 1

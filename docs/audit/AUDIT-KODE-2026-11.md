@@ -1,5 +1,7 @@
 # Audit Kode Nyala Workspace — November 2026
 
+> **Status pengerjaan & tugas berikutnya:** lihat [`RENCANA-LANJUTAN.md`](RENCANA-LANJUTAN.md) (kartu tugas Fase D, C3, E untuk developer/agen AI).
+
 > Tanggal audit: 24 November 2026 · Basis: `main` @ `a3ce5a1` (versi 2.2.0)
 > Cakupan: `server/` (Express + better-sqlite3), `client/src/` (React + Vite), skrip deploy, dan isi repo.
 > Sifat: **read-only**. Belum ada kode yang diubah. Tiap temuan memuat lokasi file supaya bisa langsung dikerjakan.
