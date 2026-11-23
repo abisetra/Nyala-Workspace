@@ -21,9 +21,6 @@ export function listDivisions() {
   return db.prepare("SELECT d.*, (SELECT COUNT(*) FROM members m WHERE m.division_id = d.id) member_count FROM divisions d ORDER BY d.name").all();
 }
 
-export function getDivision(id) {
-  return db.prepare("SELECT * FROM divisions WHERE id = ?").get(id);
-}
 
 // Shape any member-like row into the canonical client-facing object. Accepts
 // either flat columns or a prefixed set (e.g. "author_name" when joined from

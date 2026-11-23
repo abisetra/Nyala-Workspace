@@ -65,15 +65,38 @@ function uraikanCookie(headerCookie, url) {
  * Render satu halaman menjadi PDF A4.
  * @returns {Promise<Buffer|null>} null bila Chromium tidak tersedia/gagal.
  */
-export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900, percobaan = 2 }) {
-  let terakhir = null;
-  for (let ke = 1; ke <= percobaan; ke += 1) {
-    const hasil = await sekaliCetak({ url, cookieHeader, tinggiTunggu });
-    if (hasil) return hasil;
-    terakhir = ke;
-    await new Promise((r) => setTimeout(r, 800));
+// Batasi cetak bersamaan: Chromium berat (RAM 420 MB di produksi) dan dua
+// permintaan serentak sebelumnya bisa meluncurkan instance tambahan.
+const MAKS_CETAK_BERSAMAAN = 2;
+let cetakBerjalan = 0;
+const antreanCetak = [];
+
+function ambilSlot() {
+  if (cetakBerjalan < MAKS_CETAK_BERSAMAAN) {
+    cetakBerjalan += 1;
+    return Promise.resolve();
   }
-  return null;
+  return new Promise((resolve) => antreanCetak.push(resolve));
+}
+
+function lepasSlot() {
+  const berikut = antreanCetak.shift();
+  if (berikut) berikut();
+  else cetakBerjalan -= 1;
+}
+
+export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900, percobaan = 2 }) {
+  await ambilSlot();
+  try {
+    for (let ke = 1; ke <= percobaan; ke += 1) {
+      const hasil = await sekaliCetak({ url, cookieHeader, tinggiTunggu });
+      if (hasil) return hasil;
+      await new Promise((r) => setTimeout(r, 800));
+    }
+    return null;
+  } finally {
+    lepasSlot();
+  }
 }
 
 async function sekaliCetak({ url, cookieHeader, tinggiTunggu }) {

@@ -98,68 +98,6 @@ export function AreaChart({ t, data = [], height = 210 }) {
   );
 }
 
-/** Donut chart dengan legend di samping. */
-export function DonutChart({ t, segments = [], size = 148, thickness = 18, centerLabel, centerValue }) {
-  const total = segments.reduce((s, x) => s + x.value, 0);
-  const r = (size - thickness) / 2;
-  const c = 2 * Math.PI * r;
-  let offset = 0;
-
-  return (
-    <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap" }}>
-      <div style={{ position: "relative", width: size, height: size, flex: "none" }}>
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={t.gray100} strokeWidth={thickness} />
-          {total > 0 &&
-            segments.map((s, i) => {
-              const len = (s.value / total) * c;
-              const el = (
-                <circle
-                  key={i}
-                  cx={size / 2}
-                  cy={size / 2}
-                  r={r}
-                  fill="none"
-                  stroke={s.color}
-                  strokeWidth={thickness}
-                  strokeDasharray={`${len} ${c - len}`}
-                  strokeDashoffset={-offset}
-                  transform={`rotate(-90 ${size / 2} ${size / 2})`}
-                  strokeLinecap="butt"
-                />
-              );
-              offset += len;
-              return el;
-            })}
-        </svg>
-        <div style={{
-          position: "absolute", inset: 0, display: "grid", placeItems: "center",
-          textAlign: "center", lineHeight: 1.2,
-        }}>
-          <div>
-            <div style={{ fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: "-.02em" }}>
-              {centerValue}
-            </div>
-            <div style={{ fontSize: 10, color: t.textMuted }}>{centerLabel}</div>
-          </div>
-        </div>
-      </div>
-
-      <div style={{ display: "grid", gap: 8, flex: 1, minWidth: 120 }}>
-        {segments.map((s, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 3, background: s.color, flex: "none" }} />
-            <span style={{ color: t.textSecondary, flex: 1 }}>{s.label}</span>
-            <span style={{ color: t.text, fontWeight: 700 }}>{s.value}</span>
-            <span style={{ color: t.textMuted, width: 38, textAlign: "right" }}>
-              {total ? Math.round((s.value / total) * 100) : 0}%
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** Bar horizontal untuk perbandingan (mis. progres per divisi). */
 export function BarList({ t, items = [], max: maxProp }) {

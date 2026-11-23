@@ -13,6 +13,9 @@ export function attachSession(req, _res, next) {
 }
 
 export function requireAuth(req, res, next) {
+  // attachSession sudah mengisi req.user. Membaca sesi lagi di sini berarti
+  // dua query per request (jalur polling) — cukup pakai hasil yang ada.
+  if (req.user) return next();
   const sid = req.cookies?.[SESSION_COOKIE];
   const user = sid && getSession(sid);
   if (!user) return res.status(401).json({ error: "unauthorized" });

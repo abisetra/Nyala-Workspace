@@ -3,9 +3,11 @@
 import * as m001 from "./001-task-assignees-fk-pm.js";
 import * as m002 from "./002-indeks-polling-dan-relasi.js";
 import * as m003 from "./003-izin-semua-halaman.js";
+import * as m004 from "./004-drop-tabel-mati.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
   { nomor: 2, nama: "indeks-polling-dan-relasi", naik: m002.naik },
   { nomor: 3, nama: "izin-semua-halaman", naik: m003.naik },
+  { nomor: 4, nama: "drop-tabel-mati", naik: m004.naik },
 ];

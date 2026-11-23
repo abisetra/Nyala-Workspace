@@ -572,63 +572,6 @@ export function TInput({ t, label, style, ...rest }) {
   );
 }
 
-export function TModal({ t, open, onClose, title, children, footer, width = 420 }) {
-  if (!open) return null;
-  return (
-    <div
-      style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 90,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: 16,
-      }}>
-      <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(10,17,48,.45)" }} />
-      <div
-        style={{
-          position: "relative",
-          width: "100%",
-          maxWidth: width,
-          background: t.card,
-          border: `1px solid ${t.border}`,
-          borderRadius: t.radius.lg,
-          boxShadow: t.shadow.pop,
-          fontFamily: t.font,
-        }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            padding: "16px 18px",
-            borderBottom: `1px solid ${t.border}`,
-          }}>
-          <span style={{ fontSize: 15, fontWeight: 700, color: t.text }}>{title}</span>
-          <span style={{ marginLeft: "auto" }}>
-            <TIconButton t={t} onClick={onClose} title="Tutup">
-              <X size={16} />
-            </TIconButton>
-          </span>
-        </div>
-        <div style={{ padding: 18, display: "grid", gap: 12 }}>{children}</div>
-        {footer && (
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: 8,
-              padding: "12px 18px",
-              borderTop: `1px solid ${t.border}`,
-            }}>
-            {footer}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export function TEmpty({ t, title, hint }) {
   return (

@@ -20,10 +20,4 @@ export const LEVEL_RANK = { Staff: 0, Manager: 1, "Vice President": 2, Direksi: 
 export const OKR_SPACE_ID = "sp_okr";
 
 // Default UI color for newly-created spaces (terracotta flame).
-export const C_FLAME = "#E8590C";
 
-export const DEFAULT_STATUSES = [
-  { id: "todo", name: "Rencana", color: "#94A3B8", done: false },
-  { id: "progress", name: "Dikerjakan", color: "#2563EB", done: false },
-  { id: "done", name: "Selesai", color: "#16A34A", done: true },
-];

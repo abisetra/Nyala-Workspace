@@ -40,18 +40,6 @@ export const showWarning = (message, title = 'Peringatan') => {
   });
 };
 
-// Info alert
-export const showInfo = (message, title = 'Informasi') => {
-  return Swal.fire({
-    icon: 'info',
-    title,
-    text: message,
-    confirmButtonText: 'OK',
-    confirmButtonColor: C.flame,
-    background: C.card,
-    color: C.text,
-  });
-};
 
 // Confirm dialog
 export const showConfirm = (message, title = 'Konfirmasi') => {
@@ -69,14 +57,3 @@ export const showConfirm = (message, title = 'Konfirmasi') => {
   });
 };
 
-// Simple alert (like window.alert)
-export const showAlert = (message, title = '') => {
-  return Swal.fire({
-    title: title || 'Pemberitahuan',
-    text: message,
-    confirmButtonText: 'OK',
-    confirmButtonColor: C.flame,
-    background: C.card,
-    color: C.text,
-  });
-};
