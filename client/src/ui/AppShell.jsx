@@ -97,7 +97,10 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   const [page, setPage] = useState(() => {
     const h = String(window.location.hash || "").replace("#", "").split(":")[0];
-    return HALAMAN.includes(h) ? h : "dashboard";
+    // Sub-halaman perdin memakai hash sendiri (#perdin-konfigurasi) tetapi
+    // dirender oleh halaman induk "perdin".
+    const induk = h.startsWith("perdin-") ? "perdin" : h;
+    return HALAMAN.includes(induk) ? induk : "dashboard";
   });
 
   // Halaman konten (Page Control) yang sedang dibuka.

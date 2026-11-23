@@ -1,9 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plane, Settings2 } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card } from "../components/UI.jsx";
 import { api } from "../api.js";
-import { boleh } from "../lib/izin.js";
 import { PerdinListPage } from "./PerdinListPage.jsx";
 import { PerdinFormPage } from "./PerdinFormPage.jsx";
 import { PerdinDetailPage } from "./PerdinDetailPage.jsx";
@@ -22,20 +20,15 @@ import { PerdinConfigEditor } from "../components/PerdinConfigEditor.jsx";
  */
 export function PerdinPage({ currentUser }) {
   const [tampilan, setTampilan] = useState(() => bacaHash());
-  const [tab, setTab] = useState(() => (bacaHash().tipe === "konfigurasi" ? "konfigurasi" : "pengajuan"));
 
+  // Konfigurasi modul: hanya HR, helpdesk, dan admin (bukan pemegang izin lain).
   const bolehKonfigurasi = useMemo(
-    () => !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || boleh(currentUser, "perdin.config")),
+    () => !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1),
     [currentUser]
   );
 
   useEffect(() => {
-    const onHash = () => {
-      const baru = bacaHash();
-      setTampilan(baru);
-      if (baru.tipe === "konfigurasi") setTab("konfigurasi");
-      else if (baru.tipe === "daftar") setTab("pengajuan");
-    };
+    const onHash = () => setTampilan(bacaHash());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -48,44 +41,22 @@ export function PerdinPage({ currentUser }) {
     else window.location.hash = "perdin";
   }
 
-  const header = (
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <div className="flex items-center gap-2" style={{ fontFamily: FONT_B, color: C.text }}>
-        <Plane size={18} />
-        <h1 className="text-lg font-semibold">Perjalanan Dinas</h1>
-      </div>
-      {bolehKonfigurasi && (
-        <div className="flex items-center gap-1 rounded-lg p-1" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-          {[
-            ["pengajuan", "Pengajuan"],
-            ["konfigurasi", "Pengaturan Modul"],
-          ].map(([kunci, label]) => (
-            <button
-              key={kunci}
-              onClick={() => {
-                setTab(kunci);
-                buka({ tipe: kunci === "konfigurasi" ? "konfigurasi" : "daftar" });
-              }}
-              className="rounded-md px-3 py-1.5 text-sm"
-              style={{
-                background: tab === kunci ? C.card : "transparent",
-                color: tab === kunci ? C.text : C.mute,
-                fontFamily: FONT_B,
-                boxShadow: tab === kunci ? "0 1px 2px rgba(16,24,40,.06)" : "none",
-              }}>
-              {kunci === "konfigurasi" ? <Settings2 size={13} className="mr-1 inline" /> : null}
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
-  if (tab === "konfigurasi" && bolehKonfigurasi) {
+  if (tampilan.tipe === "konfigurasi") {
+    if (!bolehKonfigurasi) {
+      // Bukan HR/helpdesk: kembalikan ke daftar tanpa membocorkan apa pun.
+      window.location.hash = "perdin";
+      return null;
+    }
     return (
       <div className="space-y-4">
-        {header}
+        <div>
+          <h1 className="text-lg font-semibold" style={{ fontFamily: FONT_B, color: C.text }}>
+            Konfigurasi Perjalanan Dinas
+          </h1>
+          <p className="text-xs" style={{ color: C.mute }}>
+            Tarif uang makan, hari libur, SLA, dan kebijakan approval. Hanya HR, helpdesk, dan admin.
+          </p>
+        </div>
         <PengaturanPerdin />
       </div>
     );
@@ -114,14 +85,11 @@ export function PerdinPage({ currentUser }) {
   }
 
   return (
-    <div className="space-y-4">
-      {header}
-      <PerdinListPage
-        currentUser={currentUser}
-        onBuat={() => buka({ tipe: "form" })}
-        onBuka={(id) => buka({ tipe: "detail", id })}
-      />
-    </div>
+    <PerdinListPage
+      currentUser={currentUser}
+      onBuat={() => buka({ tipe: "form" })}
+      onBuka={(id) => buka({ tipe: "detail", id })}
+    />
   );
 }
 

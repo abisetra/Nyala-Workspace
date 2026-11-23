@@ -4,7 +4,7 @@ import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { db } from "../db/connection.js";
-import { requireAuth, punyaIzin, requirePermission } from "../middleware/auth.js";
+import { requireAuth, punyaIzin } from "../middleware/auth.js";
 import {
   idBaru,
   kodeBaru,
@@ -276,7 +276,8 @@ router.get(
   requireAuth,
   tangani(async (req, res) => {
     const cfg = configPerdin();
-    const bolehSemua = punyaIzin(req.user, "perdin", "config");
+    const bolehSemua =
+      Number(req.user.is_hr) === 1 || req.user.role === "helpdesk" || !!req.user.is_admin;
     res.json({
       vp_project_required: cfg.vp_project_required,
       skip_vp_if_pic_is_vp: cfg.skip_vp_if_pic_is_vp,
@@ -298,9 +299,13 @@ router.get(
 router.put(
   "/api/perdin/config",
   requireAuth,
-  requirePermission("perdin", "config"),
   tangani(async (req, res) => {
     tolakImpersonasi(req.user);
+    // Konfigurasi modul terbatas pada HR, helpdesk, dan admin — bukan semua
+    // pemegang izin perdin.config.
+    if (!(Number(req.user.is_hr) === 1 || req.user.role === "helpdesk" || req.user.is_admin)) {
+      throw httpError(403, "Hanya HR, helpdesk, atau admin yang boleh mengubah konfigurasi perjalanan dinas");
+    }
     const body = req.body || {};
     const diizinkan = [
       "vp_project_required",
