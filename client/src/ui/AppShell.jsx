@@ -874,34 +874,16 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                 tabIndex={0}
                 onKeyDown={(e) => { if (e.key === "Enter") setWorkspace(w); }}
                 style={{
-                  position: "relative", textAlign: "left", cursor: "pointer", background: t.card,
+                  display: "flex", flexDirection: "column", gap: 12,
+                  textAlign: "left", cursor: "pointer", background: t.card,
                   border: `1px solid ${t.border}`, borderRadius: t.radius.lg, boxShadow: t.shadow.card,
                   padding: 16, fontFamily: t.font,
                 }}>
-                <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 2 }}>
-                  {!bolehKelolaWs(w) ? null : w.status === "archived" ? (
-                    <>
-                      <TIconButton t={t} title="Pulihkan workspace" onClick={(e) => { e.stopPropagation(); pulihkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
-                        <ArchiveRestore size={13} />
-                      </TIconButton>
-                      <TIconButton t={t} title="Hapus permanen" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
-                        <Trash2 size={13} />
-                      </TIconButton>
-                    </>
-                  ) : (
-                    <>
-                      <TIconButton t={t} title="Arsipkan workspace" onClick={(e) => { e.stopPropagation(); arsipkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
-                        <Archive size={13} />
-                      </TIconButton>
-                      <TIconButton t={t} title="Hapus workspace" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
-                        <Trash2 size={13} />
-                      </TIconButton>
-                    </>
-                  )}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                {/* Baris judul: ikon, nama, chevron. Tombol aksi dipindah ke footer
+                    supaya tidak menabrak chevron di kanan. */}
+                <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
                   <span style={{
-                    width: 40, height: 40, borderRadius: t.radius.sm, display: "grid", placeItems: "center",
+                    width: 40, height: 40, flex: "none", borderRadius: t.radius.sm, display: "grid", placeItems: "center",
                     background: t.accentSoft, color: t.accent, border: `1px solid ${t.primary200}`, fontSize: 18,
                   }}>
                     {w.icon || <FolderOpen size={18} />}
@@ -914,13 +896,38 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                       {w.description || "Workspace"}
                     </span>
                   </span>
-                  <ChevronRight size={16} color={t.textMuted} />
+                  <ChevronRight size={16} color={t.textMuted} style={{ flex: "none" }} />
                 </div>
-                <div style={{ display: "flex", gap: 6, marginTop: 12 }}>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto" }}>
                   <TTag t={t} tone={w.status === "archived" ? "neutral" : "success"}>
                     {w.status === "archived" ? "Archived" : "Aktif"}
                   </TTag>
                   <TTag t={t} tone="brand">{w.visibility === "private" ? "Private" : "Public"}</TTag>
+
+                  {bolehKelolaWs(w) && (
+                    <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>
+                      {w.status === "archived" ? (
+                        <>
+                          <TIconButton t={t} title="Pulihkan workspace" onClick={(e) => { e.stopPropagation(); pulihkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
+                            <ArchiveRestore size={13} />
+                          </TIconButton>
+                          <TIconButton t={t} title="Hapus permanen" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
+                            <Trash2 size={13} />
+                          </TIconButton>
+                        </>
+                      ) : (
+                        <>
+                          <TIconButton t={t} title="Arsipkan workspace" onClick={(e) => { e.stopPropagation(); arsipkanWorkspace(w); }} style={{ width: 26, height: 26 }}>
+                            <Archive size={13} />
+                          </TIconButton>
+                          <TIconButton t={t} title="Hapus workspace" onClick={(e) => { e.stopPropagation(); hapusWorkspace(w); }} style={{ width: 26, height: 26, color: t.danger }}>
+                            <Trash2 size={13} />
+                          </TIconButton>
+                        </>
+                      )}
+                    </span>
+                  )}
                 </div>
               </div>
             ))}
