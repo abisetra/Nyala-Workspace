@@ -1,0 +1,10 @@
+[Unit]
+Description=Nyala Workspace — backup database harian
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/nyala-workspace
+EnvironmentFile=-/etc/default/nyala-backup
+ExecStart=/opt/nyala-workspace/deploy/backup-harian.sh

@@ -4,6 +4,8 @@ import { PORT } from "./config.js";
 import { checkDeadlines } from "./jobs/deadline-notifier.js";
 import { checkPerdinSla } from "./jobs/perdin-sla.js";
 import { pruneSessions, cabutSesiLama } from "./db/sessions.js";
+import { db } from "./db/connection.js";
+import { tutupPeramban } from "./lib/cetak-html.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "node:url";
@@ -39,17 +41,23 @@ const sesiLama = cabutSesiLama();
 if (sesiLama) console.log("[nyalaos] sesi format lama dicabut:", sesiLama);
 setInterval(() => pruneSessions(), 6 * 60 * 60 * 1000).unref?.();
 
-app.listen(PORT, () => console.log(`[nyalaos] API running on http://localhost:${PORT}`));
+const server = app.listen(PORT, () => console.log(`[nyalaos] API running on http://localhost:${PORT}`));
 
-// Run deadline checker every hour
-setInterval(() => {
-  checkDeadlines();
-}, 60 * 60 * 1000); // 1 hour
+/** Job latar tidak boleh mematikan server bila gagal (mis. skema berubah). */
+function jalankanJob(nama, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error(`[nyalaos] job ${nama} gagal:`, err);
+  }
+}
 
-// Run once on startup
-checkDeadlines();
+// Pengingat tenggat tugas PM: tiap jam + sekali saat start.
+setInterval(() => jalankanJob("deadline", checkDeadlines), 60 * 60 * 1000).unref?.();
+jalankanJob("deadline", checkDeadlines);
 
-// Pengingat SLA perjalanan dinas: sekali sehari pukul 07:00 waktu server.
+// Pengingat SLA perjalanan dinas: sekali sehari pukul 07:00 waktu server
+// (container produksi memakai TZ=Asia/Jakarta).
 function jadwalkanSlaPerdin() {
   const sekarang = new Date();
   const berikutnya = new Date(sekarang);
@@ -58,9 +66,34 @@ function jadwalkanSlaPerdin() {
 
   const jeda = berikutnya.getTime() - sekarang.getTime();
   setTimeout(() => {
-    checkPerdinSla();
-    setInterval(() => checkPerdinSla(), 24 * 60 * 60 * 1000).unref?.();
+    jalankanJob("perdin-sla", checkPerdinSla);
+    setInterval(() => jalankanJob("perdin-sla", checkPerdinSla), 24 * 60 * 60 * 1000).unref?.();
   }, jeda).unref?.();
   console.log(`[nyalaos] pengingat SLA perdin dijadwalkan ${berikutnya.toISOString()}`);
 }
 jadwalkanSlaPerdin();
+
+// Shutdown rapi (docker stop / deploy): berhenti menerima request, tutup
+// Chromium, lalu tutup database supaya WAL ter-checkpoint dengan bersih.
+let sedangBerhenti = false;
+async function berhenti(sinyal) {
+  if (sedangBerhenti) return;
+  sedangBerhenti = true;
+  console.log(`[nyalaos] ${sinyal} diterima, menutup server...`);
+  const paksa = setTimeout(() => process.exit(1), 10_000);
+  paksa.unref?.();
+  await new Promise((selesai) => server.close(() => selesai()));
+  try {
+    await tutupPeramban();
+  } catch (err) {
+    console.error("[nyalaos] gagal menutup Chromium:", err);
+  }
+  try {
+    db.close();
+  } catch (err) {
+    console.error("[nyalaos] gagal menutup database:", err);
+  }
+  process.exit(0);
+}
+process.on("SIGTERM", () => berhenti("SIGTERM"));
+process.on("SIGINT", () => berhenti("SIGINT"));

@@ -406,7 +406,21 @@ Urutannya dipilih supaya tiap fase mengurangi risiko untuk fase berikutnya. Esti
 6. S-6 `readOnly` di semua penjaga PM.
 7. Rilis sebagai **2.2.1 (security)**. Umumkan bahwa semua pengguna perlu login ulang.
 
-### Fase B: Bug & fondasi rilis (3–5 hari) 🟠
+### Fase B: Bug & fondasi rilis (3–5 hari) ✅ selesai di 2.3.0
+
+> Selesai dikerjakan:
+> - B-1 sampai B-5
+> - migrasi bernomor 001–002
+> - gerbang CI dengan job `uji` (3 smoke test di DB kosong)
+> - backup online harian beserta timer
+> - restore bertahap
+> - `busy_timeout`, shutdown rapi, `.nvmrc`/`engines`
+>
+> Temuan tambahan yang juga diperbaiki:
+> - konfirmasi Perdin yang tidak bisa dibatalkan
+> - backup/restore UI yang bergantung pada CLI `sqlite3` (tidak ada di image produksi)
+>
+> Sisa langkah di VPS: pasang `nyala-backup.timer`, matikan `nyala-autoupdate.timer`, isi `BACKUP_REMOTE` (DEPLOY.md §6).
 1. B-1 sampai B-5.
 2. **Migrasi bernomor** + migrasi 001 dari skema produksi. Uji: DB kosong → start → smoke test lulus.
 3. **Gerbang CI:** build + smoke test + perdin-smoke sebelum deploy. Matikan `auto-update.sh`.

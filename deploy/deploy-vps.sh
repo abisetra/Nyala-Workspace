@@ -20,11 +20,28 @@ echo "==> Deploy dari $APP_DIR"
 # 1) Pastikan folder data ada
 mkdir -p server/db server/db/backups uploads/pm-attachments
 
-# 2) Backup database sebelum build/restart
+# 2) Backup database sebelum build/restart.
+#    Utamakan backup online lewat container yang sedang jalan (konsisten untuk
+#    mode WAL). `cp` biasa saat server menulis bisa menghasilkan salinan rusak.
 if [ -f server/db/nyalaos.sqlite ]; then
-  STAMP="$(date +%F-%H%M)"
-  cp server/db/nyalaos.sqlite "server/db/backups/predeploy-$STAMP.sqlite"
-  echo "==> Backup DB: server/db/backups/predeploy-$STAMP.sqlite"
+  if docker exec -w /app/server nyala-api test -f scripts/backup-db.js 2>/dev/null \
+     && docker exec -w /app/server nyala-api node scripts/backup-db.js --awalan predeploy --tanpa-rotasi; then
+    :
+  elif command -v sqlite3 >/dev/null; then
+    STAMP="$(date +%F-%H%M)"
+    sqlite3 server/db/nyalaos.sqlite ".backup 'server/db/backups/predeploy-$STAMP.sqlite'"
+    echo "==> Backup DB (sqlite3): server/db/backups/predeploy-$STAMP.sqlite"
+  else
+    # Jalur terakhir (container lama tanpa skrip backup): salin DB beserta
+    # berkas WAL-nya bersamaan supaya transaksi terakhir ikut.
+    STAMP="$(date +%F-%H%M)"
+    for akhiran in "" -wal -shm; do
+      if [ -f "server/db/nyalaos.sqlite$akhiran" ]; then
+        cp "server/db/nyalaos.sqlite$akhiran" "server/db/backups/predeploy-$STAMP.sqlite$akhiran"
+      fi
+    done
+    echo "==> Backup DB (cp + WAL): server/db/backups/predeploy-$STAMP.sqlite"
+  fi
 fi
 
 # 3) Build & jalankan

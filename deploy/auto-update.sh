@@ -13,6 +13,14 @@
 
 set -euo pipefail
 
+# DINONAKTIFKAN sejak 2.3.0: deploy hanya lewat GitHub Actions, yang
+# menjalankan build + smoke test lebih dulu (gerbang uji). Auto-update ini
+# men-deploy tanpa uji, jadi berhenti di sini kecuali dinyalakan eksplisit.
+# Matikan timer-nya di VPS:  systemctl disable --now nyala-autoupdate.timer
+if [ "${AUTO_UPDATE_AKTIF:-0}" != "1" ]; then
+  exit 0
+fi
+
 APP_DIR="${APP_DIR:-/opt/nyala-workspace}"
 BRANCH="${BRANCH:-main}"
 LOG="${LOG:-/var/log/nyala-autoupdate.log}"

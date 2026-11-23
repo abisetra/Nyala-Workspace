@@ -1,0 +1,9 @@
+// Daftar migrasi bernomor, urut. Tambahkan baris baru di AKHIR; jangan ubah
+// atau hapus migrasi yang sudah masuk main. Lihat ../migrasi.js.
+import * as m001 from "./001-task-assignees-fk-pm.js";
+import * as m002 from "./002-indeks-polling-dan-relasi.js";
+
+export const MIGRASI = [
+  { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
+  { nomor: 2, nama: "indeks-polling-dan-relasi", naik: m002.naik },
+];

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Plane, Plus, Search, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
+import { Plane, Plus, Search, ChevronLeft, ChevronRight, RefreshCw, Download } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Input, StatusBadge, EmptyState, Skeleton } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -80,6 +80,18 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
   }, [items]);
 
   const bolehBuat = !!currentUser;
+  // Sama dengan penjaga GET /api/perdin/export.csv (rekap lintas pengajuan).
+  const bolehRekap = Number(currentUser?.is_finance) === 1 || Number(currentUser?.is_hr) === 1;
+  // Rekap mengikuti filter yang sedang aktif (tanpa paginasi, maks. 200 baris).
+  const urlRekap = api.perdinRekapCsvUrl({
+    ...(q.trim() ? { q: q.trim() } : {}),
+    ...(status ? { status } : {}),
+    ...(financeStatus ? { finance_status: financeStatus } : {}),
+    ...(pic ? { pic } : {}),
+    ...(divisi ? { division: divisi } : {}),
+    ...(dari ? { from: dari } : {}),
+    ...(sampai ? { to: sampai } : {}),
+  });
 
   return (
     <div className="space-y-4">
@@ -97,6 +109,15 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
           <Button variant="secondary" onClick={muat}>
             <RefreshCw size={14} className="mr-1" /> Segarkan
           </Button>
+          {bolehRekap && (
+            <a
+              href={urlRekap}
+              className="inline-flex items-center rounded-lg px-3 py-2 text-sm"
+              style={{ border: `1px solid ${C.line}`, color: C.text }}
+              title="Unduh rekap CSV sesuai filter yang aktif">
+              <Download size={14} className="mr-1" /> Rekap CSV
+            </a>
+          )}
           {bolehBuat && (
             <Button onClick={onBuat}>
               <Plus size={14} className="mr-1" /> Buat Pengajuan

@@ -690,10 +690,15 @@ router.patch("/api/pm/comments/:id", requireAuth, requireCommentAccess, (req, re
   const { content } = req.body;
   const now = Date.now();
 
-  db.prepare(`
-    UPDATE workspace_task_comments SET content = ?, updated_at = ?
+  if (typeof content !== "string" || !content.trim()) {
+    return res.status(400).json({ error: "Isi komentar wajib diisi" });
+  }
+
+  const info = db.prepare(`
+    UPDATE pm_task_comments SET content = ?, updated_at = ?
     WHERE id = ? AND author_id = ?
   `).run(content, now, req.params.id, req.user.id);
+  if (!info.changes) return res.status(404).json({ error: "Komentar tidak ditemukan" });
 
   res.json({ success: true });
 });

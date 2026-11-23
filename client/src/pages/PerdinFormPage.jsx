@@ -212,7 +212,7 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
           <Button
             disabled={menyimpan}
             onClick={async () => {
-              if (!(await showConfirm("Ajukan pengajuan ini sekarang?"))) return;
+              if (!(await showConfirm("Ajukan pengajuan ini sekarang?"))?.isConfirmed) return;
               simpan(true);
             }}>
             <Send size={14} className="mr-1" /> Ajukan

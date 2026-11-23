@@ -4,143 +4,77 @@ import { db } from "../db/connection.js";
 import { requireAdmin } from "../middleware/auth.js";
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
-import { exec } from "child_process";
-import { promisify } from "util";
 import multer from "multer";
-
-const execAsync = promisify(exec);
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { DB_PATH } from "../config.js";
+import { recordLog } from "../db/activity.js";
+import { buatCadangan, jadwalkanPemulihan } from "../services/db-cadangan.js";
 
 const router = Router();
 
-// Configure multer for database upload
+// Unggahan database untuk restore: hanya ke folder sementara di samping DB,
+// dibatasi 100 MB. Validasi isi dilakukan services/db-cadangan.js.
 const upload = multer({
   storage: multer.diskStorage({
     destination: (req, file, cb) => {
-      const tempDir = path.join(__dirname, "../db/temp");
-      if (!fs.existsSync(tempDir)) {
-        fs.mkdirSync(tempDir, { recursive: true });
-      }
+      const tempDir = path.join(path.dirname(DB_PATH), "temp");
+      fs.mkdirSync(tempDir, { recursive: true });
       cb(null, tempDir);
     },
-    filename: (req, file, cb) => {
-      cb(null, `restore-${Date.now()}.sqlite`);
-    }
+    filename: (req, file, cb) => cb(null, `restore-${Date.now()}.sqlite`),
   }),
-  limits: { fileSize: 100 * 1024 * 1024 } // 100MB max
+  limits: { fileSize: 100 * 1024 * 1024 },
 });
 
-// Backup Database - Proper SQLite backup with WAL checkpoint
+// Backup database: salinan online konsisten (aman untuk WAL) lewat API
+// better-sqlite3, lalu diunduh. Salinan juga tertinggal di db/backups.
 router.get("/api/admin/backup-database", requireAdmin, async (req, res) => {
-  try {
-    const dbPath = path.join(__dirname, "../db/nyalaos.sqlite");
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
-    const backupPath = path.join(__dirname, "../db/backups", `nyalaos-backup-${timestamp}.sqlite`);
-
-    // Create backups directory if not exists
-    const backupsDir = path.join(__dirname, "../db/backups");
-    if (!fs.existsSync(backupsDir)) {
-      fs.mkdirSync(backupsDir, { recursive: true });
-    }
-
-    if (!fs.existsSync(dbPath)) {
-      return res.status(404).json({ error: "Database file not found" });
-    }
-
-    // Use SQLite .backup command which properly handles WAL mode
-    await execAsync(`sqlite3 "${dbPath}" ".backup '${backupPath}'"`);
-
-    // Verify backup was created
-    if (!fs.existsSync(backupPath)) {
-      return res.status(500).json({ error: "Backup file was not created" });
-    }
-
-    // Send the backup file
-    res.download(backupPath, `nyalaos-backup-${timestamp}.sqlite`, (err) => {
-      if (err) {
-        console.error("Error downloading backup:", err);
-        if (!res.headersSent) {
-          res.status(500).json({ error: "Failed to download backup" });
-        }
-      }
-      // Optionally delete the temporary backup file after download
-      // fs.unlinkSync(backupPath);
-    });
-  } catch (e) {
-    console.error("Backup database error:", e);
-    res.status(500).json({ error: e.message });
-  }
+  const tanggal = new Date().toISOString().slice(0, 10);
+  const jalur = await buatCadangan("unduhan");
+  recordLog({
+    actorId: req.user.id,
+    action: "backup",
+    entityType: "database",
+    entityId: path.basename(jalur),
+    entityName: "database",
+    summary: "Mengunduh backup database",
+  });
+  res.download(jalur, `nyalaos-backup-${tanggal}.sqlite`);
 });
 
-// Restore Database - Upload and restore from backup
+// Restore database: validasi -> cadangan DB live -> jadwalkan penggantian ->
+// server dimatikan rapi; container (restart: unless-stopped) menyala lagi dan
+// db/pemulihan.js menukar berkas sebelum koneksi dibuka.
 router.post("/api/admin/restore-database", requireAdmin, upload.single("database"), async (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ error: "No database file uploaded" });
-    }
-
-    const dbPath = path.join(__dirname, "../db/nyalaos.sqlite");
-    const uploadedFile = req.file.path;
-
-    // Validate that uploaded file is a valid SQLite database
-    try {
-      await execAsync(`sqlite3 "${uploadedFile}" "SELECT 1"`);
-    } catch (e) {
-      fs.unlinkSync(uploadedFile); // Clean up invalid file
-      return res.status(400).json({ error: "Invalid SQLite database file" });
-    }
-
-    // Create backup of current database before restore
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-').split('T')[0];
-    const backupPath = path.join(__dirname, "../db/backups", `nyalaos-backup-before-restore-${timestamp}.sqlite`);
-    const backupsDir = path.join(__dirname, "../db/backups");
-
-    if (!fs.existsSync(backupsDir)) {
-      fs.mkdirSync(backupsDir, { recursive: true });
-    }
-
-    // Backup current database
-    if (fs.existsSync(dbPath)) {
-      await execAsync(`sqlite3 "${dbPath}" ".backup '${backupPath}'"`);
-    }
-
-    // Close the database connection
-    db.close();
-
-    // Wait a bit for connection to close
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    // Replace database file
-    fs.copyFileSync(uploadedFile, dbPath);
-
-    // Clean up uploaded file
-    fs.unlinkSync(uploadedFile);
-
-    // Send success response
-    res.json({
-      success: true,
-      message: "Database restored successfully. Server will restart automatically.",
-      backup_location: backupPath
-    });
-
-    // Exit process after response is sent - pm2/nodemon will restart automatically
-    setTimeout(() => {
-      console.log("[admin] Database restored, restarting server...");
-      process.exit(0);
-    }, 500);
-
-  } catch (e) {
-    console.error("Restore database error:", e);
-
-    // Clean up uploaded file if exists
-    if (req.file && fs.existsSync(req.file.path)) {
-      fs.unlinkSync(req.file.path);
-    }
-
-    res.status(500).json({ error: e.message });
+  if (req.user.impersonated_by) {
+    if (req.file) fs.rmSync(req.file.path, { force: true });
+    return res.status(403).json({ error: "Restore tidak boleh dilakukan saat menyamar" });
   }
+  if (!req.file) return res.status(400).json({ error: "Berkas database belum diunggah" });
+
+  let hasil;
+  try {
+    hasil = await jadwalkanPemulihan(req.file.path);
+  } catch (err) {
+    return res.status(400).json({ error: err.message });
+  }
+
+  recordLog({
+    actorId: req.user.id,
+    action: "restore",
+    entityType: "database",
+    entityId: path.basename(hasil.cadangan),
+    entityName: "database",
+    summary: `Menjadwalkan restore database (${hasil.anggota} anggota); cadangan sebelum restore: ${path.basename(hasil.cadangan)}`,
+  });
+
+  res.json({
+    success: true,
+    message: "Database tervalidasi. Server dimulai ulang untuk menerapkan restore.",
+    backup_location: path.basename(hasil.cadangan),
+  });
+
+  // Matikan rapi setelah respons terkirim (handler SIGTERM di index.js).
+  setTimeout(() => process.kill(process.pid, "SIGTERM"), 500);
 });
 
 // Export All Data or Per User

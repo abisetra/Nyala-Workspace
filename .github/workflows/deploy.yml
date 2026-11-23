@@ -2,6 +2,9 @@ name: Deploy ke VPS
 
 # Rilis produksi dikendalikan dari GitHub.
 #
+#   Setiap push & PR ke main menjalankan job `uji` (build + smoke test di DB
+#   kosong); `deploy` hanya jalan untuk push/tag/manual dan bila uji lulus.
+#
 #   push ke main      -> deploy otomatis
 #   push tag v*       -> deploy commit yang di-tag (rilis)
 #   Run workflow      -> deploy branch/tag apa pun secara manual (ROLLBACK)
@@ -18,6 +21,10 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # PR ke main: hanya job `uji` (tanpa deploy), supaya hasil uji terlihat
+  # sebelum merge.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
@@ -25,12 +32,80 @@ on:
         required: true
         default: main
 
-concurrency:
-  group: deploy-vps
-  cancel-in-progress: false
-
 jobs:
+  # Gerbang uji: build klien + smoke test API di database KOSONG (sekaligus
+  # membuktikan install baru bisa start). Deploy hanya jalan bila ini lulus.
+  # Dilewati untuk workflow_dispatch (rollback ke tag lama harus tetap cepat
+  # dan tag lama belum tentu punya skrip uji ini).
+  uji:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      DB_PATH: ${{ github.workspace }}/ci.sqlite
+      PORT: "5170"
+      SMOKE_BASE: http://localhost:5170
+      ALLOWED_ORIGINS: http://localhost:5170
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Pasang dependensi
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix client --no-audit --no-fund
+
+      - name: Build klien
+        run: npm run build --prefix client
+
+      - name: Siapkan database uji (kosong + fixture peran)
+        working-directory: server
+        run: IZINKAN_FIXTURE=1 node scripts/fixture-uji.js
+
+      - name: Jalankan server
+        working-directory: server
+        run: |
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || true)"
+          nohup node index.js > ../server-ci.log 2>&1 &
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5170/api/session || true)
+            [ "$code" = "401" ] && echo "server siap" && exit 0
+            sleep 0.5
+          done
+          echo "server tidak siap"; cat ../server-ci.log; exit 1
+
+      - name: Smoke test API
+        working-directory: server
+        run: node scripts/smoke-test.js
+
+      - name: Smoke test Perdin
+        working-directory: server
+        run: node scripts/perdin-smoke.js
+
+      - name: Uji regresi keamanan
+        working-directory: server
+        run: node scripts/keamanan-smoke.js
+
+      - name: Log server (bila gagal)
+        if: failure()
+        run: cat server-ci.log || true
+
   deploy:
+    needs: uji
+    # Jalan bila uji lulus, atau bila uji sengaja dilewati (rollback manual).
+    # Tidak pernah untuk pull_request.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (needs.uji.result == 'success' || needs.uji.result == 'skipped') }}
+    # Satu deploy pada satu waktu; uji PR boleh berjalan paralel.
+    concurrency:
+      group: deploy-vps
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
 

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane, Printer, Download, Play, CheckCheck, Wallet, CalendarDays } from "lucide-react";
+import { ArrowLeft, Pencil, Check, X, Undo2, Ban, History, Plane, Printer, Download, Play, CheckCheck, Wallet, CalendarDays, Trash2, ClipboardEdit } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, Modal, Input, EmptyState } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -30,6 +30,8 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
   const [bukaKategori, setBukaKategori] = useState({});
   const [meta, setMeta] = useState({ meal_rates: {}, holidays: [] });
   const [jamMakan, setJamMakan] = useState({}); // { costId: jumlah makan }
+  const [modalBooking, setModalBooking] = useState(null); // baris biaya yang diubah pemesanannya
+  const [formBooking, setFormBooking] = useState({ description: "", service_date: "", hcga_note: "" });
 
   async function muat() {
     setMemuat(true);
@@ -258,6 +260,44 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     }
   }
 
+  async function hapusDraf() {
+    const ok = await showConfirm("Hapus draf ini? Draf yang dihapus tidak tampil lagi di daftar.");
+    if (!ok?.isConfirmed) return;
+    setProses(true);
+    try {
+      await api.perdinDelete(id);
+      showSuccess("Draf dihapus");
+      onKembali();
+    } catch (e) {
+      showError("Gagal menghapus draf: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
+  function bukaBooking(b) {
+    setFormBooking({
+      description: b.description || "",
+      service_date: b.service_date || "",
+      hcga_note: b.hcga_note || "",
+    });
+    setModalBooking(b);
+  }
+
+  async function simpanBooking() {
+    setProses(true);
+    try {
+      await api.perdinBooking(id, modalBooking.id, formBooking);
+      showSuccess("Rincian pemesanan diperbarui");
+      setModalBooking(null);
+      muat();
+    } catch (e) {
+      showError("Gagal memperbarui pemesanan: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
   async function jalankan(aksi, pesan) {
     setProses(true);
     try {
@@ -379,13 +419,18 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               variant="secondary"
               disabled={proses}
               onClick={async () => {
-                if (!(await showConfirm("Tandai pengajuan ini selesai?"))) return;
+                if (!(await showConfirm("Tandai pengajuan ini selesai?"))?.isConfirmed) return;
                 jalankan(() => api.perdinComplete(id), "Pengajuan selesai");
               }}>
               <CheckCheck size={14} className="mr-1" /> Selesaikan
             </Button>
           )}
-          {data.relasi?.finance && ["approved", "processing"].includes(data.status) && (
+          {izin.bolehHapus && (
+            <Button variant="secondary" disabled={proses} onClick={hapusDraf}>
+              <Trash2 size={14} className="mr-1" /> Hapus draf
+            </Button>
+          )}
+          {izin.bolehEkspor && (
             <a href={api.perdinCsvUrl(id)} className="rounded-lg px-3 py-2 text-sm" style={{ border: `1px solid ${C.line}`, color: C.text }}>
               <Download size={14} className="mr-1 inline" /> CSV
             </a>
@@ -622,6 +667,13 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                               </td>
                               <td className="px-4 py-2" style={{ color: C.mute, minWidth: 200 }}>
                                 {b.hcga_note || b.correction_reason || "—"}
+                                {izin.bolehBooking && !b.masked && (
+                                  <div className="mt-1">
+                                    <Button variant="secondary" disabled={proses} onClick={() => bukaBooking(b)}>
+                                      <ClipboardEdit size={13} className="mr-1" /> Ubah pemesanan
+                                    </Button>
+                                  </div>
+                                )}
                                 {izin.bolehVerifikasi && !b.masked && b.category === "Konsumsi" && (
                                   <div className="mt-1 flex flex-wrap items-center gap-1 rounded px-2 py-1"
                                     style={{ background: C.paper, border: `1px dashed ${C.line}` }}>
@@ -893,6 +945,43 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
         </Card>
       )}
 
+      {modalBooking && (
+        <Modal title={`Ubah pemesanan — ${modalBooking.category}`} onClose={() => setModalBooking(null)}>
+          <div className="space-y-3">
+            <div className="text-xs" style={{ color: C.mute }}>
+              Hanya rincian non-material (deskripsi, tanggal layanan, catatan). Perubahan nominal, peserta, atau
+              tanggal perjalanan tetap lewat revisi oleh PIC.
+            </div>
+            <Input
+              label="Rincian / deskripsi"
+              value={formBooking.description}
+              onChange={(v) => setFormBooking((f) => ({ ...f, description: v }))}
+              placeholder="cth. Garuda GA-123, kursi 12A"
+            />
+            <Input
+              label="Tanggal layanan"
+              type="date"
+              value={formBooking.service_date}
+              onChange={(v) => setFormBooking((f) => ({ ...f, service_date: v }))}
+            />
+            <Input
+              label="Catatan HCGA"
+              value={formBooking.hcga_note}
+              onChange={(v) => setFormBooking((f) => ({ ...f, hcga_note: v }))}
+              placeholder="cth. kode booking ABC123"
+            />
+            <div className="flex justify-end gap-2">
+              <Button variant="secondary" onClick={() => setModalBooking(null)}>
+                Batal
+              </Button>
+              <Button disabled={proses} onClick={simpanBooking}>
+                Simpan
+              </Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+
       {/* Modal keputusan / batal / revisi */}
       {modalBayar && (
         <Modal title={`Catat pembayaran — ${modalBayar.category}`} onClose={() => setModalBayar(null)}>
@@ -966,7 +1055,7 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                   if (["reject", "return"].includes(modal.decision) && komentar.trim().length < 5) {
                     return showWarning("Alasan wajib diisi minimal 5 karakter");
                   }
-                  if (!(await showConfirm("Simpan keputusan ini?"))) return;
+                  if (!(await showConfirm("Simpan keputusan ini?"))?.isConfirmed) return;
                   return kirimKeputusan(modal.decision);
                 }}>
                 Simpan
