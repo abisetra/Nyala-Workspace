@@ -2,9 +2,9 @@ import express from "express";
 import multer from "multer";
 import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { db } from "../db/connection.js";
-import { requireAuth, punyaIzin } from "../middleware/auth.js";
+import { requireAuth, punyaIzin, requirePermission } from "../middleware/auth.js";
 import {
   idBaru,
   kodeBaru,
@@ -266,6 +266,73 @@ router.get(
         vp_divisi_fyi: true,
       },
     });
+  })
+);
+
+// ---------------------------------------------------------------- konfigurasi
+// Subset publik untuk layar form; nilai lengkap hanya untuk pemegang perdin.config.
+router.get(
+  "/api/perdin/config",
+  requireAuth,
+  tangani(async (req, res) => {
+    const cfg = configPerdin();
+    const bolehSemua = punyaIzin(req.user, "perdin", "config");
+    res.json({
+      vp_project_required: cfg.vp_project_required,
+      skip_vp_if_pic_is_vp: cfg.skip_vp_if_pic_is_vp,
+      material_change_pct: cfg.material_change_pct,
+      cost_categories: cfg.cost_categories,
+      meal_rates: cfg.meal_rates,
+      holidays: cfg.holidays,
+      ...(bolehSemua
+        ? {
+            allow_record_on_behalf: cfg.allow_record_on_behalf,
+            sla_days: cfg.sla_days,
+            final_approver_ids: cfg.final_approver_ids,
+          }
+        : {}),
+    });
+  })
+);
+
+router.put(
+  "/api/perdin/config",
+  requireAuth,
+  requirePermission("perdin", "config"),
+  tangani(async (req, res) => {
+    tolakImpersonasi(req.user);
+    const body = req.body || {};
+    const diizinkan = [
+      "vp_project_required",
+      "skip_vp_if_pic_is_vp",
+      "allow_record_on_behalf",
+      "material_change_pct",
+      "sla_days",
+      "meal_rates",
+      "cost_categories",
+      "holidays",
+      "final_approver_ids",
+    ];
+    const dikirim = Object.keys(body).filter((k) => diizinkan.includes(k));
+    if (!dikirim.length) throw httpError(422, "Tidak ada kunci konfigurasi yang dikenali");
+    if (dikirim.includes("final_approver_ids") && body.final_approver_ids !== undefined) {
+      if (!Array.isArray(body.final_approver_ids)) throw httpError(422, "final_approver_ids harus berupa daftar");
+      for (const idAnggota of body.final_approver_ids) {
+        if (!db.prepare("SELECT id FROM members WHERE id = ?").get(idAnggota)) {
+          throw httpError(422, `Approver final ${idAnggota} tidak ditemukan`);
+        }
+      }
+    }
+
+    const simpan = db.prepare("UPDATE system_config SET value = ? WHERE category = 'perdin' AND key = ?");
+    db.transaction(() => {
+      for (const k of dikirim) {
+        const nilai = typeof body[k] === "object" ? JSON.stringify(body[k]) : String(body[k]);
+        simpan.run(nilai, k);
+      }
+    })();
+
+    res.json({ ok: true, diubah: dikirim });
   })
 );
 
@@ -1262,7 +1329,38 @@ router.get(
   })
 );
 
+/**
+ * Logo kop surat, dibaca dari build klien lalu dijadikan data URI agar Chromium
+ * tidak perlu meminta berkas statis saat mencetak PDF.
+ */
+let cacheLogo = null;
+function logoKop() {
+  if (cacheLogo !== null) return cacheLogo;
+  const kandidat = [
+    join(__dirname, "..", "..", "client", "dist", "apple-touch-icon.png"),
+    join(__dirname, "..", "..", "client", "public", "apple-touch-icon.png"),
+  ];
+  for (const jalur of kandidat) {
+    if (existsSync(jalur)) {
+      cacheLogo = `data:image/png;base64,${readFileSync(jalur).toString("base64")}`;
+      return cacheLogo;
+    }
+  }
+  cacheLogo = "";
+  return cacheLogo;
+}
+
 function halamanCetak(data) {
+  const logo = logoKop();
+  const labelStatus = LABEL_STATUS[data.status] || data.status;
+  const dicetak = new Date().toLocaleString("id-ID", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
   const barisBiaya = (data.biaya || [])
     .map(
       (b) => `<tr>
@@ -1277,7 +1375,7 @@ function halamanCetak(data) {
 
   const barisPeserta = (data.peserta || [])
     .map(
-      (p) => `<tr><td>${p.name}</td><td>${p.division_name || "—"}</td>
+      (p) => `<tr><td>${p.name}</td><td>${p.division_name || "—"}</td><td>${p.level || "—"}</td>
         <td>${p.departure_date || "—"}</td><td>${p.return_date || "—"}</td></tr>`
     )
     .join("");
@@ -1285,42 +1383,101 @@ function halamanCetak(data) {
   return `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>${data.code} — ${data.title}</title>
 <style>
-  @page { margin: 18mm; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; font-size: 12px; }
-  h1 { font-size: 16px; margin: 0 0 2px; }
-  .muted { color: #6b7280; font-size: 11px; }
-  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  @page { margin: 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; font-size: 11.5px; margin: 0; }
+  .raport-kertas { padding: 0; }
+
+  /* Kop surat */
+  .kop { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; }
+  .kop-kiri { display: flex; align-items: center; gap: 12px; }
+  .kop img { width: 52px; height: 52px; object-fit: contain; }
+  .kop .merek { font-size: 9px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #6b7280; }
+  .kop .judul { font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin-top: 1px; }
+  .kop .sub { font-size: 10.5px; color: #6b7280; margin-top: 2px; }
+  .kop-kanan { text-align: right; }
+  .kop-kanan .label { font-size: 8.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6b7280; }
+  .kop-kanan .nilai { font-size: 11px; font-weight: 700; margin-top: 1px; }
+  .kop-kanan .status { display: inline-block; margin-top: 3px; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 999px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #374151; }
+  .garis-ganda { border-top: 2px solid #111827; border-bottom: 1px solid #111827; height: 3px; margin-bottom: 14px; }
+
+  h2 { font-size: 12px; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .08em; color: #374151; }
+  table { width: 100%; border-collapse: collapse; }
   th, td { border-bottom: 1px solid #e5e7eb; padding: 5px 6px; text-align: left; vertical-align: top; }
-  th { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; }
+  th { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; background: #f9fafb; }
   .num { text-align: right; white-space: nowrap; }
-  .kepala { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 8px; }
-  .kotak { margin-top: 12px; display: flex; gap: 18px; flex-wrap: wrap; }
-  .kotak div { min-width: 120px; }
-  .label { color: #6b7280; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; }
+
+  .identitas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin-top: 4px; }
+  .identitas div { display: flex; gap: 6px; font-size: 11px; }
+  .identitas .k { width: 108px; flex: none; color: #6b7280; }
+  .identitas .v { font-weight: 600; }
+
+  .total { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; }
+  .total div { min-width: 110px; }
+  .total .k { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
+  .total .v { font-size: 13px; font-weight: 700; }
+
+  .ttd { margin-top: 26px; display: flex; justify-content: flex-end; }
+  .ttd .kotak { width: 210px; text-align: center; font-size: 10.5px; }
+  .ttd .garis { margin-top: 46px; border-top: 1px solid #111827; padding-top: 4px; }
+  .catatan { margin-top: 18px; font-size: 9px; color: #6b7280; }
 </style></head><body>
   <div class="raport-kertas">
-  <div class="kepala">
-    <div>
-      <h1>${data.title}</h1>
-      <div class="muted">${data.code} · ${data.program || "—"} · ${data.location || "—"}</div>
-      <div class="muted">${data.start_date || "—"} s.d. ${data.end_date || "—"} · PIC ${data.pic_name || "—"}</div>
+    <div class="kop">
+      <div class="kop-kiri">
+        ${logo ? `<img src="${logo}" alt="Nyalanesia">` : ""}
+        <div>
+          <div class="merek">Nyalanesia</div>
+          <div class="judul">Perjalanan Dinas</div>
+          <div class="sub">${data.code} · ${data.program || "—"}</div>
+        </div>
+      </div>
+      <div class="kop-kanan">
+        <div class="label">Dicetak</div>
+        <div class="nilai">${dicetak}</div>
+        <div class="status">${labelStatus}</div>
+      </div>
     </div>
-    <div class="muted">Dicetak ${new Date().toLocaleString("id-ID")}</div>
-  </div>
+    <div class="garis-ganda"></div>
 
-  <div class="kotak">
-    <div><div class="label">Status</div>${data.status}</div>
-    <div><div class="label">Peserta</div>${(data.peserta || []).length} orang</div>
-    ${data.totals ? `<div><div class="label">Total terverifikasi</div>${rupiahTeks(data.totals.terverifikasi)}</div>` : ""}
-  </div>
+    <h2>Identitas Pengajuan</h2>
+    <div class="identitas">
+      <div><span class="k">Nama kegiatan</span><span class="v">${data.title}</span></div>
+      <div><span class="k">Lokasi</span><span class="v">${data.location || "—"}</span></div>
+      <div><span class="k">Tanggal</span><span class="v">${data.start_date || "—"} s.d. ${data.end_date || "—"}</span></div>
+      <div><span class="k">Klasifikasi area</span><span class="v">${data.region || "—"}</span></div>
+      <div><span class="k">PIC</span><span class="v">${data.pic_name || "—"}</span></div>
+      <div><span class="k">Dibuat oleh</span><span class="v">${data.creator_name || "—"}</span></div>
+      <div><span class="k">Tujuan</span><span class="v">${data.purpose || "—"}</span></div>
+      <div><span class="k">Versi</span><span class="v">${data.version}</span></div>
+    </div>
 
-  <h1 style="font-size:13px;margin-top:18px">Peserta</h1>
-  <table><thead><tr><th>Nama</th><th>Divisi</th><th>Berangkat</th><th>Kembali</th></tr></thead>
-  <tbody>${barisPeserta}</tbody></table>
+    ${data.totals ? `<div class="total">
+      <div><div class="k">Diajukan</div><div class="v">${rupiahTeks(data.totals.diajukan)}</div></div>
+      <div><div class="k">Terverifikasi</div><div class="v">${rupiahTeks(data.totals.terverifikasi)}</div></div>
+      <div><div class="k">Kantor</div><div class="v">${rupiahTeks(data.totals.kantor)}</div></div>
+      <div><div class="k">Transfer</div><div class="v">${rupiahTeks(data.totals.transfer)}</div></div>
+    </div>` : ""}
 
-  <h1 style="font-size:13px;margin-top:18px">Rincian biaya</h1>
-  <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Rincian</th><th>Metode</th><th class="num">Nominal</th></tr></thead>
-  <tbody>${barisBiaya}</tbody></table>
+    <h2>Peserta (${(data.peserta || []).length})</h2>
+    <table><thead><tr><th>Nama</th><th>Divisi</th><th>Level</th><th>Berangkat</th><th>Kembali</th></tr></thead>
+    <tbody>${barisPeserta}</tbody></table>
+
+    <h2>Rincian Biaya</h2>
+    <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Rincian</th><th>Metode</th><th class="num">Nominal</th></tr></thead>
+    <tbody>${barisBiaya}</tbody></table>
+
+    <div class="ttd">
+      <div class="kotak">
+        <div>Disetujui oleh</div>
+        <div class="garis">${data.approved_total !== null && data.approved_total !== undefined ? "Approver final" : "&nbsp;"}</div>
+      </div>
+    </div>
+
+    <div class="catatan">
+      Dokumen dihasilkan otomatis oleh Nyala Workspace. Nominal uang saku hanya tercetak bagi pemegang hak
+      (HCGA, Finance, approver final).
+    </div>
   </div>
 </body></html>`;
 }

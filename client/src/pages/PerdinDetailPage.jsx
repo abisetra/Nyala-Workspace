@@ -26,6 +26,7 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
   const [realisasi, setRealisasi] = useState({}); // { costId: nominal }
   const [modalBayar, setModalBayar] = useState(null); // baris biaya yang dibayar
   const [formBayar, setFormBayar] = useState({ paid_at: "", reference: "" });
+  const [jenisLampiran, setJenisLampiran] = useState("receipt");
   const [bukaKategori, setBukaKategori] = useState({});
   const [meta, setMeta] = useState({ meal_rates: {}, holidays: [] });
   const [jamMakan, setJamMakan] = useState({}); // { costId: jumlah makan }
@@ -64,14 +65,38 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
+  // Kelompok biaya untuk tampilan ringkas (approver/Dirut): Transportasi
+  // menggabungkan Tiket pergi, Tiket pulang, dan Transportasi.
+  const KELOMPOK = useMemo(
+    () => [
+      { label: "Transportasi", kategori: ["Tiket pergi", "Tiket pulang", "Transportasi"] },
+      { label: "Akomodasi", kategori: ["Akomodasi"] },
+      { label: "Konsumsi", kategori: ["Konsumsi"] },
+      { label: "Uang saku", kategori: ["Uang saku"] },
+      { label: "Biaya lainnya", kategori: ["Biaya lainnya"] },
+    ],
+    []
+  );
+
   const perKategori = useMemo(() => {
-    const peta = new Map();
-    for (const b of data?.biaya || []) {
-      if (!peta.has(b.category)) peta.set(b.category, []);
-      peta.get(b.category).push(b);
+    const nilai = data?.biaya || [];
+    const dipakai = new Set();
+    const hasil = [];
+    for (const g of KELOMPOK) {
+      const baris = nilai.filter((b) => g.kategori.includes(b.category));
+      if (!baris.length) continue;
+      baris.forEach((b) => dipakai.add(b.id));
+      hasil.push([g.label, baris]);
     }
-    return [...peta.entries()];
-  }, [data]);
+    // Kategori lain di luar daftar tetap tampil apa adanya.
+    for (const b of nilai) {
+      if (dipakai.has(b.id)) continue;
+      const ada = hasil.find(([label]) => label === b.category);
+      if (ada) ada[1].push(b);
+      else hasil.push([b.category, [b]]);
+    }
+    return hasil;
+  }, [data, KELOMPOK]);
 
   /** Tarif makan untuk satu peserta: area pengajuan × level peserta. */
   function tarifMakan(peserta) {
@@ -108,6 +133,29 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     }
     return [...new Set(hasil)];
   }, [data, meta]);
+
+  const bolehUnggahLampiran = !!(
+    data &&
+    (data.relasi?.pic || data.relasi?.pembuat || data.relasi?.hcga || data.relasi?.finance || data.relasi?.admin)
+  );
+  const hanyaPesertaSendiri = !!(data && !data.totals && (data.biaya || []).every((b) => b.masked));
+  const penugasanSaya = data?.peserta?.find((p) => p.member_id === currentUser?.id) || data?.peserta?.[0];
+
+  async function unggahLampiran(e) {
+    const berkas = e.target.files?.[0];
+    if (!berkas) return;
+    setProses(true);
+    try {
+      await api.perdinUpload(id, berkas, jenisLampiran);
+      showSuccess("Lampiran terunggah");
+      e.target.value = "";
+      muat();
+    } catch (err) {
+      showError("Gagal mengunggah: " + err.message);
+    } finally {
+      setProses(false);
+    }
+  }
 
   async function kirimKeputusan(decision) {
     setProses(true);
@@ -350,6 +398,47 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
           </a>
         </div>
       </div>
+
+      {data.komentar_pengembalian && (
+        <div className="rounded-lg px-3 py-2 text-sm" style={{ background: "#FEF3C7", color: "#92400E" }}>
+          <strong>Dikembalikan</strong> oleh {data.komentar_pengembalian.oleh}: “{data.komentar_pengembalian.komentar}”
+        </div>
+      )}
+
+      {/* Tampilan peserta: penugasan saya */}
+      {hanyaPesertaSendiri && (
+        <Card>
+          <div className="mb-2 text-sm font-semibold" style={{ fontFamily: FONT_B, color: C.text }}>
+            Penugasan Saya
+          </div>
+          <div className="grid gap-2 sm:grid-cols-4 text-sm">
+            {[
+              ["Tujuan", data.location || "—"],
+              ["Berangkat", tanggal(penugasanSaya?.departure_date)],
+              ["Kembali", tanggal(penugasanSaya?.return_date)],
+              ["Status", LABEL_STATUS[data.status] || data.status],
+            ].map(([label, nilai]) => (
+              <div key={label}>
+                <div className="text-xs" style={{ color: C.mute }}>
+                  {label}
+                </div>
+                <div style={{ color: C.text }}>{nilai}</div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 text-xs" style={{ color: C.mute }}>
+            Fasilitas: tiket, akomodasi, konsumsi, dan transportasi diatur kantor. Uang saku:{" "}
+            <strong style={{ color: C.text }}>
+              {penugasanSaya?.allowance_status === "eligible"
+                ? "berhak"
+                : penugasanSaya?.allowance_status === "not_eligible"
+                ? "tidak berhak"
+                : "menunggu verifikasi HCGA"}
+            </strong>
+            .
+          </div>
+        </Card>
+      )}
 
       {/* Ringkasan angka */}
       {data.totals && (
@@ -599,6 +688,60 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
           </div>
         )}
       </Card>
+
+      {/* Lampiran */}
+      {(data.lampiran?.length > 0 || bolehUnggahLampiran) && (
+        <Card>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-semibold" style={{ fontFamily: FONT_B, color: C.text }}>
+              Lampiran
+            </div>
+            {bolehUnggahLampiran && (
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  className="ui-input"
+                  style={{ width: 170 }}
+                  value={jenisLampiran}
+                  onChange={(e) => setJenisLampiran(e.target.value)}>
+                  <option value="receipt">Struk / bukti biaya</option>
+                  <option value="approval_evidence">Bukti persetujuan</option>
+                  <option value="other">Lainnya</option>
+                </select>
+                <input
+                  type="file"
+                  className="ui-input"
+                  style={{ width: 220 }}
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,.heic"
+                  onChange={unggahLampiran}
+                  disabled={proses}
+                />
+              </div>
+            )}
+          </div>
+          {data.lampiran?.length ? (
+            <ul className="space-y-1 text-sm">
+              {data.lampiran.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={`/api/perdin/${data.id}/attachments/${l.id}`}
+                    className="underline"
+                    style={{ color: C.text }}>
+                    {l.original_name}
+                  </a>
+                  <span className="text-xs" style={{ color: C.mute }}>
+                    {l.kind === "approval_evidence" ? "bukti persetujuan" : l.kind === "receipt" ? "struk" : "lainnya"} ·{" "}
+                    {Math.round((l.size || 0) / 1024)} KB
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="text-xs" style={{ color: C.mute }}>
+              Belum ada lampiran.
+            </div>
+          )}
+        </Card>
+      )}
 
       {/* Panel keputusan */}
       {(izin.keputusan || []).length > 0 && (

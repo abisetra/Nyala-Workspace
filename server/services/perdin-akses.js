@@ -139,6 +139,11 @@ export function serialisasi(lengkap, user, cfg) {
 
   const izin = izinPemanggil(r, p, user, cfg);
 
+  // Komentar pengembalian terakhir: ditampilkan pada draf hasil return.
+  const pengembalian = (lengkap.approvals || [])
+    .filter((a) => a.decision === "return")
+    .sort((a, b) => b.decided_at - a.decided_at)[0];
+
   return {
     id: p.id,
     code: p.code,
@@ -169,6 +174,10 @@ export function serialisasi(lengkap, user, cfg) {
     totals,
     // Riwayat: peserta-saja & VP divisi tidak menerima timeline.
     approvals: bolehLihatSemuaBiaya ? lengkap.approvals : [],
+    komentar_pengembalian:
+      p.status === STATUS.DRAFT && p.version > 1 && pengembalian
+        ? { komentar: pengembalian.comment, oleh: pengembalian.decision_maker_name, pada: pengembalian.decided_at }
+        : null,
     // Pembayaran hanya untuk pemegang hak keuangan; peserta & VP divisi tidak.
     pembayaran:
       lihatUangSaku || r.admin
@@ -184,6 +193,16 @@ export function serialisasi(lengkap, user, cfg) {
             recorded_at: x.recorded_at,
           }))
         : [],
+    // Lampiran: bukti approval & struk. Peserta-saja tidak menerimanya.
+    lampiran: hanyaPeserta
+      ? []
+      : (lengkap.lampiran || []).map((x) => ({
+          id: x.id,
+          kind: x.kind,
+          original_name: x.original_name,
+          size: x.size,
+          created_at: x.created_at,
+        })),
     izin,
     relasi: r,
   };

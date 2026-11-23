@@ -67,7 +67,11 @@ export function ambilPengajuan(id) {
     .prepare("SELECT * FROM travel_payments WHERE request_id = ? ORDER BY recorded_at")
     .all(id);
 
-  return { pengajuan, peserta, biaya, approvals, pembayaran };
+  const lampiran = db
+    .prepare("SELECT * FROM travel_attachments WHERE request_id = ? ORDER BY created_at")
+    .all(id);
+
+  return { pengajuan, peserta, biaya, approvals, pembayaran, lampiran };
 }
 
 /** Daftar pengajuan sesuai filter + hak lihat pemanggil. */
