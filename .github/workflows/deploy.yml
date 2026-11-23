@@ -2,8 +2,8 @@ name: Deploy ke VPS
 
 # Rilis produksi dikendalikan dari GitHub.
 #
-#   Setiap push menjalankan job `uji` (build + smoke test di DB kosong) lebih
-#   dulu; `deploy` hanya jalan bila uji lulus.
+#   Setiap push & PR ke main menjalankan job `uji` (build + smoke test di DB
+#   kosong); `deploy` hanya jalan untuk push/tag/manual dan bila uji lulus.
 #
 #   push ke main      -> deploy otomatis
 #   push tag v*       -> deploy commit yang di-tag (rilis)
@@ -21,16 +21,16 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+  # PR ke main: hanya job `uji` (tanpa deploy), supaya hasil uji terlihat
+  # sebelum merge.
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
         description: "Branch atau tag yang di-deploy (pakai tag lama untuk rollback)"
         required: true
         default: main
-
-concurrency:
-  group: deploy-vps
-  cancel-in-progress: false
 
 jobs:
   # Gerbang uji: build klien + smoke test API di database KOSONG (sekaligus
@@ -100,7 +100,12 @@ jobs:
   deploy:
     needs: uji
     # Jalan bila uji lulus, atau bila uji sengaja dilewati (rollback manual).
-    if: ${{ !cancelled() && (needs.uji.result == 'success' || needs.uji.result == 'skipped') }}
+    # Tidak pernah untuk pull_request.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && (needs.uji.result == 'success' || needs.uji.result == 'skipped') }}
+    # Satu deploy pada satu waktu; uji PR boleh berjalan paralel.
+    concurrency:
+      group: deploy-vps
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 25
 
