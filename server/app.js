@@ -1,4 +1,5 @@
 import "node:process";
+import "./lib/async-errors.js"; // harus sebelum router dipakai
 import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -130,6 +131,7 @@ app.use((err, req, res, next) => {
   }
 
   console.error("[nyalaos]", err);
+  if (res.headersSent) return next(err);
   res.status(500).json({ error: "internal error" });
 });
 

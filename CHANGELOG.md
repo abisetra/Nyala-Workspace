@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.2.1] - 2026-11-24
+
+### 🔒 Rilis keamanan (Fase A audit `docs/audit/AUDIT-KODE-2026-11.md`)
+
+> **Dampak ke pengguna:** semua orang perlu **login ulang satu kali** setelah rilis
+> ini, karena format ID sesi diganti dan sesi lama dicabut otomatis saat server start.
+
+- **Lampiran (`/api/attachments/:filename`)**: nama berkas kini divalidasi ketat
+  (pola nama buatan server, tidak bisa keluar dari folder uploads atau masuk ke
+  subfolder modul lain). Sebelumnya `..%2F` bisa membaca/menghapus berkas apa pun,
+  termasuk database. Hapus berkas kini khusus admin/helpdesk; ekstensi unggahan dari
+  daftar izin.
+- **Sesi**: ID sesi 256 bit dari `crypto.randomBytes` (sebelumnya 7 karakter
+  `Math.random`). Ganti password mencabut sesi di perangkat lain; reset password oleh
+  HR/admin mencabut sesi anggota tersebut. Ganti password saat menyamar ditolak.
+- **Edit anggota oleh HR / `team.edit`**: tidak bisa lagi memberi peran helpdesk,
+  membuat akun helpdesk, mengubah penanda HR/Finance/NIK/approver final, mengubah
+  akun admin/helpdesk, menaikkan level diri sendiri, atau mengganti password sendiri
+  lewat form anggota. Pengecekan membandingkan nilai lama, jadi form yang mengirim
+  semua field tanpa perubahan tetap bisa disimpan (sebelumnya HR selalu kena 403).
+- **Ketahanan server**: penolakan Promise dari handler `async` kini diteruskan ke error
+  handler Express (`server/lib/async-errors.js`) dan `unhandledRejection` hanya dicatat.
+  Sebelumnya login dengan password berupa angka mematikan proses Node. Input login dan
+  ganti password wajib bertipe teks.
+- **XSS**:
+  - Halaman cetak Perdin meng-escape semua data pengguna + CSP tanpa skrip.
+  - Lampiran DM: tipe konten dari ekstensi (bukan MIME kiriman klien), hanya gambar
+    raster yang tampil inline, plus `CSP: sandbox`.
+  - Isi halaman Page Control disanitasi dengan daftar izin di server
+    (`server/lib/sanitasi-html.js`, `sanitize-html` 2.17.5) saat simpan, pulihkan versi,
+    dan saat dibaca (isi lama ikut aman); sanitizer klien (`bersihkanHtml`) diganti
+    allowlist yang sama dan kini juga dipakai editor sebelum memuat isi.
+  - CSV Perdin menetralkan formula (`= + - @`).
+- **Workspace PM publik**: non-anggota benar-benar hanya-baca di semua endpoint
+  (tugas, list, kategori, komentar, lampiran). Sebelumnya hanya endpoint tingkat
+  workspace yang mengecek.
+- Halaman publik yang sudah di tong sampah tidak lagi bisa dibuka lewat
+  `/api/public/pages/:slug`.
+
+---
+
 ## [2.2.0] - 2026-11-23
 
 ### ✨ Modul baru: Perjalanan Dinas (Perdin)

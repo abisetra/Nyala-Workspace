@@ -46,6 +46,23 @@ export function checkWorkspaceAccess(workspaceId, userId) {
 }
 
 /**
+ * Workspace publik boleh dibaca siapa saja yang login, tetapi perubahan data
+ * (tugas, list, kategori, komentar, lampiran) hanya untuk pemilik/anggota.
+ * Dipakai oleh SEMUA penjaga di bawah; sebelumnya hanya requireWorkspaceAccess
+ * yang mengeceknya sehingga non-anggota bisa mengubah lewat ID list/task.
+ * Mengembalikan true bila respons 403 sudah dikirim.
+ */
+export function tolakJikaHanyaBaca(access, req, res) {
+  if (access?.readOnly && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    res.status(403).json({
+      error: "Workspace publik hanya bisa dilihat. Minta ditambahkan sebagai anggota untuk mengubah.",
+    });
+    return true;
+  }
+  return false;
+}
+
+/**
  * Middleware to require workspace access
  * Usage: router.get("/api/pm/workspaces/:id/...", requireAuth, requireWorkspaceAccess, ...)
  */
@@ -62,13 +79,7 @@ export function requireWorkspaceAccess(req, res, next) {
     return res.status(403).json({ error: "Access denied" });
   }
 
-  // Workspace publik boleh dibaca siapa saja yang login, tapi perubahan data
-  // hanya untuk pemilik/anggota.
-  if (access.readOnly && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
-    return res.status(403).json({
-      error: "Workspace publik hanya bisa dilihat. Minta ditambahkan sebagai anggota untuk mengubah.",
-    });
-  }
+  if (tolakJikaHanyaBaca(access, req, res)) return;
 
   // Attach access info and workspace ID to request for later use
   req.workspaceAccess = access;
@@ -138,6 +149,7 @@ export function requireListAccess(req, res, next) {
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
   }
+  if (tolakJikaHanyaBaca(access, req, res)) return;
 
   req.workspaceAccess = access;
   req.workspaceId = workspaceId;
@@ -160,6 +172,7 @@ export function requireTaskAccess(req, res, next) {
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
   }
+  if (tolakJikaHanyaBaca(access, req, res)) return;
 
   req.workspaceAccess = access;
   req.workspaceId = workspaceId;
@@ -182,6 +195,7 @@ export function requireCategoryAccess(req, res, next) {
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
   }
+  if (tolakJikaHanyaBaca(access, req, res)) return;
 
   req.workspaceAccess = access;
   req.workspaceId = workspaceId;
@@ -225,6 +239,7 @@ export function requireCommentAccess(req, res, next) {
   if (!access) {
     return res.status(403).json({ error: "Access denied" });
   }
+  if (tolakJikaHanyaBaca(access, req, res)) return;
 
   // For PATCH/DELETE, also check ownership
   if (req.method === 'PATCH' || req.method === 'DELETE') {

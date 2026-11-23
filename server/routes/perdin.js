@@ -195,7 +195,10 @@ function pastikanBukanMaterial(p, cfg, { totalBaru }) {
 
 /** Baris CSV dengan escape tanda kutip ala spreadsheet. */
 function sel(nilai) {
-  const teks = nilai === null || nilai === undefined ? "" : String(nilai);
+  let teks = nilai === null || nilai === undefined ? "" : String(nilai);
+  // Cegah formula injection saat CSV dibuka di Excel/Sheets: teks yang diawali
+  // = + - @ (atau tab/CR) diberi awalan kutip tunggal. Angka murni dibiarkan.
+  if (typeof nilai !== "number" && /^[=+\-@\t\r]/.test(teks)) teks = "'" + teks;
   return `"${teks.replace(/"/g, '""')}"`;
 }
 
@@ -1311,6 +1314,11 @@ router.get(
   tangani(async (req, res) => {
     const cfg = configPerdin();
     const { data } = muat(req.params.id, req.user, cfg);
+    // Lapisan kedua selain esc(): halaman cetak tidak butuh skrip sama sekali.
+    res.setHeader(
+      "Content-Security-Policy",
+      "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    );
     res.type("html").send(halamanCetak(data));
   })
 );
@@ -1355,6 +1363,16 @@ function logoKop() {
   return cacheLogo;
 }
 
+/** Escape HTML untuk semua data pengguna di halaman cetak. */
+function esc(nilai) {
+  return String(nilai ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function halamanCetak(data) {
   const logo = logoKop();
   const labelStatus = LABEL_STATUS[data.status] || data.status;
@@ -1369,9 +1387,9 @@ function halamanCetak(data) {
   const barisBiaya = (data.biaya || [])
     .map(
       (b) => `<tr>
-        <td>${b.service_date || "—"}</td>
-        <td>${b.category}</td>
-        <td>${b.description || "—"}</td>
+        <td>${esc(b.service_date || "—")}</td>
+        <td>${esc(b.category)}</td>
+        <td>${esc(b.description || "—")}</td>
         <td>${b.payment_method === "transfer" ? "Transfer" : "Kantor"}</td>
         <td class="num">${b.masked ? "••" : rupiahTeks(b.amount_verified ?? b.amount_requested)}</td>
       </tr>`
@@ -1380,13 +1398,13 @@ function halamanCetak(data) {
 
   const barisPeserta = (data.peserta || [])
     .map(
-      (p) => `<tr><td>${p.name}</td><td>${p.division_name || "—"}</td><td>${p.level || "—"}</td>
-        <td>${p.departure_date || "—"}</td><td>${p.return_date || "—"}</td></tr>`
+      (p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.division_name || "—")}</td><td>${esc(p.level || "—")}</td>
+        <td>${esc(p.departure_date || "—")}</td><td>${esc(p.return_date || "—")}</td></tr>`
     )
     .join("");
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8">
-<title>${data.code} — ${data.title}</title>
+<title>${esc(data.code)} — ${esc(data.title)}</title>
 <style>
   @page { margin: 16mm 15mm; }
   * { box-sizing: border-box; }
@@ -1434,27 +1452,27 @@ function halamanCetak(data) {
         <div>
           <div class="merek">Nyalanesia</div>
           <div class="judul">Perjalanan Dinas</div>
-          <div class="sub">${data.code} · ${data.program || "—"}</div>
+          <div class="sub">${esc(data.code)} · ${esc(data.program || "—")}</div>
         </div>
       </div>
       <div class="kop-kanan">
         <div class="label">Dicetak</div>
         <div class="nilai">${dicetak}</div>
-        <div class="status">${labelStatus}</div>
+        <div class="status">${esc(labelStatus)}</div>
       </div>
     </div>
     <div class="garis-ganda"></div>
 
     <h2>Identitas Pengajuan</h2>
     <div class="identitas">
-      <div><span class="k">Nama kegiatan</span><span class="v">${data.title}</span></div>
-      <div><span class="k">Lokasi</span><span class="v">${data.location || "—"}</span></div>
-      <div><span class="k">Tanggal</span><span class="v">${data.start_date || "—"} s.d. ${data.end_date || "—"}</span></div>
-      <div><span class="k">Klasifikasi area</span><span class="v">${data.region || "—"}</span></div>
-      <div><span class="k">PIC</span><span class="v">${data.pic_name || "—"}</span></div>
-      <div><span class="k">Dibuat oleh</span><span class="v">${data.creator_name || "—"}</span></div>
-      <div><span class="k">Tujuan</span><span class="v">${data.purpose || "—"}</span></div>
-      <div><span class="k">Versi</span><span class="v">${data.version}</span></div>
+      <div><span class="k">Nama kegiatan</span><span class="v">${esc(data.title)}</span></div>
+      <div><span class="k">Lokasi</span><span class="v">${esc(data.location || "—")}</span></div>
+      <div><span class="k">Tanggal</span><span class="v">${esc(data.start_date || "—")} s.d. ${esc(data.end_date || "—")}</span></div>
+      <div><span class="k">Klasifikasi area</span><span class="v">${esc(data.region || "—")}</span></div>
+      <div><span class="k">PIC</span><span class="v">${esc(data.pic_name || "—")}</span></div>
+      <div><span class="k">Dibuat oleh</span><span class="v">${esc(data.creator_name || "—")}</span></div>
+      <div><span class="k">Tujuan</span><span class="v">${esc(data.purpose || "—")}</span></div>
+      <div><span class="k">Versi</span><span class="v">${esc(data.version)}</span></div>
     </div>
 
     ${data.totals ? `<div class="total">

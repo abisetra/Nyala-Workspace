@@ -199,6 +199,10 @@ router.delete("/api/pm/attachments/:id", requireAuth, async (req, res) => {
     return res.status(403).json({ error: "Access denied" });
   }
 
+  if (access.readOnly) {
+    return res.status(403).json({ error: "Workspace publik hanya bisa dilihat" });
+  }
+
   // Only uploader or workspace owner can delete
   if (attachment.uploaded_by !== req.user.id && !access.isOwner) {
     return res.status(403).json({ error: "Only uploader or workspace owner can delete attachments" });

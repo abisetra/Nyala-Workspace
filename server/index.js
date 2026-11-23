@@ -1,11 +1,19 @@
 import app from "./app.js";
+
 import { PORT } from "./config.js";
 import { checkDeadlines } from "./jobs/deadline-notifier.js";
 import { checkPerdinSla } from "./jobs/perdin-sla.js";
-import { pruneSessions } from "./db/sessions.js";
+import { pruneSessions, cabutSesiLama } from "./db/sessions.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "node:url";
+
+// Promise yang gagal tanpa penanganan tidak boleh mematikan server (bawaan
+// Node >= 15). Catat saja; request yang bersangkutan sudah dibalas oleh error
+// handler Express (lihat lib/async-errors.js).
+process.on("unhandledRejection", (alasan) => {
+  console.error("[nyalaos] unhandledRejection:", alasan);
+});
 
 // Ensure upload directories exist. Dihitung dari lokasi file ini supaya tetap
 // benar baik dijalankan dari /app/server (dev) maupun /app (produksi).
@@ -26,6 +34,9 @@ uploadDirs.forEach(dir => {
 
 // Bersihkan sesi kedaluwarsa saat start, lalu tiap 6 jam.
 console.log("[nyalaos] sesi kedaluwarsa dibersihkan:", pruneSessions());
+// Rilis 2.2.1: ID sesi kini 256 bit; sesi format lama dicabut (login ulang).
+const sesiLama = cabutSesiLama();
+if (sesiLama) console.log("[nyalaos] sesi format lama dicabut:", sesiLama);
 setInterval(() => pruneSessions(), 6 * 60 * 60 * 1000).unref?.();
 
 app.listen(PORT, () => console.log(`[nyalaos] API running on http://localhost:${PORT}`));

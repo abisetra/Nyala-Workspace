@@ -14,6 +14,14 @@ const router = Router();
 const DM_UPLOAD_DIR = path.resolve(process.cwd(), "uploads/dm-attachments");
 if (!fs.existsSync(DM_UPLOAD_DIR)) fs.mkdirSync(DM_UPLOAD_DIR, { recursive: true });
 
+const MIME_GAMBAR_INLINE = {
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+  ".gif": "image/gif",
+  ".webp": "image/webp",
+};
+
 const DM_ALLOWED_EXT = new Set([
   ".jpg", ".jpeg", ".png", ".gif", ".webp",
   ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
@@ -255,13 +263,18 @@ router.get("/api/dm-attachments/:messageId", requireAuth, (req, res) => {
   const filePath = path.join(DM_UPLOAD_DIR, msg.attachment_name);
   if (!fs.existsSync(filePath)) return res.status(404).json({ error: "Berkas hilang di server" });
 
-  const inline = /^image\//.test(msg.attachment_mime || "");
-  res.setHeader("Content-Type", msg.attachment_mime || "application/octet-stream");
+  // Tipe konten ditentukan dari ekstensi berkas tersimpan, BUKAN dari MIME
+  // kiriman klien (yang bisa dipalsukan, mis. "image/svg+xml" berisi skrip).
+  // Hanya gambar raster yang ditampilkan inline; sisanya selalu diunduh.
+  const ext = path.extname(msg.attachment_name || "").toLowerCase();
+  const tipeInline = MIME_GAMBAR_INLINE[ext];
+  res.setHeader("Content-Type", tipeInline || "application/octet-stream");
+  res.setHeader("Content-Security-Policy", "default-src 'none'; sandbox");
   res.setHeader(
     "Content-Disposition",
-    `${inline ? "inline" : "attachment"}; filename="${encodeURIComponent(msg.attachment_original || "berkas")}"`
+    `${tipeInline ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(msg.attachment_original || "berkas")}`
   );
-  res.sendFile(filePath);
+  res.sendFile(filePath, { headers: { "Content-Type": tipeInline || "application/octet-stream" } });
 });
 
 // Send a message

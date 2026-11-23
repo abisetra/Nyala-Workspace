@@ -1,12 +1,20 @@
+import { randomBytes } from "node:crypto";
 import { db } from "./connection.js";
-import { uid } from "../utils.js";
 import { SESSION_TTL } from "../config.js";
 import { getMember, massageMember } from "./members.js";
+
+const PANJANG_ID_SESI = 43; // 32 byte base64url
+
+function buatIdSesi() {
+  return randomBytes(32).toString("base64url");
+}
 
 export function createSession(memberId, impersonatedBy = null) {
   const m = getMember(memberId);
   if (!m) throw new Error("member not found");
-  const id = uid();
+  // 256 bit dari CSPRNG. Sebelumnya uid() = 7 karakter Math.random (±36 bit)
+  // yang bisa ditebak.
+  const id = buatIdSesi();
   const now = Date.now();
   db.prepare("INSERT INTO sessions (id, member_id, created_at, expires_at, impersonated_by) VALUES (?, ?, ?, ?, ?)").run(id, memberId, now, now + SESSION_TTL, impersonatedBy);
   return id;
@@ -62,5 +70,23 @@ export function deleteSession(sid) {
  */
 export function pruneSessions() {
   const info = db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
+  return info.changes ?? 0;
+}
+
+/**
+ * Cabut sesi berformat lama (ID pendek dari Math.random). Idempoten: setelah
+ * dijalankan sekali saat rilis 2.2.1, tidak ada lagi baris yang cocok.
+ * Akibatnya semua pengguna perlu login ulang satu kali.
+ */
+export function cabutSesiLama() {
+  const info = db.prepare("DELETE FROM sessions WHERE length(id) < ?").run(PANJANG_ID_SESI);
+  return info.changes ?? 0;
+}
+
+/** Hapus semua sesi milik anggota, kecuali satu sesi yang sedang dipakai. */
+export function cabutSesiLain(memberId, kecualiSid = null) {
+  const info = db
+    .prepare("DELETE FROM sessions WHERE member_id = ? AND id IS NOT ?")
+    .run(memberId, kecualiSid);
   return info.changes ?? 0;
 }

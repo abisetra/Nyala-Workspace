@@ -17,13 +17,40 @@ if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
 
+const EKSTENSI_DIIZINKAN = new Set([
+  ".jpg", ".jpeg", ".png", ".gif", ".webp",
+  ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
+  ".txt", ".csv", ".zip", ".rar",
+]);
+
+function ekstensiAman(namaAsli) {
+  const ext = path.extname(String(namaAsli || "")).toLowerCase();
+  return EKSTENSI_DIIZINKAN.has(ext) ? ext : "";
+}
+
+// Nama berkas yang dibuat server: "<uid>-<timestamp>.<ext>". Apa pun di luar
+// pola ini (mis. "..%2Fserver%2Fdb%2F...") ditolak sebelum menyentuh disk,
+// sehingga parameter URL tidak bisa keluar dari folder uploads maupun masuk
+// ke subfolder lampiran modul lain (pm-attachments, dm-attachments, perdin).
+const POLA_NAMA_BERKAS = /^[A-Za-z0-9_-]+(\.[A-Za-z0-9]{1,10})?$/;
+
+export function jalurLampiran(nama) {
+  const n = String(nama || "");
+  if (!POLA_NAMA_BERKAS.test(n)) return null;
+  const jalur = path.resolve(uploadsDir, n);
+  if (path.dirname(jalur) !== path.resolve(uploadsDir)) return null;
+  return jalur;
+}
+
 // Configure multer for file storage
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, uploadsDir);
   },
   filename: (req, file, cb) => {
-    const uniqueName = `${uid()}-${Date.now()}${path.extname(file.originalname)}`;
+    // Ekstensi hanya dari daftar izin; nama asli pengguna tidak pernah ikut
+    // menjadi bagian jalur berkas.
+    const uniqueName = `${uid()}-${Date.now()}${ekstensiAman(file.originalname)}`;
     cb(null, uniqueName);
   },
 });
@@ -53,7 +80,7 @@ const upload = multer({
       "application/x-rar-compressed",
     ];
 
-    if (allowedMimes.includes(file.mimetype)) {
+    if (allowedMimes.includes(file.mimetype) && ekstensiAman(file.originalname)) {
       cb(null, true);
     } else {
       cb(new Error("File type not allowed"));
@@ -82,9 +109,9 @@ router.post("/api/attachments/upload", requireAuth, upload.single("file"), (req,
 
 // Download file endpoint
 router.get("/api/attachments/:filename", requireAuth, (req, res) => {
-  const filePath = path.join(uploadsDir, req.params.filename);
+  const filePath = jalurLampiran(req.params.filename);
 
-  if (!fs.existsSync(filePath)) {
+  if (!filePath || !fs.existsSync(filePath)) {
     return res.status(404).json({ error: "File not found" });
   }
 
@@ -92,10 +119,15 @@ router.get("/api/attachments/:filename", requireAuth, (req, res) => {
 });
 
 // Delete file endpoint
+// Tidak ada catatan pemilik untuk berkas di folder ini (dipakai gambar
+// halaman), jadi penghapusan langsung dibatasi untuk admin/helpdesk.
 router.delete("/api/attachments/:filename", requireAuth, (req, res) => {
-  const filePath = path.join(uploadsDir, req.params.filename);
+  if (!(req.user.is_admin || req.user.role === "helpdesk")) {
+    return res.status(403).json({ error: "Hanya admin/helpdesk yang boleh menghapus berkas" });
+  }
+  const filePath = jalurLampiran(req.params.filename);
 
-  if (!fs.existsSync(filePath)) {
+  if (!filePath || !fs.existsSync(filePath)) {
     return res.status(404).json({ error: "File not found" });
   }
 
