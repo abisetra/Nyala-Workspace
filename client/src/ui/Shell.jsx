@@ -755,9 +755,14 @@ export default function Shell({
             const active = page === item.id;
 
             // Menu dengan submenu: induk membuka/menutup daftar anak, dan tetap
-            // bisa diklik untuk masuk ke halaman pertama.
-            if (item.submenu?.length) {
-              const anak = item.submenu.filter((a) => (a.khususKonfig ? bolehKonfigurasiPerdin(user) : true));
+            // bisa diklik untuk masuk ke halaman pertama. Bila pengguna hanya
+            // berhak atas satu anak (mis. bukan HR/helpdesk), menu ditampilkan
+            // sebagai tombol biasa — tidak ada panah atau daftar anak.
+            const anakMenu = (item.submenu || []).filter((a) =>
+              a.khususKonfig ? bolehKonfigurasiPerdin(user) : true
+            );
+            if (item.submenu?.length && anakMenu.length > 1) {
+              const anak = anakMenu;
               const terbuka = bukaSubmenu;
               const aktifAnak =
                 anak.find((a) => (a.id === "perdin" ? hashKini === "" || hashKini === "#perdin" : hashKini === `#${a.id}`))?.id ||
