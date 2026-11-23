@@ -16,8 +16,6 @@ export const STATUS = {
   DIBATALKAN: "cancelled",
 };
 
-export const STATUS_FINAL = new Set([STATUS.SELESAI, STATUS.DITOLAK, STATUS.DIBATALKAN]);
-export const TAHAP_APPROVAL = new Set([STATUS.PIC, STATUS.HCGA, STATUS.VP, STATUS.DIRUT]);
 
 export const LABEL_STATUS = {
   draft: "Draft",

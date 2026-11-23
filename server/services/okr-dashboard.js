@@ -66,12 +66,6 @@ export function normalMonitoring(nilai) {
   return NILAI_MONITORING.includes(kunci) ? kunci : "kick off";
 }
 
-export function statusDariPersen(persen) {
-  if (persen >= 100) return "tercapai";
-  if (persen >= 85) return "sehat";
-  if (persen >= 60) return "perlu";
-  return "berisiko";
-}
 
 /** Rata-rata berbobot sekumpulan key result. */
 export function rataRataBerbobot(daftar) {

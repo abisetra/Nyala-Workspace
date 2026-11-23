@@ -90,14 +90,6 @@ function migrateColumns() {
   if (!cols("members").has("role")) {
     db.exec("ALTER TABLE members ADD COLUMN role TEXT NOT NULL DEFAULT 'staff'");
   }
-  // Tabel `workspaces` (generasi 1) hanya ada di database lama; tidak ada
-  // DDL-nya lagi. Lewati di install baru supaya start tidak crash.
-  const adaWorkspaces = db
-    .prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'workspaces'")
-    .get();
-  if (adaWorkspaces && !cols("workspaces").has("my_tasks_label")) {
-    db.exec("ALTER TABLE workspaces ADD COLUMN my_tasks_label TEXT DEFAULT 'My Tasks'");
-  }
   if (!cols("members").has("notif_deadline_days")) {
     db.exec("ALTER TABLE members ADD COLUMN notif_deadline_days TEXT DEFAULT '1,3,7'");
   }
@@ -732,43 +724,3 @@ function migrateActivityLog() {
 // (named after the goal), so the OKR Juli 2026 space reads as
 // Objective → KR-lists instead of 57 flat lists. Only touches lists that are
 // still direct children of the OKR space.
-function migrateOkrFolders() {
-  const okrSpace = db.prepare("SELECT id FROM spaces WHERE id = ?").get(OKR_SPACE_ID);
-  if (!okrSpace) return;
-  const goals = db.prepare("SELECT id, name, krs FROM goals").all();
-  if (!goals.length) return;
-
-  // Skip if every KR-list already has a folder (already migrated).
-  const orphanKrsLists = db.prepare(
-    "SELECT COUNT(*) n FROM lists WHERE space_id = ? AND folder_id IS NULL"
-  ).get(OKR_SPACE_ID).n;
-  if (orphanKrsLists === 0) return;
-
-  const fIns = db.prepare(
-    "INSERT OR IGNORE INTO folders (id, space_id, name, position, created_at) VALUES (?, ?, ?, ?, ?)"
-  );
-  const fFind = db.prepare("SELECT id FROM folders WHERE space_id = ? AND name = ?");
-  const lUpd = db.prepare("UPDATE lists SET folder_id = ? WHERE id = ? AND folder_id IS NULL");
-
-  let migrated = 0;
-  let pos = db.prepare("SELECT COALESCE(MAX(position), -1) + 1 p FROM folders WHERE space_id = ?").get(OKR_SPACE_ID).p;
-  const tx = db.transaction(() => {
-    for (const g of goals) {
-      let krs;
-      try { krs = JSON.parse(g.krs || "[]"); } catch { krs = []; }
-      const listIds = krs.map((k) => k.listId).filter(Boolean);
-      if (!listIds.length) continue;
-      let folder = fFind.get(OKR_SPACE_ID, g.name);
-      if (!folder) {
-        const fid = `f_okr_${g.id}`;
-        fIns.run(fid, OKR_SPACE_ID, g.name, pos++, Date.now());
-        folder = { id: fid };
-      }
-      for (const lid of listIds) {
-        migrated += lUpd.run(folder.id, lid).changes;
-      }
-    }
-  });
-  tx();
-  if (migrated > 0) console.log(`[db] migrated ${migrated} KR list(s) into per-objective OKR folders`);
-}

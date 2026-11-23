@@ -99,15 +99,6 @@ export function listPermissionsByModule() {
   return grouped;
 }
 
-export function createPermission({ module, action, description }) {
-  const id = uid();
-  const now = Date.now();
-  db.prepare(`
-    INSERT INTO permissions (id, module, action, description, created_at)
-    VALUES (?, ?, ?, ?, ?)
-  `).run(id, module, action, description || null, now);
-  return { id };
-}
 
 // ========== Role Permissions ==========
 
@@ -142,16 +133,6 @@ export function setRolePermissions(roleId, permissionIds) {
   return { ok: true };
 }
 
-export function hasPermission(roleId, module, action) {
-  const result = db.prepare(`
-    SELECT COUNT(*) as count
-    FROM role_permissions rp
-    JOIN permissions p ON rp.permission_id = p.id
-    WHERE rp.role_id = ? AND p.module = ? AND p.action = ?
-  `).get(roleId, module, action);
-
-  return result.count > 0;
-}
 
 // ========== Initialize Default Roles & Permissions ==========
 

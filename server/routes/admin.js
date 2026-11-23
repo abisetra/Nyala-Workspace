@@ -162,7 +162,6 @@ router.get("/api/admin/export-data", requirePermission("data_privacy", "export")
       // System
       exportData.activity_log = db.prepare("SELECT * FROM activity_log ORDER BY created_at DESC LIMIT 10000").all();
       exportData.notifications = db.prepare("SELECT * FROM notifications ORDER BY created_at DESC LIMIT 10000").all();
-      exportData.automations = db.prepare("SELECT * FROM automations").all();
       exportData.system_settings = db.prepare("SELECT * FROM system_settings").all();
     }
 

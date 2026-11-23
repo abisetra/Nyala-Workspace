@@ -23,16 +23,6 @@ export function lewatTenggat(dueDate, sekarang = new Date()) {
   return tanggalLokal(sekarang) > tenggat;
 }
 
-/** Jumlah hari terlambat (0 bila belum lewat). */
-export function hariTerlambat(dueDate, sekarang = new Date()) {
-  const tenggat = tanggalDari(dueDate);
-  if (!tenggat) return 0;
-  const [y, m, d] = tenggat.split("-").map(Number);
-  const akhir = new Date(y, m - 1, d, 23, 59, 59, 999);
-  const selisih = sekarang.getTime() - akhir.getTime();
-  if (selisih <= 0) return 0;
-  return Math.ceil(selisih / (1000 * 60 * 60 * 24));
-}
 
 /** Tugas terlambat = belum selesai dan tanggal tenggatnya sudah lewat. */
 export function tugasTerlambat(task, sekarang = new Date()) {

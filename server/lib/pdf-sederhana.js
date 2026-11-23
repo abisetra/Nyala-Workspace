@@ -251,4 +251,3 @@ export class PdfSederhana {
   }
 }
 
-export const UKURAN_A4 = { lebar: LEBAR_A4, tinggi: TINGGI_A4 };

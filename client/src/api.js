@@ -136,9 +136,6 @@ export const api = {
     return fetchJson(`/api/okr/periods${query ? "?" + query : ""}`);
   },
 
-  getActivePeriod: () => fetchJson("/api/okr/periods/active"),
-
-  /** Periode dikelompokkan: [{ ...periode tahunan, months: [...] }] */
   getGroupedPeriods: () => fetchJson("/api/okr/periods/grouped"),
 
   createPeriod: (data) =>
@@ -206,7 +203,6 @@ export const api = {
   // Page Control (halaman konten ala blog)
   getPages: (arsip = false) => fetchJson(`/api/pages${arsip ? "?arsip=1" : ""}`),
   restorePage: (id) => fetchJson(`/api/pages/${id}/pulihkan`, { method: "POST" }),
-  getPage: (id) => fetchJson(`/api/pages/${id}`),
   getPageVersions: (id) => fetchJson(`/api/pages/${id}/versions`),
   getPageVersion: (id, versiId) => fetchJson(`/api/pages/${id}/versions/${versiId}`),
   restorePageVersion: (id, versiId) =>
@@ -227,9 +223,6 @@ export const api = {
   deletePageCategory: (id) =>
     fetchJson(`/api/pages/categories/${id}`, { method: "DELETE" }),
   getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),
-  getPublicPages: () => fetchJson("/api/public/pages"),
-
-  // Raport OKR (kirim PDF ke DM seluruh anggota yang terdaftar)
   kirimRaportOkr: (periodId, memberId = null) =>
     fetchJson("/api/okr/raport/kirim", {
       method: "POST",
@@ -245,12 +238,6 @@ export const api = {
   // Tren progres dari service yang sama dengan landing publik.
   getOKRTrend: (batas = 6) => fetchJson(`/api/okr/trend?batas=${batas}`),
 
-  getHistory: (params = {}) => {
-    const query = new URLSearchParams(params).toString();
-    return fetchJson(`/api/okr/dashboard/history${query ? "?" + query : ""}`);
-  },
-
-  // Performance Thresholds
   getThresholds: () => fetchJson("/api/okr/thresholds"),
 
   updateThreshold: (id, data) =>
@@ -334,47 +321,6 @@ export const api = {
     return res.json();
   },
 
-  downloadAttachment: (filename) => `/api/attachments/${filename}`,
-
-  deleteAttachment: (filename) =>
-    fetchJson(`/api/attachments/${filename}`, { method: "DELETE" }),
-
-  // Workspaces
-  getWorkspaces: () => fetchJson("/api/workspaces"),
-  createWorkspace: (data) =>
-    fetchJson("/api/workspaces", { method: "POST", body: JSON.stringify(data) }),
-  updateWorkspace: (id, data) =>
-    fetchJson(`/api/workspaces/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
-  deleteWorkspace: (id) =>
-    fetchJson(`/api/workspaces/${id}`, { method: "DELETE" }),
-
-  // Workspace Tasks
-  getWorkspaceTasks: (workspaceId) => fetchJson(`/api/workspaces/${workspaceId}/tasks`),
-  getWorkspaceKeyResults: (workspaceId) => fetchJson(`/api/workspaces/${workspaceId}/key-results`),
-  createWorkspaceTask: (workspaceId, data) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks`, { method: "POST", body: JSON.stringify(data) }),
-  updateWorkspaceTask: (workspaceId, taskId, data) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}`, { method: "PATCH", body: JSON.stringify(data) }),
-  deleteWorkspaceTask: (workspaceId, taskId) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}`, { method: "DELETE" }),
-
-  // Workspace Task Comments
-  getTaskComments: (workspaceId, taskId) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/comments`),
-  addTaskComment: (workspaceId, taskId, text) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/comments`, { method: "POST", body: JSON.stringify({ text }) }),
-  deleteTaskComment: (workspaceId, taskId, commentId) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/comments/${commentId}`, { method: "DELETE" }),
-
-  // Workspace Task Attachments
-  getTaskAttachments: (workspaceId, taskId) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/attachments`),
-  addTaskAttachment: (workspaceId, taskId, data) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/attachments`, { method: "POST", body: JSON.stringify(data) }),
-  deleteTaskAttachment: (workspaceId, taskId, attachmentId) =>
-    fetchJson(`/api/workspaces/${workspaceId}/tasks/${taskId}/attachments/${attachmentId}`, { method: "DELETE" }),
-
-  // Pencarian global
   search: (q) => fetchJson(`/api/search?q=${encodeURIComponent(q)}`),
 
   // Notifications
@@ -387,12 +333,7 @@ export const api = {
     fetchJson(`/api/notifications/${id}/read`, { method: "PATCH" }),
   markAllNotificationsRead: () =>
     fetchJson('/api/notifications/mark-all-read', { method: "POST" }),
-  deleteNotification: (id) =>
-    fetchJson(`/api/notifications/${id}`, { method: "DELETE" }),
-
-  // PM Workspaces (standalone project management)
   getPMWorkspaces: (status = 'active') => fetchJson(`/api/pm/workspaces?status=${status}`),
-  getPMWorkspace: (id) => fetchJson(`/api/pm/workspaces/${id}`),
   createPMWorkspace: (data) =>
     fetchJson("/api/pm/workspaces", { method: "POST", body: JSON.stringify(data) }),
   updatePMWorkspace: (id, data) =>
@@ -433,8 +374,6 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return fetchJson(`/api/pm/workspaces/${workspaceId}/tasks${query ? "?" + query : ""}`);
   },
-  getPMTask: (id) => fetchJson(`/api/pm/tasks/${id}`),
-  getMyPMTasks: () => fetchJson("/api/pm/tasks/my-assigned"),
   createPMTask: (listId, data) =>
     fetchJson(`/api/pm/lists/${listId}/tasks`, { method: "POST", body: JSON.stringify(data) }),
   updatePMTask: (id, data) =>
@@ -447,8 +386,6 @@ export const api = {
     fetchJson(`/api/pm/tasks/${taskId}/comments`),
   addPMTaskComment: (taskId, content) =>
     fetchJson(`/api/pm/tasks/${taskId}/comments`, { method: "POST", body: JSON.stringify({ content }) }),
-  updatePMTaskComment: (id, content) =>
-    fetchJson(`/api/pm/comments/${id}`, { method: "PATCH", body: JSON.stringify({ content }) }),
   deletePMTaskComment: (id) =>
     fetchJson(`/api/pm/comments/${id}`, { method: "DELETE" }),
 
@@ -499,12 +436,6 @@ export const api = {
     return data;
   },
   dmAttachmentUrl: (messageId) => `/api/dm-attachments/${messageId}`,
-  deleteDMMessage: (id) =>
-    fetchJson(`/api/dm-messages/${id}`, { method: "DELETE" }),
-  deleteAllDMMessages: (conversationId) =>
-    fetchJson(`/api/dm-conversations/${conversationId}/messages`, { method: "DELETE" }),
-
-  // System Settings
   getAllSettings: () => fetchJson("/api/settings"),
 
   /** Set satu system setting (dipakai untuk tanggal restrukturisasi global). */
@@ -522,7 +453,6 @@ export const api = {
 
   // Role & Permission Management (Helpdesk only)
   getRoles: () => fetchJson("/api/roles"),
-  getRole: (id) => fetchJson(`/api/roles/${id}`),
   createRole: (data) =>
     fetchJson("/api/roles", { method: "POST", body: JSON.stringify(data) }),
   updateRole: (id, data) =>
@@ -537,11 +467,6 @@ export const api = {
   // System Config (Dynamic Constants)
   getSystemConfig: () => fetchJson("/api/system-config"),
   getSystemConfigGrouped: () => fetchJson("/api/system-config/grouped"),
-  getSystemConfigByCategory: (category) => fetchJson(`/api/system-config/category/${category}`),
   updateSystemConfig: (id, value) =>
     fetchJson(`/api/system-config/${id}`, { method: "PUT", body: JSON.stringify({ value }) }),
-  addSystemConfig: (data) =>
-    fetchJson("/api/system-config", { method: "POST", body: JSON.stringify(data) }),
-  deleteSystemConfig: (id) =>
-    fetchJson(`/api/system-config/${id}`, { method: "DELETE" }),
 };

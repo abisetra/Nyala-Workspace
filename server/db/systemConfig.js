@@ -11,9 +11,6 @@ export function getConfigsByCategory(category) {
 }
 
 // Get single config by key
-export function getConfig(category, key) {
-  return db.prepare("SELECT * FROM system_config WHERE category = ? AND key = ?").get(category, key);
-}
 
 // Update config value
 export function updateConfig(id, value) {

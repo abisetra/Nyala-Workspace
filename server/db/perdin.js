@@ -315,17 +315,6 @@ export function catatApproval({
   );
 }
 
-/** Ubah status + catat waktu masuk tahap (untuk SLA) dan naikkan row_rev. */
-export function ubahStatus(requestId, statusBaru, tambahan = {}) {
-  const kolom = ["status = ?", "stage_entered_at = ?", "row_rev = row_rev + 1", "updated_at = ?"];
-  const nilai = [statusBaru, Date.now(), Date.now()];
-  for (const [k, v] of Object.entries(tambahan)) {
-    kolom.push(`${k} = ?`);
-    nilai.push(v);
-  }
-  nilai.push(requestId);
-  db.prepare(`UPDATE travel_requests SET ${kolom.join(", ")} WHERE id = ?`).run(...nilai);
-}
 
 /**
  * Simpan draft (header + peserta + biaya) dalam satu transaksi.
