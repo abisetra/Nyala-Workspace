@@ -392,6 +392,7 @@ function migrateColumns() {
   // Activity log table
   migrateActivityLog();
   migrateContentPages();
+  migratePageVersions();
 }
 
 function migrateStandaloneWorkspace() {
@@ -621,6 +622,27 @@ function migrateContentPages() {
     const ins = db.prepare("INSERT OR IGNORE INTO page_categories (id, name, urutan, created_at) VALUES (?, ?, ?, ?)");
     nama.forEach((r, i) => ins.run("pcat_" + Date.now().toString(36) + i, r.nama, i + 1, Date.now()));
   }
+}
+
+function migratePageVersions() {
+  // Riwayat isi halaman. Simpanan pertama dari setiap penyuntingan, sehingga
+  // konten yang terhapus/tertimpa masih bisa dipulihkan (pernah terjadi: 4
+  // halaman jadi kosong dan tidak ada salinan di server).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS page_versions (
+      id TEXT PRIMARY KEY,
+      page_id TEXT NOT NULL,
+      title TEXT,
+      slug TEXT,
+      panjang_isi INTEGER,
+      sumber TEXT,
+      author_id TEXT,
+      snapshot TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_page_versions_page
+      ON page_versions (page_id, created_at DESC);
+  `);
 }
 
 function migrateActivityLog() {

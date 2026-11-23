@@ -257,6 +257,112 @@ router.get("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   res.json(bersih(page));
 });
 
+/* --------------------------- riwayat versi ----------------------------- */
+
+// Batas simpanan per halaman: cukup untuk beberapa hari penyuntingan, tidak
+// membuat tabel membengkak (isi halaman bisa 6-9 KB per versi).
+const MAKS_VERSI = 30;
+
+/** Simpan salinan isi halaman SEBELUM diubah/dihapus. */
+function simpanVersi(halaman, sumber, authorId) {
+  if (!halaman) return null;
+  const id = uid().replace(/^pg_/, "pv_");
+  db.prepare(`
+    INSERT INTO page_versions
+      (id, page_id, title, slug, panjang_isi, sumber, author_id, snapshot, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    halaman.id,
+    halaman.title || null,
+    halaman.slug || null,
+    String(halaman.content || "").length,
+    sumber,
+    authorId || null,
+    JSON.stringify(halaman),
+    Date.now()
+  );
+  db.prepare(`
+    DELETE FROM page_versions WHERE page_id = ? AND id NOT IN (
+      SELECT id FROM page_versions WHERE page_id = ? ORDER BY created_at DESC LIMIT ?
+    )
+  `).run(halaman.id, halaman.id, MAKS_VERSI);
+  return id;
+}
+
+// Daftar versi (tanpa isi penuh, agar ringan).
+router.get("/api/pages/:id/versions", requireAuth, hanyaPengelola, (req, res) => {
+  const rows = db.prepare(`
+    SELECT v.id, v.created_at, v.panjang_isi, v.sumber, v.title,
+           COALESCE(m.name, v.author_id, '-') AS author
+    FROM page_versions v LEFT JOIN members m ON m.id = v.author_id
+    WHERE v.page_id = ?
+    ORDER BY v.created_at DESC
+  `).all(req.params.id);
+  res.json(rows);
+});
+
+// Isi lengkap satu versi.
+router.get("/api/pages/:id/versions/:versiId", requireAuth, hanyaPengelola, (req, res) => {
+  const row = db.prepare(
+    "SELECT * FROM page_versions WHERE id = ? AND page_id = ?"
+  ).get(req.params.versiId, req.params.id);
+  if (!row) return res.status(404).json({ error: "Versi tidak ditemukan" });
+  let isi = {};
+  try {
+    isi = JSON.parse(row.snapshot);
+  } catch {
+    isi = {};
+  }
+  res.json({ ...row, snapshot: isi });
+});
+
+// Pulihkan halaman ke versi tertentu. Keadaan sekarang disimpan dulu sebagai
+// versi baru, jadi pemulihan pun bisa dibatalkan.
+router.post("/api/pages/:id/versions/:versiId/pulihkan", requireAuth, hanyaPengelola, (req, res) => {
+  const sekarang = db.prepare("SELECT * FROM content_pages WHERE id = ?").get(req.params.id);
+  if (!sekarang) return res.status(404).json({ error: "Halaman tidak ditemukan" });
+
+  const versi = db.prepare(
+    "SELECT * FROM page_versions WHERE id = ? AND page_id = ?"
+  ).get(req.params.versiId, req.params.id);
+  if (!versi) return res.status(404).json({ error: "Versi tidak ditemukan" });
+
+  let isi;
+  try {
+    isi = JSON.parse(versi.snapshot);
+  } catch {
+    return res.status(400).json({ error: "Isi versi rusak, tidak bisa dipulihkan" });
+  }
+
+  simpanVersi(sekarang, "sebelum-pulihkan", req.user.id);
+
+  db.prepare(`
+    UPDATE content_pages SET
+      title = ?, slug = ?, excerpt = ?, content = ?, cover_url = ?, status = ?,
+      in_sidebar = ?, urutan = ?, icon = ?, category = ?, attachments = ?,
+      title_style = ?, updated_at = ?
+    WHERE id = ?
+  `).run(
+    isi.title ?? sekarang.title,
+    sekarang.slug, // slug dibiarkan agar tautan lama tetap hidup
+    isi.excerpt ?? sekarang.excerpt,
+    isi.content ?? sekarang.content,
+    isi.cover_url ?? sekarang.cover_url,
+    isi.status ?? sekarang.status,
+    isi.in_sidebar === undefined ? sekarang.in_sidebar : (isi.in_sidebar ? 1 : 0),
+    isi.urutan ?? sekarang.urutan,
+    isi.icon ?? sekarang.icon,
+    isi.category ?? sekarang.category,
+    isi.attachments ?? sekarang.attachments,
+    isi.title_style ?? sekarang.title_style,
+    Date.now(),
+    req.params.id
+  );
+
+  res.json({ ok: true, panjang_isi: String(isi.content || "").length, dari_versi: versi.id });
+});
+
 router.post("/api/pages", requireAuth, hanyaPengelola, (req, res) => {
   const { title, slug, excerpt, content, cover_url, status, in_sidebar, urutan, icon, category, attachments, title_style } = req.body || {};
   if (!title || !String(title).trim()) {
@@ -296,6 +402,20 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   if (!ada) return res.status(404).json({ error: "Halaman tidak ditemukan" });
 
   const b = req.body || {};
+
+  // Pengaman: jangan sampai konten yang ada berubah jadi kosong tanpa sengaja
+  // (pernah terjadi — 4 halaman jadi kosong dan tidak ada salinan).
+  if (b.content !== undefined) {
+    const isiLama = String(ada.content || "").trim();
+    const isiBaru = String(b.content || "").trim();
+    if (isiLama && !isiBaru && b.konfirmasi_kosong !== true) {
+      return res.status(400).json({
+        error:
+          "Konten akan menjadi kosong. Kirim konfirmasi_kosong: true kalau memang disengaja.",
+      });
+    }
+  }
+
   const updates = [];
   const values = [];
 
@@ -349,6 +469,10 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
   }
 
   if (!updates.length) return res.json({ ok: true });
+
+  // Simpan keadaan SEBELUM ditimpa, sehingga setiap perubahan bisa dibatalkan.
+  simpanVersi(ada, "sebelum-ubah", req.user.id);
+
   updates.push("updated_at = ?");
   values.push(Date.now());
   values.push(req.params.id);
@@ -357,6 +481,10 @@ router.patch("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
 });
 
 router.delete("/api/pages/:id", requireAuth, hanyaPengelola, (req, res) => {
+  // Simpan isi terakhir sebelum dihapus, baik ke sampah maupun permanen.
+  const ada = db.prepare("SELECT * FROM content_pages WHERE id = ?").get(req.params.id);
+  if (ada) simpanVersi(ada, "sebelum-hapus", req.user.id);
+
   // Default: pindahkan ke sampah (masih bisa dipulihkan). ?permanen=1 untuk
   // menghapus benar-benar.
   if (String(req.query.permanen || "") === "1") {

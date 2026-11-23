@@ -158,6 +158,10 @@ export const api = {
   getPages: (arsip = false) => fetchJson(`/api/pages${arsip ? "?arsip=1" : ""}`),
   restorePage: (id) => fetchJson(`/api/pages/${id}/pulihkan`, { method: "POST" }),
   getPage: (id) => fetchJson(`/api/pages/${id}`),
+  getPageVersions: (id) => fetchJson(`/api/pages/${id}/versions`),
+  getPageVersion: (id, versiId) => fetchJson(`/api/pages/${id}/versions/${versiId}`),
+  restorePageVersion: (id, versiId) =>
+    fetchJson(`/api/pages/${id}/versions/${versiId}/pulihkan`, { method: "POST" }),
   createPage: (data) => fetchJson("/api/pages", { method: "POST", body: JSON.stringify(data) }),
   updatePage: (id, data) =>
     fetchJson(`/api/pages/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
