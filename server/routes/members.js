@@ -73,10 +73,23 @@ router.get("/api/members", (req, res) => {
   const rows = listMembers({ includeBot });
   // NIK hanya untuk admin/helpdesk; anggota lain tidak butuh data kepegawaian.
   const bolehNik = !!req.user && (req.user.is_admin || req.user.role === "helpdesk");
+  let approverFinal = [];
+  if (bolehNik) {
+    try {
+      const cfgr = db
+        .prepare("SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'")
+        .get();
+      approverFinal = cfgr ? JSON.parse(cfgr.value) : [];
+      if (!Array.isArray(approverFinal)) approverFinal = [];
+    } catch {
+      approverFinal = [];
+    }
+  }
   const bersih = rows.map((m) => ({
     ...m,
     email: req.user ? m.email : null,
     employee_id: bolehNik ? m.employee_id : undefined,
+    is_final_approver: bolehNik ? (approverFinal.includes(m.id) ? 1 : 0) : undefined,
   }));
   res.json(bersih);
 });
@@ -120,8 +133,11 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
 
   // NIK dan penanda Finance adalah data kepegawaian sensitif (dipakai modul
   // Perdin) -> hanya admin/helpdesk, walau HR punya izin team.edit.
-  if (("employee_id" in req.body || "is_finance" in req.body) && !(req.user.is_admin || req.user.role === "helpdesk")) {
-    return res.status(403).json({ error: "Hanya admin/helpdesk yang boleh mengubah NIK atau penanda Finance" });
+  const aktorAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
+  if (("employee_id" in req.body || "is_finance" in req.body || "is_final_approver" in req.body) && !aktorAdmin) {
+    return res.status(403).json({
+      error: "Hanya admin/helpdesk yang boleh mengubah NIK, penanda Finance, atau approver final",
+    });
   }
 
   for (const k of allowed) {
@@ -189,6 +205,33 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     }
     sets.push("is_admin=?");
     vals.push(mau);
+  }
+
+  // Approver final Perdin disimpan sebagai daftar id di system_config, bukan
+  // kolom members — supaya bisa diatur admin tanpa migrasi.
+  if (req.body.is_final_approver !== undefined) {
+    const baris = db
+      .prepare("SELECT id, value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'")
+      .get();
+    let daftar = [];
+    try {
+      daftar = baris ? JSON.parse(baris.value) : [];
+    } catch {
+      daftar = [];
+    }
+    if (!Array.isArray(daftar)) daftar = [];
+
+    const mau = !!req.body.is_final_approver;
+    const ada = daftar.includes(req.params.id);
+    if (mau && !ada) daftar.push(req.params.id);
+    if (!mau && ada) daftar = daftar.filter((x) => x !== req.params.id);
+
+    const nilai = JSON.stringify(daftar);
+    if (baris) db.prepare("UPDATE system_config SET value = ? WHERE id = ?").run(nilai, baris.id);
+    else
+      db.prepare(
+        "INSERT INTO system_config (category, key, value, label, description, type) VALUES ('perdin','final_approver_ids',?,?,?,'json_array')"
+      ).run(nilai, "Approver final (Dirut)", "ID anggota yang berwenang menyetujui tahap akhir");
   }
 
   if (!sets.length) return res.json({ ok: true });

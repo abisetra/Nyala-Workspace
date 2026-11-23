@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert.js";
-import { Plus, Trash2, Pencil, Users, Building2, X, Search, ShieldCheck } from "lucide-react";
+import { Plus, Trash2, Pencil, Users, Building2, X, Search } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Button, Drawer, Input, Avatar } from "../components/UI.jsx";
 import { api } from "../api.js";
@@ -67,24 +67,6 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     loadData();
   }, []);
 
-  /** Jadikan / cabut akses HR untuk anggota (khusus admin & helpdesk). */
-  async function toggleHr(member) {
-    const jadi = !member.is_hr;
-    const ok = await showConfirm(
-      jadi
-        ? `Jadikan ${member.name} sebagai HR? HR dapat mengelola periode OKR, master OKR, dan mengedit semua key result.`
-        : `Cabut akses HR dari ${member.name}?`
-    );
-    if (!ok.isConfirmed) return;
-    try {
-      await api.updateMember(member.id, { is_hr: jadi ? 1 : 0 });
-      await loadData();
-      showSuccess(jadi ? "Akses HR diberikan" : "Akses HR dicabut");
-    } catch (e) {
-      showError("Gagal mengubah akses HR: " + e.message);
-    }
-  }
-
   async function loadData() {
     setLoading(true);
     try {
@@ -125,7 +107,9 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       role: "staff",
       jabatan: "",
       employee_id: "",
+      is_hr: 0,
       is_finance: 0,
+      is_final_approver: 0,
     });
     setShowMemberModal(true);
   }
@@ -142,7 +126,9 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       role: m.role || "staff",
       jabatan: m.jabatan || "",
       employee_id: m.employee_id || "",
+      is_hr: Number(m.is_hr || 0),
       is_finance: Number(m.is_finance || 0),
+      is_final_approver: Number(m.is_final_approver || 0),
     });
     setShowMemberModal(true);
   }
@@ -161,7 +147,17 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
           onMemberUpdate(editingMember.id);
         }
       } else {
-        await api.createMember(memberForm);
+        // POST /api/members hanya menyimpan data dasar; NIK dan peran modul
+        // (HR/Finance/approver final) dikirim lewat PATCH setelah anggota dibuat.
+        const dibuat = await api.createMember(memberForm);
+        if (dibuat?.id) {
+          await api.updateMember(dibuat.id, {
+            employee_id: memberForm.employee_id || "",
+            is_hr: Number(memberForm.is_hr) || 0,
+            is_finance: Number(memberForm.is_finance) || 0,
+            is_final_approver: Number(memberForm.is_final_approver) || 0,
+          });
+        }
       }
       setShowMemberModal(false);
       loadData();
@@ -413,8 +409,24 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                               <span
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                                 style={{ background: "#FEF3C7", color: "#92400E" }}
-                                title="Anggota HR">
+                                title="Anggota HR — verifikator HCGA perjalanan dinas">
                                 HR
+                              </span>
+                            ) : null}
+                            {m.is_finance ? (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ background: "#E0F2FE", color: "#075985" }}
+                                title="Finance — mencatat pembayaran perjalanan dinas">
+                                FIN
+                              </span>
+                            ) : null}
+                            {m.is_final_approver ? (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ background: "#EDE9FE", color: "#5B21B6" }}
+                                title="Approver final perjalanan dinas (Direksi)">
+                                DIR
                               </span>
                             ) : null}
                           </div>
@@ -425,21 +437,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                           )}
                           <div className="flex gap-1 mt-2">
-                            {bolehKelolaAnggota && (
-                            <button
-                              onClick={() => toggleHr(m)}
-                              className="rounded px-2 py-1 text-xs font-medium transition-colors"
-                              style={{
-                                color: m.is_hr ? "#92400E" : C.mute,
-                                background: m.is_hr ? "#FEF3C7" : "transparent",
-                                border: `1px solid ${m.is_hr ? "#FDE68A" : C.line}`,
-                              }}
-                              title={m.is_hr ? "Cabut akses HR" : "Jadikan HR"}>
-                              <ShieldCheck size={12} className="inline mr-1" />
-                              {m.is_hr ? "HR" : "Set HR"}
-                            </button>
-                          )}
-                          {bolehKelolaAnggota && m.id !== currentUser.id && (
+                            {bolehKelolaAnggota && m.id !== currentUser.id && (
                               <button
                                 onClick={() => handleImpersonate(m)}
                                 className="rounded px-2 py-1 text-xs font-medium hover:bg-blue-50 transition-colors"
@@ -497,8 +495,24 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                               style={{ background: "#FEF3C7", color: "#92400E" }}
-                              title="Anggota HR">
+                              title="Anggota HR — verifikator HCGA perjalanan dinas">
                               HR
+                            </span>
+                          ) : null}
+                          {m.is_finance ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ background: "#E0F2FE", color: "#075985" }}
+                              title="Finance — mencatat pembayaran perjalanan dinas">
+                              FIN
+                            </span>
+                          ) : null}
+                          {m.is_final_approver ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ background: "#EDE9FE", color: "#5B21B6" }}
+                              title="Approver final perjalanan dinas (Direksi)">
+                              DIR
                             </span>
                           ) : null}
                         </div>
@@ -509,20 +523,6 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="text-xs truncate" style={{ color: C.mute }}>{m.email}</div>
                         )}
                         <div className="flex gap-1 mt-2">
-                          {bolehKelolaAnggota && (
-                          <button
-                            onClick={() => toggleHr(m)}
-                            className="rounded px-2 py-1 text-xs font-medium transition-colors"
-                            style={{
-                              color: m.is_hr ? "#92400E" : C.mute,
-                              background: m.is_hr ? "#FEF3C7" : "transparent",
-                              border: `1px solid ${m.is_hr ? "#FDE68A" : C.line}`,
-                            }}
-                            title={m.is_hr ? "Cabut akses HR" : "Jadikan HR"}>
-                            <ShieldCheck size={12} className="inline mr-1" />
-                            {m.is_hr ? "HR" : "Set HR"}
-                          </button>
-                        )}
                         {bolehKelolaAnggota && m.id !== currentUser.id && (
                             <button
                               onClick={() => handleImpersonate(m)}
@@ -670,27 +670,69 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
             {bolehKelolaAnggota && (currentUser?.is_admin || currentUser?.role === "helpdesk") && (
               <div className="rounded-lg p-3" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                 <div className="mb-2 text-xs font-semibold" style={{ color: C.mute }}>
-                  Data Kepegawaian (modul Perjalanan Dinas)
+                  Peran &amp; Akses
                 </div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                  NIK / Employee ID
-                </label>
-                <Input
-                  value={memberForm.employee_id || ""}
-                  onChange={(v) => setMemberForm((prev) => ({ ...prev, employee_id: v }))}
-                  placeholder="cth. NYK-0021"
-                />
-                <label className="mt-3 flex items-center gap-2 text-sm" style={{ color: C.text }}>
+
+                <label className="flex items-start gap-2 text-sm" style={{ color: C.text }}>
                   <input
                     type="checkbox"
+                    className="mt-1"
+                    checked={Number(memberForm.is_hr) === 1}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_hr: e.target.checked ? 1 : 0 }))}
+                    style={{ accentColor: C.text }}
+                  />
+                  <span>
+                    HR
+                    <span className="block text-xs" style={{ color: C.mute }}>
+                      Mengelola periode &amp; master OKR, mengedit semua KR, dan menjadi verifikator HCGA perjalanan dinas.
+                    </span>
+                  </span>
+                </label>
+
+                <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: C.text }}>
+                  <input
+                    type="checkbox"
+                    className="mt-1"
                     checked={Number(memberForm.is_finance) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
-                  Penanda Finance (boleh membayar perdin)
+                  <span>
+                    Finance
+                    <span className="block text-xs" style={{ color: C.mute }}>
+                      Mencatat pembayaran transfer perjalanan dinas dan melihat nominal uang saku.
+                    </span>
+                  </span>
                 </label>
-                <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
-                  NIK dipakai pada rekap transfer Finance dan tidak ditampilkan ke anggota lain.
+
+                <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: C.text }}>
+                  <input
+                    type="checkbox"
+                    className="mt-1"
+                    checked={Number(memberForm.is_final_approver) === 1}
+                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_final_approver: e.target.checked ? 1 : 0 }))}
+                    style={{ accentColor: C.text }}
+                  />
+                  <span>
+                    Approver final (Direksi)
+                    <span className="block text-xs" style={{ color: C.mute }}>
+                      Menyetujui tahap terakhir perjalanan dinas. Minimal satu anggota harus aktif.
+                    </span>
+                  </span>
+                </label>
+
+                <div className="mt-4">
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                    NIK / Employee ID
+                  </label>
+                  <Input
+                    value={memberForm.employee_id || ""}
+                    onChange={(v) => setMemberForm((prev) => ({ ...prev, employee_id: v }))}
+                    placeholder="cth. NYK-0021"
+                  />
+                  <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
+                    Dipakai pada rekap transfer Finance dan tidak ditampilkan ke anggota lain.
+                  </div>
                 </div>
               </div>
             )}
