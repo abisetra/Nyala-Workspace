@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 🧰 Pemeliharaan database: retensi, optimasi, dan pemeriksaan integritas
+
+- **Retensi notifikasi.** Notifikasi yang sudah dibaca dan lebih tua dari `retensi_notifikasi_hari` (bawaan 90 hari) dihapus otomatis tiap hari pukul 03:30. Nilai `0` = simpan semua.
+- **Retensi jejak audit.** `activity_log` lebih tua dari `retensi_activity_bulan` (bawaan 24 bulan) dihapus pada jadwal yang sama; jejak yang masih dalam masa simpan tidak disentuh.
+- **Optimasi & integritas.** Tiap tanggal 1 pukul 04:00 dijalankan `PRAGMA integrity_check` (hasilnya dicatat di log container) lalu `PRAGMA optimize`.
+- **Dapat diatur tanpa deploy.** Empat kunci baru di `system_config` kategori `pemeliharaan`, tampil di Pengaturan → Konfigurasi Sistem: `retensi_notifikasi_hari`, `retensi_activity_bulan`, `optimalkan_mingguan`, `integritas_bulanan`.
+- **Migrasi 006.** Indeks `idx_tr_deleted_created` (daftar pengajuan dinas) dan `idx_notifications_read_created` (pembersihan notifikasi) — menghilangkan pemindaian penuh pada dua query yang tumbuh paling cepat.
+- **Uji:** skrip baru `server/scripts/pemeliharaan-smoke.js` (12 pemeriksaan, termasuk bukti bahwa notifikasi belum dibaca dan jejak audit yang masih muda tidak terhapus).
+
 ### 🐛 BUG-06: server gagal start di database kosong
 
 - **Gejala:** `node index.js` pada database yang belum ada langsung berhenti dengan galat `no such table: sessions`, sehingga instalasi baru dari nol gagal.
