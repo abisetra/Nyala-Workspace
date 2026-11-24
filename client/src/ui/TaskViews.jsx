@@ -86,10 +86,12 @@ function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategor
         </div>
       )}
 
-      <div style={{ marginTop: 8, display: "flex", alignItems: "center", gap: 6 }}>
+      {/* flexWrap: di kolom sempit tanggal & avatar turun ke baris baru alih-alih
+          menimpa tag status. */}
+      <div style={{ marginTop: 8, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, rowGap: 6 }}>
         <TTag t={t} tone={st.tone}>{st.label}</TTag>
         {late && <TTag t={t} tone="danger">Terlambat</TTag>}
-        <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flex: "none" }}>
           {task.due_date && (
             <span style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: 10.5, color: late ? t.danger : t.textMuted }}>
               <Calendar size={10} />{fmtDate(task.due_date)}
@@ -156,7 +158,7 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
         <KanbanSquare size={12} /> Geser kartu ke kolom lain untuk mengubah status.
       </div>
 
-      <div style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(210px, 1fr)", gap: 12, alignItems: "start", overflowX: "auto", paddingBottom: 6 }}>
+      <div data-board style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(232px, 1fr)", gap: 12, alignItems: "start", overflowX: "auto", paddingBottom: 6, minWidth: 0 }}>
         {kolom.map((k) => {
           const list = tasks.filter((x) => (x.status || "todo") === k.id);
           const aktif = hover === k.id;
@@ -235,147 +237,8 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
 }
 
 /* ---------------------------------------------------------------- timeline */
-export function TaskTimeline({ t, tasks, STATUS, fmtDate, isLate, onOpen, namaKategori }) {
-  const berTenggat = tasks.filter((x) => x.due_date);
-  const tanpaTenggat = tasks.filter((x) => !x.due_date);
-
-  if (berTenggat.length === 0) {
-    return <TCard t={t} padding={26}><TEmpty t={t} title="Belum ada task bertenggat" hint="Isi due date pada task untuk melihat timeline." /></TCard>;
-  }
-
-  // Jendela tetap 30 hari. Default: 1 minggu ke belakang + 3 minggu ke depan.
-  // Bila mayoritas tenggat berada di luar jendela itu, jendela digeser agar
-  // task tetap terlihat (tetap 30 hari, jadi tampilan konsisten).
-  const HARI = 30;
-  const hariIni = new Date();
-  hariIni.setHours(0, 0, 0, 0);
-
-  const semuaTenggat = berTenggat
-    .map((x) => new Date(x.due_date))
-    .filter((d) => !Number.isNaN(d.getTime()))
-    .sort((a, b) => a - b);
-  const median = semuaTenggat.length
-    ? semuaTenggat[Math.floor(semuaTenggat.length / 2)]
-    : hariIni;
-
-  const defaultMulai = new Date(hariIni);
-  defaultMulai.setDate(defaultMulai.getDate() - 7);
-  const defaultAkhir = new Date(defaultMulai);
-  defaultAkhir.setDate(defaultAkhir.getDate() + HARI - 1);
-
-  const mulai = new Date(median < defaultMulai || median > defaultAkhir ? median : defaultMulai);
-  if (mulai.getTime() !== defaultMulai.getTime()) {
-    mulai.setDate(mulai.getDate() - 15); // pusatkan median di tengah jendela
-    mulai.setHours(0, 0, 0, 0);
-  }
-  const akhir = new Date(mulai);
-  akhir.setDate(akhir.getDate() + HARI - 1);
-
-  const totalHari = HARI;
-
-  const posisi = (nilai) => {
-    const d = new Date(nilai);
-    if (Number.isNaN(d.getTime())) return null;
-    const selisih = Math.round((d - mulai) / 86400000);
-    return Math.max(0, Math.min(totalHari, selisih)) / totalHari;
-  };
-
-  // Di luar rentang 30 hari: tetap ditampilkan tapi menempel di tepi.
-  const diLuar = berTenggat.filter((x) => {
-    const d = new Date(x.due_date);
-    return d < mulai || d > akhir;
-  });
-
-  const penanda = [];
-  for (let i = 0; i < totalHari; i += 5) {
-    const d = new Date(mulai.getTime() + i * 86400000);
-    penanda.push({
-      left: `${(i / totalHari) * 100}%`,
-      label: d.toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
-    });
-  }
-  penanda.push({
-    left: "100%",
-    label: akhir.toLocaleDateString("id-ID", { day: "numeric", month: "short" }),
-  });
-
-  const posHariIni = posisi(hariIni.toISOString().slice(0, 10));
-
-  return (
-    <TCard t={t}>
-      <div style={{
-        display: "flex", alignItems: "center", gap: 8, padding: "9px 14px",
-        borderBottom: `1px solid ${t.border}`,
-      }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: t.text }}>Rentang 30 hari</span>
-        <span style={{ fontSize: 11, color: t.textMuted }}>
-          {mulai.toLocaleDateString("id-ID", { day: "numeric", month: "short" })} – {akhir.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
-        </span>
-        {diLuar.length > 0 && (
-          <span style={{ marginLeft: "auto", fontSize: 10.5, color: t.textMuted }}>
-            {diLuar.length} task di luar rentang (menempel di tepi)
-          </span>
-        )}
-      </div>
-      <div style={{ position: "relative", height: 32, borderBottom: `1px solid ${t.border}`, background: t.subtle }}>
-        {penanda.map((p) => (
-          <span key={p.label} style={{ position: "absolute", left: p.left, top: 8, transform: "translateX(-50%)", fontSize: 10, color: t.textMuted, whiteSpace: "nowrap" }}>
-            {p.label}
-          </span>
-        ))}
-      </div>
-
-      <div style={{ padding: "10px 16px" }}>
-        {berTenggat.map((task) => {
-          const kiri = posisi(task.created_at || Date.now()) ?? 0;
-          const kanan = posisi(task.due_date) ?? 1;
-          const awal = Math.min(kiri, kanan);
-          const lebar = Math.max(0.015, Math.abs(kanan - kiri));
-          const st = STATUS[task.status] || STATUS.todo;
-          const late = isLate(task);
-          const selesai = task.status === "done";
-          const warna = selesai ? t.success : late ? t.danger : t.accent;
-          return (
-            <div key={task.id} className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(160px,240px)_minmax(0,1fr)] sm:gap-3" style={{ marginBottom: 8 }}>
-              <div style={{ minWidth: 0 }}>
-                <button
-                  onClick={() => onOpen(task)}
-                  style={{
-                    display: "block", width: "100%", textAlign: "left", background: "transparent", border: 0,
-                    padding: 0, cursor: "pointer", fontFamily: t.font, fontSize: 11.5, fontWeight: 600,
-                    color: selesai ? t.textMuted : t.text,
-                    textDecoration: selesai ? "line-through" : "none",
-                    overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                  }}>
-                  {task.name}
-                </button>
-                <div style={{ fontSize: 10, color: late ? t.danger : t.textMuted }}>
-                  {fmtDate(task.due_date)} · {st.label}{namaKategori(task) ? ` · ${namaKategori(task)}` : ""}
-                </div>
-              </div>
-              <div style={{ position: "relative", height: 24, background: t.subtle, borderRadius: 6, border: `1px solid ${t.border}` }}>
-                <div style={{
-                  position: "absolute", left: `${awal * 100}%`, width: `${lebar * 100}%`, top: 4, bottom: 4,
-                  borderRadius: 4, background: `color-mix(in srgb, ${warna} 22%, transparent)`,
-                  border: `1px solid ${warna}`,
-                }} />
-                {posHariIni !== null && (
-                  <span style={{ position: "absolute", left: `${posHariIni * 100}%`, top: -3, bottom: -3, width: 2, background: t.accent, borderRadius: 2 }} />
-                )}
-              </div>
-            </div>
-          );
-        })}
-
-        {tanpaTenggat.length > 0 && (
-          <div style={{ marginTop: 10, fontSize: 10.5, color: t.textMuted }}>
-            {tanpaTenggat.length} task tanpa due date tidak ditampilkan di timeline.
-          </div>
-        )}
-      </div>
-    </TCard>
-  );
-}
+// Gantt interaktif ada di berkas sendiri karena ukurannya.
+export { TaskTimeline } from "./TaskTimeline.jsx";
 
 /* ------------------------------------------------------------------- kotak */
 export function TaskKotak({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle, namaKategori, kategoriList = [], onHapus }) {

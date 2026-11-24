@@ -214,6 +214,18 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     }
   }
 
+  /** Geser / ubah durasi bar di Timeline. Optimistis, lalu sinkron dari server. */
+  async function ubahTanggalTimeline(task, { start_date, due_date }) {
+    setTasks((prev) => prev.map((x) => (x.id === task.id ? { ...x, start_date, due_date } : x)));
+    try {
+      await api.updatePMTask(task.id, { start_date, due_date });
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal mengubah jadwal: " + e.message);
+      await loadWorkspaceData();
+    }
+  }
+
   async function openDetail(task) {
     setOpenTask(task);
     setCommentText("");
@@ -223,6 +235,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
       name: task.name || "",
       description: task.description || "",
       due_date: task.due_date ? String(task.due_date).slice(0, 10) : "",
+      start_date: task.start_date ? String(task.start_date).slice(0, 10) : "",
       assignee_ids: task.assignee_ids ? task.assignee_ids.split(",").filter(Boolean) : [],
     });
     try {
@@ -629,12 +642,21 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           ))}
         </div>
 
-        <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]">
+        {/* Board & Timeline butuh lebar penuh: di layar laptop (< 1536 px) rail
+            kanan turun ke bawah. minWidth: 0 wajib agar isi yang lebar (kolom
+            board, grid timeline) menggulir di dalam kolomnya sendiri, bukan
+            meluber menimpa rail kanan. */}
+        <div
+          className={`grid grid-cols-1 items-start gap-4 ${
+            view === "board" || view === "timeline"
+              ? "2xl:grid-cols-[minmax(0,1fr)_300px]"
+              : "xl:grid-cols-[minmax(0,1fr)_300px]"
+          }`}>
           {/* daftar task */}
-          <div style={{ display: "grid", gap: 12 }}>
+          <div data-kolom-utama style={{ display: "grid", gap: 12, minWidth: 0 }}>
           <div style={{
-            display: "flex", alignItems: "center", gap: 10, padding: "7px 10px",
-            background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md,
+            display: "flex", alignItems: "center", flexWrap: "wrap", gap: 10, padding: "7px 10px",
+            background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md, minWidth: 0,
           }}>
             <ViewSwitcher t={t} value={view} onChange={setView} />
             <span style={{ fontSize: 11.5, color: t.textMuted, whiteSpace: "nowrap" }}>
@@ -666,7 +688,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           </div>
 
           {view !== "list" ? (
-            <div>
+            <div style={{ minWidth: 0 }}>
               {view === "board" && (
                 <TaskBoard
                   t={t}
@@ -685,10 +707,12 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                   t={t}
                   tasks={tasks.filter(visible)}
                   STATUS={STATUS}
-                  fmtDate={fmtDate}
                   isLate={isLate}
                   onOpen={openDetail}
+                  onUbahTanggal={hanyaLihat ? null : ubahTanggalTimeline}
                   namaKategori={namaKategori}
+                  kategoriList={categories}
+                  lists={lists}
                 />
               )}
               {view === "box" && (
@@ -855,8 +879,8 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
           )}
           </div>
 
-          {/* rail kanan */}
-          <div style={{ display: "grid", gap: 14 }}>
+          {/* rail kanan — saat turun ke bawah (layar sempit), kartunya berjajar */}
+          <div data-rail-kanan style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", alignItems: "start", minWidth: 0 }}>
             <TCard t={t}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "11px 14px", borderBottom: `1px solid ${t.border}` }}>
                 <Users size={14} color={t.accent} />
@@ -1009,17 +1033,32 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                   }
                 }}
               />
-              <TInput
-                t={t}
-                label="Deadline"
-                type="date"
-                value={editTask.due_date}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setEditTask((p) => ({ ...p, due_date: v }));
-                  simpanField({ due_date: v || null });
-                }}
-              />
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: 10 }}>
+                <TInput
+                  t={t}
+                  label="Tanggal mulai"
+                  type="date"
+                  value={editTask.start_date || ""}
+                  max={editTask.due_date || undefined}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setEditTask((p) => ({ ...p, start_date: v }));
+                    simpanField({ start_date: v || null });
+                  }}
+                />
+                <TInput
+                  t={t}
+                  label="Deadline"
+                  type="date"
+                  value={editTask.due_date}
+                  min={editTask.start_date || undefined}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setEditTask((p) => ({ ...p, due_date: v }));
+                    simpanField({ due_date: v || null });
+                  }}
+                />
+              </div>
             </div>
 
             <div>

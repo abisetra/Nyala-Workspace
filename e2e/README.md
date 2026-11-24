@@ -29,7 +29,7 @@ Langkah yang dikerjakan skrip:
 2. Build klien (`client/dist`).
 3. Membuat ulang **database uji kosong** di `e2e/.data/e2e.sqlite` beserta akun uji.
 4. Menyalakan server uji di **http://localhost:5199** (UI dan API dalam satu origin, sama seperti produksi).
-5. Menjalankan 8 berkas skenario secara berurutan, lalu mematikan server.
+5. Menjalankan 9 berkas skenario secara berurutan, lalu mematikan server.
 
 Variasi:
 
@@ -102,6 +102,7 @@ e2e/
     ├── 06-perdin.spec.js
     ├── 07-admin.spec.js
     ├── 08-tampilan.spec.js
+    ├── 09-timeline.spec.js     # tata letak laptop + Timeline interaktif
     └── 99-tangkapan-layar.spec.js   # hanya aktif dengan E2E_TANGKAPAN=1
 ```
 
