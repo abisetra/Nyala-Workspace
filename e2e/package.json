@@ -1,0 +1,18 @@
+{
+  "name": "nyala-workspace-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pengujian end-to-end Nyala Workspace (Playwright + Chrome lokal)",
+  "scripts": {
+    "test": "./jalankan.sh",
+    "test:headed": "./jalankan.sh --headed",
+    "report": "playwright show-report laporan/html"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1"
+  },
+  "engines": {
+    "node": ">=20.19 <21"
+  }
+}

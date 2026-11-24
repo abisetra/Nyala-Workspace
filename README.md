@@ -200,6 +200,10 @@ npm run clean            # Remove node_modules and build artifacts
 
 ## 📚 Documentation
 
+- **[docs/PANDUAN-PENGGUNAAN.md](./docs/PANDUAN-PENGGUNAAN.md)** - Panduan penggunaan web per peran (dengan tangkapan layar)
+- **[docs/pengujian/LAPORAN-PENGUJIAN-E2E.md](./docs/pengujian/LAPORAN-PENGUJIAN-E2E.md)** - Laporan pengujian end-to-end & temuan bug
+- **[e2e/README.md](./e2e/README.md)** - Cara menjalankan pengujian E2E (`./e2e/jalankan.sh`)
+
 - **[DEVELOPMENT.md](./DEVELOPMENT.md)** - Complete development guide
   - Setup & installation
   - Database schema details

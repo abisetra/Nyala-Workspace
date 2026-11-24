@@ -4,6 +4,39 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [Unreleased]
+
+### 🧪 Pengujian end-to-end & perbaikan bug
+
+> **Dampak ke pengguna:** notifikasi "Task Baru Ditugaskan" kini terkirim dan
+> semua penanggung jawab task tersimpan. Sidebar, pesan langsung, dan daftar
+> perjalanan dinas tidak lagi menampilkan data basi.
+
+**Pengujian**
+- Suite Playwright di `e2e/` (73 skenario, 8 modul, 6 peran) dengan server dan
+  database uji terisolasi. Jalankan dengan `./e2e/jalankan.sh`.
+- Laporan: `docs/pengujian/LAPORAN-PENGUJIAN-E2E.md`. Panduan pengguna baru:
+  `docs/PANDUAN-PENGGUNAAN.md`.
+
+**Perbaikan**
+- BUG-02 (produksi): saat task dibuat, notifikasi memakai variabel `taskId`
+  yang tidak ada. Akibatnya notifikasi tidak terkirim dan penanggung jawab
+  ke-2 dst. hilang. Kini task dan assignee disimpan dalam satu transaksi, dan
+  notifikasi dikirim sesudahnya.
+- BUG-01: install baru kini mendapat plotting Level & Hak Akses bawaan,
+  identik dengan produksi. Sebelumnya level non-admin hanya mendapat izin
+  perdin. Database yang sudah punya izin inti tidak disentuh.
+- BUG-03: daftar "Workspace aktif" di sidebar ikut diperbarui setelah
+  workspace dibuat, diarsipkan, dipulihkan, atau dihapus. Halaman Workspaces
+  memuat ulang daftarnya setiap kali dibuka.
+- BUG-04: memulai DM dari pencarian saat sedang di halaman Direct Messages
+  kini langsung membuka percakapannya. Teks petunjuk halaman DM kosong juga
+  diperbaiki.
+- BUG-05: daftar perjalanan dinas hanya menerima respons permintaan terakhir.
+  Sebelumnya respons tab lama bisa menimpa tab yang dipilih.
+
+---
+
 ## [2.7.0] - 2026-11-24
 
 ### 🧹 Fase D — bersih-bersih & efisiensi
