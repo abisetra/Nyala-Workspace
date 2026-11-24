@@ -338,10 +338,17 @@ Fitur baru: penanda **Akun eksternal**, untuk akun yang hanya boleh mengakses Wo
 
 **Hasil suite penuh:** 110 skenario lulus, 0 gagal, 3 dilewati. Smoke test CI: 9/9, 60/60, dan 27/27.
 
-**Temuan baru (BUG-06, sudah ada sebelum perubahan ini, belum diperbaiki):** pada database yang benar-benar kosong, `node index.js` langsung berhenti dengan galat `no such table: sessions`.
+**Temuan baru (BUG-06, sudah ada sebelum perubahan ini — ✅ diperbaiki, lihat di bawah):** pada database yang benar-benar kosong, `node index.js` langsung berhenti dengan galat `no such table: sessions`.
 - **Penyebab:** `db/sessions.js` menyiapkan query di tingkat modul, sebelum `initDb()` di `app.js` sempat membuat tabel.
 - **Kenapa lolos:** CI dan E2E selalu menyiapkan database lewat skrip fixture lebih dulu.
 - **Dampak:** instalasi baru dari nol gagal start.
+
+### Pembaruan 24 Nov 2026 — perbaikan BUG-06
+
+- **Perbaikan:** query sesi di `server/db/sessions.js` kini disiapkan saat pertama dipakai, bukan saat modul dimuat. Hasilnya, `node index.js` di database kosong langsung menjalankan seed dan siap melayani permintaan.
+- **Regresi E2E:** skenario **H09** di `02-hak-akses.spec.js` menyalakan server sungguhan di database kosong. Skenario ini terbukti gagal tanpa perbaikan (`no such table: sessions`) dan lulus setelahnya.
+- **Regresi CI:** workflow kini punya langkah **"Start di database kosong (install baru)"** sebelum fixture, sehingga bug serupa tertangkap sebelum deploy.
+- **Hasil suite penuh:** 111 skenario lulus, 0 gagal, 3 dilewati. Smoke test CI: 9/9, 60/60, dan 27/27.
 
 ## 5. Catatan lain (bukan bug, perlu diputuskan)
 

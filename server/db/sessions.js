@@ -21,16 +21,23 @@ export function createSession(memberId, impersonatedBy = null) {
 }
 
 // Statement disiapkan sekali, bukan tiap panggilan (getSession dipanggil di
-// setiap request dan setiap putaran polling).
-const stmtSesi = db.prepare(`
+// setiap request dan setiap putaran polling) — tetapi baru saat PERTAMA dipakai.
+// Menyiapkannya saat modul dimuat membuat server gagal start di database yang
+// masih kosong (BUG-06: "no such table: sessions"), karena modul ini di-import
+// sebelum initDb() di app.js sempat membuat tabelnya.
+let stmtSesi = null;
+function ambilStmtSesi() {
+  stmtSesi ??= db.prepare(`
     SELECT s.*, m.*, d.name division_name, d.color division_color
     FROM sessions s JOIN members m ON m.id = s.member_id
     LEFT JOIN divisions d ON d.id = m.division_id
     WHERE s.id = ? AND s.expires_at > ?`);
+  return stmtSesi;
+}
 
 export function getSession(sid) {
   if (!sid) return null;
-  const row = stmtSesi.get(sid, Date.now());
+  const row = ambilStmtSesi().get(sid, Date.now());
   if (!row) return null;
   const user = massageMember(row);
   // Field pribadi: hanya untuk sesi sendiri, tidak ikut list members

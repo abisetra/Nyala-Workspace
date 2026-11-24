@@ -65,6 +65,20 @@ jobs:
       - name: Build klien
         run: npm run build --prefix client
 
+      # Regresi BUG-06: server harus bisa start di database yang benar-benar
+      # kosong (install baru), tanpa skrip fixture menyiapkannya lebih dulu.
+      - name: Start di database kosong (install baru)
+        working-directory: server
+        run: |
+          DB_PATH="$RUNNER_TEMP/kosong.sqlite" PORT=5171 nohup node index.js > ../server-kosong.log 2>&1 &
+          PID=$!
+          for i in $(seq 1 40); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:5171/api/session || true)
+            if [ "$code" = "401" ]; then echo "server start di DB kosong"; kill $PID; exit 0; fi
+            sleep 0.5
+          done
+          echo "server gagal start di DB kosong"; cat ../server-kosong.log; kill $PID || true; exit 1
+
       - name: Siapkan database uji (kosong + fixture peran)
         working-directory: server
         run: IZINKAN_FIXTURE=1 node scripts/fixture-uji.js

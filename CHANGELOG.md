@@ -6,6 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 🐛 BUG-06: server gagal start di database kosong
+
+- **Gejala:** `node index.js` pada database yang belum ada langsung berhenti dengan galat `no such table: sessions`, sehingga instalasi baru dari nol gagal.
+- **Penyebab:** `db/sessions.js` menyiapkan query saat modul dimuat, sebelum `initDb()` sempat membuat tabel.
+- **Perbaikan:** query kini disiapkan saat pertama dipakai.
+- **Pengaman regresi:**
+  - Langkah CI baru "Start di database kosong (install baru)".
+  - Skenario E2E H09.
+
 ### 🤝 Akun eksternal (hanya Workspace)
 
 - **Penanda baru.** Anggota bisa ditandai **Akun eksternal** di Pengaturan → Anggota & Tim. Kartunya diberi badge EKSTERNAL.
