@@ -3,6 +3,7 @@ import app from "./app.js";
 import { PORT } from "./config.js";
 import { checkDeadlines } from "./jobs/deadline-notifier.js";
 import { checkPerdinSla } from "./jobs/perdin-sla.js";
+import { jalankanRetensi, jalankanPemeriksaan } from "./jobs/pemeliharaan.js";
 import { pruneSessions, cabutSesiLama } from "./db/sessions.js";
 import { db } from "./db/connection.js";
 import { tutupPeramban } from "./lib/cetak-html.js";
@@ -72,6 +73,32 @@ function jadwalkanSlaPerdin() {
   console.log(`[nyalaos] pengingat SLA perdin dijadwalkan ${berikutnya.toISOString()}`);
 }
 jadwalkanSlaPerdin();
+
+// Pemeliharaan database: retensi tiap hari pukul 03:30, pemeriksaan integritas
+// + optimasi tiap tanggal 1 pukul 04:00 (waktu server).
+function jadwalkanPemeliharaan() {
+  const sekarang = new Date();
+
+  const retensi = new Date(sekarang);
+  retensi.setHours(3, 30, 0, 0);
+  if (retensi <= sekarang) retensi.setDate(retensi.getDate() + 1);
+  setTimeout(() => {
+    jalankanJob("retensi", () => jalankanRetensi());
+    setInterval(() => jalankanJob("retensi", () => jalankanRetensi()), 24 * 60 * 60 * 1000).unref?.();
+  }, retensi.getTime() - sekarang.getTime()).unref?.();
+
+  const periksa = new Date(sekarang);
+  periksa.setDate(1);
+  periksa.setHours(4, 0, 0, 0);
+  if (periksa <= sekarang) periksa.setMonth(periksa.getMonth() + 1);
+  setTimeout(() => {
+    jalankanJob("integritas", () => jalankanPemeriksaan());
+    setInterval(() => jalankanJob("integritas", () => jalankanPemeriksaan()), 30 * 24 * 60 * 60 * 1000).unref?.();
+  }, periksa.getTime() - sekarang.getTime()).unref?.();
+
+  console.log(`[nyalaos] pemeliharaan dijadwalkan: retensi ${retensi.toISOString()}, integritas ${periksa.toISOString()}`);
+}
+jadwalkanPemeliharaan();
 
 // Shutdown rapi (docker stop / deploy): berhenti menerima request, tutup
 // Chromium, lalu tutup database supaya WAL ter-checkpoint dengan bersih.

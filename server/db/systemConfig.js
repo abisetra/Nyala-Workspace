@@ -151,6 +151,23 @@ export const TARIF_MAKAN_V11 = {
 };
 
 /**
+ * Konfigurasi pemeliharaan database (retensi & pemeriksaan). Idempoten: nilai
+ * yang sudah diubah admin tidak ditimpa.
+ */
+export function pastikanConfigPemeliharaan() {
+  const isi = [
+    ["retensi_notifikasi_hari", "90", "Retensi notifikasi (hari)", "Notifikasi yang sudah dibaca dan lebih tua dari ini dihapus; 0 = simpan semua", "number"],
+    ["retensi_activity_bulan", "24", "Retensi Activity Log (bulan)", "Jejak audit lebih tua dari ini dihapus; 0 = simpan semua", "number"],
+    ["optimalkan_mingguan", "true", "Optimalkan database mingguan", "PRAGMA optimize agar statistik rencana query tetap akurat", "text"],
+    ["integritas_bulanan", "true", "Periksa integritas bulanan", "PRAGMA integrity_check dicatat ke log container", "text"],
+  ];
+  const stmt = db.prepare(
+    "INSERT OR IGNORE INTO system_config (category, key, value, label, description, type) VALUES ('pemeliharaan', ?, ?, ?, ?, ?)"
+  );
+  db.transaction(() => isi.forEach((r) => stmt.run(...r)))();
+}
+
+/**
  * Konfigurasi modul Perdin — idempoten (INSERT OR IGNORE), aman dijalankan
  * setiap start. Nilai yang sudah diubah admin tidak ditimpa.
  */

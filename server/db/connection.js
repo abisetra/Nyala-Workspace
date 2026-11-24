@@ -6,7 +6,7 @@ import { DB_PATH, OKR_SPACE_ID } from "../config.js";
 import { seed } from "./seed.js";
 import { initializeDefaultSettings } from "./settings.js";
 import { initializeRolesAndPermissions, pastikanIzinPerdin } from "./roles.js";
-import { initializeSystemConfig, pastikanConfigPerdin } from "./systemConfig.js";
+import { initializeSystemConfig, pastikanConfigPerdin, pastikanConfigPemeliharaan } from "./systemConfig.js";
 import { jalankanMigrasi } from "./migrasi.js";
 import { terapkanPemulihanTertunda } from "./pemulihan.js";
 
@@ -60,6 +60,7 @@ export function initDb() {
 
   // Konfigurasi modul Perdin (juga idempoten).
   pastikanConfigPerdin();
+  pastikanConfigPemeliharaan();
 
   // Migrasi bernomor (mulai 2.3.0). Selalu terakhir: berjalan di atas skema
   // baseline di atas, baik untuk database lama maupun install baru.
