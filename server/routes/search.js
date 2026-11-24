@@ -1,7 +1,7 @@
 // Pencarian global: task, workspace, anggota, dan objective.
 import { Router } from "express";
 import { db } from "../db/connection.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 
 const router = Router();
 
@@ -49,17 +49,19 @@ router.get("/api/search", requireAuth, (req, res) => {
       )
       .all(...paramsWorkspace);
 
-    const members = db
+    // Akun eksternal tidak melihat direktori karyawan maupun OKR.
+    const eksternal = aksesEksternal(req.user);
+    const members = eksternal ? [] : db
       .prepare(
         `SELECT id, name, short, role
            FROM members
-          WHERE name LIKE ? OR short LIKE ?
+          WHERE (name LIKE ? OR short LIKE ?) AND COALESCE(is_external, 0) = 0 AND is_bot = 0
           ORDER BY name
           LIMIT 5`
       )
       .all(like, like);
 
-    const objectives = db
+    const objectives = eksternal ? [] : db
       .prepare(
         `SELECT o.id, o.name, p.name AS period_name
            FROM okr_objectives o

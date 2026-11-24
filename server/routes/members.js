@@ -3,7 +3,7 @@ import { uid } from "../utils.js";
 import { db } from "../db/connection.js";
 import { listMembers, listDivisions } from "../db/members.js";
 import { listActivityLog, countActivityLog, daftarEntityLog, recordLog } from "../db/activity.js";
-import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission, requireAdminOrHelpdesk } from "../middleware/auth.js";
+import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission, requireAdminOrHelpdesk, aksesEksternal } from "../middleware/auth.js";
 import bcrypt from "bcryptjs";
 import { cabutSesiLain } from "../db/sessions.js";
 import { SESSION_COOKIE } from "../config.js";
@@ -72,7 +72,28 @@ router.get("/api/activity-log/export.csv", requireAuth, requirePermission("activ
 // Mutations stay admin-guarded below.
 router.get("/api/members", requireAuth, (req, res) => {
   const includeBot = req.query.include_bot !== "false";
-  const rows = listMembers({ includeBot });
+  let rows = listMembers({ includeBot });
+  // Akun eksternal hanya melihat dirinya dan rekan di workspace yang sama
+  // (dibutuhkan untuk memilih penanggung jawab task), bukan seluruh karyawan.
+  if (aksesEksternal(req.user)) {
+    const rekan = new Set(
+      db
+        .prepare(
+          `SELECT DISTINCT x.member_id AS id FROM (
+             SELECT wm.workspace_id, wm.member_id FROM pm_workspace_members wm
+             UNION SELECT w.id, w.owner_id FROM pm_workspaces w
+           ) x
+           WHERE x.workspace_id IN (
+             SELECT workspace_id FROM pm_workspace_members WHERE member_id = ?
+             UNION SELECT id FROM pm_workspaces WHERE owner_id = ?
+           )`
+        )
+        .all(req.user.id, req.user.id)
+        .map((r) => r.id)
+    );
+    rekan.add(req.user.id);
+    rows = rows.filter((m) => rekan.has(m.id));
+  }
   // NIK hanya untuk admin/helpdesk; anggota lain tidak butuh data kepegawaian.
   const bolehNik = !!req.user && (req.user.is_admin || req.user.role === "helpdesk");
   let approverFinal = [];
@@ -97,7 +118,7 @@ router.get("/api/members", requireAuth, (req, res) => {
 });
 
 router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const { name, short, init, color, division_id, level, email, password, role, jabatan } = req.body || {};
+  const { name, short, init, color, division_id, level, email, password, role, jabatan, is_external } = req.body || {};
   if (!name || !short) return res.status(400).json({ error: "name & short required" });
   if (password !== undefined && password !== null && password !== "" && typeof password !== "string") {
     return res.status(400).json({ error: "password harus berupa teks" });
@@ -122,9 +143,9 @@ router.post("/api/members", requireAdminOrHrOrPermission("team", "edit"), async 
     passwordHash = await bcrypt.hash(password, 10);
   }
 
-  db.prepare(`INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, email, password_hash, role, created_at, jabatan)
-    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?)`)
-    .run(id, name, short, init || short.slice(0, 2).toUpperCase(), color || "#94A3B8", division_id || null, safeLevel, email || null, passwordHash, safeRole, Date.now(), jabatan || null);
+  db.prepare(`INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, email, password_hash, role, created_at, jabatan, is_external)
+    VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(id, name, short, init || short.slice(0, 2).toUpperCase(), color || "#94A3B8", division_id || null, safeLevel, email || null, passwordHash, safeRole, Date.now(), jabatan || null, is_external ? 1 : 0);
 
   recordLog({
     actorId: req.user.id,
@@ -203,7 +224,7 @@ function cekBatasEditNonAdmin(aktor, targetId, body) {
 }
 
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance", "is_external"];
   const sets = [];
   const vals = [];
 
@@ -233,6 +254,9 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
       vals.push(req.body[k] ? 1 : 0);
     } else if (k === "is_finance") {
       sets.push("is_finance=?");
+      vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "is_external") {
+      sets.push("is_external=?");
       vals.push(req.body[k] ? 1 : 0);
     } else if (k === "employee_id") {
       // String kosong = mengosongkan NIK (bukan string kosong di DB, karena

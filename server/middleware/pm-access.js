@@ -18,12 +18,14 @@ export function isPrivilegedUser() {
 
 export function checkWorkspaceAccess(workspaceId, userId) {
   const access = db.prepare(`
-    SELECT w.owner_id, w.is_private, wm.role
+    SELECT w.owner_id, w.is_private, wm.role,
+      (SELECT COALESCE(is_external, 0) FROM members WHERE id = ?) AS pemanggil_eksternal,
+      (SELECT CASE WHEN is_admin = 1 OR role = 'helpdesk' THEN 1 ELSE 0 END FROM members WHERE id = ?) AS pemanggil_admin
     FROM pm_workspaces w
     LEFT JOIN pm_workspace_members wm
       ON w.id = wm.workspace_id AND wm.member_id = ?
     WHERE w.id = ?
-  `).get(userId, workspaceId);
+  `).get(userId, userId, userId, workspaceId);
 
   if (!access) return null;
 
@@ -37,8 +39,10 @@ export function checkWorkspaceAccess(workspaceId, userId) {
     return { role: access.role, isOwner: false, readOnly: false };
   }
 
-  // Workspace publik: terlihat semua orang, tetapi hanya lihat.
-  if (Number(access.is_private) !== 1) {
+  // Workspace publik: terlihat semua orang, tetapi hanya lihat — kecuali akun
+  // eksternal, yang hanya boleh melihat workspace tempat ia diundang.
+  const eksternal = Number(access.pemanggil_eksternal) === 1 && Number(access.pemanggil_admin) !== 1;
+  if (Number(access.is_private) !== 1 && !eksternal) {
     return { role: 'viewer', isOwner: false, readOnly: true };
   }
 

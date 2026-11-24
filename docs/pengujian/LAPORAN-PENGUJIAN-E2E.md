@@ -309,6 +309,33 @@ T01 sudah dibuktikan gagal pada tata letak lama ("Board: tombol Task tertutup") 
 
 **Hasil suite penuh setelah pembaruan:** 88 skenario lulus, 0 gagal, 3 dilewati (pengambil tangkapan layar).
 
+### Pembaruan 24 Nov 2026 — akun eksternal
+
+Fitur baru: penanda **Akun eksternal**, untuk akun yang hanya boleh mengakses Workspace. Berkas `10-eksternal.spec.js` berisi **15 skenario**, semuanya lulus:
+
+| ID | Skenario |
+|---|---|
+| E03 | Akun eksternal login, langsung dibawa ke Workspaces; sidebar hanya Workspaces & Pengaturan; tidak ada tombol buat workspace |
+| E04 | Ia hanya melihat workspace tempat ia diundang, bukan workspace publik lain |
+| E05 | Ia bisa melihat task-nya, membuat task, dan berkomentar |
+| E06 | `GET /api/members` hanya mengembalikan rekan satu workspace |
+| E07 | Hash `#dashboard`, `#okr`, `#dm`, `#perdin`, `#raport-okr`, dan `#activity` dialihkan ke `#workspaces` |
+| E08 | API OKR, DM, Perdin, halaman konten, divisi, dan Activity Log, serta membuat workspace, ditolak 403; API sesi, notifikasi, workspace, dan konfigurasi tetap 200 |
+| E09 | Workspace publik yang tidak mengundangnya tertutup saat dibuka lewat ID langsung |
+| E10 | Pencarian hanya mengembalikan workspace/task miliknya, tanpa anggota & OKR |
+| E11 | Pengaturan hanya berisi Profil, Notifikasi, dan Keamanan |
+| E02, E13 | Akun eksternal tidak muncul di pencarian anggota karyawan maupun di daftar peserta perjalanan dinas |
+| E12 | Helpdesk membuat anggota eksternal dari Anggota & Tim, dan badge EKSTERNAL tampil |
+| E14 | Penanda eksternal tidak berlaku untuk Helpdesk |
+| E01, E15 | Persiapan dan pembersihan data uji |
+
+**Hasil suite penuh:** 103 skenario lulus, 0 gagal, 3 dilewati. Smoke test CI: 9/9, 60/60, dan 27/27.
+
+**Temuan baru (BUG-06, sudah ada sebelum perubahan ini, belum diperbaiki):** pada database yang benar-benar kosong, `node index.js` langsung berhenti dengan galat `no such table: sessions`.
+- **Penyebab:** `db/sessions.js` menyiapkan query di tingkat modul, sebelum `initDb()` di `app.js` sempat membuat tabel.
+- **Kenapa lolos:** CI dan E2E selalu menyiapkan database lewat skrip fixture lebih dulu.
+- **Dampak:** instalasi baru dari nol gagal start.
+
 ## 5. Catatan lain (bukan bug, perlu diputuskan)
 
 1. **Raport OKR hanya menghitung KR tempat karyawan tercatat sebagai *assignee*.** Leader yang tidak sekaligus assignee mendapat raport kosong ("Belum ada Key Result untuk orang ini"). Bila leader juga dinilai, ini perlu diubah. Bila tidak, pastikan leader selalu dimasukkan sebagai assignee.

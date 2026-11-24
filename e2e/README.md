@@ -29,7 +29,7 @@ Langkah yang dikerjakan skrip:
 2. Build klien (`client/dist`).
 3. Membuat ulang **database uji kosong** di `e2e/.data/e2e.sqlite` beserta akun uji.
 4. Menyalakan server uji di **http://localhost:5199** (UI dan API dalam satu origin, sama seperti produksi).
-5. Menjalankan 9 berkas skenario secara berurutan, lalu mematikan server.
+5. Menjalankan 10 berkas skenario secara berurutan, lalu mematikan server.
 
 Variasi:
 
@@ -71,6 +71,7 @@ Akun ditentukan di `akun-uji.mjs` dan hanya ada di database uji. Kata sandinya j
 | Manager | manager@uji.local | Eka Indrayani |
 | Manager + HR (HCGA) | hr@uji.local | Ririn Hani |
 | Staff | staff@uji.local | Abiyyu Setrayana |
+| Akun eksternal (mitra/vendor) | mitra@uji.local | Mitra Vendor Uji (dibuat fixture) |
 
 Plotting **Level & Hak Akses** di database uji disamakan dengan plotting
 produksi per 24 Nov 2026 (`PLOTTING_HAK_AKSES`). Install baru sendiri tidak
@@ -103,6 +104,7 @@ e2e/
     ├── 07-admin.spec.js
     ├── 08-tampilan.spec.js
     ├── 09-timeline.spec.js     # tata letak laptop + Timeline interaktif
+    ├── 10-eksternal.spec.js    # akun eksternal: hanya workspace
     └── 99-tangkapan-layar.spec.js   # hanya aktif dengan E2E_TANGKAPAN=1
 ```
 

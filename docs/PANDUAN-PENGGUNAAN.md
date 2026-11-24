@@ -42,6 +42,7 @@ Selain level, akun bisa diberi tanda tambahan:
 - **HR**: mengelola OKR, raport, anggota, dan memverifikasi perjalanan dinas (HCGA).
 - **Finance**: mencatat pembayaran perjalanan dinas.
 - **Approver final**: persetujuan akhir perjalanan dinas (biasanya Direksi).
+- **Eksternal**: untuk mitra, vendor, atau freelancer. Akun ini hanya bisa memakai Workspace (lihat 1.1).
 
 Plotting yang berlaku saat ini:
 
@@ -60,6 +61,25 @@ Plotting yang berlaku saat ini:
 
 Membuka halaman tanpa izin, misalnya lewat tautan yang dibagikan orang lain,
 akan menampilkan pesan **"Tidak punya akses"**.
+
+### 1.1 Akun eksternal (mitra, vendor, freelancer)
+
+Akun bertanda **Eksternal** sengaja dibatasi, apa pun level yang dipilih:
+
+| Bisa | Tidak bisa |
+|---|---|
+| Membuka **Workspaces**, tetapi hanya workspace tempat ia diundang sebagai anggota | Melihat workspace lain, termasuk workspace publik |
+| Melihat, membuat, dan mengerjakan task di workspace itu: status, komentar, lampiran, Timeline | Membuat workspace baru |
+| Menerima notifikasi workspace | Dashboard, OKR, Raport, Direct Messages, Perjalanan Dinas, halaman konten, Activity Log |
+| **Pengaturan**: Profil, Notifikasi, Keamanan (ganti password) | Melihat daftar karyawan. Di pemilih penanggung jawab, ia hanya melihat rekan satu workspace. |
+
+Setelah masuk, akun eksternal langsung dibawa ke halaman **Workspaces**. Tautan ke halaman lain otomatis dialihkan ke sana, dan server menolak akses ke data selain workspace.
+
+Akun eksternal juga tidak muncul di pemilih leader/assignee OKR, peserta perjalanan dinas, raport, maupun hasil pencarian anggota.
+
+Penanda Eksternal tidak berlaku untuk level **Helpdesk**.
+
+Cara membuat akun eksternal ada di bagian 12.1.
 
 ## 2. Masuk, keluar, dan lupa password
 
@@ -465,7 +485,8 @@ Mengubah dan menghapus:
    - **Nama Lengkap** dan **Panggilan / Username** (wajib)
    - **Email** dan **Password**: dipakai untuk login
    - **Divisi**, **Level**, dan **Jabatan**
-   - Tanda **HR**, **Finance**, atau **Approver final**, bila perlu
+   - **Akun eksternal (hanya Workspace)**: centang untuk mitra, vendor, atau freelancer. Lihat 1.1.
+   - Tanda **HR**, **Finance**, atau **Approver final**, bila perlu (hanya Helpdesk)
 3. Klik **Simpan**.
 
 **Mengubah data atau mereset password**
@@ -473,6 +494,8 @@ Mengubah dan menghapus:
 1. Klik ikon pensil di kartu anggota.
 2. Ubah data yang perlu. Untuk mereset password, isi kolom **Password**; kosongkan bila password tidak diubah.
 3. Klik **Simpan**.
+
+Kartu anggota eksternal ditandai badge **EKSTERNAL**. Untuk memberinya akses ke sebuah proyek, pemilik workspace menambahkannya sebagai anggota, lewat **Atur → + Tambah anggota…** atau saat membuat workspace. Untuk mencabut status eksternal, buka **Edit Anggota**, hapus centang **Akun eksternal**, lalu simpan.
 
 **Impersonate (masuk sebagai anggota)** — untuk membantu memecahkan masalah:
 

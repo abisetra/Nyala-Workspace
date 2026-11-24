@@ -44,6 +44,9 @@ export function massageMember(m, prefix = "") {
     // Perdin: NIK untuk rekap Finance & penanda fungsi Finance.
     employee_id: m.employee_id ?? m[prefix + "employee_id"] ?? null,
     is_finance: Number(m.is_finance ?? m[prefix + "is_finance"] ?? 0),
+    // Akun eksternal (mitra/vendor): hanya modul Workspace. Tidak berlaku untuk
+    // admin/helpdesk (lihat aksesEksternal di middleware/auth.js).
+    is_external: Number(m.is_external ?? m[prefix + "is_external"] ?? 0),
     // Helpdesk adalah kasta tertinggi -> selalu dianggap admin, supaya
     // pengecekan lama yang hanya membaca is_admin tidak salah menolak akses.
     is_admin: rawIsAdmin || role === "helpdesk" ? 1 : 0,

@@ -278,3 +278,41 @@ export const requireAdminOrHrOrPermission = (module, action) => (req, res, next)
   if (punyaIzin(req.user, module, action)) return next();
   return res.status(403).json({ error: `Butuh izin ${module}.${action}` });
 };
+
+// ============================================================================
+// AKUN EKSTERNAL
+//
+// Akun bertanda is_external (mitra/vendor/freelancer) hanya boleh memakai
+// modul Workspace dan pengaturan pribadinya. Daftar putih di bawah diperiksa
+// untuk SETIAP request /api sebelum router mana pun, jadi endpoint baru
+// otomatis tertutup bagi akun eksternal sampai sengaja dibuka di sini.
+// ============================================================================
+
+/** true bila pengguna ini dibatasi sebagai akun eksternal. */
+export function aksesEksternal(user) {
+  return !!user && Number(user.is_external) === 1 && !user.is_admin && user.role !== "helpdesk";
+}
+
+const JALUR_EKSTERNAL = [
+  // sesi, profil, ganti password, preferensi notifikasi, logout
+  { metode: ["GET", "PATCH", "POST", "DELETE"], pola: /^\/api\/session(\/(login|profile|notification-settings|change-password))?$/ },
+  // modul workspace (akses per workspace tetap dijaga pm-access.js)
+  { metode: ["GET", "POST", "PATCH", "PUT", "DELETE"], pola: /^\/api\/pm\// },
+  { metode: ["GET", "PATCH", "POST", "DELETE"], pola: /^\/api\/notifications(\/|$)/ },
+  { metode: ["GET"], pola: /^\/api\/search$/ },
+  // daftar anggota (dibatasi ke rekan satu workspace di routes/members.js)
+  { metode: ["GET"], pola: /^\/api\/members$/ },
+  // konfigurasi tampilan (kategori sensitif sudah disaring untuk non-admin)
+  { metode: ["GET"], pola: /^\/api\/system-config(\/grouped)?$/ },
+  // data publik tanpa login
+  { metode: ["GET"], pola: /^\/api\/public\// },
+];
+
+export function batasiAkunEksternal(req, res, next) {
+  if (!req.path.startsWith("/api") || !aksesEksternal(req.user)) return next();
+  const boleh = JALUR_EKSTERNAL.some((j) => j.metode.includes(req.method) && j.pola.test(req.path));
+  // Akun eksternal tidak boleh membuat workspace baru; ia hanya diundang.
+  const buatWorkspace = req.method === "POST" && req.path === "/api/pm/workspaces";
+  if (boleh && !buatWorkspace) return next();
+  return res.status(403).json({ error: "Akun eksternal hanya dapat mengakses Workspace yang diikutinya." });
+}

@@ -34,7 +34,8 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
       try {
         const [m, daftar] = await Promise.all([api.perdinMeta(), api.members()]);
         setMeta(m);
-        setMembers((daftar || []).filter((x) => !x.is_bot));
+        // Akun eksternal (mitra/vendor) bukan peserta perjalanan dinas karyawan.
+        setMembers((daftar || []).filter((x) => !x.is_bot && !Number(x.is_external)));
         if (id) {
           const d = await api.perdinGet(id);
           setRowRev(d.row_rev);

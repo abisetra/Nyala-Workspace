@@ -44,6 +44,10 @@ export function getSession(sid) {
   // Admin and helpdesk have all permissions
   if (user.is_admin || user.role === 'helpdesk') {
     user.permissions = ['*']; // Wildcard for all permissions
+    user.is_external = 0; // penanda eksternal tidak berlaku untuk admin/helpdesk
+  } else if (user.is_external) {
+    // Akun eksternal: hanya workspace, apa pun plotting level-nya.
+    user.permissions = ['pm_workspace.view'];
   } else {
     // Get role permissions from database
     const roleRow = db.prepare("SELECT id FROM roles WHERE key = ?").get(user.role);

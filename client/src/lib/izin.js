@@ -43,9 +43,19 @@ export const IZIN_HALAMAN = {
   halaman: null,
 };
 
+/**
+ * Akun eksternal (mitra/vendor): hanya Workspace + Pengaturan pribadi.
+ * Penanda ini tidak berlaku untuk admin/helpdesk (sama dengan server).
+ */
+export function akunEksternal(user) {
+  return !!user && Number(user.is_external) === 1 && !user.is_admin && user.role !== "helpdesk";
+}
+export const HALAMAN_EKSTERNAL = ["workspaces", "settings"];
+
 /** Boleh membuka halaman `id`? Halaman tak terdaftar = boleh (mis. sub-halaman). */
 export function bolehHalaman(user, id) {
   if (!user) return false;
+  if (akunEksternal(user)) return HALAMAN_EKSTERNAL.includes(id);
   const aturan = IZIN_HALAMAN[id];
   if (!aturan) return true;
   if (user.is_admin || user.role === "helpdesk") return true;

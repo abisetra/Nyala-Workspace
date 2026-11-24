@@ -31,7 +31,7 @@ const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
 const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { monitoringMeta, persenKr } from "./monitoring.js";
-import { bolehHalaman } from "../lib/izin.js";
+import { bolehHalaman, akunEksternal } from "../lib/izin.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -102,13 +102,20 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
+  // Akun eksternal (mitra/vendor) hanya memakai Workspace & Pengaturan.
+  const eksternal = akunEksternal(currentUser);
   const [page, setPage] = useState(() => {
     const h = String(window.location.hash || "").replace("#", "").split(":")[0];
     // Sub-halaman perdin memakai hash sendiri (#perdin-konfigurasi) tetapi
     // dirender oleh halaman induk "perdin".
     const induk = h.startsWith("perdin-") ? "perdin" : h;
-    return HALAMAN.includes(induk) ? induk : "dashboard";
+    const awal = HALAMAN.includes(induk) ? induk : "dashboard";
+    return eksternal && !bolehHalaman(currentUser, awal) ? "workspaces" : awal;
   });
+  // Tautan/hash ke halaman lain (mis. #dashboard) dialihkan ke Workspaces.
+  useEffect(() => {
+    if (eksternal && !bolehHalaman(currentUser, page)) setPage("workspaces");
+  }, [eksternal, page, currentUser]);
 
   // Halaman konten (Page Control) yang sedang dibuka.
   // Riwayat halaman konten: untuk tombol "Kembali ke post sebelumnya".
@@ -338,7 +345,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   const dmSeenRef = React.useRef({});
 
   const cekDM = React.useCallback(async () => {
-    if (page === "dm") return; // sedang membuka halaman pesan
+    if (page === "dm" || eksternal) return; // sedang membuka halaman pesan / akun eksternal
     try {
       const daftar = await api.getDMConversations();
       const belum = (daftar || []).find(
@@ -367,11 +374,16 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   React.useEffect(() => {
     cekDM();
   }, [cekDM]);
-  usePolling(cekDM, 15000, { aktif: page !== "dm" });
+  usePolling(cekDM, 15000, { aktif: page !== "dm" && !eksternal });
 
   useEffect(() => {
     let batal = false;
     (async () => {
+      // Akun eksternal tidak punya akses OKR; jangan memanggil API-nya.
+      if (eksternal) {
+        setLoading(false);
+        return;
+      }
       try {
         setLoading(true);
 
@@ -921,9 +933,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               </button>
             ))}
           </div>
-          <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={bukaModalWorkspace}>
+          {!eksternal && <TButton t={t} variant="primary" icon={<Plus size={14} />} onClick={bukaModalWorkspace}>
             Workspace
-          </TButton>
+          </TButton>}
         </div>
         <div style={{ height: 16 }} />
 

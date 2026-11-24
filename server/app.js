@@ -6,7 +6,7 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { attachSession } from "./middleware/auth.js";
+import { attachSession, batasiAkunEksternal } from "./middleware/auth.js";
 import { initDb } from "./db/connection.js";
 import sessionRoutes from "./routes/session.js";
 import memberRoutes from "./routes/members.js";
@@ -79,6 +79,8 @@ app.use((req, res, next) => {
 });
 
 app.use(attachSession);
+// Akun eksternal: hanya endpoint workspace & pengaturan pribadi (daftar putih).
+app.use(batasiAkunEksternal);
 
 app.use(sessionRoutes);
 app.use(memberRoutes);
