@@ -1,0 +1,7 @@
+node_modules/
+.data/
+.auth/
+laporan/artefak/
+laporan/html/
+laporan/hasil.json
+playwright-report/

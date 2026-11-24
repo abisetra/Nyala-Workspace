@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plane, Plus, Search, ChevronLeft, ChevronRight, RefreshCw, Download } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Input, StatusBadge, EmptyState, Skeleton } from "../components/UI.jsx";
@@ -24,7 +24,13 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
   const [anggota, setAnggota] = useState([]);
   const [daftarDivisi, setDaftarDivisi] = useState([]);
 
+  // Hanya respons dari permintaan TERAKHIR yang boleh mengisi daftar. Dulu
+  // respons yang datang terlambat (mis. tab "Perlu tindakan saya") bisa
+  // menimpa tab/filter yang sudah dipilih pengguna (BUG-05).
+  const nomorPermintaan = useRef(0);
+
   async function muat() {
+    const nomor = ++nomorPermintaan.current;
     setMemuat(true);
     try {
       const hasil = await api.perdinList({
@@ -39,14 +45,19 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
         limit: PER_HALAMAN,
         offset: halaman * PER_HALAMAN,
       });
+      if (nomor !== nomorPermintaan.current) return;
       setItems(hasil.items || []);
       setTotal(hasil.total || 0);
     } catch (e) {
+      if (nomor !== nomorPermintaan.current) return;
       showError("Gagal memuat pengajuan: " + e.message);
     } finally {
-      setMemuat(false);
+      if (nomor === nomorPermintaan.current) setMemuat(false);
     }
   }
+  // Timer pencarian harus memanggil muat() versi terbaru (filter terkini).
+  const muatTerbaru = useRef(muat);
+  muatTerbaru.current = muat;
 
   useEffect(() => {
     api
@@ -64,13 +75,19 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab, status, financeStatus, pic, divisi, dari, sampai, halaman]);
 
+  // Debounce pencarian. Dilewati saat mount: pemuatan awal sudah dilakukan
+  // efek di atas.
+  const qAwal = useRef(true);
   useEffect(() => {
+    if (qAwal.current) {
+      qAwal.current = false;
+      return undefined;
+    }
     const t = setTimeout(() => {
       setHalaman(0);
-      muat();
+      muatTerbaru.current();
     }, 350);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
   const metrik = useMemo(() => {

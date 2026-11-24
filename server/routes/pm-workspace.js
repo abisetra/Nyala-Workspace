@@ -462,47 +462,49 @@ router.post("/api/pm/lists/:listId/tasks", requireAuth, requireListAccess, (req,
     SELECT COALESCE(MAX(position), -1) + 1 as pos FROM pm_tasks WHERE list_id = ?
   `).get(req.params.listId);
 
+  // Task dan seluruh assignee-nya disimpan dalam satu transaksi: dulu galat
+  // di tengah perulangan (ReferenceError `taskId`) membuat assignee ke-2 dst.
+  // hilang diam-diam sementara API tetap membalas 200.
+  const assigneeBaru = [...new Set((Array.isArray(assignee_ids) ? assignee_ids : []).filter(Boolean))];
   try {
-    db.prepare(`
-      INSERT INTO pm_tasks (
-        id, list_id, workspace_id, name, description, leader_id, assignee_id,
-        status, priority, start_date, due_date, position, created_at, updated_at, created_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(
-      id, req.params.listId, req.workspaceId, name, description || null,
-      leader_id || null, null,
-      status || "todo", priority || "medium",
-      start_date || null, due_date || null,
-      maxPos.pos, now, now, req.user.id
-    );
+    db.transaction(() => {
+      db.prepare(`
+        INSERT INTO pm_tasks (
+          id, list_id, workspace_id, name, description, leader_id, assignee_id,
+          status, priority, start_date, due_date, position, created_at, updated_at, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id, req.params.listId, req.workspaceId, name, description || null,
+        leader_id || null, null,
+        status || "todo", priority || "medium",
+        start_date || null, due_date || null,
+        maxPos.pos, now, now, req.user.id
+      );
+      const insertAssignee = db.prepare("INSERT INTO task_assignees (task_id, member_id) VALUES (?, ?)");
+      for (const assigneeId of assigneeBaru) insertAssignee.run(id, assigneeId);
+    })();
   } catch (err) {
     console.error("Failed to insert task:", err);
     return res.status(500).json({ error: "Failed to create task: " + err.message });
   }
 
-  // Insert assignees into task_assignees table
-  if (assignee_ids && Array.isArray(assignee_ids) && assignee_ids.length > 0) {
-    try {
-      const insertAssignee = db.prepare("INSERT INTO task_assignees (task_id, member_id) VALUES (?, ?)");
-      const workspace = db.prepare("SELECT name FROM pm_workspaces WHERE id = ?").get(req.workspaceId);
-
-      for (const assigneeId of assignee_ids) {
-        insertAssignee.run(id, assigneeId);
-
-        // Send notification to each assignee
-        if (assigneeId !== req.user.id) {
-          createNotification(
-            assigneeId,
-            "task_assigned",
-            "Task Baru Ditugaskan",
-            `Anda ditugaskan task "${name}" di workspace "${workspace?.name || 'Unknown'}"`,
-            `workspaces:${req.workspaceId}:task:${taskId}`
-          );
-        }
+  // Notifikasi dikirim setelah transaksi sukses; kegagalan notifikasi tidak
+  // membatalkan task yang sudah tersimpan.
+  if (assigneeBaru.length > 0) {
+    const workspace = db.prepare("SELECT name FROM pm_workspaces WHERE id = ?").get(req.workspaceId);
+    for (const assigneeId of assigneeBaru) {
+      if (assigneeId === req.user.id) continue;
+      try {
+        createNotification(
+          assigneeId,
+          "task_assigned",
+          "Task Baru Ditugaskan",
+          `Anda ditugaskan task "${name}" di workspace "${workspace?.name || 'Unknown'}"`,
+          `workspaces:${req.workspaceId}:task:${id}`
+        );
+      } catch (err) {
+        console.error("Failed to notify assignee:", err);
       }
-    } catch (err) {
-      console.error("Failed to insert assignees:", err);
-      // Task already created, just log the error but don't fail the request
     }
   }
 

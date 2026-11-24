@@ -144,14 +144,26 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       .finally(() => setMemuatAnggota(false));
   }
 
+  // Daftar "Workspace aktif" di sidebar. Dulu memakai prop `workspaces` dari
+  // App.jsx yang hanya dimuat sekali saat login, sehingga workspace yang baru
+  // dibuat/diarsipkan/dihapus tidak berubah sampai halaman dimuat ulang (BUG-03).
+  const [wsSidebar, setWsSidebar] = useState(workspaces);
+
   useEffect(() => {
     setDaftarWs(workspaces);
+    setWsSidebar(workspaces);
   }, [workspaces]);
 
   async function muatWorkspace(status) {
     try {
       const data = await api.getPMWorkspaces(status);
-      setDaftarWs(Array.isArray(data) ? data : []);
+      const daftar = Array.isArray(data) ? data : [];
+      setDaftarWs(daftar);
+      if (status === "active") setWsSidebar(daftar);
+      else {
+        const aktif = await api.getPMWorkspaces("active");
+        setWsSidebar(Array.isArray(aktif) ? aktif : []);
+      }
     } catch (e) {
       showError("Gagal memuat workspace: " + e.message);
     }
@@ -237,6 +249,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     const id = idWsDariHash();
     return id ? { id, name: "" } : null;
   });
+
+  // Muat ulang daftar setiap kali halaman Workspaces dibuka, supaya workspace
+  // yang dibuat/diubah orang lain sejak login ikut tampil.
+  const bukaDaftarWs = page === "workspaces" && !workspace;
+  useEffect(() => {
+    if (bukaDaftarWs) muatWorkspace(tampilArsip ? "archived" : "active");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bukaDaftarWs]);
   useEffect(() => {
     if (!workspace || workspace.name) return;
     const lengkap = daftarWs.find((w) => String(w.id) === String(workspace.id));
@@ -1056,7 +1076,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         }
         window.location.href = window.location.pathname;
       }}
-      workspaces={workspaces}
+      workspaces={wsSidebar}
       activeId={workspace?.id}
       onSelect={(w) => {
         setPage("workspaces");

@@ -60,14 +60,21 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
   }, []);
 
   // Dari pencarian anggota / popup pesan: langsung buka percakapan yang diminta.
+  // Percakapan yang baru dibuat belum ada di `convs` bila halaman ini sudah
+  // terbuka sebelumnya (BUG-04), jadi muat ulang daftar sekali untuk id itu.
+  const sudahDimuatUlangUntuk = useRef(null);
   useEffect(() => {
-    if (!openConversationId || !convs.length) return;
+    if (!openConversationId || loading) return;
     const target = convs.find((c) => String(c.id) === String(openConversationId));
     if (target) {
       setAktif(target);
       onConversationOpened?.();
+    } else if (sudahDimuatUlangUntuk.current !== openConversationId) {
+      sudahDimuatUlangUntuk.current = openConversationId;
+      muatPercakapan();
     }
-  }, [openConversationId, convs]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openConversationId, convs, loading]);
 
   useEffect(() => {
     if (aktif) muatPesan(aktif.id);
@@ -147,7 +154,7 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
         </div>
 
         <div style={{ flex: 1, overflowY: "auto", padding: 8 }}>
-          {terfilter.length === 0 && <TEmpty t={t} title="Belum ada percakapan" hint="Mulai dari halaman anggota." />}
+          {terfilter.length === 0 && <TEmpty t={t} title="Belum ada percakapan" hint="Ketik nama rekan di kotak pencarian atas untuk memulai." />}
           {terfilter.map((c) => {
             const on = c.id === aktif?.id;
             return (
