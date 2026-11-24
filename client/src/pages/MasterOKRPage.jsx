@@ -77,7 +77,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
         api.members(),
       ]);
       setPeriods(periodsData);
-      setMembers(membersData);
+      // Akun eksternal (mitra/vendor) tidak ikut OKR.
+      setMembers((membersData || []).filter((m) => !Number(m.is_external)));
 
       // Use the active period from settings, or fallback to first period
       if (activePeriod) {

@@ -4,6 +4,7 @@ import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { db } from "../db/connection.js";
+import { namaEksternal } from "../db/members.js";
 import { requireAuth, punyaIzin } from "../middleware/auth.js";
 import {
   idBaru,
@@ -95,6 +96,12 @@ function normalisasiDraf(body, user) {
     if (!db.prepare("SELECT id FROM members WHERE id = ? AND is_bot = 0").get(p.member_id)) {
       errors.push(`Peserta ${p.member_id} tidak ditemukan`);
     }
+  }
+
+  // Akun eksternal hanya bagian dari modul Workspace.
+  const eksternal = namaEksternal([b.pic_id, b.vp_project_id, ...peserta.map((p) => p.member_id)]);
+  if (eksternal.length) {
+    errors.push(`Akun eksternal tidak bisa menjadi PIC, VP project, atau peserta perjalanan dinas: ${eksternal.join(", ")}`);
   }
 
   const biaya = (Array.isArray(b.costs) ? b.costs : []).map((c, i) => {
@@ -332,6 +339,8 @@ router.put(
           throw httpError(422, `Approver final ${idAnggota} tidak ditemukan`);
         }
       }
+      const eksternal = namaEksternal(body.final_approver_ids);
+      if (eksternal.length) throw httpError(422, `Akun eksternal tidak bisa menjadi approver final: ${eksternal.join(", ")}`);
     }
 
     const simpan = db.prepare("UPDATE system_config SET value = ? WHERE category = 'perdin' AND key = ?");

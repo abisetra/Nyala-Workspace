@@ -22,14 +22,14 @@ function kirim(userId, type, title, message, requestId) {
 
 function idHr() {
   return db
-    .prepare("SELECT id FROM members WHERE is_hr = 1 AND is_bot = 0")
+    .prepare("SELECT id FROM members WHERE is_hr = 1 AND is_bot = 0 AND COALESCE(is_external, 0) = 0")
     .all()
     .map((r) => r.id);
 }
 
 function idFinance() {
   return db
-    .prepare("SELECT id FROM members WHERE is_finance = 1 AND is_bot = 0")
+    .prepare("SELECT id FROM members WHERE is_finance = 1 AND is_bot = 0 AND COALESCE(is_external, 0) = 0")
     .all()
     .map((r) => r.id);
 }

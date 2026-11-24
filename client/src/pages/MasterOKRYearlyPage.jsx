@@ -63,7 +63,8 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
         api.members(),
       ]);
       setPeriods(periodsData);
-      setMembers(membersData);
+      // Akun eksternal (mitra/vendor) tidak ikut OKR.
+      setMembers((membersData || []).filter((m) => !Number(m.is_external)));
 
       if (periodsData.length > 0) {
         setSelectedPeriod(periodsData[0]);

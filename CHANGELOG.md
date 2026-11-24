@@ -6,6 +6,33 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 🤝 Akun eksternal (hanya Workspace)
+
+- **Penanda baru.** Anggota bisa ditandai **Akun eksternal** di Pengaturan → Anggota & Tim. Kartunya diberi badge EKSTERNAL.
+- **Kolom database.** `members.is_external` ditambahkan lewat migrasi 005.
+- **Batasan di server:**
+  - Middleware `batasiAkunEksternal` hanya membuka daftar putih endpoint: sesi & pengaturan pribadi, `/api/pm/*`, notifikasi, pencarian, `GET /api/members`, `GET /api/system-config`, dan `/api/public/*`. Endpoint baru otomatis tertutup bagi akun eksternal.
+  - Akun eksternal tidak bisa membuat workspace.
+  - Ia hanya melihat workspace tempat ia pemilik/anggota, termasuk saat membuka lewat ID langsung (bukan workspace publik lain).
+  - `GET /api/members` hanya mengembalikan rekan satu workspace.
+  - Pencarian tidak mengembalikan anggota maupun OKR.
+  - Permission efektif akun eksternal hanya `pm_workspace.view`.
+- **Batasan di klien:**
+  - Sidebar hanya berisi Workspaces & Pengaturan, dan hash lain dialihkan ke `#workspaces`.
+  - Tidak ada polling DM atau pemuatan OKR.
+  - Tombol buat workspace disembunyikan.
+- **Dikeluarkan dari OKR, raport, perjalanan dinas, dan DM** (dijaga di server):
+  - **OKR:** tidak bisa menjadi leader/assignee KR (bulanan & tahunan; `tolakPihakEksternalOKR`), dan tidak ikut ranking performa, termasuk dashboard publik.
+  - **Raport OKR:** tidak masuk daftar raport.
+  - **Perjalanan Dinas:** tidak bisa menjadi PIC/VP project/peserta/approver final, dan tidak menerima notifikasi HR/Finance.
+  - **Direct Messages:** tidak bisa dikirimi DM.
+  - **Daftar di klien:** disembunyikan dari pemilih OKR, peserta & filter PIC perdin, Raport, VP divisi, Super Admin, dan pencarian anggota.
+- **Validasi penanda:**
+  - Tidak bisa digabung dengan HR/Finance/Approver final (422); formulir melepas ketiga tanda itu otomatis.
+  - Ditolak (409) bila anggota masih memegang KR di periode aktif atau perjalanan dinas yang berjalan.
+- **Pengecualian.** Penanda ini tidak berlaku untuk level Helpdesk.
+- **Uji E2E.** `10-eksternal.spec.js` berisi 22 skenario.
+
 ### 🗓️ Workspace: tata letak laptop & Timeline interaktif
 
 - **Perbaikan tata letak.** Di layar laptop (1280–1440 px), kolom Board meluber menimpa panel "Anggota tim" dan menutupi tombol "+ Task". Kolom utama kini memakai `min-width: 0`, sehingga isinya digulir di dalam kolomnya sendiri. Saat Board/Timeline dibuka di layar di bawah 1536 px, panel samping turun ke bawah dan kartunya berjajar.

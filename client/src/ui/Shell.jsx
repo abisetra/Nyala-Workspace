@@ -3,7 +3,7 @@
  * Kerangka (sidebar + topbar) satu-satunya shell aplikasi sejak 2.4.0.
  */
 import React from "react";
-import { bolehHalaman } from "../lib/izin.js";
+import { bolehHalaman, akunEksternal } from "../lib/izin.js";
 import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
@@ -82,6 +82,8 @@ export default function Shell({
 
   React.useEffect(() => {
     let batal = false;
+    // Akun eksternal tidak melihat halaman konten internal (Page Control).
+    if (akunEksternal(user)) return undefined;
     api.getSidebarPages()
       .then((rows) => { if (!batal) setHalaman(Array.isArray(rows) ? rows : []); })
       .catch(() => { if (!batal) setHalaman([]); });

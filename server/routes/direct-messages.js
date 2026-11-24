@@ -4,6 +4,12 @@ import multer from "multer";
 import path from "node:path";
 import fs from "node:fs";
 import { db } from "../db/connection.js";
+import { namaEksternal } from "../db/members.js";
+
+/** Akun eksternal hanya bagian dari modul Workspace: tidak bisa di-DM. */
+const lawanEksternal = (conv, userId) =>
+  namaEksternal([conv.user1_id === userId ? conv.user2_id : conv.user1_id]).length > 0;
+const PESAN_EKSTERNAL = "Akun eksternal tidak bisa menerima Direct Message.";
 import { requireAuth, requirePermission } from "../middleware/auth.js";
 
 const router = Router();
@@ -164,6 +170,9 @@ router.post("/api/dm-conversations", requireAuth, requirePermission("direct_mess
   if (participant_id === req.user.id) {
     return res.status(400).json({ error: "Cannot create conversation with yourself" });
   }
+  if (namaEksternal([participant_id]).length) {
+    return res.status(403).json({ error: PESAN_EKSTERNAL });
+  }
 
   // Check if conversation already exists
   const existing = db.prepare(`
@@ -229,6 +238,9 @@ router.post("/api/dm-attachments", requireAuth, requirePermission("direct_messag
     const conversation = db
       .prepare("SELECT * FROM dm_conversations WHERE id = ? AND (user1_id = ? OR user2_id = ?)")
       .get(conversationId, req.user.id, req.user.id);
+    if (conversation && lawanEksternal(conversation, req.user.id)) {
+      return res.status(403).json({ error: PESAN_EKSTERNAL });
+    }
     if (!conversation) {
       fs.unlink(req.file.path, () => {});
       return res.status(403).json({ error: "Access denied" });
@@ -302,6 +314,9 @@ router.post("/api/dm-messages", requireAuth, requirePermission("direct_messages"
 
   if (!conversation) {
     return res.status(403).json({ error: "Access denied" });
+  }
+  if (lawanEksternal(conversation, req.user.id)) {
+    return res.status(403).json({ error: PESAN_EKSTERNAL });
   }
 
   const id = "dmmsg_" + Date.now() + Math.random().toString(36).slice(2, 6);

@@ -110,6 +110,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       is_hr: 0,
       is_finance: 0,
       is_final_approver: 0,
+      is_external: 0,
     });
     setShowMemberModal(true);
   }
@@ -129,6 +130,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       is_hr: Number(m.is_hr || 0),
       is_finance: Number(m.is_finance || 0),
       is_final_approver: Number(m.is_final_approver || 0),
+      is_external: Number(m.is_external || 0),
     });
     setShowMemberModal(true);
   }
@@ -405,6 +407,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="flex items-center gap-2 mb-1">
                             <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                             {getRoleBadge(m.role)}
+                            {Number(m.is_external) === 1 ? (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ background: "#FCE7F3", color: "#9D174D" }}
+                                title="Akun eksternal — hanya bisa mengakses workspace yang diikutinya">
+                                EKSTERNAL
+                              </span>
+                            ) : null}
                             {m.is_hr ? (
                               <span
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
@@ -491,6 +501,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                         <div className="flex items-center gap-2 mb-1">
                           <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                           {getRoleBadge(m.role)}
+                          {Number(m.is_external) === 1 ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ background: "#FCE7F3", color: "#9D174D" }}
+                              title="Akun eksternal — hanya bisa mengakses workspace yang diikutinya">
+                              EKSTERNAL
+                            </span>
+                          ) : null}
                           {m.is_hr ? (
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] font-bold"
@@ -667,6 +685,35 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 Dipakai sebagai identitas pada raport OKR.
               </div>
             </div>
+            {bolehKelolaAnggota && (
+              <label
+                className="flex items-start gap-2 rounded-lg p-3 text-sm"
+                style={{ color: C.text, background: C.paper, border: `1px solid ${C.line}` }}>
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={Number(memberForm.is_external) === 1}
+                  onChange={(e) => {
+                    const v = e.target.checked ? 1 : 0;
+                    // Akun eksternal tidak boleh memegang peran OKR/perjalanan dinas.
+                    setMemberForm((prev) => ({
+                      ...prev,
+                      is_external: v,
+                      ...(v ? { is_hr: 0, is_finance: 0, is_final_approver: 0 } : {}),
+                    }));
+                  }}
+                  style={{ accentColor: C.text }}
+                />
+                <span>
+                  Akun eksternal (hanya Workspace)
+                  <span className="block text-xs" style={{ color: C.mute }}>
+                    Untuk mitra, vendor, atau freelancer. Hanya bisa membuka workspace tempat ia diundang sebagai anggota,
+                    beserta pengaturan pribadinya. Tidak bisa melihat OKR, Direct Messages, Perjalanan Dinas, daftar karyawan,
+                    maupun membuat workspace baru. Tidak berlaku untuk level Helpdesk.
+                  </span>
+                </span>
+              </label>
+            )}
             {bolehKelolaAnggota && (currentUser?.is_admin || currentUser?.role === "helpdesk") && (
               <div className="rounded-lg p-3" style={{ background: C.paper, border: `1px solid ${C.line}` }}>
                 <div className="mb-2 text-xs font-semibold" style={{ color: C.mute }}>
@@ -678,6 +725,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_hr) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_hr: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -694,6 +742,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_finance) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -710,6 +759,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_final_approver) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_final_approver: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -809,7 +859,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
                 <option value="">Belum ditentukan</option>
                 {members
-                  .filter((m) => m.role === "vp" && !m.is_bot)
+                  .filter((m) => m.role === "vp" && !m.is_bot && !Number(m.is_external))
                   .map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}

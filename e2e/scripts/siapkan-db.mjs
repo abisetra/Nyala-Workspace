@@ -65,14 +65,20 @@ const hash = bcrypt.hashSync(KATA_SANDI, 10);
 const peran = (key) => db.prepare("SELECT key, name FROM roles WHERE key = ?").get(key);
 
 for (const a of Object.values(AKUN)) {
+  if (a.baru && !db.prepare("SELECT 1 FROM members WHERE id = ?").get(a.id)) {
+    db.prepare(
+      `INSERT INTO members (id, name, short, init, color, division_id, is_bot, level, role, created_at)
+       VALUES (?, ?, ?, ?, '#9D174D', NULL, 0, ?, ?, ?)`
+    ).run(a.id, a.nama, a.nama.split(" ")[0], "MV", a.level, a.role, Date.now());
+  }
   const r = peran(a.role);
   if (!r) throw new Error(`role "${a.role}" tidak ada di tabel roles`);
   const hasil = db
     .prepare(
-      `UPDATE members SET email = ?, password_hash = ?, role = ?, level = ?, is_admin = ?, is_hr = ?
+      `UPDATE members SET email = ?, password_hash = ?, role = ?, level = ?, is_admin = ?, is_hr = ?, is_external = ?
        WHERE id = ?`
     )
-    .run(a.email, hash, r.key, a.level, a.is_admin ? 1 : 0, a.is_hr ? 1 : 0, a.id);
+    .run(a.email, hash, r.key, a.level, a.is_admin ? 1 : 0, a.is_hr ? 1 : 0, a.is_external ? 1 : 0, a.id);
   if (hasil.changes !== 1) throw new Error(`anggota ${a.id} tidak ditemukan`);
 }
 

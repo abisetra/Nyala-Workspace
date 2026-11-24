@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
-import { requireAuth, requirePermission } from "../middleware/auth.js";
+import { requireAuth, requirePermission, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import {
   requireWorkspaceAccess,
@@ -33,8 +33,10 @@ router.get("/api/pm/workspaces", requireAuth, requirePermission("pm_workspace", 
 
   // Publik: terlihat semua orang. Privat: hanya pemilik & anggota yang
   // di-assign. (Admin platform tidak otomatis melihat workspace privat.)
-  const filterAkses =
-    "(w.owner_id = ? OR wm.member_id IS NOT NULL OR COALESCE(w.is_private, 0) = 0)";
+  // Akun eksternal hanya melihat workspace tempat ia pemilik/anggota.
+  const filterAkses = aksesEksternal(req.user)
+    ? "(w.owner_id = ? OR wm.member_id IS NOT NULL)"
+    : "(w.owner_id = ? OR wm.member_id IS NOT NULL OR COALESCE(w.is_private, 0) = 0)";
   const params = [req.user.id, req.user.id, req.user.id, statusFilter, statusFilter];
 
   const workspaces = db.prepare(`
@@ -79,7 +81,8 @@ router.get("/api/pm/workspaces/:id", requireAuth, requirePermission("pm_workspac
     SELECT role FROM pm_workspace_members WHERE workspace_id = ? AND member_id = ?
   `).get(req.params.id, req.user.id);
 
-  if (workspace.owner_id !== req.user.id && !access && Number(workspace.is_private) === 1) {
+  const bolehPublik = Number(workspace.is_private) !== 1 && !aksesEksternal(req.user);
+  if (workspace.owner_id !== req.user.id && !access && !bolehPublik) {
     return res.status(403).json({ error: "Access denied" });
   }
 

@@ -16,6 +16,8 @@ export const AKUN = {
   manager: { id: "u12", nama: "Eka Indrayani", email: "manager@uji.local", role: "manager", level: "Manager" },
   hr: { id: "u25", nama: "Ririn Hani", email: "hr@uji.local", role: "manager", level: "Manager", is_hr: true },
   staff: { id: "u1", nama: "Abiyyu Setrayana", email: "staff@uji.local", role: "staff", level: "Staff" },
+  // Akun eksternal fiktif (mitra/vendor) — dibuat oleh siapkan-db.mjs.
+  eksternal: { id: "ext_uji", nama: "Mitra Vendor Uji", email: "mitra@uji.local", role: "staff", level: "Staff", is_external: true, baru: true },
 };
 
 /**

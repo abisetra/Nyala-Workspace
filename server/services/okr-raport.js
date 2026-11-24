@@ -427,7 +427,7 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
   // atau akun di luar OKR) tidak dikirimi raport — dilaporkan sebagai info.
   const terdaftar = new Set(rankings.map((r) => r.user_id));
   const tidakTerdaftar = db
-    .prepare("SELECT id, name FROM members WHERE is_bot = 0 ORDER BY name")
+    .prepare("SELECT id, name FROM members WHERE is_bot = 0 AND COALESCE(is_external, 0) = 0 ORDER BY name")
     .all()
     .filter((m) => !terdaftar.has(m.id) && m.id !== pengirim?.id)
     .map((m) => m.name);

@@ -6,7 +6,7 @@ import cookieParser from "cookie-parser";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { attachSession } from "./middleware/auth.js";
+import { attachSession, batasiAkunEksternal, tolakPihakEksternalOKR } from "./middleware/auth.js";
 import { initDb } from "./db/connection.js";
 import sessionRoutes from "./routes/session.js";
 import memberRoutes from "./routes/members.js";
@@ -79,6 +79,10 @@ app.use((req, res, next) => {
 });
 
 app.use(attachSession);
+// Akun eksternal: hanya endpoint workspace & pengaturan pribadi (daftar putih).
+app.use(batasiAkunEksternal);
+// Akun eksternal tidak bisa menjadi pihak OKR (leader/assignee KR).
+app.use(tolakPihakEksternalOKR);
 
 app.use(sessionRoutes);
 app.use(memberRoutes);

@@ -51,7 +51,7 @@ export function OkrReportPage({ currentUser }) {
         if (batal) return;
         const daftarPeriode = Array.isArray(p) ? p : p?.data || [];
         setPeriods(daftarPeriode);
-        setMembers((Array.isArray(m) ? m : m?.members || []).filter((x) => !x.is_bot));
+        setMembers((Array.isArray(m) ? m : m?.members || []).filter((x) => !x.is_bot && !Number(x.is_external)));
         const aktif = daftarPeriode.find((x) => x.status === "active") || daftarPeriode[0];
         if (aktif) setPeriodId((id) => id || aktif.id);
       } catch (e) {

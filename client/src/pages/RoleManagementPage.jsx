@@ -36,7 +36,8 @@ export function RoleManagementPage({ currentUser }) {
       ]);
       setRoles(rolesData || []);
       setPermissions(permsData || {});
-      setAnggota((membersData || []).filter((m) => !m.is_bot));
+      // Akun eksternal tidak boleh dijadikan Super Admin.
+      setAnggota((membersData || []).filter((m) => !m.is_bot && !Number(m.is_external)));
     } catch (err) {
       console.error("Failed to load data:", err);
       showError("Gagal memuat data: " + err.message);

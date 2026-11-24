@@ -63,7 +63,7 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
     api
       .members()
       .then((rows) => {
-        const bersih = (rows || []).filter((m) => !m.is_bot);
+        const bersih = (rows || []).filter((m) => !m.is_bot && !Number(m.is_external));
         setAnggota(bersih);
         setDaftarDivisi([...new Set(bersih.map((m) => m.division_name).filter(Boolean))].sort());
       })
