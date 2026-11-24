@@ -195,7 +195,7 @@ Kartu angka menunjukkan total task, yang selesai, yang terlambat, dan jumlah ang
 Klik nama task untuk membuka detailnya. Di sini Anda bisa:
 
 - Mengubah **status**: To Do, In Progress, Blocked, On Hold, Done. Perubahan langsung tersimpan.
-- Mengubah judul, deskripsi, deadline, dan penanggung jawab.
+- Mengubah judul, deskripsi, **tanggal mulai**, **deadline**, dan penanggung jawab. Tanggal mulai dan deadline menentukan panjang bar di Timeline.
 - **Unggah** lampiran (maks. 10 MB), mengunduh lampiran, atau menghapusnya.
 - Menulis **komentar**: ketik lalu **Kirim** atau tekan Enter.
 - **Hapus task**.
@@ -206,11 +206,45 @@ Untuk menandai task selesai dengan cepat, klik lingkaran di depan nama task.
 
 Gunakan tombol **List**, **Board**, **Timeline**, dan **Kotak**.
 
-Di **Board**, task dikelompokkan per status. Geser kartu ke kolom lain untuk mengubah statusnya.
+| Tampilan | Isi |
+|---|---|
+| **List** | Task per category dan list, lengkap dengan status, penanggung jawab, dan deadline |
+| **Board** | Kolom per status (To Do, In Progress, Blocked, On Hold, Done). Geser kartu ke kolom lain untuk mengubah statusnya. Bila kolom tidak muat di layar, gulir board ke samping. |
+| **Timeline** | Jadwal task dalam bentuk bar di atas kalender (Gantt), lihat 6.5 |
+| **Kotak** | Kartu task dikelompokkan per category |
+
+Di layar laptop (di bawah ± 1536 px), panel **Anggota tim**, **Tenggat terdekat**, dan **Aktivitas** pindah ke bawah saat Anda membuka Board atau Timeline. Dengan begitu kolom board dan kalender mendapat lebar penuh.
 
 ![Tampilan board](panduan/gambar/08-workspace-board.png)
 
-### 6.5 Mengelola workspace
+### 6.5 Timeline
+
+![Tampilan timeline](panduan/gambar/08b-workspace-timeline.png)
+
+Setiap task tampil sebagai bar dari **tanggal mulai** sampai **deadline**. Task yang hanya punya deadline tampil sebagai bar satu hari. Warna bar mengikuti status (abu-abu To Do, biru In Progress, merah Blocked, oranye On Hold, hijau Done), dan task yang terlambat diberi garis tepi merah. Garis tegak biru menandai hari ini.
+
+**Mengatur tampilan**
+
+- **Category / Status / Tanpa grup**: mengelompokkan baris. Klik judul grup untuk melipat atau membukanya.
+- **Hari / Minggu / Bulan**: mengubah skala kalender.
+- **Hari ini**: menggulir kalender kembali ke hari ini.
+- Gulir ke samping untuk melihat tanggal lain. Kolom nama task dan baris tanggal tetap menempel di tempatnya.
+
+**Mengubah jadwal langsung di Timeline**
+
+| Yang ingin diubah | Caranya |
+|---|---|
+| Menggeser jadwal (mulai dan deadline sekaligus) | Seret bar ke kiri atau ke kanan |
+| Mengubah deadline | Arahkan kursor ke bar, lalu tarik **tepi kanan** bar |
+| Mengubah tanggal mulai | Tarik **tepi kiri** bar |
+| Menjadwalkan task yang belum punya tanggal | Klik tanggal yang diinginkan di baris task bertuliskan "Belum terjadwal" |
+| Membuka detail task | Klik bar (tanpa menggeser) atau klik nama task di kolom kiri |
+
+Selama menyeret, tanggal baru dan jumlah harinya tampil di atas bar. Perubahan langsung tersimpan begitu tombol mouse dilepas. Tekan **Esc** untuk membatalkan seretan.
+
+Jadwal hanya bisa diubah oleh anggota workspace. Bila Anda membuka workspace publik yang bukan milik Anda, Timeline hanya bisa dilihat.
+
+### 6.6 Mengelola workspace
 
 - **Atur** (di dalam workspace): mengubah nama, deskripsi, warna, dan visibilitas; menambah atau mengeluarkan anggota.
 - Di halaman **Workspaces**, pemilik workspace (atau Helpdesk) bisa memakai ikon:

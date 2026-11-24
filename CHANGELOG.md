@@ -6,6 +6,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### 🗓️ Workspace: tata letak laptop & Timeline interaktif
+
+- **Perbaikan tata letak.** Di layar laptop (1280–1440 px), kolom Board meluber menimpa panel "Anggota tim" dan menutupi tombol "+ Task". Kolom utama kini memakai `min-width: 0`, sehingga isinya digulir di dalam kolomnya sendiri. Saat Board/Timeline dibuka di layar di bawah 1536 px, panel samping turun ke bawah dan kartunya berjajar.
+- **Kartu Board.** Tag status, tanggal, dan avatar tidak lagi saling menimpa di kolom sempit.
+- **Timeline baru (Gantt ala ClickUp)**, menggantikan versi lama:
+  - Bar memakai tanggal mulai → deadline.
+  - Skala Hari, Minggu, dan Bulan, plus tombol "Hari ini".
+  - Pengelompokan per Category atau Status (bisa dilipat).
+  - Kolom task dan header tanggal menempel saat digulir.
+  - Seret bar untuk menggeser jadwal, tarik tepi bar untuk mengubah tanggal mulai/deadline, dan klik tanggal untuk menjadwalkan task yang belum punya tanggal.
+  - Dapat dipakai di mode gelap.
+  - Hanya-lihat untuk pengunjung workspace publik.
+- **Detail task** kini punya kolom **Tanggal mulai**.
+- **Uji E2E** `09-timeline.spec.js`: 15 skenario untuk tata letak di 1280, 1366, dan 1440 px serta interaksi Timeline.
+
 ### 🧪 Pengujian end-to-end & perbaikan bug
 
 > **Dampak ke pengguna:** notifikasi "Task Baru Ditugaskan" kini terkirim dan

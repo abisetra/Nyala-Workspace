@@ -280,6 +280,35 @@ Tingkat keparahan:
   - `muat()` memakai penghitung permintaan, sehingga hanya respons terakhir yang mengisi daftar.
   - Efek pencarian dilewati saat mount dan selalu memanggil `muat()` versi terbaru.
 
+### Pembaruan 24 Nov 2026 — tata letak workspace & Timeline
+
+Laporan pengguna: di ukuran laptop, komponen pada tampilan Board saling tumpang tindih.
+
+- **Penyebab:** kolom utama halaman workspace (grid `minmax(0,1fr) 300px` mulai 1280 px) tidak memakai `min-width: 0`. Akibatnya kelima kolom board meluber ke bawah panel "Anggota tim" dan menutupi tombol "+ Task". Di kartu board, tanggal dan avatar juga menimpa tag status.
+- **Perbaikan:** kolom utama diberi `min-width: 0`, dan isi board/timeline digulir di dalam wadahnya sendiri. Untuk Board/Timeline di bawah 1536 px, panel samping turun ke bawah. Footer kartu dibuat bisa pindah baris.
+- **Timeline** diganti menjadi Gantt interaktif (lihat CHANGELOG).
+
+Berkas uji baru `09-timeline.spec.js` berisi **15 skenario**, semuanya lulus:
+
+| ID | Skenario |
+|---|---|
+| T01 | Di 1280, 1366, dan 1440 px, mode List, Board, Timeline, dan Kotak tidak menimpa panel samping; tombol "+ Task" tidak tertutup; halaman tidak menggulir ke samping |
+| T02 | Tag, tanggal, dan avatar di kartu board tidak bertumpuk |
+| T03 | Bar timeline mengikuti tanggal mulai/deadline; task tanpa jadwal diberi petunjuk |
+| T04 | Bar diseret +3 hari, dan tanggalnya tersimpan di server |
+| T05 | Tepi kanan memperpanjang deadline, tepi kiri memajukan tanggal mulai |
+| T06 | Deadline tidak bisa ditarik melewati tanggal mulai |
+| T07 | Klik tanggal menjadwalkan task yang belum terjadwal |
+| T08 | Klik bar membuka detail; mengubah tanggal mulai dari detail tersimpan |
+| T09 | Skala Hari/Minggu/Bulan dan tombol "Hari ini" |
+| T10 | Pengelompokan Status dan melipat grup |
+| T11 | Pengunjung workspace publik hanya bisa melihat |
+| T00, T12 | Persiapan dan pembersihan data uji |
+
+T01 sudah dibuktikan gagal pada tata letak lama ("Board: tombol Task tertutup") dan lulus setelah perbaikan.
+
+**Hasil suite penuh setelah pembaruan:** 88 skenario lulus, 0 gagal, 3 dilewati (pengambil tangkapan layar).
+
 ## 5. Catatan lain (bukan bug, perlu diputuskan)
 
 1. **Raport OKR hanya menghitung KR tempat karyawan tercatat sebagai *assignee*.** Leader yang tidak sekaligus assignee mendapat raport kosong ("Belum ada Key Result untuk orang ini"). Bila leader juga dinilai, ini perlu diubah. Bila tidak, pastikan leader selalu dimasukkan sebagai assignee.

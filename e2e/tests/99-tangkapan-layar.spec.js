@@ -52,7 +52,9 @@ test.describe("Tangkapan — Staff", () => {
     const list = await (await page.request.post(`/api/pm/workspaces/${id}/lists`, { data: { name: "Konten", category_id: kat.id } })).json();
     const tugas = ["Susun kalender konten", "Desain poster kampanye", "Rekam video teaser"];
     for (const [i, nama] of tugas.entries()) {
-      const t = await (await page.request.post(`/api/pm/lists/${list.id}/tasks`, { data: { name: nama, due_date: tanggal(3 + i * 4) } })).json();
+      const t = await (await page.request.post(`/api/pm/lists/${list.id}/tasks`, {
+        data: { name: nama, start_date: tanggal(i * 4 - 2), due_date: tanggal(3 + i * 4), assignee_ids: i ? [AKUN.manager.id] : [] },
+      })).json();
       if (i === 1) await page.request.patch(`/api/pm/tasks/${t.id}`, { data: { status: "in_progress" } });
     }
     await buka(page, "workspaces");
@@ -64,6 +66,9 @@ test.describe("Tangkapan — Staff", () => {
     await page.getByRole("button", { name: "Board", exact: true }).click();
     await tenang(page);
     await foto(page, "08-workspace-board");
+    await page.getByRole("button", { name: "Timeline", exact: true }).click();
+    await tenang(page);
+    await foto(page, "08b-workspace-timeline");
     await page.getByText("Desain poster kampanye", { exact: true }).first().click();
     await tenang(page);
     await foto(page, "09-task-detail");
