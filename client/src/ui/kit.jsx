@@ -49,7 +49,12 @@ export function TButton({ t, variant = "default", size = "md", icon, children, .
     <button
       {...rest}
       style={{
-        ...sizes,
+        // `sizes` memuat `radius` (bukan properti CSS), jadi dipetakan ke
+        // borderRadius. Sebelumnya `...sizes` membuat tombol tampil kotak.
+        height: sizes.height,
+        padding: sizes.padding,
+        fontSize: sizes.fontSize,
+        borderRadius: sizes.radius,
         ...styles,
         display: "inline-flex",
         alignItems: "center",
