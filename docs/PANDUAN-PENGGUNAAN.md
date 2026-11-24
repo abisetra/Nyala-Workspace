@@ -75,7 +75,20 @@ Akun bertanda **Eksternal** sengaja dibatasi, apa pun level yang dipilih:
 
 Setelah masuk, akun eksternal langsung dibawa ke halaman **Workspaces**. Tautan ke halaman lain otomatis dialihkan ke sana, dan server menolak akses ke data selain workspace.
 
-Akun eksternal juga tidak muncul di pemilih leader/assignee OKR, peserta perjalanan dinas, raport, maupun hasil pencarian anggota.
+Akun eksternal juga **dikeluarkan dari sistem lain**. Aturan ini dijaga di server, bukan hanya di tampilan:
+
+| Modul | Aturan untuk akun eksternal |
+|---|---|
+| **OKR** | Tidak bisa dijadikan leader atau assignee Key Result (bulanan maupun tahunan). Tidak ikut Rangking Performa di dashboard, termasuk dashboard publik. |
+| **Raport OKR** | Tidak muncul di daftar karyawan dan tidak dikirimi raport. |
+| **Perjalanan Dinas** | Tidak bisa menjadi PIC, VP project, peserta, atau approver final. Tidak menerima notifikasi HCGA/Finance. |
+| **Direct Messages** | Tidak bisa dikirimi pesan. |
+| **Lainnya** | Tidak muncul di pencarian anggota, pilihan VP divisi, atau daftar Super Admin. |
+
+Supaya data tetap rapi, ada dua batasan saat memasang penanda Eksternal:
+
+- Anggota yang masih memegang **Key Result di periode aktif** atau masih terlibat di **perjalanan dinas yang sedang berjalan** tidak bisa langsung ditandai eksternal. Alihkan dulu tugasnya ke anggota lain. Data periode yang sudah ditutup tetap tersimpan sebagai riwayat.
+- Penanda Eksternal tidak bisa digabung dengan tanda **HR**, **Finance**, atau **Approver final**. Saat kotak Eksternal dicentang, ketiga tanda itu otomatis dilepas.
 
 Penanda Eksternal tidak berlaku untuk level **Helpdesk**.
 

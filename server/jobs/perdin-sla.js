@@ -46,7 +46,7 @@ function penanggungJawab(pengajuan, cfg) {
       return [pengajuan.pic_id];
     case "hcga_review":
       return db
-        .prepare("SELECT id FROM members WHERE is_hr = 1 AND is_bot = 0")
+        .prepare("SELECT id FROM members WHERE is_hr = 1 AND is_bot = 0 AND COALESCE(is_external, 0) = 0")
         .all()
         .map((r) => r.id)
         .filter((id) => id !== pengajuan.pic_id && id !== pengajuan.created_by);

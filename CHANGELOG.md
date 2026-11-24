@@ -21,9 +21,17 @@ All notable changes to this project will be documented in this file.
   - Sidebar hanya berisi Workspaces & Pengaturan, dan hash lain dialihkan ke `#workspaces`.
   - Tidak ada polling DM atau pemuatan OKR.
   - Tombol buat workspace disembunyikan.
-- **Daftar anggota internal.** Akun eksternal disembunyikan dari pemilih OKR (bulanan & tahunan), peserta Perjalanan Dinas, Raport OKR, dan hasil pencarian anggota.
+- **Dikeluarkan dari OKR, raport, perjalanan dinas, dan DM** (dijaga di server):
+  - **OKR:** tidak bisa menjadi leader/assignee KR (bulanan & tahunan; `tolakPihakEksternalOKR`), dan tidak ikut ranking performa, termasuk dashboard publik.
+  - **Raport OKR:** tidak masuk daftar raport.
+  - **Perjalanan Dinas:** tidak bisa menjadi PIC/VP project/peserta/approver final, dan tidak menerima notifikasi HR/Finance.
+  - **Direct Messages:** tidak bisa dikirimi DM.
+  - **Daftar di klien:** disembunyikan dari pemilih OKR, peserta & filter PIC perdin, Raport, VP divisi, Super Admin, dan pencarian anggota.
+- **Validasi penanda:**
+  - Tidak bisa digabung dengan HR/Finance/Approver final (422); formulir melepas ketiga tanda itu otomatis.
+  - Ditolak (409) bila anggota masih memegang KR di periode aktif atau perjalanan dinas yang berjalan.
 - **Pengecualian.** Penanda ini tidak berlaku untuk level Helpdesk.
-- **Uji E2E.** `10-eksternal.spec.js` berisi 15 skenario.
+- **Uji E2E.** `10-eksternal.spec.js` berisi 22 skenario.
 
 ### 🗓️ Workspace: tata letak laptop & Timeline interaktif
 

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { uid } from "../utils.js";
 import { db } from "../db/connection.js";
-import { listMembers, listDivisions } from "../db/members.js";
+import { listMembers, listDivisions, keterlibatanAktif } from "../db/members.js";
 import { listActivityLog, countActivityLog, daftarEntityLog, recordLog } from "../db/activity.js";
 import { requireAuth, requireAdmin, requirePermission, requireAdminOrHr, requireAdminOrHrOrPermission, requireAdminOrHelpdesk, aksesEksternal } from "../middleware/auth.js";
 import bcrypt from "bcryptjs";
@@ -234,6 +234,39 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
   if (!aktorAdmin) {
     const tolak = cekBatasEditNonAdmin(req.user, req.params.id, req.body || {});
     if (tolak) return res.status(403).json({ error: tolak });
+  }
+
+  // Akun eksternal hanya bagian dari Workspace: tidak boleh sekaligus memegang
+  // peran OKR/perjalanan dinas (HR, Finance, approver final).
+  {
+    const kini = db.prepare("SELECT is_external, is_hr, is_finance FROM members WHERE id = ?").get(req.params.id);
+    if (kini) {
+      const nilai = (k) => (req.body[k] !== undefined ? (req.body[k] ? 1 : 0) : Number(kini[k]) ? 1 : 0);
+      let approver = false;
+      if (req.body.is_final_approver !== undefined) approver = !!req.body.is_final_approver;
+      else {
+        try {
+          const baris = db.prepare("SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'").get();
+          approver = (baris ? JSON.parse(baris.value) : []).includes(req.params.id);
+        } catch {
+          approver = false;
+        }
+      }
+      if (nilai("is_external") === 1 && (nilai("is_hr") || nilai("is_finance") || approver)) {
+        return res.status(422).json({
+          error: "Akun eksternal tidak bisa sekaligus bertanda HR, Finance, atau Approver final. Hapus tanda tersebut lebih dulu.",
+        });
+      }
+      // Baru dijadikan eksternal: pastikan tidak lagi memegang OKR/perdin aktif.
+      if (nilai("is_external") === 1 && !Number(kini.is_external)) {
+        const terlibat = keterlibatanAktif(req.params.id);
+        if (terlibat.length) {
+          return res.status(409).json({
+            error: `Anggota ini masih terlibat di ${terlibat.join(", ")}. Alihkan ke anggota lain dulu sebelum menandainya sebagai akun eksternal.`,
+          });
+        }
+      }
+    }
   }
 
   for (const k of allowed) {

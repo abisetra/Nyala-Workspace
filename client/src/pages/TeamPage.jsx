@@ -693,7 +693,15 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                   type="checkbox"
                   className="mt-1"
                   checked={Number(memberForm.is_external) === 1}
-                  onChange={(e) => setMemberForm((prev) => ({ ...prev, is_external: e.target.checked ? 1 : 0 }))}
+                  onChange={(e) => {
+                    const v = e.target.checked ? 1 : 0;
+                    // Akun eksternal tidak boleh memegang peran OKR/perjalanan dinas.
+                    setMemberForm((prev) => ({
+                      ...prev,
+                      is_external: v,
+                      ...(v ? { is_hr: 0, is_finance: 0, is_final_approver: 0 } : {}),
+                    }));
+                  }}
                   style={{ accentColor: C.text }}
                 />
                 <span>
@@ -717,6 +725,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_hr) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_hr: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -733,6 +742,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_finance) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -749,6 +759,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                     type="checkbox"
                     className="mt-1"
                     checked={Number(memberForm.is_final_approver) === 1}
+                    disabled={Number(memberForm.is_external) === 1}
                     onChange={(e) => setMemberForm((prev) => ({ ...prev, is_final_approver: e.target.checked ? 1 : 0 }))}
                     style={{ accentColor: C.text }}
                   />
@@ -848,7 +859,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
                 <option value="">Belum ditentukan</option>
                 {members
-                  .filter((m) => m.role === "vp" && !m.is_bot)
+                  .filter((m) => m.role === "vp" && !m.is_bot && !Number(m.is_external))
                   .map((m) => (
                     <option key={m.id} value={m.id}>
                       {m.name}

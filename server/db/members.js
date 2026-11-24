@@ -55,3 +55,59 @@ export function massageMember(m, prefix = "") {
     role,
   };
 }
+
+/**
+ * Nama anggota EKSTERNAL di antara `ids` (kosong bila tidak ada). Dipakai
+ * untuk menolak akun eksternal menjadi pihak di OKR, perjalanan dinas, dan DM:
+ * akun eksternal hanya bagian dari modul Workspace.
+ */
+export function namaEksternal(ids) {
+  const unik = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!unik.length) return [];
+  return db
+    .prepare(
+      `SELECT name FROM members
+        WHERE id IN (${unik.map(() => "?").join(",")})
+          AND COALESCE(is_external, 0) = 1 AND is_admin = 0 AND role <> 'helpdesk'`
+    )
+    .all(...unik)
+    .map((r) => r.name);
+}
+
+/**
+ * Keterlibatan anggota yang masih berjalan di OKR dan perjalanan dinas.
+ * Dipakai sebelum menandai anggota sebagai eksternal: tugasnya harus dialihkan
+ * dulu, karena akun eksternal tidak boleh tampil di modul tersebut.
+ * Mengembalikan daftar kalimat (kosong bila bebas).
+ */
+export function keterlibatanAktif(memberId) {
+  const hasil = [];
+  const hitung = (sql, ...p) => db.prepare(sql).get(...p).n;
+  const krBulanan = hitung(
+    `SELECT COUNT(DISTINCT kr.id) n FROM okr_key_results kr
+       JOIN okr_objectives o ON o.id = kr.objective_id
+       JOIN okr_periods p ON p.id = o.period_id
+       LEFT JOIN okr_kr_assignees a ON a.kr_id = kr.id AND a.member_id = ?
+      WHERE p.status = 'active' AND (kr.leader_id = ? OR a.member_id IS NOT NULL)`,
+    memberId, memberId
+  );
+  const krTahunan = hitung(
+    `SELECT COUNT(DISTINCT kr.id) n FROM okr_yearly_key_results kr
+       JOIN okr_yearly_objectives o ON o.id = kr.objective_id
+       JOIN okr_yearly_periods p ON p.id = o.period_id
+       LEFT JOIN okr_yearly_kr_assignees a ON a.kr_id = kr.id AND a.member_id = ?
+      WHERE p.status = 'active' AND (kr.leader_id = ? OR a.member_id IS NOT NULL)`,
+    memberId, memberId
+  );
+  const perdin = hitung(
+    `SELECT COUNT(*) n FROM travel_requests r
+      WHERE r.deleted_at IS NULL AND r.status NOT IN ('completed', 'rejected', 'cancelled')
+        AND (r.pic_id = ? OR r.vp_project_id = ?
+             OR EXISTS (SELECT 1 FROM travel_participants tp WHERE tp.request_id = r.id AND tp.member_id = ?))`,
+    memberId, memberId, memberId
+  );
+  if (krBulanan) hasil.push(`${krBulanan} Key Result bulanan pada periode aktif`);
+  if (krTahunan) hasil.push(`${krTahunan} Key Result tahunan pada periode aktif`);
+  if (perdin) hasil.push(`${perdin} pengajuan perjalanan dinas yang masih berjalan`);
+  return hasil;
+}

@@ -2,6 +2,7 @@ import { SESSION_COOKIE, LEVEL_RANK } from "../config.js";
 import { getSession } from "../db/sessions.js";
 import { db } from "../db/connection.js";
 import { getSetting } from "../db/settings.js";
+import { namaEksternal } from "../db/members.js";
 
 // Best-effort session resolution: attaches `req.user` if a valid session
 // cookie is present, otherwise leaves it null. Routes decide their own
@@ -315,4 +316,21 @@ export function batasiAkunEksternal(req, res, next) {
   const buatWorkspace = req.method === "POST" && req.path === "/api/pm/workspaces";
   if (boleh && !buatWorkspace) return next();
   return res.status(403).json({ error: "Akun eksternal hanya dapat mengakses Workspace yang diikutinya." });
+}
+
+/**
+ * Akun eksternal tidak boleh menjadi leader/assignee Key Result (bulanan
+ * maupun tahunan). Dipasang global agar semua rute KR — sekarang dan nanti —
+ * ikut terjaga tanpa mengubah tiap handler.
+ */
+const JALUR_KR = /^\/api\/okr(-yearly)?\/key-results(\/[^/]+)?$/;
+export function tolakPihakEksternalOKR(req, res, next) {
+  if (!["POST", "PATCH", "PUT"].includes(req.method) || !JALUR_KR.test(req.path)) return next();
+  const b = req.body || {};
+  const ids = [b.leader_id, b.assignee_id, ...(Array.isArray(b.assignee_ids) ? b.assignee_ids : [])];
+  const nama = namaEksternal(ids);
+  if (nama.length) {
+    return res.status(422).json({ error: `Akun eksternal tidak bisa menjadi leader atau assignee OKR: ${nama.join(", ")}` });
+  }
+  next();
 }

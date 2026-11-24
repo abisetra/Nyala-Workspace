@@ -38,7 +38,7 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       `SELECT m.id, m.name, m.short, m.color, m.division_id, d.name as division_name
        FROM members m
        LEFT JOIN divisions d ON m.division_id = d.id
-       WHERE m.is_bot = 0`
+       WHERE m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0`
     )
     .all();
 

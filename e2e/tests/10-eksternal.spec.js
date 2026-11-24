@@ -174,6 +174,97 @@ test.describe("Eksternal — dikelola Helpdesk", () => {
 
 });
 
+test.describe("Eksternal — dikeluarkan dari OKR, perjalanan dinas, dan DM", () => {
+  test.use({ storageState: sesi("helpdesk") });
+
+  test("E16 server menolak akun eksternal sebagai leader/assignee Key Result (bulanan & tahunan)", async ({ page }) => {
+    const percobaan = [
+      ["POST", "/api/okr/key-results", { objective_id: "x", name: "KR uji", leader_id: AKUN.eksternal.id }],
+      ["POST", "/api/okr/key-results", { objective_id: "x", name: "KR uji", leader_id: AKUN.staff.id, assignee_ids: [AKUN.eksternal.id] }],
+      ["PATCH", "/api/okr/key-results/kr-apa-saja", { assignee_ids: [AKUN.manager.id, AKUN.eksternal.id] }],
+      ["POST", "/api/okr-yearly/key-results", { objective_id: "x", name: "KR uji", leader_id: AKUN.eksternal.id }],
+    ];
+    for (const [metode, jalur, data] of percobaan) {
+      const r = await page.request.fetch(jalur, { method: metode, data });
+      expect(r.status(), `${metode} ${jalur}`).toBe(422);
+      expect((await r.json()).error).toContain("Akun eksternal tidak bisa menjadi leader atau assignee OKR");
+    }
+  });
+
+  test("E17 dashboard ranking & raport OKR tidak memuat akun eksternal", async ({ page }) => {
+    const p = await (await page.request.get("/api/okr/periods/active")).json();
+    test.skip(!p?.id, "butuh periode OKR aktif dari skenario 03");
+    const perf = await (await page.request.get(`/api/okr/dashboard/performance?period_id=${p.id}`)).json();
+    const daftar = JSON.stringify(perf);
+    expect(daftar).not.toContain(AKUN.eksternal.id);
+    await buka(page, "raport-okr");
+    const opsi = page.locator("select").nth(1).locator("option", { hasText: AKUN.eksternal.nama });
+    await expect(opsi).toHaveCount(0);
+  });
+
+  test("E18 akun eksternal tidak bisa dijadikan approver final perjalanan dinas", async ({ page }) => {
+    const r = await page.request.put("/api/perdin/config", { data: { final_approver_ids: [AKUN.direksi.id, AKUN.eksternal.id] } });
+    expect(r.status()).toBe(422);
+    expect((await r.json()).error).toContain("Akun eksternal tidak bisa menjadi approver final");
+  });
+
+  test("E19 tanda eksternal tidak bisa digabung dengan HR/Finance (server & formulir)", async ({ page }) => {
+    const { id: baru } = await (await page.request.post("/api/members", { data: { name: "Calon Eksternal Uji", short: "Calon" } })).json();
+    try {
+      expect((await page.request.patch(`/api/members/${baru}`, { data: { is_hr: 1 } })).ok()).toBeTruthy();
+      const r = await page.request.patch(`/api/members/${baru}`, { data: { is_external: 1 } });
+      expect(r.status()).toBe(422);
+
+      await buka(page, "settings:tim");
+      await page.getByPlaceholder("Cari anggota (nama, username, email, level)...").fill("Calon Eksternal");
+      const kartu = page.locator("div").filter({ hasText: "@Calon" }).filter({ has: page.getByTitle("Edit", { exact: true }) }).last();
+      await kartu.getByTitle("Edit", { exact: true }).click();
+      const form = laci(page, "Edit Anggota");
+      await expect(form.getByRole("checkbox", { name: /^HR/ })).toBeChecked();
+      await form.getByRole("checkbox", { name: /Akun eksternal/ }).check();
+      await expect(form.getByRole("checkbox", { name: /^HR/ })).not.toBeChecked();
+      await expect(form.getByRole("checkbox", { name: /^HR/ })).toBeDisabled();
+      await form.getByRole("button", { name: "Simpan", exact: true }).click();
+      await expect(form).toBeHidden();
+      const m = (await (await page.request.get("/api/members")).json()).find((x) => x.id === baru);
+      expect([Number(m.is_external), Number(m.is_hr)]).toEqual([1, 0]);
+    } finally {
+      await page.request.delete(`/api/members/${baru}`);
+    }
+  });
+
+  test("E20 anggota yang masih memegang KR aktif tidak bisa langsung dijadikan eksternal", async ({ page }) => {
+    const krs = await (await page.request.get(`/api/okr/key-results?assignee_id=${AKUN.manager.id}`)).json();
+    test.skip(!Array.isArray(krs) || krs.length === 0, "butuh KR aktif dari skenario 03");
+    const r = await page.request.patch(`/api/members/${AKUN.manager.id}`, { data: { is_external: 1 } });
+    expect(r.status()).toBe(409);
+    expect((await r.json()).error).toContain("Key Result bulanan pada periode aktif");
+    const m = (await (await page.request.get("/api/members")).json()).find((x) => x.id === AKUN.manager.id);
+    expect(Number(m.is_external)).toBe(0);
+  });
+});
+
+test.describe("Eksternal — dari sisi karyawan (Staff)", () => {
+  test.use({ storageState: sesi("staff") });
+
+  test("E21 akun eksternal tidak bisa menjadi peserta/PIC perjalanan dinas (server)", async ({ page }) => {
+    const r = await page.request.post("/api/perdin", {
+      data: {
+        title: "Uji peserta eksternal", pic_id: AKUN.staff.id, start_date: "2026-12-01", end_date: "2026-12-02",
+        participants: [{ member_id: AKUN.staff.id }, { member_id: AKUN.eksternal.id }], costs: [],
+      },
+    });
+    expect(r.status()).toBe(422);
+    expect(JSON.stringify(await r.json())).toContain("Akun eksternal tidak bisa menjadi PIC, VP project, atau peserta");
+  });
+
+  test("E22 karyawan tidak bisa mengirim Direct Message ke akun eksternal", async ({ page }) => {
+    const r = await page.request.post("/api/dm-conversations", { data: { participant_id: AKUN.eksternal.id } });
+    expect(r.status()).toBe(403);
+    expect((await r.json()).error).toContain("Akun eksternal tidak bisa menerima Direct Message");
+  });
+});
+
 test.describe("Eksternal — pembersihan oleh pemilik", () => {
   test.use({ storageState: sesi("staff") });
   test("E15 hapus workspace uji", async ({ page }) => {

@@ -311,7 +311,7 @@ T01 sudah dibuktikan gagal pada tata letak lama ("Board: tombol Task tertutup") 
 
 ### Pembaruan 24 Nov 2026 — akun eksternal
 
-Fitur baru: penanda **Akun eksternal**, untuk akun yang hanya boleh mengakses Workspace. Berkas `10-eksternal.spec.js` berisi **15 skenario**, semuanya lulus:
+Fitur baru: penanda **Akun eksternal**, untuk akun yang hanya boleh mengakses Workspace. Berkas `10-eksternal.spec.js` berisi **22 skenario**, semuanya lulus:
 
 | ID | Skenario |
 |---|---|
@@ -327,9 +327,16 @@ Fitur baru: penanda **Akun eksternal**, untuk akun yang hanya boleh mengakses Wo
 | E02, E13 | Akun eksternal tidak muncul di pencarian anggota karyawan maupun di daftar peserta perjalanan dinas |
 | E12 | Helpdesk membuat anggota eksternal dari Anggota & Tim, dan badge EKSTERNAL tampil |
 | E14 | Penanda eksternal tidak berlaku untuk Helpdesk |
+| E16 | Server menolak akun eksternal sebagai leader/assignee KR bulanan & tahunan (422) |
+| E17 | Ranking performa & daftar Raport OKR tidak memuat akun eksternal |
+| E18 | Akun eksternal ditolak sebagai approver final perjalanan dinas |
+| E19 | Penanda eksternal tidak bisa digabung dengan HR. Di formulir, mencentang Eksternal melepas & mengunci HR/Finance/Approver |
+| E20 | Anggota yang masih memegang KR periode aktif tidak bisa langsung dijadikan eksternal (409) |
+| E21 | Server menolak akun eksternal sebagai peserta/PIC perjalanan dinas |
+| E22 | Karyawan tidak bisa mengirim DM ke akun eksternal |
 | E01, E15 | Persiapan dan pembersihan data uji |
 
-**Hasil suite penuh:** 103 skenario lulus, 0 gagal, 3 dilewati. Smoke test CI: 9/9, 60/60, dan 27/27.
+**Hasil suite penuh:** 110 skenario lulus, 0 gagal, 3 dilewati. Smoke test CI: 9/9, 60/60, dan 27/27.
 
 **Temuan baru (BUG-06, sudah ada sebelum perubahan ini, belum diperbaiki):** pada database yang benar-benar kosong, `node index.js` langsung berhenti dengan galat `no such table: sessions`.
 - **Penyebab:** `db/sessions.js` menyiapkan query di tingkat modul, sebelum `initDb()` di `app.js` sempat membuat tabel.
