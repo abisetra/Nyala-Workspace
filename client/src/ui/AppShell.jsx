@@ -1040,7 +1040,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       <SettingsView t={t} currentUser={currentUser} />
     );
   } else if (page === "activity") {
-    isi = <ActivityLogPage currentUser={currentUser} />;
+    // Halaman ini punya daftar panjang: beri wadah yang bisa di-scroll sendiri
+    // (`main` sengaja overflow:hidden, jadi tiap halaman wajib menyediakan
+    // area gulirnya). Tanpa ini isi terpotong dan tidak bisa digulir.
+    isi = (
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
+        <ActivityLogPage currentUser={currentUser} />
+      </div>
+    );
   } else if (page === "pages") {
     isi = <PagesAdmin t={t} onNavigate={navigasi} />;
   } else if (page === "halaman") {
