@@ -49,6 +49,8 @@ export function TButton({ t, variant = "default", size = "md", icon, children, .
   return (
     <button
       {...rest}
+      className={`nyala-btn nyala-btn-${variant} ${rest.className || ""}`.trim()}
+      data-component="TButton"
       style={{
         // `sizes` memuat `radius` (bukan properti CSS), jadi dipetakan ke
         // borderRadius. Sebelumnya `...sizes` membuat tombol tampil kotak.
@@ -77,6 +79,8 @@ export function TIconButton({ t, title, children, active, ...rest }) {
   return (
     <button
       {...rest}
+      className={`nyala-icon-btn ${rest.className || ""}`.trim()}
+      data-component="TIconButton"
       title={title}
       style={{
         width: 36,
@@ -96,9 +100,11 @@ export function TIconButton({ t, title, children, active, ...rest }) {
 }
 
 /* -------------------------------------------------------------------- kartu */
-export function TCard({ t, children, style, padding = 0 }) {
+export function TCard({ t, children, style, padding = 0, className = "" }) {
   return (
     <div
+      className={`nyala-card ${className}`.trim()}
+      data-component="TCard"
       style={{
         background: t.card,
         border: `1px solid ${t.border}`,
@@ -114,9 +120,11 @@ export function TCard({ t, children, style, padding = 0 }) {
 }
 
 /** Kartu statistik dengan lingkaran dekoratif khas design system ini. */
-export function TStatCard({ t, label, value, suffix, foot, icon }) {
+export function TStatCard({ t, label, value, suffix, foot, icon, className = "" }) {
   return (
     <div
+      className={`nyala-stat-card ${className}`.trim()}
+      data-component="TStatCard"
       style={{
         position: "relative",
         overflow: "hidden",
@@ -194,6 +202,8 @@ export function TTag({ t, tone = "neutral", children, style }) {
 
   return (
     <span
+      className={`nyala-tag nyala-tag-${tone}`}
+      data-component="TTag"
       style={{
         display: "inline-flex",
         alignItems: "center",
@@ -215,7 +225,7 @@ export function TTag({ t, tone = "neutral", children, style }) {
 /* -------------------------------------------------------------------- tabs */
 export function TTabs({ t, items, value, onChange }) {
   return (
-    <div style={{ display: "flex", gap: 2, borderBottom: `1px solid ${t.border}` }}>
+    <div className="nyala-tabs" data-component="TTabs" style={{ display: "flex", gap: 2, borderBottom: `1px solid ${t.border}` }}>
       {items.map((item) => {
         const on = item.id === value;
         return (
@@ -264,6 +274,8 @@ export function TAvatar({ t, name, size = 28, title }) {
   const huruf = inisialNama(title || name);
   return (
     <span
+      className="nyala-avatar"
+      data-component="TAvatar"
       role="img"
       aria-label={title || name || "Avatar"}
       title={title || name || "Avatar"}
@@ -352,7 +364,7 @@ export function TAvatarList({ t, names = [], size = 22, max = 3, emptyText = "ta
   const sisa = names.length - tampil.length;
 
   return (
-    <span ref={ref} style={{ position: "relative", display: "inline-flex" }}>
+    <span ref={ref} className="nyala-avatar-list" data-component="TAvatarList" style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
         onClick={(e) => {
@@ -435,7 +447,7 @@ export function TAvatarStack({ t, names = [], max = 3, size = 24 }) {
   const shown = names.slice(0, max);
   const rest = names.length - shown.length;
   return (
-    <span style={{ display: "inline-flex", alignItems: "center" }}>
+    <span className="nyala-avatar-stack" data-component="TAvatarStack" style={{ display: "inline-flex", alignItems: "center" }}>
       {shown.map((n, i) => (
         <span key={`${n}-${i}`} style={{ marginLeft: i === 0 ? 0 : -7, display: "inline-flex" }}>
           <TAvatar t={t} name={n} size={size} />
@@ -467,6 +479,8 @@ export function TAvatarStack({ t, names = [], max = 3, size = 24 }) {
 export function TProgress({ t, value = 0, width = 90, height = 6, color }) {
   return (
     <span
+      className="nyala-progress"
+      data-component="TProgress"
       style={{
         display: "block",
         width,
@@ -492,12 +506,13 @@ export function TProgress({ t, value = 0, width = 90, height = 6, color }) {
 export function TDrawer({ t, open, onClose, title, subtitle, children, footer, width = 460 }) {
   if (!open) return null;
   return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex" }}>
+    <div className="nyala-drawer-backdrop" data-component="TDrawer" style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex" }}>
       <div
         onClick={onClose}
         style={{ position: "absolute", inset: 0, background: "rgba(10,17,48,.42)" }}
       />
       <aside
+        className="nyala-drawer"
         style={{
           position: "relative",
           marginLeft: "auto",
@@ -584,7 +599,7 @@ export function TInput({ t, label, style, ...rest }) {
   }
 
   return (
-    <label style={{ display: "block" }}>
+    <label className="nyala-input-field" data-component="TInput" style={{ display: "block" }}>
       {label && (
         <span
           style={{
@@ -599,6 +614,7 @@ export function TInput({ t, label, style, ...rest }) {
       )}
       <input
         {...rest}
+        className={`nyala-input ${rest.className || ""}`.trim()}
         style={{
           width: "100%",
           height: 40,
@@ -620,7 +636,7 @@ export function TInput({ t, label, style, ...rest }) {
 
 export function TEmpty({ t, title, hint }) {
   return (
-    <div style={{ padding: "26px 18px", textAlign: "center" }}>
+    <div className="nyala-empty" data-component="TEmpty" style={{ padding: "26px 18px", textAlign: "center" }}>
       <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{title}</div>
       {hint && <div style={{ marginTop: 4, fontSize: 12, color: t.textMuted }}>{hint}</div>}
     </div>
@@ -657,7 +673,7 @@ export class ErrorBoundary extends React.Component {
 /* ------------------------------------------------------- textarea & select */
 export function TTextarea({ t, label, rows = 3, style, ...rest }) {
   return (
-    <label style={{ display: "block" }}>
+    <label className="nyala-textarea-field" data-component="TTextarea" style={{ display: "block" }}>
       {label && (
         <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
           {label}
@@ -665,6 +681,7 @@ export function TTextarea({ t, label, rows = 3, style, ...rest }) {
       )}
       <textarea
         {...rest}
+        className={`nyala-textarea ${rest.className || ""}`.trim()}
         rows={rows}
         style={{
           width: "100%",
@@ -707,7 +724,7 @@ export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus
   }, [value]);
 
   return (
-    <label style={{ display: "block" }}>
+    <label className="nyala-number-field" data-component="TNumberInput" style={{ display: "block" }}>
       {label && (
         <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
           {label}
@@ -716,6 +733,7 @@ export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus
       <span style={{ position: "relative", display: "block" }}>
         <input
           type="text"
+          className={`nyala-number-input ${rest.className || ""}`.trim()}
           inputMode="decimal"
           autoComplete="off"
           value={teks}
@@ -786,7 +804,7 @@ export function TNumberInput({ t, label, value, onChange, min, max, izinkanMinus
 
 export function TSelect({ t, label, children, style, ...rest }) {
   return (
-    <label style={{ display: "block" }}>
+    <label className="nyala-select-field" data-component="TSelect" style={{ display: "block" }}>
       {label && (
         <span style={{ display: "block", marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
           {label}
@@ -794,6 +812,7 @@ export function TSelect({ t, label, children, style, ...rest }) {
       )}
       <select
         {...rest}
+        className={`nyala-select ${rest.className || ""}`.trim()}
         style={{
           width: "100%",
           height: 40,

@@ -207,13 +207,13 @@ export function DatePicker({
   const tampilan = formatDdMmYyyy(value);
 
   const kontrol = (
-    <div ref={triggerRef} className="relative" style={{ width: style.width || "100%" }}>
+    <div ref={triggerRef} className="nyala-datepicker relative" data-component="DatePicker" style={{ width: style.width || "100%" }}>
       <button
         type="button"
         disabled={disabled}
         title={title}
         onClick={() => !disabled && setBuka((v) => !v)}
-        className={`ui-input flex w-full cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`nyala-datepicker-trigger ui-input flex w-full cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
         style={{
           ...style,
           width: "100%",
@@ -247,7 +247,8 @@ export function DatePicker({
         createPortal(
           <div
             ref={popupRef}
-            className="fixed z-[9999] w-[286px] rounded-xl border p-3 shadow-xl"
+            className="nyala-datepicker-popover fixed z-[9999] w-[286px] rounded-xl border p-3 shadow-xl"
+            data-component="DatePickerPopover"
             style={{
               top: pos.top,
               left: pos.left,

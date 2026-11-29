@@ -327,15 +327,20 @@ export default function Shell({
   });
 
   return (
-    <div style={{ height: "100vh", display: "flex", flexDirection: "column", background: t.page, fontFamily: t.font, color: t.text }}>
+    <div id="nyala-shell" className="nyala-shell" data-component="Shell" style={{ height: "100vh", display: "flex", flexDirection: "column", background: t.page, fontFamily: t.font, color: t.text }}>
       {/* topbar */}
       <header
+        id="nyala-topbar"
+        className="nyala-topbar"
+        data-component="ShellTopbar"
         style={{
           height: 64, flex: "none", display: "flex", alignItems: "center", gap: 12,
           paddingRight: 20, background: t.card, borderBottom: `1px solid ${t.border}`,
           position: "sticky", top: 0, zIndex: 30,
         }}>
         <div
+          id="nyala-brand-wrap"
+          className="nyala-brand-wrap"
           style={{
             width: kecil ? "auto" : 248, height: "100%", flex: "none", display: "flex",
             alignItems: "center", gap: 10, padding: kecil ? "0 4px 0 8px" : "0 20px",
@@ -343,6 +348,8 @@ export default function Shell({
           }}>
           {kecil && (
             <button
+              id="nyala-mobile-menu-btn"
+              className="nyala-icon-btn"
               onClick={() => setMenuMobil((v) => !v)}
               title="Menu"
               style={{
@@ -353,24 +360,45 @@ export default function Shell({
               <Menu size={19} />
             </button>
           )}
-          <img
-            src="/favicon-48.png"
-            alt="Nyala Workspace"
-            width={34}
-            height={34}
-            style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
-          />
-          {!kecil && (
-            <span style={{ lineHeight: 1.1 }}>
-              <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>
-              <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
-                Workspace
+          <button
+            id="nyala-brand"
+            className="nyala-brand"
+            data-component="ShellBrand"
+            type="button"
+            onClick={() => {
+              onNavigate?.(akunEksternal(user) ? "workspaces" : "dashboard");
+              setMenuMobil(false);
+            }}
+            title={akunEksternal(user) ? "Ke Workspaces" : "Ke Dashboard"}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 10,
+              background: "transparent",
+              border: 0,
+              padding: 0,
+              cursor: "pointer",
+              textAlign: "left",
+            }}>
+            <img
+              src="/favicon-48.png"
+              alt="Nyala Workspace"
+              width={34}
+              height={34}
+              style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
+            />
+            {!kecil && (
+              <span style={{ lineHeight: 1.1 }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>
+                <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
+                  Workspace
+                </span>
               </span>
-            </span>
-          )}
+            )}
+          </button>
         </div>
 
-        <div ref={cariRef} style={{ position: "relative", flex: 1, minWidth: 0, maxWidth: 420 }}>
+        <div id="nyala-global-search" ref={cariRef} className="nyala-global-search" data-component="GlobalSearch" style={{ position: "relative", flex: 1, minWidth: 0, maxWidth: 420 }}>
           <div style={{
             display: "flex", alignItems: "center", gap: 9, height: 40,
             padding: "0 12px", borderRadius: t.radius.md, background: t.subtle,
@@ -725,7 +753,7 @@ export default function Shell({
           />
         )}
         {(!kecil || menuMobil) && (
-        <aside style={{
+        <aside id="nyala-sidebar" className="nyala-sidebar" data-component="ShellSidebar" style={{
           width: 248, flex: "none", background: t.card, borderRight: `1px solid ${t.border}`,
           padding: 12, display: "flex", flexDirection: "column", minHeight: 0,
           ...(kecil
@@ -938,7 +966,7 @@ export default function Shell({
         </aside>
         )}
 
-        <main style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+        <main id="nyala-main" className="nyala-main" data-component="ShellMain" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
           {children}
         </main>
       </div>

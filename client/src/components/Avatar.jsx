@@ -47,6 +47,8 @@ export function Avatar({ user, size = 36 }) {
 
   return (
     <span
+      className="nyala-avatar"
+      data-component="Avatar"
       role="img"
       aria-label={user.name || "Avatar"}
       title={user.name || "Avatar"}

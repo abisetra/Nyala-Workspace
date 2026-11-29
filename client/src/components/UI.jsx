@@ -24,9 +24,10 @@ export function Badge({ children, color, small }) {
   const base = color || C.mute;
   return (
     <span
-      className={`inline-flex items-center rounded-full font-semibold ${
+      className={`nyala-badge inline-flex items-center rounded-full font-semibold ${
         small ? "px-2 py-0.5 text-[10.5px]" : "px-2.5 py-1 text-[11.5px]"
       }`}
+      data-component="Badge"
       style={{ background: base + "1A", color: base }}>
       {children}
     </span>
@@ -36,7 +37,10 @@ export function Badge({ children, color, small }) {
 /* ---------------------------------- Card ----------------------------------- */
 export function Card({ children, className = "", style = {}, padded = true }) {
   return (
-    <div className={`ui-card ${padded ? "ui-card-pad" : ""} ${className}`} style={style}>
+    <div
+      className={`nyala-card ui-card ${padded ? "ui-card-pad" : ""} ${className}`.trim()}
+      data-component="Card"
+      style={style}>
       {children}
     </div>
   );
@@ -69,9 +73,10 @@ export function Button({
       disabled={disabled}
       title={title}
       style={style}
-      className={`ui-btn ${variants[variant] || variants.primary} ${
+      data-component="Button"
+      className={`nyala-btn nyala-btn-${variant} ui-btn ${variants[variant] || variants.primary} ${
         small ? "ui-btn-sm" : ""
-      } ${className}`}>
+      } ${className}`.trim()}>
       {icon}
       {children}
     </button>
@@ -94,11 +99,12 @@ export function Drawer({ children, onClose, title, subtitle, width = 520 }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in"
+      className="nyala-drawer-backdrop fixed inset-0 z-50 flex animate-fade-in"
+      data-component="Drawer"
       style={{ background: "rgba(9,12,18,.42)" }}
       onMouseDown={onClose}>
       <div
-        className="ml-auto flex h-full w-full flex-col animate-slide-left border-l shadow-pop"
+        className="nyala-drawer ml-auto flex h-full w-full flex-col animate-slide-left border-l shadow-pop"
         style={{
           maxWidth: width,
           background: C.card,
@@ -144,11 +150,12 @@ export function Modal({ children, onClose, title, wide }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center p-4"
+      className="nyala-modal-backdrop fixed inset-0 z-50 flex animate-fade-in items-center justify-center p-4"
+      data-component="Modal"
       style={{ background: "rgba(9,12,18,.52)", backdropFilter: "blur(3px)" }}
       onMouseDown={onClose}>
       <div
-        className={`w-full animate-slide-up rounded-card border shadow-pop ${
+        className={`nyala-modal w-full animate-slide-up rounded-card border shadow-pop ${
           wide ? "max-w-4xl" : "max-w-lg"
         }`}
         style={{
@@ -213,7 +220,8 @@ export function Input({
       onChange={(e) => onChange?.(e.target.value)}
       placeholder={placeholder}
       disabled={disabled}
-      className={`ui-input ${className}`}
+      data-component="Input"
+      className={`nyala-input ui-input ${className}`.trim()}
       {...rest}
     />
   );
@@ -352,7 +360,8 @@ export function NumberInput({
         setTeks(String(n));
         onChange?.(n);
       }}
-      className={`ui-input ${className}`}
+      data-component="NumberInput"
+      className={`nyala-number-input ui-input ${className}`.trim()}
       style={{ textAlign: align, fontVariantNumeric: "tabular-nums" }}
       {...rest}
     />
@@ -372,7 +381,8 @@ export function NumberInput({
 export function Segmented({ value, onChange, options }) {
   return (
     <div
-      className="flex items-center rounded-ui border p-[2px]"
+      className="nyala-segmented flex items-center rounded-ui border p-[2px]"
+      data-component="Segmented"
       style={{ background: C.paper, borderColor: C.line }}>
       {options.map((opt) => {
         const on = opt.value === value;
@@ -409,7 +419,8 @@ export function StatusBadge({ tone = "neutral", children }) {
   const isDark = document.documentElement.getAttribute("data-theme") === "dark";
   return (
     <span
-      className="ui-badge"
+      className={`nyala-status-badge nyala-status-${tone} ui-badge`}
+      data-component="StatusBadge"
       style={{ color: t.color, background: isDark ? t.darkBg : t.bg }}>
       {children}
     </span>
@@ -419,7 +430,7 @@ export function StatusBadge({ tone = "neutral", children }) {
 /** Empty state ringkas. */
 export function EmptyState({ icon, title, description, action }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-12 text-center">
+    <div className="nyala-empty flex flex-col items-center justify-center px-6 py-12 text-center" data-component="EmptyState">
       {icon && (
         <div
           className="mb-3 grid h-11 w-11 place-items-center rounded-xl"
@@ -444,7 +455,8 @@ export function EmptyState({ icon, title, description, action }) {
 export function Skeleton({ h = 12, w = "100%", radius = 6, className = "" }) {
   return (
     <div
-      className={`animate-pulse ${className}`}
+      className={`nyala-skeleton animate-pulse ${className}`.trim()}
+      data-component="Skeleton"
       style={{ height: h, width: w, borderRadius: radius, background: C.paper }}
     />
   );
@@ -503,7 +515,7 @@ export function AssigneeStack({ names = [], colors = [], max = 3, size = 22, emp
   const sisa = daftar.length - tampil.length;
 
   return (
-    <span style={{ display: "inline-flex", alignItems: "center", paddingLeft: 2 }}>
+    <span className="nyala-assignee-stack" data-component="AssigneeStack" style={{ display: "inline-flex", alignItems: "center", paddingLeft: 2 }}>
       <button
         ref={tombolRef}
         onClick={(e) => {

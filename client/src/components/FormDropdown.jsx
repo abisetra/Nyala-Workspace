@@ -145,12 +145,12 @@ export function FormDropdown({
   }, [buka, fokusIdx]);
 
   const kontrol = (
-    <div ref={triggerRef} className="relative" style={{ width: style.width || "100%", minWidth: style.minWidth }}>
+    <div ref={triggerRef} className="nyala-dropdown relative" data-component="FormDropdown" style={{ width: style.width || "100%", minWidth: style.minWidth }}>
       <button
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setBuka((v) => !v)}
-        className={`ui-input flex w-full cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
+        className={`nyala-dropdown-trigger ui-input flex w-full cursor-pointer items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60 ${className}`}
         style={{
           minHeight: style.height || 38,
           ...style,
@@ -176,7 +176,8 @@ export function FormDropdown({
         createPortal(
           <div
             ref={popupRef}
-            className="fixed z-[9999] overflow-hidden rounded-xl border shadow-xl"
+            className="nyala-dropdown-menu fixed z-[9999] overflow-hidden rounded-xl border shadow-xl"
+            data-component="FormDropdownMenu"
             style={{
               top: pos.top,
               left: pos.left,
