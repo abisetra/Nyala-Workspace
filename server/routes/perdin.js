@@ -1551,7 +1551,7 @@ router.get(
       "Content-Security-Policy",
       "default-src 'none'; img-src data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
     );
-    res.type("html").send(halamanCetak(data));
+    res.type("html").send(halamanCetak(data, cfg));
   })
 );
 
@@ -1605,77 +1605,196 @@ function esc(nilai) {
     .replace(/'/g, "&#39;");
 }
 
-function halamanCetak(data) {
+/** Format ISO YYYY-MM-DD -> dd/mm/yyyy untuk dokumen cetak. */
+function tglDdMmYyyy(iso) {
+  if (!iso) return "—";
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso).trim());
+  if (!m) return String(iso);
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
+
+/** Hitung jumlah hari Sabtu, Minggu, dan hari libur pada rentang keberangkatan-kepulangan. */
+function hitungHariKhusus(mulai, selesai, holidays = []) {
+  if (!mulai || !selesai || selesai < mulai) return 0;
+  const setLibur = new Set(holidays || []);
+  const [y1, m1, d1] = String(mulai).split("-").map(Number);
+  const [y2, m2, d2] = String(selesai).split("-").map(Number);
+  if (!y1 || !m1 || !d1 || !y2 || !m2 || !d2) return 0;
+  const cursor = new Date(Date.UTC(y1, m1 - 1, d1));
+  const akhir = new Date(Date.UTC(y2, m2 - 1, d2));
+  let total = 0;
+  let guard = 0;
+  while (cursor <= akhir && guard < 120) {
+    guard += 1;
+    const iso = cursor.toISOString().slice(0, 10);
+    const hari = cursor.getUTCDay();
+    if (hari === 0 || hari === 6 || setLibur.has(iso)) total += 1;
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+  }
+  return total;
+}
+
+function halamanCetak(data, cfg = {}) {
   const logo = logoKop();
   const labelStatus = LABEL_STATUS[data.status] || data.status;
+  const labelKeuangan = {
+    not_applicable: "",
+    unpaid: "Belum dibayar",
+    partial: "Sebagian dibayar",
+    paid: "Lunas",
+  }[data.finance_status] || "";
+
   const dicetak = new Date().toLocaleString("id-ID", {
-    day: "numeric",
-    month: "long",
+    day: "2-digit",
+    month: "2-digit",
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
 
-  const barisBiaya = (data.biaya || [])
-    .map(
-      (b) => `<tr>
-        <td>${esc(b.service_date || "—")}</td>
-        <td>${esc(b.category)}</td>
-        <td>${esc(b.description || "—")}</td>
-        <td>${b.payment_method === "transfer" ? "Transfer" : "Kantor"}</td>
-        <td class="num">${b.masked ? "••" : rupiahTeks(b.amount_verified ?? b.amount_requested)}</td>
-      </tr>`
-    )
-    .join("");
+  const petaPeserta = new Map((data.peserta || []).map((p) => [p.member_id, p]));
 
   const barisPeserta = (data.peserta || [])
-    .map(
-      (p) => `<tr><td>${esc(p.name)}</td><td>${esc(p.division_name || "—")}</td><td>${esc(p.level || "—")}</td>
-        <td>${esc(p.departure_date || "—")}</td><td>${esc(p.return_date || "—")}</td></tr>`
-    )
+    .map((p) => {
+      const statusSaku =
+        p.allowance_status === "eligible"
+          ? "Berhak"
+          : p.allowance_status === "not_eligible"
+          ? "Tidak berhak"
+          : "Menunggu";
+      const jmlLibur = hitungHariKhusus(p.departure_date, p.return_date, cfg?.holidays || []);
+      return `<tr>
+        <td><strong>${esc(p.name)}</strong></td>
+        <td>${esc(p.division_name || "—")}<div class="sub-cell">${esc(p.level || "—")}</div></td>
+        <td class="nowrap">${esc(tglDdMmYyyy(p.departure_date))}</td>
+        <td class="nowrap">${esc(tglDdMmYyyy(p.return_date))}</td>
+        <td>${esc(statusSaku)}${jmlLibur > 0 ? `<div class="sub-cell amber">${jmlLibur} hari akhir pekan/libur</div>` : ""}</td>
+        <td>${esc(p.note || "—")}</td>
+      </tr>`;
+    })
     .join("");
+
+  const barisBiaya = (data.biaya || [])
+    .map((b) => {
+      let detailHitung = "";
+      if (!b.masked && b.calc_mode === "per_person" && b.unit_amount > 0) {
+        detailHitung = `<div class="sub-cell">Per orang: ${rupiahTeks(b.unit_amount)} × ${(b.participant_ids || []).length} peserta</div>`;
+      } else if (!b.masked && b.calc_mode === "meal" && b.meal_counts) {
+        const rincianMakan = Object.entries(b.meal_counts)
+          .filter(([, n]) => Number(n) > 0)
+          .map(([mid, n]) => `${petaPeserta.get(mid)?.short || mid} ${n}×`)
+          .join(", ");
+        if (rincianMakan) detailHitung = `<div class="sub-cell">Konsumsi: ${esc(rincianMakan)}</div>`;
+      }
+      const pesertaTeks = (b.participant_ids || [])
+        .map((mid) => petaPeserta.get(mid)?.short || mid)
+        .join(", ");
+      return `<tr>
+        <td class="nowrap">${esc(tglDdMmYyyy(b.service_date))}</td>
+        <td><strong>${esc(b.category)}</strong></td>
+        <td>${esc(b.description || "—")}${detailHitung}</td>
+        <td>${esc(pesertaTeks || "—")}</td>
+        <td><span class="pill ${b.payment_method === "transfer" ? "pill-blue" : ""}">${b.payment_method === "transfer" ? "Transfer" : "Kantor"}</span></td>
+        <td class="num">${b.masked ? "••" : rupiahTeks(b.amount_requested)}</td>
+        <td class="num"><strong>${b.masked ? "••" : rupiahTeks(b.amount_verified ?? b.amount_requested)}</strong></td>
+      </tr>`;
+    })
+    .join("");
+
+  // Rekap transfer terkelompok per karyawan penerima (poin 13)
+  const petaTransfer = new Map();
+  for (const b of (data.biaya || []).filter((x) => x.payment_method === "transfer")) {
+    const key = b.recipient_member_id || "__tanpa_penerima__";
+    if (!petaTransfer.has(key)) {
+      const penerima = petaPeserta.get(b.recipient_member_id);
+      petaTransfer.set(key, {
+        name: penerima?.name || b.recipient_member_id || "—",
+        items: [],
+      });
+    }
+    const bayarAktif = (data.pembayaran || []).find((x) => x.cost_id === b.id && x.status === "paid") || null;
+    petaTransfer.get(key).items.push({ ...b, bayarAktif });
+  }
+  const grupTransfer = [...petaTransfer.values()];
+  const barisTransfer = grupTransfer
+    .map((g) => {
+      const adaMasked = g.items.some((x) => x.masked);
+      const total = adaMasked
+        ? null
+        : g.items.reduce((s, x) => s + Number(x.amount_verified ?? x.amount_requested ?? 0), 0);
+      const sudah = g.items.filter((x) => !!x.bayarAktif);
+      const statusTeks = adaMasked
+        ? "—"
+        : sudah.length === 0
+        ? "Belum dibayar"
+        : sudah.length >= g.items.length
+        ? "Lunas"
+        : `Sebagian (${sudah.length}/${g.items.length})`;
+      const tglUnik = [...new Set(sudah.map((x) => tglDdMmYyyy(x.bayarAktif?.paid_at)).filter((v) => v && v !== "—"))];
+      const refUnik = [...new Set(sudah.map((x) => x.bayarAktif?.reference).filter(Boolean))];
+      const komponen = g.items.map((x) => x.category).join(", ");
+      return `<tr>
+        <td><strong>${esc(g.name)}</strong><div class="sub-cell">${g.items.length} komponen: ${esc(komponen)}</div></td>
+        <td class="num"><strong>${adaMasked ? "••" : rupiahTeks(total)}</strong></td>
+        <td>${esc(statusTeks)}</td>
+        <td class="nowrap">${esc(tglUnik.join(", ") || "—")}</td>
+        <td>${esc(refUnik.join(", ") || "—")}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const approvalFinal = (data.approvals || [])
+    .filter((a) => a.stage === "director_review" && a.decision === "approve")
+    .sort((a, b) => b.decided_at - a.decided_at)[0];
 
   return `<!doctype html><html lang="id"><head><meta charset="utf-8">
 <title>${esc(data.code)} — ${esc(data.title)}</title>
 <style>
-  @page { margin: 16mm 15mm; }
+  @page { margin: 15mm 14mm; }
   * { box-sizing: border-box; }
-  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; font-size: 11.5px; margin: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111827; font-size: 11px; margin: 0; line-height: 1.4; }
   .raport-kertas { padding: 0; }
 
   /* Kop surat */
   .kop { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; }
   .kop-kiri { display: flex; align-items: center; gap: 12px; }
-  .kop img { width: 52px; height: 52px; object-fit: contain; }
+  .kop img { width: 50px; height: 50px; object-fit: contain; }
   .kop .merek { font-size: 9px; font-weight: 800; letter-spacing: .22em; text-transform: uppercase; color: #6b7280; }
   .kop .judul { font-size: 17px; font-weight: 800; letter-spacing: -.01em; margin-top: 1px; }
   .kop .sub { font-size: 10.5px; color: #6b7280; margin-top: 2px; }
   .kop-kanan { text-align: right; }
   .kop-kanan .label { font-size: 8.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #6b7280; }
-  .kop-kanan .nilai { font-size: 11px; font-weight: 700; margin-top: 1px; }
-  .kop-kanan .status { display: inline-block; margin-top: 3px; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 999px; font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #374151; }
+  .kop-kanan .nilai { font-size: 10.5px; font-weight: 700; margin-top: 1px; }
+  .kop-kanan .badges { margin-top: 4px; display: flex; gap: 5px; justify-content: flex-end; }
+  .kop-kanan .status { display: inline-block; padding: 2px 8px; border: 1px solid #d1d5db; border-radius: 999px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #374151; background: #f9fafb; }
   .garis-ganda { border-top: 2px solid #111827; border-bottom: 1px solid #111827; height: 3px; margin-bottom: 14px; }
 
-  h2 { font-size: 12px; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .08em; color: #374151; }
+  h2 { font-size: 11px; margin: 16px 0 6px; text-transform: uppercase; letter-spacing: .08em; color: #374151; }
   table { width: 100%; border-collapse: collapse; }
-  th, td { border-bottom: 1px solid #e5e7eb; padding: 5px 6px; text-align: left; vertical-align: top; }
-  th { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; background: #f9fafb; }
-  .num { text-align: right; white-space: nowrap; }
+  th, td { border-bottom: 1px solid #e5e7eb; padding: 5.5px 6px; text-align: left; vertical-align: top; }
+  th { font-size: 8.5px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; background: #f9fafb; border-top: 1px solid #e5e7eb; }
+  .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .nowrap { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sub-cell { font-size: 9.5px; color: #6b7280; margin-top: 1.5px; }
+  .amber { color: #92400e; }
+  .pill { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 9px; font-weight: 600; background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; }
+  .pill-blue { background: #e0f2fe; color: #075985; border-color: #bae6fd; }
 
-  .identitas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin-top: 4px; }
-  .identitas div { display: flex; gap: 6px; font-size: 11px; }
-  .identitas .k { width: 108px; flex: none; color: #6b7280; }
+  .identitas { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 24px; padding: 9px 11px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; }
+  .identitas div { display: flex; gap: 6px; font-size: 10.5px; }
+  .identitas .k { width: 112px; flex: none; color: #6b7280; }
   .identitas .v { font-weight: 600; }
 
-  .total { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; }
-  .total div { min-width: 110px; }
-  .total .k { font-size: 9px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
-  .total .v { font-size: 13px; font-weight: 700; }
+  .total { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 10px; }
+  .total-box { padding: 8px 10px; background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 6px; }
+  .total-box .k { font-size: 8.5px; text-transform: uppercase; letter-spacing: .06em; color: #6b7280; }
+  .total-box .v { font-size: 13px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
-  .ttd { margin-top: 26px; display: flex; justify-content: flex-end; }
+  .ttd { margin-top: 28px; display: flex; justify-content: space-between; gap: 24px; page-break-inside: avoid; }
   .ttd .kotak { width: 210px; text-align: center; font-size: 10.5px; }
-  .ttd .garis { margin-top: 46px; border-top: 1px solid #111827; padding-top: 4px; }
-  .catatan { margin-top: 18px; font-size: 9px; color: #6b7280; }
+  .ttd .garis { margin-top: 44px; border-top: 1px solid #111827; padding-top: 4px; font-weight: 600; }
+  .ttd .jabatan { font-size: 9.5px; color: #6b7280; }
+  .catatan { margin-top: 18px; font-size: 9px; color: #6b7280; border-top: 1px dashed #e5e7eb; padding-top: 8px; }
 </style></head><body>
   <div class="raport-kertas">
     <div class="kop">
@@ -1683,14 +1802,17 @@ function halamanCetak(data) {
         ${logo ? `<img src="${logo}" alt="Nyalanesia">` : ""}
         <div>
           <div class="merek">Nyalanesia</div>
-          <div class="judul">Perjalanan Dinas</div>
-          <div class="sub">${esc(data.code)} · ${esc(data.program || "—")}</div>
+          <div class="judul">Pengajuan Perjalanan Dinas</div>
+          <div class="sub">${esc(data.code)} · ${esc(data.program || "—")} · Versi ${esc(data.version)}</div>
         </div>
       </div>
       <div class="kop-kanan">
         <div class="label">Dicetak</div>
-        <div class="nilai">${dicetak}</div>
-        <div class="status">${esc(labelStatus)}</div>
+        <div class="nilai">${esc(dicetak)}</div>
+        <div class="badges">
+          <span class="status">${esc(labelStatus)}</span>
+          ${labelKeuangan ? `<span class="status">${esc(labelKeuangan)}</span>` : ""}
+        </div>
       </div>
     </div>
     <div class="garis-ganda"></div>
@@ -1698,40 +1820,55 @@ function halamanCetak(data) {
     <h2>Identitas Pengajuan</h2>
     <div class="identitas">
       <div><span class="k">Nama kegiatan</span><span class="v">${esc(data.title)}</span></div>
-      <div><span class="k">Lokasi</span><span class="v">${esc(data.location || "—")}</span></div>
-      <div><span class="k">Tanggal</span><span class="v">${esc(data.start_date || "—")} s.d. ${esc(data.end_date || "—")}</span></div>
-      <div><span class="k">Klasifikasi area</span><span class="v">${esc(data.region || "—")}</span></div>
-      <div><span class="k">PIC</span><span class="v">${esc(data.pic_name || "—")}</span></div>
-      <div><span class="k">Dibuat oleh</span><span class="v">${esc(data.creator_name || "—")}</span></div>
+      <div><span class="k">Lokasi &amp; Area</span><span class="v">${esc(data.location || "—")} (${esc(data.region || "—")})</span></div>
+      <div><span class="k">Jadwal kegiatan</span><span class="v">${esc(tglDdMmYyyy(data.start_date))} s.d. ${esc(tglDdMmYyyy(data.end_date))}</span></div>
+      <div><span class="k">PIC (Penanggung Jawab)</span><span class="v">${esc(data.pic_name || "—")}</span></div>
+      <div><span class="k">Diajukan oleh</span><span class="v">${esc(data.creator_name || "—")}${data.on_behalf ? " (Atas nama)" : ""}</span></div>
       <div><span class="k">Tujuan</span><span class="v">${esc(data.purpose || "—")}</span></div>
-      <div><span class="k">Versi</span><span class="v">${esc(data.version)}</span></div>
     </div>
 
     ${data.totals ? `<div class="total">
-      <div><div class="k">Diajukan</div><div class="v">${rupiahTeks(data.totals.diajukan)}</div></div>
-      <div><div class="k">Terverifikasi</div><div class="v">${rupiahTeks(data.totals.terverifikasi)}</div></div>
-      <div><div class="k">Kantor</div><div class="v">${rupiahTeks(data.totals.kantor)}</div></div>
-      <div><div class="k">Transfer</div><div class="v">${rupiahTeks(data.totals.transfer)}</div></div>
+      <div class="total-box"><div class="k">Total Diajukan</div><div class="v">${rupiahTeks(data.totals.diajukan)}</div></div>
+      <div class="total-box"><div class="k">Total Terverifikasi</div><div class="v">${rupiahTeks(data.totals.terverifikasi)}</div></div>
+      <div class="total-box"><div class="k">Dibayar Kantor</div><div class="v">${rupiahTeks(data.totals.kantor)}</div></div>
+      <div class="total-box"><div class="k">Transfer Karyawan</div><div class="v">${rupiahTeks(data.totals.transfer)}</div></div>
     </div>` : ""}
 
     <h2>Peserta (${(data.peserta || []).length})</h2>
-    <table><thead><tr><th>Nama</th><th>Divisi</th><th>Level</th><th>Berangkat</th><th>Kembali</th></tr></thead>
-    <tbody>${barisPeserta}</tbody></table>
+    <table>
+      <thead><tr><th>Nama</th><th>Divisi &amp; Level</th><th>Keberangkatan</th><th>Kepulangan</th><th>Uang Saku</th><th>Catatan</th></tr></thead>
+      <tbody>${barisPeserta}</tbody>
+    </table>
 
-    <h2>Rincian Biaya</h2>
-    <table><thead><tr><th>Tanggal</th><th>Kategori</th><th>Rincian</th><th>Metode</th><th class="num">Nominal</th></tr></thead>
-    <tbody>${barisBiaya}</tbody></table>
+    <h2>Rincian Biaya (${(data.biaya || []).length} baris)</h2>
+    <table>
+      <thead><tr><th>Tanggal</th><th>Kategori</th><th>Rincian</th><th>Peserta</th><th>Metode</th><th class="num">Pengajuan</th><th class="num">Verifikasi</th></tr></thead>
+      <tbody>${barisBiaya}</tbody>
+    </table>
+
+    ${grupTransfer.length > 0 && data.totals ? `
+    <h2>Rekap Transfer per Karyawan (${grupTransfer.length} penerima)</h2>
+    <table>
+      <thead><tr><th>Penerima &amp; Komponen</th><th class="num">Total Transfer</th><th>Status</th><th>Tgl Transfer</th><th>Referensi</th></tr></thead>
+      <tbody>${barisTransfer}</tbody>
+    </table>` : ""}
 
     <div class="ttd">
       <div class="kotak">
+        <div>Penanggung Jawab (PIC)</div>
+        <div class="garis">${esc(data.pic_name || "—")}</div>
+        <div class="jabatan">PIC Perdin</div>
+      </div>
+      <div class="kotak">
         <div>Disetujui oleh</div>
-        <div class="garis">${data.approved_total !== null && data.approved_total !== undefined ? "Approver final" : "&nbsp;"}</div>
+        <div class="garis">${esc(approvalFinal?.decision_maker_name || (data.approved_total !== null && data.approved_total !== undefined ? "Approver Final" : "\u00A0"))}</div>
+        <div class="jabatan">Approver Final</div>
       </div>
     </div>
 
     <div class="catatan">
       Dokumen dihasilkan otomatis oleh Nyala Workspace. Nominal uang saku hanya tercetak bagi pemegang hak
-      (HCGA, Finance, approver final).
+      (HCGA, Finance, approver final). Format tanggal: dd/mm/yyyy.
     </div>
   </div>
 </body></html>`;
