@@ -348,18 +348,18 @@ export function simpanDraft(pengajuan, payload, actor) {
       requestId
     );
 
-    // Peserta: delete-insert (payload selalu lengkap).
+    // Peserta: simpan status allowance lama dulu sebelum delete-insert.
+    const pesertaLama = new Map(
+      db.prepare("SELECT member_id, allowance_status FROM travel_participants WHERE request_id = ?")
+        .all(requestId)
+        .map((r) => [r.member_id, r.allowance_status])
+    );
     db.prepare("DELETE FROM travel_participants WHERE request_id = ?").run(requestId);
     const anggota = db.prepare("SELECT id, level, division_id FROM members WHERE id = ?");
     const tambahPeserta = db.prepare(
       `INSERT INTO travel_participants
          (id, request_id, member_id, departure_date, return_date, division_snapshot, level_snapshot, allowance_status, note)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    );
-    const pesertaLama = new Map(
-      db.prepare("SELECT member_id, allowance_status FROM travel_participants WHERE request_id = ?")
-        .all(requestId)
-        .map((r) => [r.member_id, r.allowance_status])
     );
     for (const p of payload.participants) {
       const m = anggota.get(p.member_id);
@@ -391,6 +391,7 @@ export function simpanDraft(pengajuan, payload, actor) {
         db.prepare(
           `UPDATE travel_cost_items
               SET category = ?, service_date = ?, description = ?, amount_requested = ?,
+                  calc_mode = ?, unit_amount = ?, meal_counts_json = ?,
                   payment_method = ?, recipient_member_id = ?, sort_order = ?, updated_at = ?
             WHERE id = ?`
         ).run(
@@ -398,6 +399,9 @@ export function simpanDraft(pengajuan, payload, actor) {
           c.service_date || null,
           c.description || "",
           c.amount_requested,
+          c.calc_mode || "per_transaction",
+          c.unit_amount ?? null,
+          c.meal_counts_json ?? null,
           c.payment_method === "transfer" ? "transfer" : "office",
           c.recipient_member_id || null,
           i,
@@ -408,8 +412,9 @@ export function simpanDraft(pengajuan, payload, actor) {
         db.prepare(
           `INSERT INTO travel_cost_items
              (id, request_id, category, service_date, description, amount_requested,
+              calc_mode, unit_amount, meal_counts_json,
               payment_method, recipient_member_id, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         ).run(
           id,
           requestId,
@@ -417,6 +422,9 @@ export function simpanDraft(pengajuan, payload, actor) {
           c.service_date || null,
           c.description || "",
           c.amount_requested,
+          c.calc_mode || "per_transaction",
+          c.unit_amount ?? null,
+          c.meal_counts_json ?? null,
           c.payment_method === "transfer" ? "transfer" : "office",
           c.recipient_member_id || null,
           i,

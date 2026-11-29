@@ -224,7 +224,7 @@ function cekBatasEditNonAdmin(aktor, targetId, body) {
 }
 
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance", "is_external"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance", "is_external", "is_active"];
   const sets = [];
   const vals = [];
 
@@ -291,6 +291,13 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     } else if (k === "is_external") {
       sets.push("is_external=?");
       vals.push(req.body[k] ? 1 : 0);
+    } else if (k === "is_active") {
+      const mauAktif = req.body[k] ? 1 : 0;
+      if (mauAktif === 0 && req.params.id === req.user.id) {
+        return res.status(400).json({ error: "Tidak bisa menonaktifkan akun sendiri" });
+      }
+      sets.push("is_active=?");
+      vals.push(mauAktif);
     } else if (k === "employee_id") {
       // String kosong = mengosongkan NIK (bukan string kosong di DB, karena
       // index unik mengabaikan nilai kosong).
@@ -390,6 +397,17 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
   if (typeof req.body.password === "string" && req.body.password) {
     cabutSesiLain(req.params.id, req.cookies?.[SESSION_COOKIE] || null);
   }
+  // Akun dinonaktifkan = cabut semua sesi aktifnya agar tidak bisa mengakses lagi.
+  if (req.body.is_active !== undefined && !req.body.is_active) {
+    db.prepare("DELETE FROM sessions WHERE member_id = ?").run(req.params.id);
+  }
+
+  const ringkasan =
+    req.body.is_active !== undefined && sets.length === 1
+      ? req.body.is_active
+        ? `Mengaktifkan kembali karyawan: ${member?.name || req.params.id}`
+        : `Menonaktifkan karyawan: ${member?.name || req.params.id}`
+      : `Mengupdate member: ${member?.name || req.params.id}`;
 
   recordLog({
     actorId: req.user.id,
@@ -397,7 +415,7 @@ router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), a
     entityType: "member",
     entityId: req.params.id,
     entityName: member?.name,
-    summary: `Mengupdate member: ${member?.name || req.params.id}`
+    summary: ringkasan
   });
 
   res.json({ ok: true });
@@ -421,6 +439,22 @@ router.delete("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), 
       return res.status(403).json({ error: "Hanya admin yang dapat menghapus admin/helpdesk" });
     }
   }
+  // Bila anggota punya riwayat Perjalanan Dinas, jangan dihapus permanen —
+  // arahkan untuk menonaktifkan agar riwayat administrasi & audit tetap utuh.
+  const riwayatPerdin = db
+    .prepare(
+      `SELECT COUNT(*) n FROM travel_requests r
+        WHERE r.pic_id = ? OR r.created_by = ? OR r.vp_project_id = ?
+           OR EXISTS (SELECT 1 FROM travel_participants tp WHERE tp.request_id = r.id AND tp.member_id = ?)
+           OR EXISTS (SELECT 1 FROM travel_payments tpay WHERE tpay.request_id = r.id AND tpay.recipient_member_id = ?)`
+    )
+    .get(req.params.id, req.params.id, req.params.id, req.params.id, req.params.id).n;
+  if (riwayatPerdin > 0) {
+    return res.status(409).json({
+      error: `Anggota ini memiliki ${riwayatPerdin} riwayat perjalanan dinas. Gunakan fitur Nonaktifkan Karyawan agar data & riwayat audit tetap tersimpan.`,
+    });
+  }
+
   db.prepare("DELETE FROM members WHERE id=?").run(req.params.id);
 
   if (member) {

@@ -93,8 +93,12 @@ export const api = {
   perdinStart: (id) => fetchJson(`/api/perdin/${id}/start`, { method: "POST", body: "{}" }),
   perdinComplete: (id) => fetchJson(`/api/perdin/${id}/complete`, { method: "POST", body: "{}" }),
   perdinPay: (id, data) => fetchJson(`/api/perdin/${id}/payments`, { method: "POST", body: JSON.stringify(data) }),
+  perdinPayBatch: (id, data) =>
+    fetchJson(`/api/perdin/${id}/payments/batch`, { method: "POST", body: JSON.stringify(data) }),
   perdinVoidPay: (id, payId, reason) =>
     fetchJson(`/api/perdin/${id}/payments/${payId}/void`, { method: "POST", body: JSON.stringify({ reason }) }),
+  perdinVoidPayBatch: (id, data) =>
+    fetchJson(`/api/perdin/${id}/payments/batch-void`, { method: "POST", body: JSON.stringify(data) }),
   perdinUpload: async (id, file, kind = "other") => {
     const fd = new FormData();
     fd.append("file", file);

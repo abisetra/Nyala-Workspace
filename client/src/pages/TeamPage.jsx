@@ -111,6 +111,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       is_finance: 0,
       is_final_approver: 0,
       is_external: 0,
+      is_active: 1,
     });
     setShowMemberModal(true);
   }
@@ -131,6 +132,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       is_finance: Number(m.is_finance || 0),
       is_final_approver: Number(m.is_final_approver || 0),
       is_external: Number(m.is_external || 0),
+      is_active: Number(m.is_active ?? 1),
     });
     setShowMemberModal(true);
   }
@@ -407,6 +409,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                           <div className="flex items-center gap-2 mb-1">
                             <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                             {getRoleBadge(m.role)}
+                            {Number(m.is_active ?? 1) === 0 ? (
+                              <span
+                                className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                                style={{ background: "#FEE2E2", color: "#991B1B" }}
+                                title="Karyawan nonaktif — tidak dapat dipilih pada pengajuan baru, riwayat lama tetap tersimpan">
+                                NONAKTIF
+                              </span>
+                            ) : null}
                             {Number(m.is_external) === 1 ? (
                               <span
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
@@ -501,6 +511,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                         <div className="flex items-center gap-2 mb-1">
                           <div className="font-bold truncate text-sm" style={{ color: C.text }}>{m.name}</div>
                           {getRoleBadge(m.role)}
+                          {Number(m.is_active ?? 1) === 0 ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                              style={{ background: "#FEE2E2", color: "#991B1B" }}
+                              title="Karyawan nonaktif — tidak dapat dipilih pada pengajuan baru, riwayat lama tetap tersimpan">
+                              NONAKTIF
+                            </span>
+                          ) : null}
                           {Number(m.is_external) === 1 ? (
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] font-bold"
@@ -685,6 +703,32 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                 Dipakai sebagai identitas pada raport OKR.
               </div>
             </div>
+            {bolehKelolaAnggota && editingMember && editingMember.id !== currentUser?.id && (
+              <label
+                className="flex items-start gap-2 rounded-lg p-3 text-sm"
+                style={{
+                  color: C.text,
+                  background: Number(memberForm.is_active ?? 1) === 0 ? "#FEF2F2" : C.paper,
+                  border: `1px solid ${Number(memberForm.is_active ?? 1) === 0 ? "#FCA5A5" : C.line}`,
+                }}>
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={Number(memberForm.is_active ?? 1) === 0}
+                  onChange={(e) =>
+                    setMemberForm((prev) => ({ ...prev, is_active: e.target.checked ? 0 : 1 }))
+                  }
+                  style={{ accentColor: "#DC2626" }}
+                />
+                <span>
+                  Nonaktifkan karyawan (status nonaktif)
+                  <span className="block text-xs" style={{ color: C.mute }}>
+                    Karyawan nonaktif tidak dapat masuk ke sistem maupun dipilih pada pengajuan Perjalanan Dinas baru.
+                    Seluruh data dan riwayat penugasan sebelumnya tetap tersimpan untuk kebutuhan administrasi dan audit.
+                  </span>
+                </span>
+              </label>
+            )}
             {bolehKelolaAnggota && (
               <label
                 className="flex items-start gap-2 rounded-lg p-3 text-sm"

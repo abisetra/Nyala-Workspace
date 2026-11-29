@@ -253,7 +253,7 @@ export function pastikanIzinPerdin() {
   const now = Date.now();
   const aksi = ["view", "create", "create_on_behalf", "export", "config"];
   const bawaan = {
-    staff: ["view", "create"],
+    staff: ["view", "create", "create_on_behalf"],
     intern: ["view"],
     manager: ["view", "create", "create_on_behalf"],
     vp: ["view", "create", "create_on_behalf", "export"],

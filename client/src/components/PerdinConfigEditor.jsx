@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Save, Plus, Trash2, CalendarDays, Utensils, ShieldCheck, Info } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Button, Input } from "./UI.jsx";
+import { DatePicker } from "./DatePicker.jsx";
 import { api } from "../api.js";
 import { showError, showSuccess } from "../utils/alert.js";
 
@@ -141,12 +142,10 @@ export function PerdinConfigEditor({ items, onSave }) {
           <CalendarDays size={13} /> Hari libur (SLA &amp; peringatan tanggal)
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            className="ui-input"
+          <DatePicker
             style={{ width: 170 }}
             value={tanggalBaru}
-            onChange={(e) => setTanggalBaru(e.target.value)}
+            onChange={(v) => setTanggalBaru(v)}
           />
           <Button
             variant="secondary"

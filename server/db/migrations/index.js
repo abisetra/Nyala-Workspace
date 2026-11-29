@@ -6,6 +6,7 @@ import * as m003 from "./003-izin-semua-halaman.js";
 import * as m004 from "./004-drop-tabel-mati.js";
 import * as m005 from "./005-anggota-eksternal.js";
 import * as m006 from "./006-indeks-pemeliharaan.js";
+import * as m007 from "./007-perdin-feedback.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -14,4 +15,5 @@ export const MIGRASI = [
   { nomor: 4, nama: "drop-tabel-mati", naik: m004.naik },
   { nomor: 5, nama: "anggota-eksternal", naik: m005.naik },
   { nomor: 6, nama: "indeks-pemeliharaan", naik: m006.naik },
+  { nomor: 7, nama: "perdin-feedback", naik: m007.naik },
 ];

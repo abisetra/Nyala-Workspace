@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { avatarColor } from "./tokens.js";
 import { inisialNama, ukuranInisial } from "../lib/inisial.js";
+import { DatePicker } from "../components/DatePicker.jsx";
 
 /* ------------------------------------------------------------------ tombol */
 export function TButton({ t, variant = "default", size = "md", icon, children, ...rest }) {
@@ -543,6 +544,45 @@ export function TDrawer({ t, open, onClose, title, subtitle, children, footer, w
 
 /* ------------------------------------------------------------------ inputs */
 export function TInput({ t, label, style, ...rest }) {
+  if (rest.type === "date") {
+    const { type, value, onChange, placeholder, disabled, min, max, title } = rest;
+    return (
+      <div style={{ display: "block" }}>
+        {label && (
+          <span
+            style={{
+              display: "block",
+              marginBottom: 6,
+              fontSize: 12,
+              fontWeight: 600,
+              color: t.textSecondary,
+            }}>
+            {label}
+          </span>
+        )}
+        <DatePicker
+          value={value ?? ""}
+          onChange={(iso) => onChange?.({ target: { value: iso } })}
+          placeholder={placeholder || "dd/mm/yyyy"}
+          disabled={disabled}
+          min={min}
+          max={max}
+          title={title}
+          style={{
+            height: 40,
+            padding: "0 12px",
+            borderRadius: t.radius.md,
+            border: `1px solid ${t.border}`,
+            background: t.subtle,
+            color: t.text,
+            fontSize: 13.5,
+            ...style,
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <label style={{ display: "block" }}>
       {label && (

@@ -47,6 +47,9 @@ export function massageMember(m, prefix = "") {
     // Akun eksternal (mitra/vendor): hanya modul Workspace. Tidak berlaku untuk
     // admin/helpdesk (lihat aksesEksternal di middleware/auth.js).
     is_external: Number(m.is_external ?? m[prefix + "is_external"] ?? 0),
+    // Status aktif karyawan: 1 = aktif, 0 = nonaktif (riwayat tetap tersimpan,
+    // tidak dapat dipilih untuk pengajuan baru dan tidak bisa login).
+    is_active: Number(m.is_active ?? m[prefix + "is_active"] ?? 1),
     // Helpdesk adalah kasta tertinggi -> selalu dianggap admin, supaya
     // pengecekan lama yang hanya membaca is_admin tidak salah menolak akses.
     is_admin: rawIsAdmin || role === "helpdesk" ? 1 : 0,
@@ -69,6 +72,24 @@ export function namaEksternal(ids) {
       `SELECT name FROM members
         WHERE id IN (${unik.map(() => "?").join(",")})
           AND COALESCE(is_external, 0) = 1 AND is_admin = 0 AND role <> 'helpdesk'`
+    )
+    .all(...unik)
+    .map((r) => r.name);
+}
+
+/**
+ * Nama anggota NONAKTIF di antara `ids` (kosong bila semua aktif). Dipakai
+ * untuk mencegah karyawan nonaktif dipilih dalam pengajuan perjalanan dinas
+ * baru sambil tetap menjaga riwayat penugasan lama.
+ */
+export function namaNonaktif(ids) {
+  const unik = [...new Set((ids || []).filter(Boolean).map(String))];
+  if (!unik.length) return [];
+  return db
+    .prepare(
+      `SELECT name FROM members
+        WHERE id IN (${unik.map(() => "?").join(",")})
+          AND COALESCE(is_active, 1) = 0`
     )
     .all(...unik)
     .map((r) => r.name);

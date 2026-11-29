@@ -68,6 +68,9 @@ router.post("/api/session/login", async (req, res) => {
   if (!member || !member.password_hash) {
     return res.status(401).json({ error: "invalid credentials" });
   }
+  if (Number(member.is_active ?? 1) === 0) {
+    return res.status(403).json({ error: "Akun Anda berstatus nonaktif. Hubungi HR atau Admin." });
+  }
 
   const valid = await bcrypt.compare(password, member.password_hash);
   if (!valid) {

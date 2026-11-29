@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
 import { ukuranInisial } from "../lib/inisial.js";
+import { DatePicker } from "./DatePicker.jsx";
 
 // ============================================================================
 // Lapisan kompatibilitas komponen lama.
@@ -263,6 +264,20 @@ export function Input({
   className = "",
   ...rest
 }) {
+  if (type === "date") {
+    return (
+      <DatePicker
+        value={value ?? ""}
+        onChange={onChange}
+        placeholder={placeholder || "dd/mm/yyyy"}
+        disabled={disabled}
+        label={label}
+        className={className}
+        {...rest}
+      />
+    );
+  }
+
   const input = (
     <input
       type={type}

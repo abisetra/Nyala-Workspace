@@ -2,7 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Plane, Plus, Search, ChevronLeft, ChevronRight, RefreshCw, Download } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Input, StatusBadge, EmptyState, Skeleton } from "../components/UI.jsx";
+import { DatePicker } from "../components/DatePicker.jsx";
 import { api } from "../api.js";
+import { boleh } from "../lib/izin.js";
 import { LABEL_STATUS, NADA_STATUS, LABEL_KEUANGAN, rupiah, rentangTanggal } from "../lib/perdin.js";
 import { showError } from "../utils/alert.js";
 
@@ -96,7 +98,9 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
     return { total: items.length, dalamProses, selesai };
   }, [items]);
 
-  const bolehBuat = !!currentUser;
+  const bolehBuat =
+    !!currentUser &&
+    (boleh(currentUser, "perdin.create") || !!currentUser.is_admin || currentUser.role === "helpdesk");
   // Sama dengan penjaga GET /api/perdin/export.csv (rekap lintas pengajuan).
   const bolehRekap = Number(currentUser?.is_finance) === 1 || Number(currentUser?.is_hr) === 1;
   // Rekap mengikuti filter yang sedang aktif (tanpa paginasi, maks. 200 baris).
@@ -256,25 +260,23 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
               ))}
             </select>
 
-            <input
-              type="date"
-              className="ui-input"
-              style={{ width: 140 }}
+            <DatePicker
+              style={{ width: 148 }}
               value={dari}
+              placeholder="Dari (dd/mm/yyyy)"
               title="Periode mulai"
-              onChange={(e) => {
-                setDari(e.target.value);
+              onChange={(v) => {
+                setDari(v);
                 setHalaman(0);
               }}
             />
-            <input
-              type="date"
-              className="ui-input"
-              style={{ width: 140 }}
+            <DatePicker
+              style={{ width: 148 }}
               value={sampai}
+              placeholder="Sampai (dd/mm/yyyy)"
               title="Periode selesai"
-              onChange={(e) => {
-                setSampai(e.target.value);
+              onChange={(v) => {
+                setSampai(v);
                 setHalaman(0);
               }}
             />

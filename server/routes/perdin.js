@@ -4,7 +4,7 @@ import path, { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { db } from "../db/connection.js";
-import { namaEksternal } from "../db/members.js";
+import { namaEksternal, namaNonaktif } from "../db/members.js";
 import { requireAuth, punyaIzin } from "../middleware/auth.js";
 import {
   idBaru,
@@ -72,7 +72,7 @@ function pastikanBolehTulis(lengkap, user) {
 }
 
 /** Normalisasi payload draf + validasi dasar. */
-function normalisasiDraf(body, user) {
+function normalisasiDraf(body, user, cfg = {}, { existingMemberIds = new Set() } = {}) {
   const b = body || {};
   const errors = [];
 
@@ -83,6 +83,7 @@ function normalisasiDraf(body, user) {
     if (v && !TANGGAL.test(v)) errors.push(`Format tanggal ${kunci} harus YYYY-MM-DD`);
   }
 
+  const region = String(b.region || "Luar Jawa–Bali").trim();
   const peserta = (Array.isArray(b.participants) ? b.participants : []).map((p) => ({
     member_id: p.member_id,
     departure_date: p.departure_date || b.start_date || null,
@@ -92,34 +93,97 @@ function normalisasiDraf(body, user) {
   if (new Set(peserta.map((p) => p.member_id)).size !== peserta.length) {
     errors.push("Peserta tidak boleh duplikat");
   }
+  const petaLevelPeserta = new Map();
   for (const p of peserta) {
-    if (!db.prepare("SELECT id FROM members WHERE id = ? AND is_bot = 0").get(p.member_id)) {
+    const m = db.prepare("SELECT id, level FROM members WHERE id = ? AND is_bot = 0").get(p.member_id);
+    if (!m) {
       errors.push(`Peserta ${p.member_id} tidak ditemukan`);
+    } else {
+      petaLevelPeserta.set(p.member_id, m.level || "Staff");
     }
   }
 
   // Akun eksternal hanya bagian dari modul Workspace.
-  const eksternal = namaEksternal([b.pic_id, b.vp_project_id, ...peserta.map((p) => p.member_id)]);
+  const semuaPihak = [b.pic_id, b.vp_project_id, ...peserta.map((p) => p.member_id)].filter(Boolean);
+  const eksternal = namaEksternal(semuaPihak);
   if (eksternal.length) {
     errors.push(`Akun eksternal tidak bisa menjadi PIC, VP project, atau peserta perjalanan dinas: ${eksternal.join(", ")}`);
   }
 
+  // Karyawan nonaktif tidak dapat dipilih untuk pengajuan baru (hanya boleh
+  // dipertahankan bila sudah ada di draf lama yang sedang disunting).
+  const pihakBaru = semuaPihak.filter((id) => !existingMemberIds.has(id));
+  const nonaktif = namaNonaktif(pihakBaru);
+  if (nonaktif.length) {
+    errors.push(`Karyawan nonaktif tidak dapat dipilih untuk pengajuan baru: ${nonaktif.join(", ")}`);
+  }
+
+  const tarifArea =
+    cfg?.meal_rates?.[region] || cfg?.meal_rates?.["Luar Jawa–Bali"] || {};
+
   const biaya = (Array.isArray(b.costs) ? b.costs : []).map((c, i) => {
-    const nominal = Math.round(Number(c.amount_requested ?? 0));
-    if (!Number.isFinite(nominal) || nominal < 0) errors.push(`Nominal baris ke-${i + 1} tidak valid`);
+    const kategori = String(c.category || "").trim();
     const metode = c.payment_method === "transfer" ? "transfer" : "office";
     const alokasi = Array.isArray(c.participant_ids) ? c.participant_ids : [];
-    const subset = alokasi.filter((id) => peserta.some((p) => p.member_id === id));
+    let subset = alokasi.filter((id) => peserta.some((p) => p.member_id === id));
     const penerima = metode === "transfer" ? c.recipient_member_id || null : null;
     if (metode === "transfer" && !penerima) {
       errors.push(`Baris ke-${i + 1}: penerima transfer wajib dipilih`);
     }
+
+    let calcMode = ["per_person", "per_transaction", "meal"].includes(c.calc_mode)
+      ? c.calc_mode
+      : "per_transaction";
+    let unitAmount = null;
+    let mealCountsJson = null;
+    let nominal = Math.round(Number(c.amount_requested ?? 0));
+
+    if (kategori === "Uang saku") {
+      // Uang saku ditentukan & diverifikasi HCGA — pengaju non-HCGA tidak mengisi nominal.
+      calcMode = "per_transaction";
+      if (!Number(user.is_hr)) {
+        nominal = 0;
+      }
+    } else if (kategori === "Konsumsi" && c.meal_counts && typeof c.meal_counts === "object" && Object.keys(c.meal_counts).length > 0) {
+      calcMode = "meal";
+      const bersih = {};
+      let totalMakan = 0;
+      const pesertaAktifMakan = [];
+      for (const p of peserta) {
+        const frek = Math.max(0, Math.round(Number(c.meal_counts[p.member_id] ?? 0)));
+        if (frek > 0) {
+          bersih[p.member_id] = frek;
+          pesertaAktifMakan.push(p.member_id);
+          const level = petaLevelPeserta.get(p.member_id) || "Staff";
+          const tarif = Number(tarifArea[level] ?? tarifArea.Staff ?? 0);
+          totalMakan += frek * tarif;
+        }
+      }
+      mealCountsJson = JSON.stringify(bersih);
+      subset = pesertaAktifMakan;
+      nominal = totalMakan;
+    } else if (calcMode === "per_person") {
+      const satuan = Math.round(Number(c.unit_amount ?? 0));
+      if (!Number.isFinite(satuan) || satuan < 0) {
+        errors.push(`Harga satuan baris ke-${i + 1} tidak valid`);
+      }
+      unitAmount = Number.isFinite(satuan) ? Math.max(0, satuan) : 0;
+      nominal = unitAmount * subset.length;
+    } else {
+      calcMode = "per_transaction";
+    }
+
+    if (!Number.isFinite(nominal) || nominal < 0) errors.push(`Nominal baris ke-${i + 1} tidak valid`);
+
     return {
       id: c.id || null,
-      category: String(c.category || "").trim(),
+      category: kategori,
       service_date: c.service_date && TANGGAL.test(c.service_date) ? c.service_date : null,
       description: String(c.description || ""),
       amount_requested: Number.isFinite(nominal) ? Math.max(0, nominal) : 0,
+      calc_mode: calcMode,
+      unit_amount: unitAmount,
+      meal_counts_json: mealCountsJson,
       payment_method: metode,
       recipient_member_id: penerima,
       participant_ids: subset,
@@ -142,7 +206,7 @@ function normalisasiDraf(body, user) {
     title: String(b.title).trim(),
     project_id: b.project_id || null,
     location: String(b.location || "").trim(),
-    region: String(b.region || "Luar Jawa–Bali").trim(),
+    region,
     start_date: b.start_date || null,
     end_date: b.end_date || null,
     purpose: String(b.purpose || "").trim(),
@@ -419,12 +483,11 @@ router.post(
       throw httpError(403, "Tidak punya izin membuat pengajuan perjalanan dinas");
     }
 
-    const payload = normalisasiDraf(req.body, user);
+    const cfg = configPerdin();
+    const payload = normalisasiDraf(req.body, user, cfg);
     if (payload.pic_id !== user.id && !punyaIzin(user, "perdin", "create_on_behalf")) {
       throw httpError(403, "Tidak punya izin membuat pengajuan untuk orang lain");
     }
-
-    const cfg = configPerdin();
     const id = idBaru("tr");
     const sekarang = Date.now();
     const kode = db.transaction(() => {
@@ -522,7 +585,14 @@ router.put(
       throw httpError(409, "Pengajuan diubah orang lain. Muat ulang halaman.");
     }
 
-    const payload = normalisasiDraf(req.body, user);
+    const existingMemberIds = new Set(
+      [
+        lengkap.pengajuan.pic_id,
+        lengkap.pengajuan.vp_project_id,
+        ...(lengkap.peserta || []).map((p) => p.member_id),
+      ].filter(Boolean)
+    );
+    const payload = normalisasiDraf(req.body, user, cfg, { existingMemberIds });
     if (payload.pic_id !== user.id && !punyaIzin(user, "perdin", "create_on_behalf") && lengkap.pengajuan.created_by !== user.id) {
       throw httpError(403, "Tidak punya izin mengubah PIC pengajuan ini");
     }
@@ -1214,6 +1284,157 @@ router.post(
         actor: user,
         action: "payment_void",
         before: { jumlah: bayar.amount, referensi: bayar.reference },
+        reason: alasan,
+        sensitive: 1,
+        kode: lengkap.pengajuan.code,
+      });
+      hitungStatusKeuangan(lengkap.pengajuan.id);
+    })();
+
+    const { data } = muat(lengkap.pengajuan.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Catat pembayaran transfer terkelompok per penerima (Finance) — satu transaksi untuk beberapa komponen.
+router.post(
+  "/api/perdin/:id/payments/batch",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_finance)) throw httpError(403, "Hanya Finance yang boleh mencatat pembayaran");
+
+    const p = lengkap.pengajuan;
+    if (![STATUS.DISETUJUI, STATUS.DIPROSES].includes(p.status)) {
+      throw httpError(409, "Pembayaran hanya untuk pengajuan Disetujui atau Diproses");
+    }
+
+    const recipientId = String(req.body?.recipient_member_id || "").trim();
+    if (!recipientId) throw httpError(422, "Penerima transfer wajib dipilih");
+
+    const paidAt = String(req.body?.paid_at || "").trim();
+    if (!TANGGAL.test(paidAt)) throw httpError(422, "Tanggal transfer harus YYYY-MM-DD");
+    const referensi = String(req.body?.reference || "").trim();
+
+    const sudahBayarSet = new Set(
+      (lengkap.pembayaran || []).filter((x) => x.status === "paid").map((x) => x.cost_id)
+    );
+    const filterIds = Array.isArray(req.body?.cost_ids) && req.body.cost_ids.length
+      ? new Set(req.body.cost_ids)
+      : null;
+
+    const kandidat = lengkap.biaya.filter(
+      (b) =>
+        b.payment_method === "transfer" &&
+        b.recipient_member_id === recipientId &&
+        !sudahBayarSet.has(b.id) &&
+        (!filterIds || filterIds.has(b.id))
+    );
+
+    if (!kandidat.length) {
+      throw httpError(409, "Tidak ada komponen transfer yang belum dibayar untuk penerima ini");
+    }
+
+    for (const b of kandidat) {
+      if (b.amount_verified === null || b.amount_verified === undefined) {
+        throw httpError(422, `Komponen "${b.category}" belum diverifikasi HCGA`);
+      }
+      if (Number(b.amount_verified) <= 0) {
+        throw httpError(422, `Komponen "${b.category}" nominal terverifikasinya harus lebih dari nol`);
+      }
+    }
+
+    const batchId = idBaru("tbatch");
+    const totalNominal = kandidat.reduce((s, b) => s + Math.round(Number(b.amount_verified)), 0);
+    const sekarang = Date.now();
+
+    try {
+      db.transaction(() => {
+        const ins = db.prepare(
+          `INSERT INTO travel_payments
+             (id, request_id, cost_id, amount, recipient_member_id, paid_at, reference, batch_id, status, recorded_by, recorded_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'paid', ?, ?)`
+        );
+        for (const b of kandidat) {
+          ins.run(
+            idBaru("tpay"),
+            p.id,
+            b.id,
+            Math.round(Number(b.amount_verified)),
+            recipientId,
+            paidAt,
+            referensi,
+            batchId,
+            user.id,
+            sekarang
+          );
+        }
+        catatEvent({
+          requestId: p.id,
+          actor: user,
+          action: "payment_recorded",
+          after: {
+            batch_id: batchId,
+            penerima: recipientId,
+            jumlah_komponen: kandidat.length,
+            total: totalNominal,
+            referensi,
+          },
+          sensitive: 1,
+          kode: p.code,
+        });
+        hitungStatusKeuangan(p.id);
+      })();
+    } catch (err) {
+      if (err.code === "SQLITE_CONSTRAINT_UNIQUE" || /UNIQUE constraint failed/.test(err.message || "")) {
+        throw httpError(409, "Sebagian komponen sudah dibayar. Muat ulang halaman.");
+      }
+      throw err;
+    }
+
+    kabariPerdin("paid", lengkap, { penerimaId: recipientId });
+    const { data } = muat(p.id, user, cfg);
+    res.json(data);
+  })
+);
+
+// Void pembayaran terkelompok (Finance) — membatalkan beberapa komponen dalam 1 transaksi transfer.
+router.post(
+  "/api/perdin/:id/payments/batch-void",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    const cfg = configPerdin();
+    const lengkap = ambilPengajuan(req.params.id);
+    if (!lengkap) throw httpError(404, "Pengajuan tidak ditemukan");
+    if (!Number(user.is_finance)) throw httpError(403, "Hanya Finance yang boleh membatalkan pembayaran");
+
+    const alasan = String(req.body?.reason || "").trim();
+    if (alasan.length < 5) throw httpError(422, "Alasan pembatalan wajib diisi minimal 5 karakter");
+
+    const idsDiminta = Array.isArray(req.body?.payment_ids) ? new Set(req.body.payment_ids) : null;
+    const recipientId = req.body?.recipient_member_id || null;
+    const target = (lengkap.pembayaran || []).filter(
+      (x) =>
+        x.status === "paid" &&
+        (idsDiminta ? idsDiminta.has(x.id) : recipientId ? x.recipient_member_id === recipientId : false)
+    );
+    if (!target.length) throw httpError(404, "Tidak ada pembayaran aktif yang cocok");
+
+    const totalVoid = target.reduce((s, x) => s + Number(x.amount || 0), 0);
+    db.transaction(() => {
+      const upd = db.prepare("UPDATE travel_payments SET status = 'void', void_reason = ? WHERE id = ?");
+      for (const x of target) upd.run(alasan, x.id);
+      catatEvent({
+        requestId: lengkap.pengajuan.id,
+        actor: user,
+        action: "payment_void",
+        before: { jumlah_komponen: target.length, total: totalVoid },
         reason: alasan,
         sensitive: 1,
         kode: lengkap.pengajuan.code,

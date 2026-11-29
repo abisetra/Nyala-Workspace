@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Activity, Search, Download, ChevronLeft, ChevronRight, ChevronDown, RefreshCw } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
+import { DatePicker } from "../components/DatePicker.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
 
@@ -287,8 +288,8 @@ export function ActivityLogPage() {
             </option>
           ))}
         </select>
-        <input type="date" value={dari} onChange={(e) => setDari(e.target.value)} style={gayaKontrol} title="Dari tanggal" />
-        <input type="date" value={sampai} onChange={(e) => setSampai(e.target.value)} style={gayaKontrol} title="Sampai tanggal" />
+        <DatePicker value={dari} onChange={setDari} style={{ ...gayaKontrol, width: 148 }} placeholder="Dari (dd/mm/yyyy)" title="Dari tanggal" />
+        <DatePicker value={sampai} onChange={setSampai} style={{ ...gayaKontrol, width: 148 }} placeholder="Sampai (dd/mm/yyyy)" title="Sampai tanggal" />
         {(cari || actorId || entityType || dari || sampai) && (
           <button
             onClick={() => { setCari(""); setActorId(""); setEntityType(""); setDari(""); setSampai(""); }}

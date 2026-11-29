@@ -4,6 +4,7 @@ import { C } from "../constants.js";
 import { persenCapaian, formatPersen } from "../lib/rupiah.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
 import { api } from "../api.js";
+import { DatePicker } from "./DatePicker.jsx";
 
 // ============================================================================
 // Pengaturan Periode OKR
@@ -342,11 +343,9 @@ export function OkrPeriodSettings({ currentUser }) {
         <div className="flex flex-wrap items-end gap-2">
           <div>
             <label className="ui-label">Mulai</label>
-            <input
-              type="date"
+            <DatePicker
               value={restructure.start}
-              onChange={(e) => setRestructure({ ...restructure, start: e.target.value })}
-              className="ui-input"
+              onChange={(v) => setRestructure({ ...restructure, start: v })}
               style={{ width: 172 }}
             />
             <div className="mt-1 text-[11px] font-semibold" style={{ color: C.text, opacity: 0.72 }}>
@@ -355,11 +354,9 @@ export function OkrPeriodSettings({ currentUser }) {
           </div>
           <div>
             <label className="ui-label">Selesai</label>
-            <input
-              type="date"
+            <DatePicker
               value={restructure.end}
-              onChange={(e) => setRestructure({ ...restructure, end: e.target.value })}
-              className="ui-input"
+              onChange={(v) => setRestructure({ ...restructure, end: v })}
               style={{ width: 172 }}
             />
             <div className="mt-1 text-[11px] font-semibold" style={{ color: C.text, opacity: 0.72 }}>
