@@ -3,6 +3,7 @@ import { showSuccess, showError, showWarning, showConfirm } from "../utils/alert
 import { Plus, Trash2, Pencil, Users, Building2, X, Search } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Button, Drawer, Input, Avatar } from "../components/UI.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 
 export function TeamPage({ currentUser, onMemberUpdate }) {
@@ -41,7 +42,6 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
   function getRoleBadge(role) {
     const badges = {
       admin: { bg: C.flame + "20", color: C.flame, label: "ADMIN" },
-      helpdesk: { bg: C.flame + "20", color: C.flame, label: "HELPDESK" },
       helpdesk: { bg: "#0EA5E9" + "20", color: "#0EA5E9", label: "HELPDESK" },
       bod: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
       direksi: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
@@ -678,40 +678,31 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                  Divisi
-                </label>
-                <select
-                  value={memberForm.division_id}
-                  onChange={(e) => setMemberForm({ ...memberForm, division_id: e.target.value })}
-                  className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                  style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                  <option value="">Tanpa Divisi</option>
-                  {divisions.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.name}
-                    </option>
-                  ))}
-                </select>
+                <FormDropdown
+                  label="Divisi"
+                  value={memberForm.division_id || ""}
+                  onChange={(v) => setMemberForm({ ...memberForm, division_id: v })}
+                  searchable={divisions.length >= 6}
+                  options={[
+                    { value: "", label: "Tanpa Divisi" },
+                    ...divisions.map((d) => ({ value: d.id, label: d.name })),
+                  ]}
+                  placeholder="Tanpa Divisi"
+                />
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Level
-              </label>
-              <select
-                value={memberForm.role}
-                onChange={(e) => setMemberForm({ ...memberForm, role: e.target.value })}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                {roleOptions.length > 0 ? roleOptions.map((r) => (
-                  <option key={r.value} value={r.value}>
-                    {r.label}
-                  </option>
-                )) : (
-                  <option value={memberForm.role}>{memberForm.role}</option>
-                )}
-              </select>
+              <FormDropdown
+                label="Level"
+                value={memberForm.role || ""}
+                onChange={(v) => setMemberForm({ ...memberForm, role: v })}
+                options={
+                  roleOptions.length > 0
+                    ? roleOptions.map((r) => ({ value: r.value, label: r.label }))
+                    : [{ value: memberForm.role, label: memberForm.role }]
+                }
+                placeholder="Pilih level…"
+              />
               <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
                 Level menentukan akses sekaligus jenjang. Daftar level diatur di menu
                 Role Management.
@@ -732,7 +723,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
             </div>
             {bolehKelolaAnggota && editingMember && editingMember.id !== currentUser?.id && (
               <label
-                className="flex items-start gap-2 rounded-lg p-3 text-sm"
+                className="flex cursor-pointer items-start gap-2 rounded-lg p-3 text-sm transition-colors"
                 style={{
                   color: C.text,
                   background: Number(memberForm.is_active ?? 1) === 0 ? "#FEF2F2" : C.paper,
@@ -758,8 +749,12 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
             )}
             {bolehKelolaAnggota && (
               <label
-                className="flex items-start gap-2 rounded-lg p-3 text-sm"
-                style={{ color: C.text, background: C.paper, border: `1px solid ${C.line}` }}>
+                className="flex cursor-pointer items-start gap-2 rounded-lg p-3 text-sm transition-colors"
+                style={{
+                  color: C.text,
+                  background: Number(memberForm.is_external) === 1 ? "#FDF2F8" : C.paper,
+                  border: `1px solid ${Number(memberForm.is_external) === 1 ? "#F9A8D4" : C.line}`,
+                }}>
                 <input
                   type="checkbox"
                   className="mt-1"
@@ -773,7 +768,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                       ...(v ? { is_hr: 0, is_finance: 0, is_final_approver: 0 } : {}),
                     }));
                   }}
-                  style={{ accentColor: C.text }}
+                  style={{ accentColor: "#DB2777" }}
                 />
                 <span>
                   Akun eksternal (hanya Workspace)
@@ -791,56 +786,82 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                   Peran &amp; Akses
                 </div>
 
-                <label className="flex items-start gap-2 text-sm" style={{ color: C.text }}>
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={Number(memberForm.is_hr) === 1}
-                    disabled={Number(memberForm.is_external) === 1}
-                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_hr: e.target.checked ? 1 : 0 }))}
-                    style={{ accentColor: C.text }}
-                  />
-                  <span>
-                    HR
-                    <span className="block text-xs" style={{ color: C.mute }}>
-                      Mengelola periode &amp; master OKR, mengedit semua KR, dan menjadi verifikator HCGA perjalanan dinas.
+                <div className="space-y-2">
+                  <label
+                    className="flex items-start gap-2 rounded-lg p-2.5 text-sm transition-colors"
+                    style={{
+                      color: C.text,
+                      background: Number(memberForm.is_hr) === 1 ? "#FFFBEB" : "transparent",
+                      border: `1px solid ${Number(memberForm.is_hr) === 1 ? "#FCD34D" : "transparent"}`,
+                      opacity: Number(memberForm.is_external) === 1 ? 0.5 : 1,
+                      cursor: Number(memberForm.is_external) === 1 ? "not-allowed" : "pointer",
+                    }}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={Number(memberForm.is_hr) === 1}
+                      disabled={Number(memberForm.is_external) === 1}
+                      onChange={(e) => setMemberForm((prev) => ({ ...prev, is_hr: e.target.checked ? 1 : 0 }))}
+                      style={{ accentColor: "#D97706" }}
+                    />
+                    <span>
+                      HR
+                      <span className="block text-xs" style={{ color: C.mute }}>
+                        Mengelola periode &amp; master OKR, mengedit semua KR, dan menjadi verifikator HCGA perjalanan dinas.
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
 
-                <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: C.text }}>
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={Number(memberForm.is_finance) === 1}
-                    disabled={Number(memberForm.is_external) === 1}
-                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
-                    style={{ accentColor: C.text }}
-                  />
-                  <span>
-                    Finance
-                    <span className="block text-xs" style={{ color: C.mute }}>
-                      Mencatat pembayaran transfer perjalanan dinas dan melihat nominal uang saku.
+                  <label
+                    className="flex items-start gap-2 rounded-lg p-2.5 text-sm transition-colors"
+                    style={{
+                      color: C.text,
+                      background: Number(memberForm.is_finance) === 1 ? "#F0F9FF" : "transparent",
+                      border: `1px solid ${Number(memberForm.is_finance) === 1 ? "#7DD3FC" : "transparent"}`,
+                      opacity: Number(memberForm.is_external) === 1 ? 0.5 : 1,
+                      cursor: Number(memberForm.is_external) === 1 ? "not-allowed" : "pointer",
+                    }}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={Number(memberForm.is_finance) === 1}
+                      disabled={Number(memberForm.is_external) === 1}
+                      onChange={(e) => setMemberForm((prev) => ({ ...prev, is_finance: e.target.checked ? 1 : 0 }))}
+                      style={{ accentColor: "#0284C7" }}
+                    />
+                    <span>
+                      Finance
+                      <span className="block text-xs" style={{ color: C.mute }}>
+                        Mencatat pembayaran transfer perjalanan dinas dan melihat nominal uang saku.
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
 
-                <label className="mt-3 flex items-start gap-2 text-sm" style={{ color: C.text }}>
-                  <input
-                    type="checkbox"
-                    className="mt-1"
-                    checked={Number(memberForm.is_final_approver) === 1}
-                    disabled={Number(memberForm.is_external) === 1}
-                    onChange={(e) => setMemberForm((prev) => ({ ...prev, is_final_approver: e.target.checked ? 1 : 0 }))}
-                    style={{ accentColor: C.text }}
-                  />
-                  <span>
-                    Approver final (Direksi)
-                    <span className="block text-xs" style={{ color: C.mute }}>
-                      Menyetujui tahap terakhir perjalanan dinas. Minimal satu anggota harus aktif.
+                  <label
+                    className="flex items-start gap-2 rounded-lg p-2.5 text-sm transition-colors"
+                    style={{
+                      color: C.text,
+                      background: Number(memberForm.is_final_approver) === 1 ? "#F5F3FF" : "transparent",
+                      border: `1px solid ${Number(memberForm.is_final_approver) === 1 ? "#C4B5FD" : "transparent"}`,
+                      opacity: Number(memberForm.is_external) === 1 ? 0.5 : 1,
+                      cursor: Number(memberForm.is_external) === 1 ? "not-allowed" : "pointer",
+                    }}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={Number(memberForm.is_final_approver) === 1}
+                      disabled={Number(memberForm.is_external) === 1}
+                      onChange={(e) => setMemberForm((prev) => ({ ...prev, is_final_approver: e.target.checked ? 1 : 0 }))}
+                      style={{ accentColor: "#7C3AED" }}
+                    />
+                    <span>
+                      Approver final (Direksi)
+                      <span className="block text-xs" style={{ color: C.mute }}>
+                        Menyetujui tahap terakhir perjalanan dinas. Minimal satu anggota harus aktif.
+                      </span>
                     </span>
-                  </span>
-                </label>
+                  </label>
+                </div>
 
                 <div className="mt-4">
                   <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
@@ -920,23 +941,19 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                VP Divisi
-              </label>
-              <select
+              <FormDropdown
+                label="VP Divisi"
                 value={divisionForm.vp_member_id || ""}
-                onChange={(e) => setDivisionForm({ ...divisionForm, vp_member_id: e.target.value })}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                <option value="">Belum ditentukan</option>
-                {members
-                  .filter((m) => m.role === "vp" && !m.is_bot && !Number(m.is_external))
-                  .map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-              </select>
+                onChange={(v) => setDivisionForm({ ...divisionForm, vp_member_id: v })}
+                searchable
+                options={[
+                  { value: "", label: "Belum ditentukan" },
+                  ...members
+                    .filter((m) => m.role === "vp" && !m.is_bot && !Number(m.is_external) && Number(m.is_active ?? 1) !== 0)
+                    .map((m) => ({ value: m.id, label: m.name, user: m })),
+                ]}
+                placeholder="Belum ditentukan"
+              />
               <div className="mt-1.5 text-xs" style={{ color: C.mute }}>
                 Dipakai modul Perdin sebagai penerima informasi (FYI) pengajuan peserta divisi ini.
               </div>

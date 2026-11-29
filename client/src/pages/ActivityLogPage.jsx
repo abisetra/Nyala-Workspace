@@ -3,6 +3,7 @@ import { Activity, Search, Download, ChevronLeft, ChevronRight, ChevronDown, Ref
 import { C, FONT_B } from "../constants.js";
 import { Card, Avatar } from "../components/UI.jsx";
 import { DatePicker } from "../components/DatePicker.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
 
@@ -274,20 +275,35 @@ export function ActivityLogPage() {
             style={{ ...gayaKontrol, width: "100%", paddingLeft: 30 }}
           />
         </div>
-        <select value={actorId} onChange={(e) => setActorId(e.target.value)} style={gayaKontrol}>
-          <option value="">Semua pelaku</option>
-          {actors.map((m) => (
-            <option key={m.id} value={m.id}>{m.name}</option>
-          ))}
-        </select>
-        <select value={entityType} onChange={(e) => setEntityType(e.target.value)} style={gayaKontrol}>
-          <option value="">Semua jenis</option>
-          {(entitas.length ? entitas : Object.keys(LABEL_ENTITAS).map((k) => ({ entity_type: k }))).map((e) => (
-            <option key={e.entity_type} value={e.entity_type}>
-              {LABEL_ENTITAS[e.entity_type] || e.entity_type}{e.n ? ` (${e.n})` : ""}
-            </option>
-          ))}
-        </select>
+        <FormDropdown
+          searchable
+          value={actorId}
+          onChange={setActorId}
+          style={{ ...gayaKontrol, width: 190 }}
+          placeholder="Semua pelaku"
+          options={[
+            { value: "", label: "Semua pelaku" },
+            ...actors.map((m) => ({
+              value: m.id,
+              label: m.name,
+              sub: [m.level, m.division_name].filter(Boolean).join(" · "),
+              user: m,
+            })),
+          ]}
+        />
+        <FormDropdown
+          value={entityType}
+          onChange={setEntityType}
+          style={{ ...gayaKontrol, width: 175 }}
+          placeholder="Semua jenis"
+          options={[
+            { value: "", label: "Semua jenis" },
+            ...(entitas.length ? entitas : Object.keys(LABEL_ENTITAS).map((k) => ({ entity_type: k }))).map((e) => ({
+              value: e.entity_type,
+              label: `${LABEL_ENTITAS[e.entity_type] || e.entity_type}${e.n ? ` (${e.n})` : ""}`,
+            })),
+          ]}
+        />
         <DatePicker value={dari} onChange={setDari} style={{ ...gayaKontrol, width: 148 }} placeholder="Dari (dd/mm/yyyy)" title="Dari tanggal" />
         <DatePicker value={sampai} onChange={setSampai} style={{ ...gayaKontrol, width: 148 }} placeholder="Sampai (dd/mm/yyyy)" title="Sampai tanggal" />
         {(cari || actorId || entityType || dari || sampai) && (

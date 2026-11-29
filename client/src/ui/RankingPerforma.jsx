@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { Trophy, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { TCard, TAvatar } from "./kit.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 
 const PER_HAL = 10;
 
@@ -112,19 +113,15 @@ export function RankingPerforma({
         display: "flex", alignItems: "center", gap: 8, padding: "6px 16px",
         borderBottom: `1px solid ${t.border}`, flexShrink: 0,
       }}>
-        <select
+        <FormDropdown
           value={division}
-          onChange={(e) => ubahDivisi(e.target.value)}
-          style={{
-            height: 24, maxWidth: 150, padding: "0 4px", borderRadius: t.radius.sm,
-            border: `1px solid ${t.border}`, background: t.card, color: t.textSecondary,
-            fontFamily: t.font, fontSize: 10,
-          }}>
-          <option value="all">Semua divisi</option>
-          {divisions.map((d) => (
-            <option key={d} value={d}>{d}</option>
-          ))}
-        </select>
+          onChange={ubahDivisi}
+          style={{ width: 168, height: 28, padding: "2px 8px", fontSize: 11 }}
+          options={[
+            { value: "all", label: "Semua divisi" },
+            ...divisions.map((d) => ({ value: d, label: d })),
+          ]}
+        />
         <span style={{ marginLeft: "auto", fontSize: 9.5, color: t.textMuted, whiteSpace: "nowrap" }}>
           {periodLabel}
         </span>

@@ -13,6 +13,7 @@ import { boleh } from "../lib/izin.js";
 
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { TButton, TCard, TInput, TTag, TEmpty, TAvatar } from "./kit.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 
 const OkrPeriodSettings = lazy(() =>
   import("../components/OkrPeriodSettings.jsx").then((m) => ({ default: m.OkrPeriodSettings }))
@@ -215,19 +216,17 @@ function DataTab({ t, currentUser }) {
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <select
+            <FormDropdown
               value={pilihUser}
-              onChange={(e) => setPilihUser(e.target.value)}
-              style={{
-                height: 38, padding: "0 10px", borderRadius: t.radius.md, minWidth: 220,
-                border: `1px solid ${t.border}`, background: t.subtle, color: t.text,
-                fontSize: 12.5, fontFamily: t.font, outline: "none",
-              }}>
-              <option value="">Pilih anggota…</option>
-              {anggota.map((m) => (
-                <option key={m.id} value={m.id}>{m.name}</option>
-              ))}
-            </select>
+              onChange={setPilihUser}
+              searchable
+              placeholder="Pilih anggota…"
+              style={{ width: 240, height: 38 }}
+              options={[
+                { value: "", label: "Pilih anggota…" },
+                ...anggota.map((m) => ({ value: m.id, label: m.name, user: m })),
+              ]}
+            />
             <TButton t={t} onClick={() => ekspor(pilihUser)} disabled={!!busy || !pilihUser}>
               {busy === "user" ? "Memproses…" : "Export anggota"}
             </TButton>

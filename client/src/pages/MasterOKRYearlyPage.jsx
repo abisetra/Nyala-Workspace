@@ -3,6 +3,7 @@ import { showSuccess, showError, showConfirm } from "../utils/alert.js";
 import { Plus, Pencil, Trash2, Save, X } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { ChecklistEditor } from "../components/ChecklistEditor.jsx";
 import { api } from "../api.js";
 import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
@@ -64,7 +65,7 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
       ]);
       setPeriods(periodsData);
       // Akun eksternal (mitra/vendor) tidak ikut OKR.
-      setMembers((membersData || []).filter((m) => !Number(m.is_external)));
+      setMembers((membersData || []).filter((m) => !Number(m.is_external) && Number(m.is_active ?? 1) !== 0));
 
       if (periodsData.length > 0) {
         setSelectedPeriod(periodsData[0]);
@@ -383,16 +384,17 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <select
+                              <FormDropdown
                                 value={editData.leader_id || ""}
-                                onChange={(e) => setEditingKR((prev) => ({ ...prev, leader_id: e.target.value }))}
-                                className="w-full rounded px-1 py-1 text-xs"
-                                style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                                <option value="">-</option>
-                                {members.map((m) => (
-                                  <option key={m.id} value={m.id}>{m.short}</option>
-                                ))}
-                              </select>
+                                onChange={(v) => setEditingKR((prev) => ({ ...prev, leader_id: v }))}
+                                searchable
+                                className="text-xs"
+                                style={{ height: 32, padding: "4px 8px" }}
+                                options={[
+                                  { value: "", label: "-" },
+                                  ...members.map((m) => ({ value: m.id, label: m.short, sub: m.name, user: m })),
+                                ]}
+                              />
                             ) : (
                               kr.leader_short || "-"
                             )}
@@ -443,15 +445,13 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <select
+                              <FormDropdown
                                 value={editData.tipe_okr}
-                                onChange={(e) => setEditingKR((prev) => ({ ...prev, tipe_okr: e.target.value }))}
-                                className="w-full rounded px-1 py-1 text-xs"
-                                style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                                {(config?.okr?.types || []).map((t) => (
-                                  <option key={t} value={t}>{t}</option>
-                                ))}
-                              </select>
+                                onChange={(v) => setEditingKR((prev) => ({ ...prev, tipe_okr: v }))}
+                                className="text-xs"
+                                style={{ height: 32, padding: "4px 8px" }}
+                                options={(config?.okr?.types || []).map((t) => ({ value: t, label: t }))}
+                              />
                             ) : (
                               kr.tipe_okr
                             )}
@@ -484,15 +484,16 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <select
+                              <FormDropdown
                                 value={editData.monitoring}
-                                onChange={(e) => setEditingKR((prev) => ({ ...prev, monitoring: e.target.value }))}
-                                className="w-full rounded px-1 py-1 text-xs"
-                                style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                                {(config?.okr?.monitoring_status || []).map((s) => (
-                                  <option key={s.value} value={s.value}>{s.label}</option>
-                                ))}
-                              </select>
+                                onChange={(v) => setEditingKR((prev) => ({ ...prev, monitoring: v }))}
+                                className="text-xs"
+                                style={{ height: 32, padding: "4px 8px" }}
+                                options={(config?.okr?.monitoring_status || []).map((s) => ({
+                                  value: s.value,
+                                  label: s.label,
+                                }))}
+                              />
                             ) : (
                               <span style={{ color: (config?.okr?.monitoring_status || []).find((s) => s.value === kr.monitoring)?.color }}>
                                 {(config?.okr?.monitoring_status || []).find((s) => s.value === kr.monitoring)?.label || kr.monitoring}
@@ -501,15 +502,16 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           </td>
                           <td className="px-2 py-2">
                             {isEditing ? (
-                              <select
+                              <FormDropdown
                                 value={editData.approval_status}
-                                onChange={(e) => setEditingKR((prev) => ({ ...prev, approval_status: e.target.value }))}
-                                className="w-full rounded px-1 py-1 text-xs"
-                                style={{ background: C.paper, border: `1px solid ${C.line}` }}>
-                                {(config?.okr?.approval_status || []).map((s) => (
-                                  <option key={s.value} value={s.value}>{s.label}</option>
-                                ))}
-                              </select>
+                                onChange={(v) => setEditingKR((prev) => ({ ...prev, approval_status: v }))}
+                                className="text-xs"
+                                style={{ height: 32, padding: "4px 8px" }}
+                                options={(config?.okr?.approval_status || []).map((s) => ({
+                                  value: s.value,
+                                  label: s.label,
+                                }))}
+                              />
                             ) : (
                               <span style={{ color: (config?.okr?.approval_status || []).find((s) => s.value === kr.approval_status)?.color }}>
                                 {(config?.okr?.approval_status || []).find((s) => s.value === kr.approval_status)?.label || kr.approval_status}

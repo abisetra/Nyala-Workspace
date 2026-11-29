@@ -118,6 +118,8 @@ export function DatePicker({
 
   useEffect(() => {
     if (!buka) return undefined;
+    const myId = Symbol("datepicker");
+    window.dispatchEvent(new CustomEvent("nyala:dropdown-open", { detail: myId }));
     const onKlikLuar = (e) => {
       if (triggerRef.current?.contains(e.target)) return;
       if (popupRef.current?.contains(e.target)) return;
@@ -126,11 +128,16 @@ export function DatePicker({
     const onEsc = (e) => {
       if (e.key === "Escape") setBuka(false);
     };
-    document.addEventListener("mousedown", onKlikLuar);
+    const onBukaLain = (e) => {
+      if (e.detail !== myId) setBuka(false);
+    };
+    document.addEventListener("mousedown", onKlikLuar, true);
     document.addEventListener("keydown", onEsc);
+    window.addEventListener("nyala:dropdown-open", onBukaLain);
     return () => {
-      document.removeEventListener("mousedown", onKlikLuar);
+      document.removeEventListener("mousedown", onKlikLuar, true);
       document.removeEventListener("keydown", onEsc);
+      window.removeEventListener("nyala:dropdown-open", onBukaLain);
     };
   }, [buka]);
 

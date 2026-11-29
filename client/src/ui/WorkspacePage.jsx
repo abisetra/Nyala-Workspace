@@ -15,6 +15,7 @@ import { tugasTerlambat, lewatTenggat } from "../lib/tenggat.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
 import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty } from "../ui/kit.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 
@@ -537,7 +538,9 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     );
   }
 
-  const anggotaBelum = allMembers.filter((m) => !members.some((x) => x.id === m.id));
+  const anggotaBelum = allMembers.filter(
+    (m) => !m.is_bot && Number(m.is_active ?? 1) !== 0 && !members.some((x) => x.id === m.id)
+  );
 
   return bungkus(
     <div style={{ height: "100%", display: "flex", flexDirection: "column", overflow: "hidden", background: t.page }}>
@@ -1438,17 +1441,20 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
 
           {anggotaBelum.length > 0 && (
             <div style={{ marginTop: 10 }}>
-              <TSelect
-                t={t}
+              <FormDropdown
                 value=""
-                onChange={(e) => {
-                  if (e.target.value) tambahAnggota(e.target.value);
-                }}>
-                <option value="">+ Tambah anggota…</option>
-                {anggotaBelum.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </TSelect>
+                onChange={(v) => {
+                  if (v) tambahAnggota(v);
+                }}
+                searchable
+                placeholder="+ Tambah anggota…"
+                options={anggotaBelum.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  sub: m.division_name || m.level || "",
+                  user: m,
+                }))}
+              />
             </div>
           )}
         </div>

@@ -55,7 +55,7 @@ router.get("/api/search", requireAuth, (req, res) => {
       .prepare(
         `SELECT id, name, short, role
            FROM members
-          WHERE (name LIKE ? OR short LIKE ?) AND COALESCE(is_external, 0) = 0 AND is_bot = 0
+          WHERE (name LIKE ? OR short LIKE ?) AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1 AND is_bot = 0
           ORDER BY name
           LIMIT 5`
       )

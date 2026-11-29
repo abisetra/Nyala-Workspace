@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, Modal, Input, EmptyState } from "../components/UI.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 import { boleh } from "../lib/izin.js";
 import {
@@ -830,16 +831,18 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
                     </td>
                     <td className="px-5 py-3">
                       {izin.bolehVerifikasi || data.relasi?.hcga ? (
-                        <select
-                          className="ui-input text-xs"
-                          style={{ width: 136, padding: "4px 8px" }}
+                        <FormDropdown
+                          className="text-xs"
+                          style={{ width: 148, height: 32, padding: "4px 10px" }}
                           value={p.allowance_status}
                           disabled={proses}
-                          onChange={(e) => ubahAllowance(p.id, e.target.value)}>
-                          <option value="pending">Menunggu</option>
-                          <option value="eligible">Berhak</option>
-                          <option value="not_eligible">Tidak berhak</option>
-                        </select>
+                          onChange={(v) => ubahAllowance(p.id, v)}
+                          options={[
+                            { value: "pending", label: "Menunggu" },
+                            { value: "eligible", label: "Berhak" },
+                            { value: "not_eligible", label: "Tidak berhak" },
+                          ]}
+                        />
                       ) : (
                         <StatusBadge
                           tone={
@@ -1402,15 +1405,17 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               <div
                 className="mb-3 flex flex-wrap items-center gap-2 rounded-lg p-2.5"
                 style={{ background: C.paper, border: `1px dashed ${C.line}` }}>
-                <select
-                  className="ui-input text-xs"
-                  style={{ width: 165, padding: "5px 8px" }}
+                <FormDropdown
+                  className="text-xs"
+                  style={{ width: 185, height: 32, padding: "4px 10px" }}
                   value={jenisLampiran}
-                  onChange={(e) => setJenisLampiran(e.target.value)}>
-                  <option value="receipt">Struk / bukti biaya</option>
-                  <option value="approval_evidence">Bukti persetujuan</option>
-                  <option value="other">Lainnya</option>
-                </select>
+                  onChange={setJenisLampiran}
+                  options={[
+                    { value: "receipt", label: "Struk / bukti biaya" },
+                    { value: "approval_evidence", label: "Bukti persetujuan" },
+                    { value: "other", label: "Lainnya" },
+                  ]}
+                />
                 <label
                   className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
                   style={{ background: C.card, border: `1px solid ${C.line}`, color: C.text }}>

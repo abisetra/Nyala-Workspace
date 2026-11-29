@@ -4,7 +4,7 @@ import multer from "multer";
 import path from "node:path";
 import fs from "node:fs";
 import { db } from "../db/connection.js";
-import { namaEksternal } from "../db/members.js";
+import { namaEksternal, namaNonaktif } from "../db/members.js";
 
 /** Akun eksternal hanya bagian dari modul Workspace: tidak bisa di-DM. */
 const lawanEksternal = (conv, userId) =>
@@ -172,6 +172,9 @@ router.post("/api/dm-conversations", requireAuth, requirePermission("direct_mess
   }
   if (namaEksternal([participant_id]).length) {
     return res.status(403).json({ error: PESAN_EKSTERNAL });
+  }
+  if (namaNonaktif([participant_id]).length) {
+    return res.status(403).json({ error: "Karyawan berstatus nonaktif tidak dapat menerima percakapan baru." });
   }
 
   // Check if conversation already exists

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { api } from "../api.js";
 import { IsiHalaman, bersihkanHtml } from "../lib/pageContent.jsx";
+import { FormDropdown } from "./FormDropdown.jsx";
 
 const ukuranFile = (n) => {
   if (!n) return "0 KB";
@@ -842,10 +843,15 @@ export default function PageEditor({
           {tab("html", "HTML", FileCode2)}
           {tab("pratinjau", "Pratinjau", Eye)}
         </div>
-        <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))} style={{ ...input(p), width: 104 }}>
-          <option value="draft">Draf</option>
-          <option value="published">Terbit</option>
-        </select>
+        <FormDropdown
+          value={form.status}
+          onChange={(v) => setForm((f) => ({ ...f, status: v }))}
+          style={{ width: 112, height: 32, padding: "4px 10px", fontSize: 12.5 }}
+          options={[
+            { value: "draft", label: "Draf" },
+            { value: "published", label: "Terbit" },
+          ]}
+        />
         <button
           type="button"
           onClick={() => onSimpan?.(htmlTersimpan())}
@@ -886,19 +892,16 @@ export default function PageEditor({
                   style={{ ...ikonBtn(p), padding: "0 6px", fontSize: 11, fontWeight: 700 }}>
                   A−
                 </button>
-                <select
+                <FormDropdown
                   value=""
-                  onChange={(e) => ubahUkuranFont(Number(e.target.value))}
-                  title="Ukuran font teks terpilih"
-                  style={{
-                    height: 27, borderRadius: 7, border: `1px solid ${p.border}`,
-                    background: p.card, color: p.text, fontSize: 11.5, padding: "0 4px",
-                  }}>
-                  <option value="">Ukuran</option>
-                  {[10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48].map((px) => (
-                    <option key={px} value={px}>{px} px</option>
-                  ))}
-                </select>
+                  onChange={(v) => v && ubahUkuranFont(Number(v))}
+                  placeholder="Ukuran"
+                  style={{ width: 88, height: 27, padding: "2px 8px", fontSize: 11.5 }}
+                  options={[10, 11, 12, 13, 14, 16, 18, 20, 24, 28, 32, 36, 48].map((px) => ({
+                    value: String(px),
+                    label: `${px} px`,
+                  }))}
+                />
                 <button
                   type="button"
                   onMouseDown={(e) => e.preventDefault()}
@@ -1069,19 +1072,17 @@ export default function PageEditor({
               </label>
 
               {daftarHalaman.length > 0 && (
-                <select
+                <FormDropdown
                   value=""
-                  onChange={(e) => {
-                    const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                  onChange={(v) => {
+                    const h = daftarHalaman.find((x) => x.slug === v);
                     if (h) aturTautanGambar(`#halaman:${h.slug}`);
                   }}
-                  title="Tautkan gambar ke halaman"
-                  style={{ ...input(p), width: 150, padding: "5px 7px" }}>
-                  <option value="">Pilih halaman…</option>
-                  {daftarHalaman.map((h) => (
-                    <option key={h.slug} value={h.slug}>{h.title}</option>
-                  ))}
-                </select>
+                  searchable={daftarHalaman.length >= 6}
+                  placeholder="Pilih halaman…"
+                  style={{ width: 165, height: 30, padding: "4px 8px", fontSize: 12 }}
+                  options={daftarHalaman.map((h) => ({ value: h.slug, label: h.title }))}
+                />
               )}
 
               <button
@@ -1239,10 +1240,9 @@ export default function PageEditor({
               const pakaiBaru = kategoriBaru || (form.category && !opsi.includes(form.category));
               return (
                 <>
-                  <select
+                  <FormDropdown
                     value={pakaiBaru ? "__baru" : form.category || ""}
-                    onChange={(e) => {
-                      const v = e.target.value;
+                    onChange={(v) => {
                       if (v === "__baru") {
                         setKategoriBaru(true);
                         setForm((f) => ({ ...f, category: "" }));
@@ -1251,13 +1251,12 @@ export default function PageEditor({
                         setForm((f) => ({ ...f, category: v }));
                       }
                     }}
-                    style={input(p)}>
-                    <option value="">— tanpa kategori —</option>
-                    {opsi.map((k) => (
-                      <option key={k} value={k}>{k}</option>
-                    ))}
-                    <option value="__baru">+ Kategori baru…</option>
-                  </select>
+                    options={[
+                      { value: "", label: "— tanpa kategori —" },
+                      ...opsi.map((k) => ({ value: k, label: k })),
+                      { value: "__baru", label: "+ Kategori baru…" },
+                    ]}
+                  />
 
                   {pakaiBaru && (
                     <input
@@ -1280,14 +1279,15 @@ export default function PageEditor({
             Gaya judul
             <div style={{ display: "grid", gap: 6 }}>
               <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <select
-                  value={form.title_style?.size || 30}
-                  onChange={(e) => setForm((f) => ({ ...f, title_style: { ...(f.title_style || {}), size: Number(e.target.value) } }))}
-                  style={{ ...input(p), width: 96 }}>
-                  {[22, 26, 30, 34, 38, 42, 48, 56].map((px) => (
-                    <option key={px} value={px}>{px} px</option>
-                  ))}
-                </select>
+                <FormDropdown
+                  value={String(form.title_style?.size || 30)}
+                  onChange={(v) => setForm((f) => ({ ...f, title_style: { ...(f.title_style || {}), size: Number(v) } }))}
+                  style={{ width: 98, height: 32, padding: "4px 8px", fontSize: 12 }}
+                  options={[22, 26, 30, 34, 38, 42, 48, 56].map((px) => ({
+                    value: String(px),
+                    label: `${px} px`,
+                  }))}
+                />
                 <div style={{ display: "inline-flex", gap: 3 }}>
                   {[["left", "Kiri"], ["center", "Tengah"], ["right", "Kanan"]].map(([v, t]) => (
                     <button
@@ -1462,29 +1462,31 @@ export default function PageEditor({
                     URL tujuan
                     <input value={dialog.url} onChange={(e) => setDialog({ ...dialog, url: e.target.value })} style={input(p)} />
                   </label>
-                  <label style={label(p)}>
+                  <div style={label(p)}>
                     Gaya
-                    <select value={dialog.gaya} onChange={(e) => setDialog({ ...dialog, gaya: e.target.value })} style={input(p)}>
-                      <option value="utama">Tombol utama (berwarna)</option>
-                      <option value="garis">Tombol garis tepi</option>
-                    </select>
-                  </label>
+                    <FormDropdown
+                      value={dialog.gaya}
+                      onChange={(v) => setDialog({ ...dialog, gaya: v })}
+                      options={[
+                        { value: "utama", label: "Tombol utama (berwarna)" },
+                        { value: "garis", label: "Tombol garis tepi" },
+                      ]}
+                    />
+                  </div>
                   {daftarHalaman.length > 0 && (
-                    <label style={label(p)}>
+                    <div style={label(p)}>
                       Atau tautkan ke halaman
-                      <select
+                      <FormDropdown
                         value=""
-                        onChange={(e) => {
-                          const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                        onChange={(v) => {
+                          const h = daftarHalaman.find((x) => x.slug === v);
                           if (h) setDialog({ ...dialog, url: `#halaman:${h.slug}`, label: dialog.label === "Buka tautan" ? h.title : dialog.label });
                         }}
-                        style={input(p)}>
-                        <option value="">— pilih halaman —</option>
-                        {daftarHalaman.map((h) => (
-                          <option key={h.slug} value={h.slug}>{h.title}</option>
-                        ))}
-                      </select>
-                    </label>
+                        searchable={daftarHalaman.length >= 6}
+                        placeholder="— pilih halaman —"
+                        options={daftarHalaman.map((h) => ({ value: h.slug, label: h.title }))}
+                      />
+                    </div>
                   )}
                 </>
               )}
@@ -1496,21 +1498,19 @@ export default function PageEditor({
                     <input autoFocus value={dialog.url} onChange={(e) => setDialog({ ...dialog, url: e.target.value })} style={input(p)} />
                   </label>
                   {daftarHalaman.length > 0 && (
-                    <label style={label(p)}>
+                    <div style={label(p)}>
                       Atau pilih halaman
-                      <select
+                      <FormDropdown
                         value=""
-                        onChange={(e) => {
-                          const h = daftarHalaman.find((x) => x.slug === e.target.value);
+                        onChange={(v) => {
+                          const h = daftarHalaman.find((x) => x.slug === v);
                           if (h) setDialog({ ...dialog, url: `#halaman:${h.slug}`, teks: dialog.teks || h.title });
                         }}
-                        style={input(p)}>
-                        <option value="">— pilih halaman —</option>
-                        {daftarHalaman.map((h) => (
-                          <option key={h.slug} value={h.slug}>{h.title}</option>
-                        ))}
-                      </select>
-                    </label>
+                        searchable={daftarHalaman.length >= 6}
+                        placeholder="— pilih halaman —"
+                        options={daftarHalaman.map((h) => ({ value: h.slug, label: h.title }))}
+                      />
+                    </div>
                   )}
                   <label style={label(p)}>
                     {teksTerpilih() ? "Teks terpilih akan ditautkan" : "Teks tautan"}

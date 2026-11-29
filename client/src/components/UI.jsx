@@ -2,8 +2,11 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { C } from "../constants.js";
-import { ukuranInisial } from "../lib/inisial.js";
 import { DatePicker } from "./DatePicker.jsx";
+import { FormDropdown } from "./FormDropdown.jsx";
+import { Avatar, initialsOf } from "./Avatar.jsx";
+
+export { Avatar, initialsOf };
 
 // ============================================================================
 // Lapisan kompatibilitas komponen lama.
@@ -15,81 +18,6 @@ import { DatePicker } from "./DatePicker.jsx";
 //
 // Komponen BARU: pakai ui/kit.jsx (TButton, TCard, TInput, ...), bukan file ini.
 // ============================================================================
-
-/* ---------------------------------- Avatar --------------------------------- */
-/* ---------------------------------- Avatar --------------------------------- */
-// Warna teks otomatis: inisial harus tetap terbaca di atas warna avatar apa pun
-// (putih di atas kuning/amber kontrasnya jatuh ke ~1.9).
-function readableOn(hex) {
-  const h = String(hex || "").replace("#", "");
-  const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
-  if (full.length < 6) return "#FFFFFF";
-  const r = parseInt(full.slice(0, 2), 16);
-  const g = parseInt(full.slice(2, 4), 16);
-  const b = parseInt(full.slice(4, 6), 16);
-  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return lum > 0.62 ? "#12151C" : "#FFFFFF";
-}
-
-/**
- * Inisial yang konsisten di seluruh aplikasi.
- * Urutan: `init` dari database -> huruf awal nama -> dua huruf pertama `short`.
- * Tanpa ini, komponen yang menerima objek user tanpa `init` (mis. hasil join
- * percakapan) menampilkan "HE" sementara di tempat lain "HD".
- */
-export function initialsOf(user) {
-  if (!user) return "??";
-  const dariDb = String(user.init || "").trim();
-  if (dariDb) return dariDb.slice(0, 2).toUpperCase();
-
-  const nama = String(user.name || "").trim();
-  if (nama) {
-    const kata = nama.split(/\s+/).filter(Boolean);
-    if (kata.length >= 2) {
-      return (kata[0][0] + kata[1][0]).toUpperCase();
-    }
-    return kata[0].slice(0, 2).toUpperCase();
-  }
-
-  const singkat = String(user.short || "").trim();
-  if (singkat) return singkat.slice(0, 2).toUpperCase();
-  return "??";
-}
-
-export function Avatar({ user, size = 36 }) {
-  if (!user) return null;
-
-  const bg = user.color || C.slate;
-  const fg = readableOn(bg);
-  const huruf = initialsOf(user);
-
-  // Inisial nama di dalam lingkaran berwarna (bukan ikon siluet).
-  return (
-    <span
-      role="img"
-      aria-label={user.name || "Avatar"}
-      title={user.name || "Avatar"}
-      style={{
-        flex: "none",
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        background: bg,
-        color: fg,
-        fontSize: ukuranInisial(size),
-        fontWeight: 700,
-        letterSpacing: ".01em",
-        lineHeight: 1,
-        userSelect: "none",
-        boxShadow: "inset 0 0 0 1.5px var(--c-card)",
-      }}>
-      {huruf}
-    </span>
-  );
-}
 
 /* ---------------------------------- Badge ---------------------------------- */
 export function Badge({ children, color, small }) {
@@ -301,29 +229,34 @@ export function Input({
 }
 
 /* --------------------------------- Select ---------------------------------- */
-export function Select({ value, onChange, options, placeholder, label, className = "", ...rest }) {
-  const select = (
-    <select
-      value={value ?? ""}
-      onChange={(e) => onChange?.(e.target.value)}
-      className={`ui-input ${className}`}
-      {...rest}>
-      {placeholder && <option value="">{placeholder}</option>}
-      {options.map((opt) => (
-        <option key={opt.value} value={opt.value}>
-          {opt.label}
-        </option>
-      ))}
-    </select>
-  );
-
-  if (!label) return select;
+export function Select({
+  value,
+  onChange,
+  options = [],
+  placeholder,
+  label,
+  className = "",
+  disabled = false,
+  searchable,
+  style = {},
+}) {
+  const daftar =
+    placeholder && !options.some((o) => String(o.value) === "")
+      ? [{ value: "", label: placeholder }, ...options]
+      : options;
 
   return (
-    <div>
-      <label className="ui-label">{label}</label>
-      {select}
-    </div>
+    <FormDropdown
+      label={label}
+      value={value ?? ""}
+      onChange={onChange}
+      options={daftar}
+      placeholder={placeholder || "Pilih…"}
+      disabled={disabled}
+      searchable={searchable ?? daftar.length >= 8}
+      className={className}
+      style={style}
+    />
   );
 }
 

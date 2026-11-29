@@ -145,7 +145,11 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       .members()
       .then((d) => {
         const daftar = Array.isArray(d) ? d : d?.members || [];
-        setAnggotaPilih(daftar.filter((m) => !m.is_bot && String(m.id) !== String(currentUser?.id)));
+        setAnggotaPilih(
+          daftar.filter(
+            (m) => !m.is_bot && Number(m.is_active ?? 1) !== 0 && String(m.id) !== String(currentUser?.id)
+          )
+        );
       })
       .catch(() => setAnggotaPilih([]))
       .finally(() => setMemuatAnggota(false));

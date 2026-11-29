@@ -6,6 +6,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+---
+
+## [2.8.0] — 2026-11-29
+
+### ✈️ Modul Perdin: penyempurnaan menyeluruh (user review & standar HR)
+
+- **Formulir & kalkulasi biaya.** Pencarian peserta & PIC berbasis dropdown searchable (`FormDropdown`), izin `perdin.create_on_behalf` untuk role Staff, mode perhitungan biaya **Per Orang** / **Per Transaksi**, kalkulator **Konsumsi** otomatis berdasarkan jumlah peserta & hari, duplikasi baris biaya, pemformatan input Rupiah, serta penguncian **Uang Saku** sesuai aturan dengan deteksi otomatis Sabtu/Minggu/hari libur.
+- **Pembayaran Finance terkelompok.** Halaman detail & modal pembayaran mengelompokkan total transfer per karyawan lengkap dengan nomor rekening, dukungan unggah **bukti transfer**, dan ekspor **CSV Rekap Transfer** (`?mode=rekap`).
+- **Tampilan daftar & filter ketat.** Tab default **Daftar Pengajuan** dengan filter lanjutan yang dapat dilipat, filter tab **Menunggu Transfer** terintegrasi ketat dengan audit trail (`awaiting_transfer=1`, mengecualikan draft/belum disetujui), fitur **Salin Pengajuan** (`POST /api/perdin/:id/duplicate`), serta ringkasan metrik akurat.
+- **Template cetak PDF baru.** Pembaruan format tanggal `dd/mm/yyyy`, rincian kalkulasi biaya, tabel rekap transfer per karyawan, dan blok tanda tangan 2 kolom.
+
+### 👤 Status karyawan nonaktif (`is_active`) lintas modul
+
+- **Migrasi 007.** Kolom `members.is_active` ditambahkan untuk menonaktifkan karyawan keluar tanpa menghapus riwayat data.
+- **Pengaturan Anggota & Tim.** Filter status **Aktif / Nonaktif / Semua** dan tombol aktifkan/nonaktifkan karyawan.
+- **Konsistensi lintas menu.** Karyawan nonaktif otomatis disaring dari pilihan peserta/PIC Perdin, pemetaan OKR (`MasterOKRPage`, `MasterOKRYearlyPage`), tambah anggota Workspace (`WorkspacePage`, `AppShell`), dan pembuatan percakapan DM baru (`POST /api/dm/conversations` mengembalikan `403`, sementara riwayat percakapan lama tetap dapat dibaca).
+
+### 🎨 Konsistensi UI: `FormDropdown`, `DatePicker` (`dd/mm/yyyy`), & perbaikan build
+
+- **Komponen bersama.** Ekstraksi `FormDropdown` (berbasis Portal & searchable) dan penerapannya di **Perdin** (Form & Daftar), **Raport OKR** (dengan avatar & penanda `NONAKTIF`), serta **Activity Log**.
+- **Format tanggal seragam.** Komponen `DatePicker` global berformat `dd/mm/yyyy` diterapkan lintas formulir.
+- **Perbaikan 3 warning build (`vite build` 0 warning).** Penghapusan duplikasi key pada `OkrMonitoring.jsx` (perbaikan bug `cursor` override pada izin edit KR), `PublicDashboard.jsx`, dan `TeamPage.jsx`.
+
 ### 🧰 Pemeliharaan database: retensi, optimasi, dan pemeriksaan integritas
 
 - **Retensi notifikasi.** Notifikasi yang sudah dibaca dan lebih tua dari `retensi_notifikasi_hari` (bawaan 90 hari) dihapus otomatis tiap hari pukul 03:30. Nilai `0` = simpan semua.

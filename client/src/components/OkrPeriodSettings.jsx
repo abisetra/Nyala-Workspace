@@ -5,6 +5,7 @@ import { persenCapaian, formatPersen } from "../lib/rupiah.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
 import { api } from "../api.js";
 import { DatePicker } from "./DatePicker.jsx";
+import { FormDropdown } from "./FormDropdown.jsx";
 
 // ============================================================================
 // Pengaturan Periode OKR
@@ -286,25 +287,26 @@ export function OkrPeriodSettings({ currentUser }) {
         }>
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-[280px] flex-1">
-            <label className="ui-label">Pilih periode bulanan</label>
-            <select
+            <FormDropdown
+              label="Pilih periode bulanan"
               value={selectedPeriodId}
-              onChange={(e) => setSelectedPeriodId(e.target.value)}
-              className="ui-input">
-              {semuaBulan.length === 0 && <option value="">Belum ada periode bulanan</option>}
-              {groups.map((g) => (
-                (g.months || []).length > 0 && (
-                  <optgroup key={g.id || g.year} label={`${g.name} (${g.year})`}>
-                    {(g.months || []).map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name} · {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
-                        {m.is_hidden ? " · disembunyikan" : ""}
-                      </option>
-                    ))}
-                  </optgroup>
-                )
-              ))}
-            </select>
+              onChange={setSelectedPeriodId}
+              searchable={semuaBulan.length >= 6}
+              placeholder="Belum ada periode bulanan"
+              options={
+                semuaBulan.length === 0
+                  ? [{ value: "", label: "Belum ada periode bulanan" }]
+                  : groups.flatMap((g) =>
+                      (g.months || []).map((m) => ({
+                        value: m.id,
+                        label: `${m.name} · ${fmtDate(m.start_date)} – ${fmtDate(m.due_date)}${
+                          m.is_hidden ? " · disembunyikan" : ""
+                        }`,
+                        sub: `${g.name} (${g.year})`,
+                      }))
+                    )
+              }
+            />
           </div>
           <button
             onClick={saveActivePeriod}
@@ -416,31 +418,29 @@ export function OkrPeriodSettings({ currentUser }) {
         {createType === "monthly" ? (
           <div className="flex flex-wrap items-end gap-2">
             <div>
-              <label className="ui-label">Periode tahunan</label>
-              <select
+              <FormDropdown
+                label="Periode tahunan"
                 value={parentId}
-                onChange={(e) => setParentId(e.target.value)}
-                className="ui-input"
-                style={{ minWidth: 210, height: 34, paddingTop: 0, paddingBottom: 0 }}>
-                {indukList.length === 0 && <option value="">Belum ada periode tahunan</option>}
-                {indukList.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} · {g.year} ({g.months?.length || 0} bulan)
-                  </option>
-                ))}
-              </select>
+                onChange={setParentId}
+                style={{ minWidth: 230, height: 34, padding: "0 10px" }}
+                options={
+                  indukList.length === 0
+                    ? [{ value: "", label: "Belum ada periode tahunan" }]
+                    : indukList.map((g) => ({
+                        value: g.id,
+                        label: `${g.name} · ${g.year} (${g.months?.length || 0} bulan)`,
+                      }))
+                }
+              />
             </div>
             <div>
-              <label className="ui-label">Bulan</label>
-              <select
-                value={newMonth}
-                onChange={(e) => setNewMonth(Number(e.target.value))}
-                className="ui-input"
-                style={{ width: 150, height: 34, paddingTop: 0, paddingBottom: 0 }}>
-                {MONTHS.map((m, i) => (
-                  <option key={m} value={i}>{m}</option>
-                ))}
-              </select>
+              <FormDropdown
+                label="Bulan"
+                value={String(newMonth)}
+                onChange={(v) => setNewMonth(Number(v))}
+                style={{ width: 155, height: 34, padding: "0 10px" }}
+                options={MONTHS.map((m, i) => ({ value: String(i), label: m }))}
+              />
             </div>
             <button onClick={createPeriod} disabled={busy === "create"} className="ui-btn ui-btn-primary">
               <Plus size={13} />

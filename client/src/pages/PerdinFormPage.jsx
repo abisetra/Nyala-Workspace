@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   Plus,
@@ -10,12 +10,12 @@ import {
   X,
   CalendarDays,
   Lock,
-  ChevronDown,
   Check,
   Users,
 } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
-import { Card, Button, Input, Select, EmptyState, Avatar } from "../components/UI.jsx";
+import { Card, Button, Input, EmptyState, Avatar } from "../components/UI.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 import { boleh } from "../lib/izin.js";
 import {
@@ -26,174 +26,6 @@ import {
   deteksiHariLiburDanAkhirPekan,
 } from "../lib/perdin.js";
 import { showError, showSuccess, showWarning, showConfirm } from "../utils/alert.js";
-
-/** Dropdown custom yang rapi & mendukung pencarian (untuk Klasifikasi Area, PIC, VP Project). */
-function FormDropdown({
-  label,
-  value,
-  onChange,
-  options = [],
-  placeholder = "Pilih…",
-  searchable = false,
-  disabled = false,
-  helper,
-}) {
-  const [buka, setBuka] = useState(false);
-  const [cari, setCari] = useState("");
-  const ref = useRef(null);
-  const inputCariRef = useRef(null);
-
-  useEffect(() => {
-    if (!buka) return undefined;
-    const onKlikLuar = (e) => {
-      if (ref.current && !ref.current.contains(e.target)) {
-        setBuka(false);
-        setCari("");
-      }
-    };
-    const onEsc = (e) => {
-      if (e.key === "Escape") {
-        setBuka(false);
-        setCari("");
-      }
-    };
-    document.addEventListener("mousedown", onKlikLuar);
-    document.addEventListener("keydown", onEsc);
-    return () => {
-      document.removeEventListener("mousedown", onKlikLuar);
-      document.removeEventListener("keydown", onEsc);
-    };
-  }, [buka]);
-
-  useEffect(() => {
-    if (buka && searchable) {
-      setTimeout(() => inputCariRef.current?.focus(), 0);
-    }
-  }, [buka, searchable]);
-
-  const terpilih = options.find((o) => o.value === value) || null;
-  const tampil = useMemo(() => {
-    const q = cari.trim().toLowerCase();
-    if (!q) return options;
-    return options.filter(
-      (o) =>
-        (o.label || "").toLowerCase().includes(q) ||
-        (o.sub || "").toLowerCase().includes(q)
-    );
-  }, [options, cari]);
-
-  return (
-    <div ref={ref} className="relative">
-      {label && <label className="ui-label">{label}</label>}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => !disabled && setBuka((v) => !v)}
-        className="ui-input flex w-full items-center justify-between gap-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
-        style={{
-          minHeight: 38,
-          background: buka ? C.card : undefined,
-        }}>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          {terpilih?.user && <Avatar user={terpilih.user} size={22} />}
-          <span
-            className="truncate"
-            style={{ color: terpilih ? C.text : C.mute, fontWeight: terpilih ? 500 : 400 }}>
-            {terpilih ? terpilih.label : placeholder}
-          </span>
-        </div>
-        <ChevronDown
-          size={15}
-          className="flex-none transition-transform"
-          style={{ color: C.mute, transform: buka ? "rotate(180deg)" : "none" }}
-        />
-      </button>
-
-      {buka && (
-        <div
-          className="absolute left-0 right-0 z-30 mt-1.5 overflow-hidden rounded-xl border shadow-lg"
-          style={{ background: C.card, borderColor: C.line }}>
-          {searchable && (
-            <div className="border-b p-2" style={{ borderColor: C.line, background: C.paper }}>
-              <div className="relative">
-                <Search
-                  size={13}
-                  style={{ position: "absolute", left: 9, top: "50%", transform: "translateY(-50%)", color: C.mute }}
-                />
-                <input
-                  ref={inputCariRef}
-                  type="text"
-                  value={cari}
-                  onChange={(e) => setCari(e.target.value)}
-                  placeholder="Ketik untuk mencari…"
-                  className="ui-input w-full pl-7 pr-7 text-xs"
-                  style={{ paddingTop: 6, paddingBottom: 6 }}
-                />
-                {cari && (
-                  <button
-                    type="button"
-                    onClick={() => setCari("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2"
-                    style={{ color: C.mute }}>
-                    <X size={13} />
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          <div className="max-h-60 overflow-y-auto py-1">
-            {tampil.length === 0 ? (
-              <div className="px-3 py-4 text-center text-xs" style={{ color: C.mute }}>
-                Tidak ditemukan hasil untuk “{cari}”.
-              </div>
-            ) : (
-              tampil.map((opt) => {
-                const aktif = opt.value === value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => {
-                      onChange(opt.value);
-                      setBuka(false);
-                      setCari("");
-                    }}
-                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors"
-                    style={{
-                      background: aktif ? C.paper : "transparent",
-                      color: C.text,
-                    }}>
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      {opt.user && <Avatar user={opt.user} size={26} />}
-                      <div className="min-w-0">
-                        <div className="truncate font-medium" style={{ color: C.text }}>
-                          {opt.label}
-                        </div>
-                        {opt.sub && (
-                          <div className="truncate text-[11px]" style={{ color: C.mute }}>
-                            {opt.sub}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                    {aktif && <Check size={14} className="flex-none" style={{ color: C.flame }} />}
-                  </button>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
-      {helper && (
-        <div className="mt-1 text-[11px]" style={{ color: C.mute }}>
-          {helper}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** Input nominal rupiah: terima pemisah ribuan (3.576.600) & hapus nol depan (0350000 -> 350.000). */
 function NominalInput({ label, value, onChange, disabled = false, placeholder = "0", helper }) {

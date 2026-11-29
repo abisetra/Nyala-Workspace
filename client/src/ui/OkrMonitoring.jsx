@@ -441,7 +441,7 @@ export function OkrMonitoring({
                           style={{
                             flex: 1, minWidth: 0, textAlign: "left", cursor: bolehEditKr(kr) ? "pointer" : "default",
                             background: "transparent",
-                            border: 0, cursor: "pointer", padding: 0, fontFamily: t.font,
+                            border: 0, padding: 0, fontFamily: t.font,
                           }}>
                           <span className="teks-lentur" style={{ display: "block", fontSize: 12.5, fontWeight: 600, color: t.text }}>
                             {kr.name}

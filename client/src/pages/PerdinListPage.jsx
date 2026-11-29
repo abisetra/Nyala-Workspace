@@ -13,6 +13,7 @@ import {
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, EmptyState, Skeleton } from "../components/UI.jsx";
 import { DatePicker, formatDdMmYyyy } from "../components/DatePicker.jsx";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 import { boleh } from "../lib/izin.js";
 import { LABEL_STATUS, NADA_STATUS, LABEL_KEUANGAN, rupiah } from "../lib/perdin.js";
@@ -291,21 +292,19 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
             </div>
 
             {tab !== "verifikasi" && (
-              <select
+              <FormDropdown
                 value={status}
-                onChange={(e) => {
-                  setStatus(e.target.value);
+                onChange={(v) => {
+                  setStatus(v);
                   setHalaman(0);
                 }}
-                className="ui-input"
-                style={{ width: 195 }}>
-                <option value="">Semua status</option>
-                {Object.entries(LABEL_STATUS).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+                style={{ width: 200 }}
+                placeholder="Semua status"
+                options={[
+                  { value: "", label: "Semua status" },
+                  ...Object.entries(LABEL_STATUS).map(([k, v]) => ({ value: k, label: v })),
+                ]}
+              />
             )}
 
             <button
@@ -345,60 +344,54 @@ export function PerdinListPage({ currentUser, onBuat, onBuka }) {
               className="grid gap-2.5 rounded-xl border p-3 sm:grid-cols-2 lg:grid-cols-5"
               style={{ borderColor: C.line, background: C.paper }}>
               {tab !== "transfer" && (
-                <div>
-                  <label className="ui-label">Pembayaran</label>
-                  <select
-                    value={financeStatus}
-                    onChange={(e) => {
-                      setFinanceStatus(e.target.value);
-                      setHalaman(0);
-                    }}
-                    className="ui-input">
-                    <option value="">Semua pembayaran</option>
-                    {Object.entries(LABEL_KEUANGAN).map(([k, v]) => (
-                      <option key={k} value={k}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                <FormDropdown
+                  label="Pembayaran"
+                  value={financeStatus}
+                  onChange={(v) => {
+                    setFinanceStatus(v);
+                    setHalaman(0);
+                  }}
+                  placeholder="Semua pembayaran"
+                  options={[
+                    { value: "", label: "Semua pembayaran" },
+                    ...Object.entries(LABEL_KEUANGAN).map(([k, v]) => ({ value: k, label: v })),
+                  ]}
+                />
               )}
 
-              <div>
-                <label className="ui-label">PIC</label>
-                <select
-                  value={pic}
-                  onChange={(e) => {
-                    setPic(e.target.value);
-                    setHalaman(0);
-                  }}
-                  className="ui-input">
-                  <option value="">Semua PIC</option>
-                  {anggota.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FormDropdown
+                label="PIC"
+                searchable
+                value={pic}
+                onChange={(v) => {
+                  setPic(v);
+                  setHalaman(0);
+                }}
+                placeholder="Semua PIC"
+                options={[
+                  { value: "", label: "Semua PIC" },
+                  ...anggota.map((m) => ({
+                    value: m.id,
+                    label: m.name,
+                    sub: [m.level, m.division_name].filter(Boolean).join(" · "),
+                    user: m,
+                  })),
+                ]}
+              />
 
-              <div>
-                <label className="ui-label">Divisi</label>
-                <select
-                  value={divisi}
-                  onChange={(e) => {
-                    setDivisi(e.target.value);
-                    setHalaman(0);
-                  }}
-                  className="ui-input">
-                  <option value="">Semua divisi</option>
-                  {daftarDivisi.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <FormDropdown
+                label="Divisi"
+                value={divisi}
+                onChange={(v) => {
+                  setDivisi(v);
+                  setHalaman(0);
+                }}
+                placeholder="Semua divisi"
+                options={[
+                  { value: "", label: "Semua divisi" },
+                  ...daftarDivisi.map((d) => ({ value: d, label: d })),
+                ]}
+              />
 
               <div>
                 <label className="ui-label">Periode dari</label>

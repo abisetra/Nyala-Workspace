@@ -354,7 +354,6 @@ export default function PublicDashboard() {
           <span style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
             <span style={{
               width: 26, height: 26, borderRadius: 8, display: "grid", placeItems: "center",
-              background: `linear-gradient(140deg, ${t.accent}, ${t.primary400})`,
               background: "#fff",
             }}>
               <img

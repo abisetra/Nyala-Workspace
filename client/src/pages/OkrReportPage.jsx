@@ -2,6 +2,7 @@ import { boleh, bolehHalaman } from "../lib/izin.js";
 import React, { useEffect, useMemo, useState } from "react";
 import { Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "../constants.js";
+import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm, showWarning } from "../utils/alert.js";
 
@@ -243,29 +244,31 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             </p>
           </div>
           <div className="flex flex-wrap items-end gap-2">
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold" style={{ color: C.mute }}>Periode</label>
-              <select
+            <div style={{ width: 185 }}>
+              <FormDropdown
+                label="Periode"
                 value={periodId}
-                onChange={(e) => setPeriodId(e.target.value)}
-                className="ui-input"
-                style={{ minWidth: 170, padding: "7px 10px" }}>
-                {periods.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name}</option>
-                ))}
-              </select>
+                onChange={setPeriodId}
+                options={periods.map((p) => ({ value: p.id, label: p.name }))}
+                placeholder="Pilih periode"
+              />
             </div>
-            <div>
-              <label className="mb-1 block text-[11px] font-semibold" style={{ color: C.mute }}>Karyawan</label>
-              <select
+            <div style={{ width: 240 }}>
+              <FormDropdown
+                label="Karyawan"
+                searchable
                 value={memberId}
-                onChange={(e) => setMemberId(e.target.value)}
-                className="ui-input"
-                style={{ minWidth: 200, padding: "7px 10px" }}>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
+                onChange={setMemberId}
+                options={members.map((m) => ({
+                  value: m.id,
+                  label: m.name,
+                  sub: [m.level, m.division_name, Number(m.is_active ?? 1) === 0 ? "NONAKTIF" : null]
+                    .filter(Boolean)
+                    .join(" · "),
+                  user: m,
+                }))}
+                placeholder="Cari & pilih karyawan"
+              />
             </div>
             <button onClick={() => window.print()} className="ui-btn ui-btn-secondary" style={{ padding: "9px 14px" }}>
               <Printer size={15} /> Cetak / PDF
