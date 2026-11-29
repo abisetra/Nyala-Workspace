@@ -316,6 +316,67 @@ function csvPerdin(lengkap, { denganNik, lihatUangSaku = true }) {
   return "\uFEFF" + [kepala.map(sel).join(";"), ...baris].join("\r\n");
 }
 
+/** CSV Rekap Transfer per Karyawan (1 baris = 1 penerima dalam 1 pengajuan) untuk Finance. */
+function csvPerdinRekap(lengkap, { denganNik, lihatUangSaku = true }) {
+  const kepala = [
+    "Kode",
+    "Kegiatan",
+    "Penerima",
+    denganNik ? "NIK Penerima" : null,
+    "Jumlah Komponen",
+    "Komponen Biaya",
+    "Total Transfer",
+    "Status Pembayaran",
+    "Tanggal Transfer",
+    "Referensi",
+  ].filter(Boolean);
+
+  const petaPeserta = new Map(lengkap.peserta.map((x) => [x.member_id, x]));
+  const bayarMap = new Map(
+    lengkap.pembayaran.filter((x) => x.status === "paid").map((x) => [x.cost_id, x])
+  );
+  const grup = new Map();
+  for (const b of lengkap.biaya.filter((x) => x.payment_method === "transfer")) {
+    const key = b.recipient_member_id || "__tanpa_penerima__";
+    if (!grup.has(key)) grup.set(key, []);
+    grup.get(key).push(b);
+  }
+
+  const baris = [...grup.entries()].map(([recipientId, items]) => {
+    const penerima = petaPeserta.get(recipientId);
+    const adaSensitifTersensor = !lihatUangSaku && items.some((x) => x.category === "Uang saku");
+    const total = adaSensitifTersensor
+      ? "••"
+      : items.reduce((s, x) => s + Number(x.amount_verified ?? x.amount_requested ?? 0), 0);
+    const bayarList = items.map((x) => bayarMap.get(x.id)).filter(Boolean);
+    const status =
+      bayarList.length === 0
+        ? "Belum dibayar"
+        : bayarList.length >= items.length
+        ? "Lunas"
+        : `Sebagian (${bayarList.length}/${items.length})`;
+    const tglUnik = [...new Set(bayarList.map((x) => x.paid_at).filter(Boolean))].join(", ");
+    const refUnik = [...new Set(bayarList.map((x) => x.reference).filter(Boolean))].join(", ");
+    return [
+      lengkap.pengajuan.code,
+      lengkap.pengajuan.title,
+      penerima?.name || recipientId || "",
+      denganNik ? penerima?.employee_id || "" : null,
+      items.length,
+      items.map((x) => x.category).join(", "),
+      total,
+      status,
+      tglUnik,
+      refUnik,
+    ]
+      .filter((x) => x !== null)
+      .map(sel)
+      .join(";");
+  });
+
+  return "\uFEFF" + [kepala.map(sel).join(";"), ...baris].join("\r\n");
+}
+
 function bolehUangSaku(user, cfg) {
   return Number(user.is_hr) === 1 || Number(user.is_finance) === 1 || (cfg.final_approver_ids || []).includes(user.id);
 }
@@ -439,6 +500,7 @@ router.get(
         from: req.query.from,
         to: req.query.to,
         inbox: req.query.inbox === "1",
+        awaiting_transfer: req.query.awaiting_transfer === "1",
         limit: req.query.limit,
         offset: req.query.offset,
       },
@@ -468,7 +530,7 @@ router.get(
       };
     });
 
-    res.json({ items: items.filter(Boolean), total: hasil.total });
+    res.json({ items: items.filter(Boolean), total: hasil.total, ringkasan: hasil.ringkasan });
   })
 );
 
@@ -528,6 +590,141 @@ router.post(
   })
 );
 
+// ---------------------------------------------------------------- salin / duplikasi pengajuan
+router.post(
+  "/api/perdin/:id/duplicate",
+  requireAuth,
+  tangani(async (req, res) => {
+    const user = req.user;
+    tolakImpersonasi(user);
+    if (!punyaIzin(user, "perdin", "create")) {
+      throw httpError(403, "Tidak punya izin membuat pengajuan perjalanan dinas");
+    }
+
+    const cfg = configPerdin();
+    const sumber = ambilPengajuan(req.params.id);
+    if (!sumber) throw httpError(404, "Pengajuan sumber tidak ditemukan");
+    const r = relasi(user, sumber);
+    r.approverFinal = (cfg.final_approver_ids || []).includes(user.id);
+    if (!bolehLihat(r)) throw httpError(404, "Pengajuan sumber tidak ditemukan");
+
+    const p = sumber.pengajuan;
+    const bolehBehalf = punyaIzin(user, "perdin", "create_on_behalf");
+    // Hanya salin karyawan yang masih aktif & internal
+    const aktifSet = new Set(
+      db
+        .prepare("SELECT id FROM members WHERE is_bot = 0 AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1")
+        .all()
+        .map((m) => m.id)
+    );
+
+    const picBaru = bolehBehalf && aktifSet.has(p.pic_id) ? p.pic_id : user.id;
+    const vpBaru = p.vp_project_id && aktifSet.has(p.vp_project_id) ? p.vp_project_id : null;
+    const pesertaBaru = (sumber.peserta || [])
+      .filter((x) => aktifSet.has(x.member_id))
+      .map((x) => ({
+        member_id: x.member_id,
+        departure_date: x.departure_date || p.start_date || null,
+        return_date: x.return_date || p.end_date || null,
+        note: x.note || "",
+      }));
+    const pesertaIdSet = new Set(pesertaBaru.map((x) => x.member_id));
+
+    const biayaBaru = (sumber.biaya || []).map((b, i) => {
+      const metode = b.payment_method === "transfer" ? "transfer" : "office";
+      const penerima = metode === "transfer" && pesertaIdSet.has(b.recipient_member_id) ? b.recipient_member_id : null;
+      const subset = (b.participant_ids || []).filter((mid) => pesertaIdSet.has(mid));
+      let mealCountsJson = b.meal_counts_json || null;
+      if (mealCountsJson) {
+        try {
+          const parsed = JSON.parse(mealCountsJson);
+          const filtered = Object.fromEntries(Object.entries(parsed).filter(([mid]) => pesertaIdSet.has(mid)));
+          mealCountsJson = Object.keys(filtered).length ? JSON.stringify(filtered) : null;
+        } catch {
+          mealCountsJson = null;
+        }
+      }
+      const nominal = b.category === "Uang saku" && !Number(user.is_hr) ? 0 : Math.max(0, Math.round(Number(b.amount_requested || 0)));
+      return {
+        id: null,
+        category: b.category,
+        service_date: b.service_date || null,
+        description: b.description || "",
+        amount_requested: nominal,
+        calc_mode: b.calc_mode || "per_transaction",
+        unit_amount: b.unit_amount ?? null,
+        meal_counts_json: mealCountsJson,
+        payment_method: metode,
+        recipient_member_id: penerima,
+        participant_ids: subset,
+        sort_order: i,
+      };
+    });
+
+    const id = idBaru("tr");
+    const sekarang = Date.now();
+    const judulBaru = `${p.title} (Salinan)`;
+    const kode = db.transaction(() => {
+      const kodeInit = kodeBaru();
+      db.prepare(
+        `INSERT INTO travel_requests
+           (id, code, project_id, program, title, location, region, start_date, end_date, purpose,
+            created_by, pic_id, vp_project_id, on_behalf, status, version, row_rev, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 1, 1, ?, ?)`
+      ).run(
+        id,
+        kodeInit,
+        p.project_id || null,
+        p.program || "",
+        judulBaru,
+        p.location || "",
+        p.region || "Luar Jawa–Bali",
+        p.start_date || null,
+        p.end_date || null,
+        p.purpose || "",
+        user.id,
+        picBaru,
+        vpBaru,
+        picBaru === user.id ? 0 : 1,
+        sekarang,
+        sekarang
+      );
+      return kodeInit;
+    })();
+
+    const lengkapBaru = ambilPengajuan(id);
+    simpanDraft(
+      lengkapBaru,
+      {
+        program: p.program || "",
+        title: judulBaru,
+        project_id: p.project_id || null,
+        location: p.location || "",
+        region: p.region || "Luar Jawa–Bali",
+        start_date: p.start_date || null,
+        end_date: p.end_date || null,
+        purpose: p.purpose || "",
+        pic_id: picBaru,
+        vp_project_id: vpBaru,
+        participants: pesertaBaru,
+        costs: biayaBaru,
+      },
+      user
+    );
+    catatEvent({
+      requestId: id,
+      actor: user,
+      action: "create",
+      after: { title: judulBaru, disalin_dari: p.code },
+      kode,
+    });
+    hitungStatusKeuangan(id);
+
+    const { data } = muat(id, user, cfg);
+    res.status(201).json(data);
+  })
+);
+
 // Rekap transfer lintas pengajuan (Finance/HCGA).
 router.get(
   "/api/perdin/export.csv",
@@ -538,13 +735,19 @@ router.get(
       throw httpError(403, "Rekap ekspor hanya untuk Finance dan HCGA");
     }
 
-    const { items } = daftarPengajuan({ ...req.query, semua: true, limit: 200 }, user, configPerdin());
+    const modeRekap = req.query.mode === "rekap";
+    const { items } = daftarPengajuan(
+      { ...req.query, awaiting_transfer: req.query.awaiting_transfer === "1", semua: true, limit: 200 },
+      user,
+      configPerdin()
+    );
     const bagian = [];
     let kepalaDipakai = false;
     for (const it of items) {
       const lengkap = ambilPengajuan(it.id);
       if (!lengkap) continue;
-      const csv = csvPerdin(lengkap, { denganNik: true }).replace("\uFEFF", "");
+      const fnCsv = modeRekap ? csvPerdinRekap : csvPerdin;
+      const csv = fnCsv(lengkap, { denganNik: true }).replace("\uFEFF", "");
       const baris = csv.split("\r\n");
       if (!kepalaDipakai) {
         bagian.push(baris[0]);
@@ -554,7 +757,8 @@ router.get(
     }
 
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", 'attachment; filename="rekap-perdin.csv"');
+    const namaFile = modeRekap ? "rekap-transfer-per-karyawan.csv" : "rekap-perdin.csv";
+    res.setHeader("Content-Disposition", `attachment; filename="${namaFile}"`);
     res.send("\uFEFF" + bagian.join("\r\n"));
   })
 );
@@ -1529,13 +1733,16 @@ router.get(
     const boleh = r.finance || r.hcga || punyaIzin(req.user, "perdin", "export");
     if (!boleh) throw httpError(403, "Tidak punya izin ekspor perjalanan dinas");
 
+    const modeRekap = req.query.mode === "rekap";
     const denganNik = r.finance || r.hcga;
     // Administrator tanpa peran HCGA/Finance tetap boleh mengekspor, tetapi
     // nominal uang saku disensor (AC-06).
     const lihatUangSaku = r.finance || r.hcga || r.approverFinal;
     res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader("Content-Disposition", `attachment; filename="perdin-${lengkap.pengajuan.code}.csv"`);
-    res.send(csvPerdin(lengkap, { denganNik, lihatUangSaku }));
+    const sufiks = modeRekap ? "-rekap-transfer" : "";
+    res.setHeader("Content-Disposition", `attachment; filename="perdin-${lengkap.pengajuan.code}${sufiks}.csv"`);
+    const fnCsv = modeRekap ? csvPerdinRekap : csvPerdin;
+    res.send(fnCsv(lengkap, { denganNik, lihatUangSaku }));
   })
 );
 

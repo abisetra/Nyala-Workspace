@@ -421,14 +421,23 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
     setForm((f) => {
       const lama = f[kunci];
       const fieldPeserta = kunci === "start_date" ? "departure_date" : "return_date";
+      let endDate = f.end_date;
+      if (kunci === "start_date" && nilaiBaru && endDate && endDate < nilaiBaru) {
+        endDate = nilaiBaru;
+      }
       return {
         ...f,
         [kunci]: nilaiBaru,
+        ...(kunci === "start_date" ? { end_date: endDate } : {}),
         participants: f.participants.map((p) => {
-          if (!p[fieldPeserta] || p[fieldPeserta] === lama) {
-            return { ...p, [fieldPeserta]: nilaiBaru };
+          let next = { ...p };
+          if (!next[fieldPeserta] || next[fieldPeserta] === lama) {
+            next[fieldPeserta] = nilaiBaru;
           }
-          return p;
+          if (next.departure_date && next.return_date && next.return_date < next.departure_date) {
+            next.return_date = next.departure_date;
+          }
+          return next;
         }),
       };
     });
@@ -730,6 +739,7 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
           <Input
             label="Tanggal selesai"
             type="date"
+            min={form.start_date || undefined}
             value={form.end_date}
             onChange={(v) => ubahTanggalKegiatan("end_date", v)}
           />
@@ -922,13 +932,22 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                         onChange={(v) =>
                           setForm((f) => ({
                             ...f,
-                            participants: f.participants.map((x, j) => (j === i ? { ...x, departure_date: v } : x)),
+                            participants: f.participants.map((x, j) =>
+                              j === i
+                                ? {
+                                    ...x,
+                                    departure_date: v,
+                                    return_date: x.return_date && v && x.return_date < v ? v : x.return_date,
+                                  }
+                                : x
+                            ),
                           }))
                         }
                       />
                       <Input
                         label="Tanggal Kepulangan"
                         type="date"
+                        min={p.departure_date || undefined}
                         value={p.return_date}
                         onChange={(v) =>
                           setForm((f) => ({
@@ -1032,11 +1051,12 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-4">
-                    <Select
+                    <FormDropdown
                       label="Kategori"
                       value={c.category}
                       onChange={(v) => ubahBiaya(i, { category: v })}
                       options={(meta.kategori || []).map((k) => ({ value: k, label: k }))}
+                      placeholder="Pilih kategori"
                     />
                     <Input
                       label="Tanggal kebutuhan"
@@ -1044,7 +1064,7 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                       value={c.service_date}
                       onChange={(v) => ubahBiaya(i, { service_date: v })}
                     />
-                    <Select
+                    <FormDropdown
                       label="Metode"
                       value={c.payment_method}
                       onChange={(v) => ubahBiaya(i, { payment_method: v })}
@@ -1052,34 +1072,37 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                         { value: "office", label: "Kantor membayar langsung" },
                         { value: "transfer", label: "Transfer ke karyawan" },
                       ]}
+                      placeholder="Pilih metode"
                     />
 
                     {/* Kolom nominal / basis perhitungan sesuai kategori */}
                     {adalahUangSaku && !adalahHcga ? (
                       <div>
-                        <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                          Nominal Uang Saku
-                        </label>
+                        <label className="ui-label">Nominal Uang Saku</label>
                         <div
                           className="flex items-center gap-1.5 rounded-lg px-2.5 py-2 text-xs"
-                          style={{ background: C.paper, border: `1px dashed ${C.line}`, color: C.mute }}>
+                          style={{ background: C.paper, border: `1px dashed ${C.line}`, color: C.mute, minHeight: 38 }}>
                           <Lock size={13} className="flex-none" />
                           <span>Ditentukan &amp; diverifikasi HCGA</span>
                         </div>
                       </div>
                     ) : adalahKonsumsi ? (
                       <div>
-                        <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                          Total Konsumsi (otomatis)
-                        </label>
+                        <label className="ui-label">Total Konsumsi (otomatis)</label>
                         <div
-                          className="rounded-lg px-3 py-2 text-right text-sm font-semibold"
-                          style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text, fontFamily: FONT_B }}>
+                          className="flex items-center justify-end rounded-lg px-3 py-2 text-sm font-semibold tabular-nums"
+                          style={{
+                            background: C.paper,
+                            border: `1px solid ${C.line}`,
+                            color: C.text,
+                            fontFamily: FONT_B,
+                            minHeight: 38,
+                          }}>
                           {rupiah(c.amount_requested)}
                         </div>
                       </div>
                     ) : (
-                      <Select
+                      <FormDropdown
                         label="Basis perhitungan"
                         value={c.calc_mode === "per_person" ? "per_person" : "per_transaction"}
                         onChange={(v) => {
@@ -1094,6 +1117,7 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                           { value: "per_transaction", label: "Per Transaksi" },
                           { value: "per_person", label: "Per Orang" },
                         ]}
+                        placeholder="Pilih basis"
                       />
                     )}
                   </div>
@@ -1241,15 +1265,21 @@ export function PerdinFormPage({ id, currentUser, onSelesai, onBatal }) {
                       }
                     />
                     {c.payment_method === "transfer" && (
-                      <Select
+                      <FormDropdown
                         label="Penerima transfer"
+                        searchable
                         value={c.recipient_member_id}
                         onChange={(v) => ubahBiaya(i, { recipient_member_id: v })}
-                        options={form.participants.map((p) => ({
-                          value: p.member_id,
-                          label: namaPeserta(p.member_id),
-                        }))}
-                        placeholder="Pilih peserta"
+                        options={form.participants.map((p) => {
+                          const m = membersById.get(p.member_id);
+                          return {
+                            value: p.member_id,
+                            label: namaPeserta(p.member_id),
+                            sub: m ? [m.level, m.division_name].filter(Boolean).join(" · ") : undefined,
+                            user: m,
+                          };
+                        })}
+                        placeholder="Pilih peserta penerima"
                       />
                     )}
                   </div>

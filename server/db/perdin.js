@@ -139,12 +139,33 @@ export function daftarPengajuan(filter, user, cfg) {
     const q = `%${filter.q}%`;
     nilai.push(q, q, q, q, q, q);
   }
+  // Kondisi baku "benar-benar siap / menunggu transfer Finance":
+  // sudah Disetujui/Diproses, punya komponen transfer terverifikasi > 0 yang belum dibayar.
+  const syaratMenungguTransfer = `(
+    r.status IN ('approved', 'processing')
+    AND r.finance_status IN ('unpaid', 'partial')
+    AND EXISTS (
+      SELECT 1 FROM travel_cost_items ci
+       WHERE ci.request_id = r.id
+         AND ci.payment_method = 'transfer'
+         AND COALESCE(ci.amount_verified, 0) > 0
+         AND NOT EXISTS (
+           SELECT 1 FROM travel_payments tp
+            WHERE tp.cost_id = ci.id AND tp.status = 'paid'
+         )
+    )
+  )`;
+
+  if (filter.awaiting_transfer) {
+    syarat.push(syaratMenungguTransfer);
+  }
   if (filter.inbox) {
     // Kotak masuk: pengajuan yang menunggu tindakan pemanggil.
     const tahap = [];
     tahap.push("(r.status = 'pic_confirm' AND r.pic_id = ?)");
     nilai.push(user.id);
     if (user.is_hr) tahap.push("(r.status IN ('hcga_review','approved','processing'))");
+    if (user.is_finance) tahap.push(syaratMenungguTransfer);
     if (user.id) {
       tahap.push("(r.status = 'vp_review' AND r.vp_project_id = ?)");
       nilai.push(user.id);
@@ -159,7 +180,23 @@ export function daftarPengajuan(filter, user, cfg) {
   const limit = Math.min(Number(filter.limit) || 50, 200);
   const offset = Number(filter.offset) || 0;
 
-  const total = db.prepare(`SELECT COUNT(*) n FROM travel_requests r ${where}`).get(...nilai).n;
+  const agg = db
+    .prepare(
+      `SELECT COUNT(*) AS total,
+              SUM(CASE WHEN r.status NOT IN ('completed','rejected','cancelled','draft') THEN 1 ELSE 0 END) AS dalam_proses,
+              SUM(CASE WHEN r.status = 'completed' THEN 1 ELSE 0 END) AS selesai,
+              SUM(CASE WHEN ${syaratMenungguTransfer} THEN 1 ELSE 0 END) AS menunggu_transfer
+         FROM travel_requests r ${where}`
+    )
+    .get(...nilai);
+  const total = Number(agg?.total || 0);
+  const ringkasan = {
+    total,
+    dalamProses: Number(agg?.dalam_proses || 0),
+    selesai: Number(agg?.selesai || 0),
+    menungguTransfer: Number(agg?.menunggu_transfer || 0),
+  };
+
   const items = db
     .prepare(
       `SELECT r.*,
@@ -173,7 +210,7 @@ export function daftarPengajuan(filter, user, cfg) {
     )
     .all(...nilai, limit, offset);
 
-  return { items, total };
+  return { items, total, ringkasan };
 }
 
 /** Total biaya: diajukan, terverifikasi, kantor, transfer, realisasi, per kategori. */

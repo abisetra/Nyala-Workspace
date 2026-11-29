@@ -17,6 +17,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
   const [editingMember, setEditingMember] = useState(null);
   const [editingDivision, setEditingDivision] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("aktif"); // aktif | nonaktif | semua
   const [memberForm, setMemberForm] = useState({
     name: "",
     short: "",
@@ -231,8 +232,14 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     }
   }
 
-  // Filter members based on search query
+  const jumlahAktif = members.filter((m) => Number(m.is_active ?? 1) !== 0).length;
+  const jumlahNonaktif = members.length - jumlahAktif;
+
+  // Filter members based on active status and search query
   const filteredMembers = members.filter((m) => {
+    const aktif = Number(m.is_active ?? 1) !== 0;
+    if (statusFilter === "aktif" && !aktif) return false;
+    if (statusFilter === "nonaktif" && aktif) return false;
     if (!searchQuery) return true;
     const query = searchQuery.toLowerCase();
     return (
@@ -353,9 +360,9 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
             </div>
           </div>
 
-          {/* Search Box */}
-          <div className="mb-4">
-            <div className="relative max-w-md">
+          {/* Search Box & Status Filter */}
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full max-w-md">
               <Search
                 size={16}
                 className="absolute left-3 top-1/2 -translate-y-1/2"
@@ -381,6 +388,26 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                   <X size={14} style={{ color: C.mute }} />
                 </button>
               )}
+            </div>
+
+            <div className="inline-flex rounded-lg border p-0.5 text-xs font-semibold" style={{ borderColor: C.line, background: C.card }}>
+              {[
+                { key: "aktif", label: `Aktif (${jumlahAktif})` },
+                { key: "nonaktif", label: `Nonaktif (${jumlahNonaktif})` },
+                { key: "semua", label: `Semua (${members.length})` },
+              ].map((opsi) => (
+                <button
+                  key={opsi.key}
+                  type="button"
+                  onClick={() => setStatusFilter(opsi.key)}
+                  className="rounded-md px-3 py-1.5 transition-colors"
+                  style={{
+                    background: statusFilter === opsi.key ? C.text : "transparent",
+                    color: statusFilter === opsi.key ? "#fff" : C.mute,
+                  }}>
+                  {opsi.label}
+                </button>
+              ))}
             </div>
           </div>
 

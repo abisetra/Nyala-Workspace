@@ -23,10 +23,12 @@ import {
   Users,
   Receipt,
   Upload,
+  Copy,
 } from "lucide-react";
 import { C, FONT_B } from "../constants.js";
 import { Card, Button, StatusBadge, Modal, Input, EmptyState } from "../components/UI.jsx";
 import { api } from "../api.js";
+import { boleh } from "../lib/izin.js";
 import {
   LABEL_STATUS,
   NADA_STATUS,
@@ -54,6 +56,7 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
   const [realisasi, setRealisasi] = useState({}); // { costId: nominal }
   const [modalBayar, setModalBayar] = useState(null); // { tipe: "baris"|"grup", baris?, grup? }
   const [formBayar, setFormBayar] = useState({ paid_at: "", reference: "" });
+  const [buktiTransferFile, setBuktiTransferFile] = useState(null);
   const [bukaTransfer, setBukaTransfer] = useState({}); // { recipient_member_id: boolean }
   const [jenisLampiran, setJenisLampiran] = useState("receipt");
   const [bukaKategori, setBukaKategori] = useState({});
@@ -370,6 +373,21 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
     }
   }
 
+  async function salinPengajuan() {
+    const ok = await showConfirm("Buat draf baru dari salinan pengajuan ini?");
+    if (!ok?.isConfirmed) return;
+    setProses(true);
+    try {
+      const baru = await api.perdinDuplicate(id);
+      showSuccess(`Draf salinan ${baru.code} dibuat`);
+      onEdit?.(baru.id);
+    } catch (e) {
+      showError("Gagal menyalin pengajuan: " + e.message);
+    } finally {
+      setProses(false);
+    }
+  }
+
   async function catatPembayaran() {
     if (!modalBayar) return;
     setProses(true);
@@ -391,9 +409,17 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
           reference: formBayar.reference,
         });
       }
+      if (buktiTransferFile) {
+        try {
+          await api.perdinUpload(id, buktiTransferFile, "receipt");
+        } catch (errUpload) {
+          showWarning("Pembayaran tersimpan, namun bukti transfer gagal diunggah: " + errUpload.message);
+        }
+      }
       showSuccess("Pembayaran dicatat");
       setModalBayar(null);
       setFormBayar({ paid_at: "", reference: "" });
+      setBuktiTransferFile(null);
       muat();
     } catch (e) {
       showError("Gagal mencatat pembayaran: " + e.message);
@@ -521,13 +547,28 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               <Trash2 size={14} className="mr-1.5" /> Hapus draf
             </Button>
           )}
+          {(boleh(currentUser, "perdin.create") || currentUser?.is_admin || currentUser?.role === "helpdesk") && (
+            <Button variant="secondary" disabled={proses} onClick={salinPengajuan} title="Duplikasi pengajuan ini menjadi draf baru">
+              <Copy size={14} className="mr-1.5" /> Salin
+            </Button>
+          )}
           {izin.bolehEkspor && (
-            <a
-              href={api.perdinCsvUrl(id)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-opacity hover:opacity-80"
-              style={linkBtnStyle}>
-              <Download size={14} /> CSV
-            </a>
+            <>
+              <a
+                href={api.perdinCsvUrl(id)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-opacity hover:opacity-80"
+                style={linkBtnStyle}
+                title="Unduh CSV rincian per komponen biaya">
+                <Download size={14} /> CSV
+              </a>
+              <a
+                href={api.perdinCsvUrl(id, "rekap")}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-opacity hover:opacity-80"
+                style={linkBtnStyle}
+                title="Unduh CSV rekap transfer per karyawan (1 baris per penerima)">
+                <Download size={14} /> CSV Rekap
+              </a>
+            </>
           )}
           <a
             href={api.perdinPrintUrl(id)}
@@ -1540,8 +1581,43 @@ export function PerdinDetailPage({ id, currentUser, onKembali, onEdit }) {
               onChange={(v) => setFormBayar((f) => ({ ...f, reference: v }))}
               placeholder="cth. TRF-2026-1123-001"
             />
+            <div>
+              <label className="ui-label">Bukti transfer (opsional)</label>
+              <label
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-2 text-xs"
+                style={{ borderColor: C.line, background: C.paper, color: C.text }}>
+                <span className="flex items-center gap-2 truncate">
+                  <Upload size={13} style={{ color: C.mute }} />
+                  <span className="truncate">
+                    {buktiTransferFile ? buktiTransferFile.name : "Pilih berkas PDF / gambar (maks. 10 MB)"}
+                  </span>
+                </span>
+                {buktiTransferFile && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setBuktiTransferFile(null);
+                    }}
+                    style={{ color: "#a82121" }}>
+                    <X size={13} />
+                  </button>
+                )}
+                <input
+                  type="file"
+                  className="hidden"
+                  accept=".pdf,.jpg,.jpeg,.png,.webp,.heic"
+                  onChange={(e) => setBuktiTransferFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
             <div className="flex justify-end gap-2">
-              <Button variant="secondary" onClick={() => setModalBayar(null)}>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setModalBayar(null);
+                  setBuktiTransferFile(null);
+                }}>
                 Batal
               </Button>
               <Button disabled={proses} onClick={catatPembayaran}>

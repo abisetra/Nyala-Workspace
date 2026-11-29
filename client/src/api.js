@@ -67,6 +67,7 @@ export const api = {
   perdinList: (q = {}) => fetchJson("/api/perdin?" + new URLSearchParams(q)),
   perdinGet: (id) => fetchJson(`/api/perdin/${id}`),
   perdinCreate: (data) => fetchJson("/api/perdin", { method: "POST", body: JSON.stringify(data) }),
+  perdinDuplicate: (id) => fetchJson(`/api/perdin/${id}/duplicate`, { method: "POST", body: "{}" }),
   perdinUpdate: (id, data) => fetchJson(`/api/perdin/${id}`, { method: "PUT", body: JSON.stringify(data) }),
   perdinDelete: (id) => fetchJson(`/api/perdin/${id}`, { method: "DELETE" }),
   perdinSubmit: (id, row_rev) =>
@@ -110,7 +111,7 @@ export const api = {
     }
     return res.json();
   },
-  perdinCsvUrl: (id) => `/api/perdin/${id}/export.csv`,
+  perdinCsvUrl: (id, mode) => `/api/perdin/${id}/export.csv${mode ? `?mode=${encodeURIComponent(mode)}` : ""}`,
   perdinRekapCsvUrl: (q = {}) => "/api/perdin/export.csv?" + new URLSearchParams(q),
   perdinPrintUrl: (id) => `/api/perdin/${id}/print`,
 
