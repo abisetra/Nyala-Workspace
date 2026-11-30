@@ -43,12 +43,6 @@ export function ConfigProvider({ children }) {
             { value: "ditolak", label: "Ditolak", color: "#DC2626" },
             { value: "revisi", label: "Revisi", color: "#F59E0B" }
           ]
-        },
-        performance: {
-          bad_performer_max: 59.9,
-          low_performer_max: 84.9,
-          middle_performer_max: 94.9,
-          high_performer_max: 119.9
         }
       });
     } finally {
