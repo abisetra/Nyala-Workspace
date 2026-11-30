@@ -116,8 +116,29 @@ app.use(announcementRoutes);
 // ---------------------------------------------------------------------------
 const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../client/dist");
 if (process.env.SERVE_CLIENT === "1" && existsSync(clientDist)) {
+  // Aset ber-hash aman di-cache lama; nama berkasnya berubah setiap build.
+  app.use(
+    "/assets",
+    express.static(path.join(clientDist, "assets"), {
+      index: false,
+      immutable: true,
+      maxAge: "1y",
+      fallthrough: true,
+    })
+  );
   app.use(express.static(clientDist, { index: false, maxAge: "1h" }));
+
+  // Permintaan aset yang tidak ada harus 404 JSON, BUKAN index.html.
+  // Kalau dibalas HTML, browser menerimanya sebagai JavaScript dan muncul
+  // "Failed to fetch dynamically imported module" pada tab yang masih memakai
+  // index.html lama sesudah deploy.
+  app.get(/^\/(assets|panduan)\//, (req, res) => {
+    res.status(404).type("text/plain").send("Aset tidak ditemukan (versi aplikasi sudah diperbarui)");
+  });
+
   app.get(/^(?!\/api).*/, (req, res) => {
+    // index.html tidak boleh di-cache supaya tab lama cepat pindah ke build baru.
+    res.set("Cache-Control", "no-cache, must-revalidate");
     res.sendFile(path.join(clientDist, "index.html"));
   });
   console.log("[nyalaos] UI disajikan dari", clientDist);
