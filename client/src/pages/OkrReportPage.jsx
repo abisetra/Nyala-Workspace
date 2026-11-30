@@ -393,8 +393,9 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             ))}
           </div>
 
-          {/* Objective yang diampu (leader/assignee) */}
-          {!memuat && (ranking?.objectives || []).length > 0 && (
+          {/* Objective yang diampu: sengaja TIDAK ditampilkan/dihitung di raport.
+              Capaian raport murni dari key result. */}
+          {false && (
             <div className="mt-5 px-6">
               <div className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
                 Objective yang diampu

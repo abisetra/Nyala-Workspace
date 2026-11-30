@@ -158,20 +158,16 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
         key_results: [],
       };
     }
+    // Objective hanya informasi; nilainya TIDAK dijumlahkan ke total raport
+    // karena capaian yang dihitung adalah key result (keputusan pemilik data).
     userPerformance[m.id].objectives = objectives;
-    userPerformance[m.id].total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
-    userPerformance[m.id].total_skor += objectives.reduce((n, o) => n + o.skor, 0);
   });
 
   // Pemilik KR juga mendapat daftar objective-nya.
   Object.values(userPerformance).forEach((up) => {
     if (up.objectives) return;
     const objectives = objectiveUntuk(up.user_id);
-    if (objectives.length) {
-      up.objectives = objectives;
-      up.total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
-      up.total_skor += objectives.reduce((n, o) => n + o.skor, 0);
-    }
+    if (objectives.length) up.objectives = objectives;
   });
 
   const thresholds = db
