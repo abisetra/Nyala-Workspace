@@ -102,6 +102,24 @@ export function OkrReportPage({ currentUser }) {
 
   const kelompok = useMemo(() => {
     const hasil = new Map();
+    // Masukkan Objective yang diampu (leader/assignee) sebagai baris pertama dalam grup Objective-nya
+    (ranking?.objectives || []).forEach((o) => {
+      const nama = o.name || namaObjective[o.id] || "Objective";
+      if (!hasil.has(nama)) hasil.set(nama, []);
+      hasil.get(nama).push({
+        id: `obj-${o.id}`,
+        objective_id: o.id,
+        name: o.name,
+        qty_target: o.qty_target ?? 0,
+        qty_result: o.qty_result ?? 0,
+        percent_result: o.percent_result ?? o.percent ?? 0,
+        percent_final: o.percent_result ?? o.percent ?? 0,
+        bobot: o.bobot ?? 1,
+        total_skor: o.skor ?? 0,
+        monitoring: o.monitoring || "on track",
+        is_objective: true,
+      });
+    });
     (ranking?.key_results || []).forEach((kr) => {
       const nama = namaObjective[kr.objective_id] || "Objective";
       if (!hasil.has(nama)) hasil.set(nama, []);
@@ -392,36 +410,6 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
               </div>
             ))}
           </div>
-
-          {/* Objective yang diampu (leader/assignee): ikut dihitung di raport */}
-          {!memuat && (ranking?.objectives || []).length > 0 && (
-            <div className="mt-5 px-6">
-              <div className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
-                Objective yang diampu
-              </div>
-              <div className="mt-2 grid gap-2">
-                {(ranking?.objectives || []).map((o) => (
-                  <div
-                    key={`${o.id}-${o.peran}`}
-                    className="flex items-baseline justify-between gap-3 rounded-lg border px-3 py-2"
-                    style={{ borderColor: C.line, background: C.surface2 }}>
-                    <div style={{ minWidth: 0 }}>
-                      <div className="truncate text-[12.5px] font-semibold" style={{ color: C.text }}>{o.name}</div>
-                      <div className="text-[10.5px]" style={{ color: C.mute }}>
-                        {o.peran === "leader" ? "Leader objective" : "Assignee objective"} · bobot {angka(o.bobot, 1)}
-                        {Number(o.qty_target || 0) > 0 ? ` · target ${o.qty_target}` : ""}
-                        {` · result ${o.qty_result ?? 0} (dari ${o.jumlah_kr || 0} KR)`}
-                      </div>
-                    </div>
-                    <div className="text-[14px] font-extrabold" style={{ color: C.text }}>{angka(o.percent, 2)}%</div>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1.5 text-[10.5px]" style={{ color: C.mute }}>
-                Result objective = jumlah result KR turunannya; % Result = jumlah % Result KR turunannya. Ikut dihitung dalam total nilai di atas (bobot {angka((ranking?.objectives || []).reduce((n, o) => n + (o.bobot || 1), 0), 1)}).
-              </div>
-            </div>
-          )}
 
           {/* Isi */}
           <div className="px-6 py-5">

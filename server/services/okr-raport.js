@@ -312,8 +312,8 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
   const prosesSatu = async (ranking) => {
     const anggota = db.prepare("SELECT * FROM members WHERE id = ?").get(ranking.user_id);
     if (!anggota) return;
-    // Hanya anggota yang benar-benar punya KR pada periode ini.
-    if (!ranking.key_results?.length) {
+    // Hanya anggota yang benar-benar punya KR atau Objective pada periode ini.
+    if (!ranking.key_results?.length && !ranking.objectives?.length) {
       dilewati.push(anggota.name);
       return;
     }

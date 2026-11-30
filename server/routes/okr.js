@@ -421,7 +421,28 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     res.json(objectives);
   });
 
+  /**
+   * Validasi kolom angka: nilai yang diisi (tidak kosong) harus angka murni.
+   * Mengembalikan pesan error atau null bila semuanya valid.
+   */
+  const LABEL_ANGKA = {
+    bobot: "Bobot", qty_target: "Target", qty_target_w2: "Target W2", qty_result: "Result", durasi_hari: "Durasi (hari)",
+  };
+  function cekKolomAngka(body, kolom) {
+    for (const k of kolom) {
+      const v = body?.[k];
+      if (v === undefined || v === null || v === "") continue;
+      const teks = String(v).trim();
+      if (typeof v === "number" ? !Number.isFinite(v) : !/^-?\d+([.,]\d+)?$/.test(teks)) {
+        return `${LABEL_ANGKA[k] || k} harus berupa angka`;
+      }
+    }
+    return null;
+  }
+
   router.post("/api/okr/objectives", requireOKRMonthlyEdit, (req, res) => {
+    const salahAngka = cekKolomAngka(req.body, ["bobot", "qty_target", "qty_result"]);
+    if (salahAngka) return res.status(400).json({ error: salahAngka });
     const { name, description, owner_id, period_id, leader_id, assignee_ids, bobot, qty_target, qty_result, tipe_okr, capping_point } = req.body;
     const id = "obj_" + Date.now() + Math.random().toString(36).slice(2, 6);
     const now = Date.now();
@@ -444,6 +465,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/objectives/:id", requireOKRManage, (req, res) => {
+    const salahAngka = cekKolomAngka(req.body, ["bobot", "qty_target", "qty_result"]);
+    if (salahAngka) return res.status(400).json({ error: salahAngka });
     const { name, description, owner_id, leader_id, assignee_ids, bobot, qty_target, qty_result, tipe_okr, capping_point } = req.body;
     const updates = [];
     const values = [];
@@ -593,6 +616,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.post("/api/okr/key-results", requireOKRManage, (req, res) => {
+    const salahAngka = cekKolomAngka(req.body, ["bobot", "qty_target", "qty_target_w2", "qty_result", "durasi_hari"]);
+    if (salahAngka) return res.status(400).json({ error: salahAngka });
     req.body = normalisasiKR(req.body);
     const {
       objective_id, name, leader_id, assignee_id, assignee_ids, start_date, due_date,
@@ -657,6 +682,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/key-results/:id", requireOKRResultEdit, (req, res) => {
+    const salahAngka = cekKolomAngka(req.body, ["bobot", "qty_target", "qty_target_w2", "qty_result", "durasi_hari"]);
+    if (salahAngka) return res.status(400).json({ error: salahAngka });
     const allowedFields = [
       "name", "leader_id", "assignee_id", "start_date", "due_date",
       "bobot", "tipe_okr", "qty_target", "qty_target_w2", "qty_result",

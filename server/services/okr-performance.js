@@ -120,27 +120,32 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       const daftarKr = krPerObjective[o.id] || [];
       // Rumus Objective:
       // - result  = jumlah qty_result seluruh KR turunannya
-      // - %result = rata-rata %result (persenKRmentah) seluruh KR turunannya
-      // Jika belum ada KR turunan, fallback ke nilai manual objective.
+      // - %result = rata-rata %result KR turunannya
       const sumResult = daftarKr.length
         ? Math.round(daftarKr.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
         : Number(o.qty_result) || 0;
-      const avgPercentResult = daftarKr.length
+      const qtyTarget = Number(o.qty_target) || 0;
+      // %result = rata-rata %result KR turunan (Target manual tidak dipakai)
+      const objPercentResult = daftarKr.length
         ? Math.round((daftarKr.reduce((n, kr) => n + persenKRmentah(kr), 0) / daftarKr.length) * 100) / 100
-        : Number(o.qty_target) > 0
+        : qtyTarget > 0
           ? Math.round(persenKRmentah(o) * 100) / 100
           : 0;
       const bobot = Number(o.bobot) || 1;
+      const monitoring = daftarKr.some((kr) => String(kr.monitoring || "").toLowerCase() === "problem")
+        ? "problem"
+        : "on track";
       hasil.push({
         id: o.id,
         name: o.name,
         peran,
-        qty_target: Number(o.qty_target) || 0,
+        qty_target: qtyTarget,
         qty_result: sumResult,
-        percent_result: avgPercentResult,
-        percent: avgPercentResult,
+        percent_result: objPercentResult,
+        percent: objPercentResult,
         bobot,
-        skor: Math.round((avgPercentResult / 100) * bobot * 10000) / 10000,
+        skor: Math.round((objPercentResult / 100) * bobot * 10000) / 10000,
+        monitoring,
         jumlah_kr: daftarKr.length,
       });
     });

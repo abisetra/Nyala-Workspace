@@ -10,6 +10,42 @@ import { useConfig } from "../contexts/ConfigContext.jsx";
 import { bolehModul } from "../lib/izin.js";
 import { formatPersen } from "../lib/rupiah.js";
 
+/** Angka murni (boleh desimal pakai titik/koma). Kosong dianggap belum diisi. */
+const angkaValid = (v) =>
+  v === "" || v === null || v === undefined || /^-?\d+([.,]\d+)?$/.test(String(v).trim());
+const keAngka = (v) => Number(String(v ?? "").trim().replace(",", "."));
+
+/** Cek kolom angka objective; mengembalikan pesan error pertama atau null. */
+function cekAngkaObjective(o) {
+  for (const [kunci, label] of [["bobot", "Bobot"], ["qty_target", "Target"]]) {
+    if (!angkaValid(o?.[kunci])) return `${label} harus berupa angka (tidak boleh huruf atau simbol)`;
+  }
+  const bobot = keAngka(o?.bobot);
+  if (String(o?.bobot ?? "").trim() !== "" && !(bobot > 0)) return "Bobot harus lebih dari 0";
+  return null;
+}
+
+/** Input angka objective: tampilkan pesan merah langsung bila bukan angka. */
+function FieldAngkaObjective({ kunci, label, state, setState }) {
+  const nilai = state?.[kunci];
+  const salah = !angkaValid(nilai);
+  return (
+    <div>
+      <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>{label}</label>
+      <Input
+        value={String(nilai ?? "")}
+        onChange={(v) => setState({ ...state, [kunci]: v })}
+        inputMode="decimal"
+        autoComplete="off"
+        style={salah ? { borderColor: C.red } : undefined}
+      />
+      {salah && (
+        <div className="mt-1 text-xs" style={{ color: C.red }}>{label} harus berupa angka</div>
+      )}
+    </div>
+  );
+}
+
 export function MasterOKRPage({ currentUser, readOnly = false }) {
   // HR dan admin/helpdesk boleh menambah/mengubah struktur OKR.
   // Admin/helpdesk/HR atau pemegang izin hasil plotting Level & Hak Akses.
@@ -131,9 +167,19 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       showError("Nama objective tidak boleh kosong");
       return;
     }
+    const salahAngka = cekAngkaObjective(newObjective);
+    if (salahAngka) {
+      showError(salahAngka);
+      return;
+    }
     setSaving(true);
     try {
-      await api.createObjective({ ...newObjective, period_id: selectedPeriod.id });
+      await api.createObjective({
+        ...newObjective,
+        bobot: keAngka(newObjective.bobot) || 1,
+        qty_target: keAngka(newObjective.qty_target) || 0,
+        period_id: selectedPeriod.id,
+      });
       setShowObjectiveModal(false);
       setNewObjective({ name: "", description: "" });
       loadOKRData();
@@ -320,6 +366,10 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     const ids = (selectedKRForAssignee?.assignee_ids || []).slice();
     if (assigneeTarget === "edit") {
       setEditingKR((prev) => (prev ? { ...prev, assignee_ids: ids } : prev));
+    } else if (assigneeTarget === "edit-obj") {
+      setEditingObjective((prev) => (prev ? { ...prev, assignee_ids: ids } : prev));
+    } else if (assigneeTarget === "new-obj") {
+      setNewObjective((prev) => ({ ...prev, assignee_ids: ids }));
     } else {
       setNewKR((prev) => ({ ...prev, assignee_ids: ids }));
     }
@@ -391,10 +441,11 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
           const sumKrResult = krs.length
             ? Math.round(krs.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
             : Number(obj.qty_result || 0);
+          const objTarget = Number(obj.qty_target) || 0;
           const avgKrPctResult = krs.length
             ? Math.round((krs.reduce((n, kr) => n + (Number(kr.percent_result) || (Number(kr.qty_target) > 0 ? (Number(kr.qty_result) / Number(kr.qty_target)) * 100 : 0)), 0) / krs.length) * 100) / 100
-            : Number(obj.qty_target) > 0
-              ? Math.round(((Number(obj.qty_result) || 0) / Number(obj.qty_target)) * 10000) / 100
+            : objTarget > 0
+              ? Math.round(((Number(obj.qty_result) || 0) / objTarget) * 10000) / 100
               : 0;
           const leaderName = members.find((m) => String(m.id) === String(obj.leader_id))?.name || obj.leader_name || null;
           const objAssigneeIds = Array.isArray(obj.assignee_ids)
@@ -422,7 +473,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                     <span>Bobot: <strong style={{ color: C.text }}>{obj.bobot ?? 1}</strong></span>
                     <span>Target: <strong style={{ color: C.text }}>{obj.qty_target ?? 0}</strong></span>
                     <span>Result (Σ KR): <strong style={{ color: C.text }}>{sumKrResult}</strong></span>
-                    <span>% Result (Rata-rata %KR): <strong style={{ color: C.flame }}>{avgKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
+                    <span>% Result (rata-rata KR): <strong style={{ color: C.flame }}>{avgKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
                   </div>
                 </div>
                 {!readOnly && (
@@ -617,62 +668,74 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {[["bobot", "Bobot"], ["qty_target", "Target"], ["qty_result", "Hasil"]].map(([kunci, label]) => (
-                <div key={kunci}>
-                  <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>{label}</label>
-                  <Input
-                    value={String(newObjective[kunci] ?? 0)}
-                    onChange={(v) => setNewObjective({ ...newObjective, [kunci]: v })}
-                    type="number"
-                  />
-                </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[["bobot", "Bobot"], ["qty_target", "Target"]].map(([kunci, label]) => (
+                <FieldAngkaObjective key={kunci} kunci={kunci} label={label} state={newObjective} setState={setNewObjective} />
               ))}
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Leader objective
-              </label>
-              <select
-                value={newObjective.leader_id || ""}
-                onChange={(e) => setNewObjective({ ...newObjective, leader_id: e.target.value })}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                <option value="">— belum dipilih —</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Assignee objective ({newObjective.assignee_ids?.length || 0} dipilih)
-              </label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 168, overflowY: "auto" }}>
-                {members.map((m) => {
-                  const aktif = (newObjective.assignee_ids || []).includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        setNewObjective((p) => ({
-                          ...p,
-                          assignee_ids: aktif
-                            ? (p.assignee_ids || []).filter((x) => x !== m.id)
-                            : [...(p.assignee_ids || []), m.id],
-                        }))
-                      }
-                      style={{
-                        fontSize: 11.5, padding: "4px 9px", borderRadius: 999, cursor: "pointer",
-                        border: `1px solid ${aktif ? C.accent : C.line}`,
-                        background: aktif ? C.accent : C.paper,
-                        color: aktif ? "#fff" : C.text,
-                      }}>
-                      {m.name}
-                    </button>
-                  );
-                })}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Leader
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeaderTarget("new-obj");
+                    setSelectedKRForLeader({ leader_id: newObjective.leader_id || "" });
+                    setShowLeaderModal(true);
+                  }}
+                  className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                  style={{ border: `1px solid ${C.line}`, color: newObjective.leader_id ? C.text : C.mute }}>
+                  {newObjective.leader_id
+                    ? members.find((m) => m.id === newObjective.leader_id)?.name || "Pilih leader"
+                    : "Pilih leader"}
+                </button>
+                {newObjective.leader_id && (() => {
+                  const leader = members.find((m) => m.id === newObjective.leader_id);
+                  return leader ? (
+                    <div className="mt-2 flex items-center gap-2">
+                      <Avatar user={leader} size={28} />
+                      <div>
+                        <div className="text-xs font-semibold" style={{ color: C.text }}>{leader.name}</div>
+                        <div className="text-xs" style={{ color: C.mute }}>{leader.division_name || "No division"}</div>
+                      </div>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Assignees
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssigneeTarget("new-obj");
+                    setSelectedKRForAssignee({ assignee_ids: newObjective.assignee_ids || [] });
+                    setShowAssigneeModal(true);
+                  }}
+                  className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                  style={{ border: `1px solid ${C.line}`, color: (newObjective.assignee_ids || []).length > 0 ? C.text : C.mute }}>
+                  {(newObjective.assignee_ids || []).length > 0
+                    ? `${newObjective.assignee_ids.length} anggota dipilih`
+                    : "Pilih assignees"}
+                </button>
+                {(newObjective.assignee_ids || []).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {newObjective.assignee_ids.map((id) => {
+                      const m = members.find((x) => x.id === id);
+                      return m ? (
+                        <span
+                          key={id}
+                          className="rounded-full px-2 py-0.5 text-xs font-medium"
+                          style={{ background: m.color + "15", color: m.color }}>
+                          {m.short}
+                        </span>
+                      ) : null;
+                    })}
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-4">
@@ -718,16 +781,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
               />
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              {[["bobot", "Bobot"], ["qty_target", "Target"], ["qty_result", "Result (manual)"]].map(([kunci, label]) => (
-                <div key={kunci}>
-                  <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>{label}</label>
-                  <Input
-                    value={String(editingObjective[kunci] ?? 0)}
-                    onChange={(v) => setEditingObjective({ ...editingObjective, [kunci]: v })}
-                    type="number"
-                  />
-                </div>
+            <div className="grid grid-cols-2 gap-3">
+              {[["bobot", "Bobot"], ["qty_target", "Target"]].map(([kunci, label]) => (
+                <FieldAngkaObjective key={kunci} kunci={kunci} label={label} state={editingObjective} setState={setEditingObjective} />
               ))}
             </div>
             {editingObjective.krCount > 0 && (
@@ -735,50 +791,69 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result (Rata-rata) = {Number(editingObjective.avgKrPctResult || 0).toFixed(2).replace(".", ",")}%</strong>
               </div>
             )}
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Leader objective
-              </label>
-              <select
-                value={editingObjective.leader_id || ""}
-                onChange={(e) => setEditingObjective({ ...editingObjective, leader_id: e.target.value })}
-                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
-                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
-                <option value="">— belum dipilih —</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Assignee objective ({editingObjective.assignee_ids?.length || 0} dipilih)
-              </label>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 168, overflowY: "auto" }}>
-                {members.map((m) => {
-                  const aktif = (editingObjective.assignee_ids || []).includes(m.id);
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() =>
-                        setEditingObjective((p) => ({
-                          ...p,
-                          assignee_ids: aktif
-                            ? (p.assignee_ids || []).filter((x) => x !== m.id)
-                            : [...(p.assignee_ids || []), m.id],
-                        }))
-                      }
-                      style={{
-                        fontSize: 11.5, padding: "4px 9px", borderRadius: 999, cursor: "pointer",
-                        border: `1px solid ${aktif ? C.accent : C.line}`,
-                        background: aktif ? C.accent : C.paper,
-                        color: aktif ? "#fff" : C.text,
-                      }}>
-                      {m.name}
-                    </button>
-                  );
-                })}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Leader
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLeaderTarget("edit-obj");
+                    setSelectedKRForLeader({ leader_id: editingObjective.leader_id || "" });
+                    setShowLeaderModal(true);
+                  }}
+                  className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                  style={{ border: `1px solid ${C.line}`, color: editingObjective.leader_id ? C.text : C.mute }}>
+                  {editingObjective.leader_id
+                    ? members.find((m) => m.id === editingObjective.leader_id)?.name || "Pilih leader"
+                    : "Pilih leader"}
+                </button>
+                {editingObjective.leader_id && (() => {
+                  const leader = members.find((m) => m.id === editingObjective.leader_id);
+                  return leader ? (
+                    <div className="mt-2 flex items-center gap-2">
+                      <Avatar user={leader} size={28} />
+                      <div>
+                        <div className="text-xs font-semibold" style={{ color: C.text }}>{leader.name}</div>
+                        <div className="text-xs" style={{ color: C.mute }}>{leader.division_name || "No division"}</div>
+                      </div>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Assignees
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssigneeTarget("edit-obj");
+                    setSelectedKRForAssignee({ assignee_ids: editingObjective.assignee_ids || [] });
+                    setShowAssigneeModal(true);
+                  }}
+                  className="w-full rounded px-3 py-2 text-left text-sm hover:bg-gray-50"
+                  style={{ border: `1px solid ${C.line}`, color: (editingObjective.assignee_ids || []).length > 0 ? C.text : C.mute }}>
+                  {(editingObjective.assignee_ids || []).length > 0
+                    ? `${editingObjective.assignee_ids.length} anggota dipilih`
+                    : "Pilih assignees"}
+                </button>
+                {(editingObjective.assignee_ids || []).length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {editingObjective.assignee_ids.map((id) => {
+                      const m = members.find((x) => x.id === id);
+                      return m ? (
+                        <span
+                          key={id}
+                          className="rounded-full px-2 py-0.5 text-xs font-medium"
+                          style={{ background: m.color + "15", color: m.color }}>
+                          {m.short}
+                        </span>
+                      ) : null;
+                    })}
+                  </div>
+                )}
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-4">
@@ -789,6 +864,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 disabled={saving}
                 onClick={async () => {
                   if (!editingObjective.name?.trim()) return showError("Nama objective wajib diisi");
+                  const salahAngka = cekAngkaObjective(editingObjective);
+                  if (salahAngka) return showError(salahAngka);
                   try {
                     setSaving(true);
                     await api.updateObjective(editingObjective.id, {
@@ -796,14 +873,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       description: editingObjective.description || "",
                       leader_id: editingObjective.leader_id || null,
                       assignee_ids: editingObjective.assignee_ids || [],
-                      bobot: Number(editingObjective.bobot) || 1,
-                      qty_target: Number(editingObjective.qty_target) || 0,
+                      bobot: keAngka(editingObjective.bobot) || 1,
+                      qty_target: keAngka(editingObjective.qty_target) || 0,
                       qty_result: Number(editingObjective.qty_result) || 0,
                     });
                     setShowEditObjectiveModal(false);
                     setEditingObjective(null);
                     showSuccess("Objective diperbarui");
-                    await loadPeriodData();
+                    await loadOKRData();
                   } catch (err) {
                     showError("Gagal memperbarui objective: " + err.message);
                   } finally {
@@ -1459,6 +1536,10 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       onClick={() => {
                         if (leaderTarget === "edit") {
                           setEditingKR((prev) => (prev ? { ...prev, leader_id: m.id } : prev));
+                        } else if (leaderTarget === "edit-obj") {
+                          setEditingObjective((prev) => (prev ? { ...prev, leader_id: m.id } : prev));
+                        } else if (leaderTarget === "new-obj") {
+                          setNewObjective((prev) => ({ ...prev, leader_id: m.id }));
                         } else {
                           setNewKR((prev) => ({ ...prev, leader_id: m.id }));
                         }
@@ -1508,7 +1589,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
           }}>
           <div className="space-y-3">
             <div className="text-sm" style={{ color: C.mute }}>
-              Pilih satu atau lebih anggota sebagai assignee untuk Key Result ini.
+              Pilih satu atau lebih anggota sebagai assignee.
             </div>
             <div>
               <Input
@@ -1552,6 +1633,10 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                           setEditingKR((prev) =>
                             prev ? { ...prev, checklist: daftarChecklist(prev), assignee_ids: newIds } : prev
                           );
+                        } else if (assigneeTarget === "edit-obj") {
+                          setEditingObjective((prev) => (prev ? { ...prev, assignee_ids: newIds } : prev));
+                        } else if (assigneeTarget === "new-obj") {
+                          setNewObjective((prev) => ({ ...prev, assignee_ids: newIds }));
                         } else {
                           setNewKR((prev) => ({ ...prev, checklist: daftarChecklist(prev), assignee_ids: newIds }));
                         }
