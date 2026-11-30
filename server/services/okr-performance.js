@@ -120,13 +120,13 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       const daftarKr = krPerObjective[o.id] || [];
       // Rumus Objective:
       // - result  = jumlah qty_result seluruh KR turunannya
-      // - %result = jumlah %result (persenKRmentah) seluruh KR turunannya
+      // - %result = rata-rata %result (persenKRmentah) seluruh KR turunannya
       // Jika belum ada KR turunan, fallback ke nilai manual objective.
       const sumResult = daftarKr.length
         ? Math.round(daftarKr.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
         : Number(o.qty_result) || 0;
-      const sumPercentResult = daftarKr.length
-        ? Math.round(daftarKr.reduce((n, kr) => n + persenKRmentah(kr), 0) * 100) / 100
+      const avgPercentResult = daftarKr.length
+        ? Math.round((daftarKr.reduce((n, kr) => n + persenKRmentah(kr), 0) / daftarKr.length) * 100) / 100
         : Number(o.qty_target) > 0
           ? Math.round(persenKRmentah(o) * 100) / 100
           : 0;
@@ -137,10 +137,10 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
         peran,
         qty_target: Number(o.qty_target) || 0,
         qty_result: sumResult,
-        percent_result: sumPercentResult,
-        percent: sumPercentResult,
+        percent_result: avgPercentResult,
+        percent: avgPercentResult,
         bobot,
-        skor: Math.round((sumPercentResult / 100) * bobot * 10000) / 10000,
+        skor: Math.round((avgPercentResult / 100) * bobot * 10000) / 10000,
         jumlah_kr: daftarKr.length,
       });
     });

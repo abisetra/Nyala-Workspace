@@ -391,8 +391,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
           const sumKrResult = krs.length
             ? Math.round(krs.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
             : Number(obj.qty_result || 0);
-          const sumKrPctResult = krs.length
-            ? Math.round(krs.reduce((n, kr) => n + (Number(kr.percent_result) || (Number(kr.qty_target) > 0 ? (Number(kr.qty_result) / Number(kr.qty_target)) * 100 : 0)), 0) * 100) / 100
+          const avgKrPctResult = krs.length
+            ? Math.round((krs.reduce((n, kr) => n + (Number(kr.percent_result) || (Number(kr.qty_target) > 0 ? (Number(kr.qty_result) / Number(kr.qty_target)) * 100 : 0)), 0) / krs.length) * 100) / 100
             : Number(obj.qty_target) > 0
               ? Math.round(((Number(obj.qty_result) || 0) / Number(obj.qty_target)) * 10000) / 100
               : 0;
@@ -422,7 +422,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                     <span>Bobot: <strong style={{ color: C.text }}>{obj.bobot ?? 1}</strong></span>
                     <span>Target: <strong style={{ color: C.text }}>{obj.qty_target ?? 0}</strong></span>
                     <span>Result (Σ KR): <strong style={{ color: C.text }}>{sumKrResult}</strong></span>
-                    <span>% Result (Σ %KR): <strong style={{ color: C.flame }}>{sumKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
+                    <span>% Result (Rata-rata %KR): <strong style={{ color: C.flame }}>{avgKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
                   </div>
                 </div>
                 {!readOnly && (
