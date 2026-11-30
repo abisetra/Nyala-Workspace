@@ -87,13 +87,16 @@ function jadwalkanPemeliharaan() {
     setInterval(() => jalankanJob("retensi", () => jalankanRetensi()), 24 * 60 * 60 * 1000).unref?.();
   }, retensi.getTime() - sekarang.getTime()).unref?.();
 
+  // Integritas tiap 3 jam (permintaan pemilik: cukup sering, tapi hasilnya
+  // dicatat di Activity Log supaya `docker logs` tidak penuh).
   const periksa = new Date(sekarang);
-  periksa.setDate(1);
-  periksa.setHours(4, 0, 0, 0);
-  if (periksa <= sekarang) periksa.setMonth(periksa.getMonth() + 1);
+  periksa.setMinutes(0, 0, 0);
+  const jamBerikut = Math.ceil((sekarang.getHours() + 1) / 3) * 3;
+  periksa.setHours(jamBerikut);
+  if (periksa <= sekarang) periksa.setHours(periksa.getHours() + 3);
   setTimeout(() => {
     jalankanJob("integritas", () => jalankanPemeriksaan());
-    setInterval(() => jalankanJob("integritas", () => jalankanPemeriksaan()), 30 * 24 * 60 * 60 * 1000).unref?.();
+    setInterval(() => jalankanJob("integritas", () => jalankanPemeriksaan()), 3 * 60 * 60 * 1000).unref?.();
   }, periksa.getTime() - sekarang.getTime()).unref?.();
 
   console.log(`[nyalaos] pemeliharaan dijadwalkan: retensi ${retensi.toISOString()}, integritas ${periksa.toISOString()}`);

@@ -15,8 +15,32 @@
  * diubah admin tanpa deploy.
  */
 import { db } from "../db/connection.js";
+import { recordLog } from "../db/activity.js";
 
 const HARI = 24 * 60 * 60 * 1000;
+
+/**
+ * Pemeliharaan tidak punya pelaku manusia. Log ditulis atas nama anggota bot
+ * (is_bot = 1) supaya tetap muncul di menu Activity Log; kalau tidak ada akun
+ * bot, cukup diamkan (jangan mengotori log container).
+ */
+function aktorSistem() {
+  try {
+    return db.prepare("SELECT id FROM members WHERE is_bot = 1 LIMIT 1").get()?.id || null;
+  } catch {
+    return null;
+  }
+}
+
+function catat(action, summary, changes) {
+  const actorId = aktorSistem();
+  if (!actorId) return;
+  try {
+    recordLog({ actorId, action, entityType: "sistem", entityName: "Pemeliharaan database", summary, changes });
+  } catch (err) {
+    console.error("[pemeliharaan] gagal mencatat Activity Log:", err.message);
+  }
+}
 
 function bacaAngka(key, bawaan) {
   const row = db.prepare("SELECT value FROM system_config WHERE category = 'pemeliharaan' AND key = ?").get(key);
@@ -69,7 +93,10 @@ export function jalankanRetensi(sekarang = Date.now()) {
   const notifikasi = bersihkanNotifikasi(sekarang);
   const log = bersihkanActivityLog(sekarang);
   if (notifikasi || log) {
-    console.log(`[pemeliharaan] retensi: ${notifikasi} notifikasi, ${log} activity log dihapus`);
+    catat("pemeliharaan_retensi", `Retensi harian: ${notifikasi} notifikasi dan ${log} activity log dihapus`, {
+      notifikasi,
+      activity_log: log,
+    });
   }
   return { notifikasi, log };
 }
@@ -77,11 +104,14 @@ export function jalankanRetensi(sekarang = Date.now()) {
 /** Tugas bulanan: integritas + optimasi, dicatat ke konsol. */
 export function jalankanPemeriksaan() {
   const integritas = periksaIntegritas();
-  if (integritas === "ok") {
-    console.log("[pemeliharaan] integrity_check: ok");
-  } else {
-    console.error(`[pemeliharaan] integrity_check GAGAL: ${integritas}`);
-  }
+  catat(
+    integritas === "ok" ? "pemeliharaan_integritas" : "pemeliharaan_integritas_gagal",
+    `Pemeriksaan integritas: ${integritas}`,
+    { hasil: integritas }
+  );
+  // Hanya kegagalan yang perlu terlihat di `docker logs`; keberhasilan sudah
+  // tercatat di Activity Log.
+  if (integritas !== "ok") console.error(`[pemeliharaan] integrity_check GAGAL: ${integritas}`);
   optimalkanDatabase();
   return integritas;
 }
