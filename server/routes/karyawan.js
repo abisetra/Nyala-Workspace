@@ -21,7 +21,7 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   const divisionId = req.query.division_id && req.query.division_id !== "all" ? String(req.query.division_id) : null;
 
   const periods = db
-    .prepare(`SELECT * FROM okr_periods ${URUT_PERIODE}`)
+    .prepare(`SELECT * FROM okr_periods WHERE COALESCE(is_hidden, 0) = 0 ${URUT_PERIODE}`)
     .all();
 
   let selectedPeriod = null;
@@ -286,7 +286,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   }
 
   const periods = db
-    .prepare(`SELECT * FROM okr_periods ${URUT_PERIODE}`)
+    .prepare(`SELECT * FROM okr_periods WHERE COALESCE(is_hidden, 0) = 0 ${URUT_PERIODE}`)
     .all();
 
   let selectedPeriod = null;
