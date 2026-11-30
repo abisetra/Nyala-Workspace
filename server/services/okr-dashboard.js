@@ -53,8 +53,8 @@ export function rataRataPeriode(periodId) {
   const objectives = ambilObjective(periodId);
   if (!objectives.length) return 0;
   const semua = ambilKR(periodId);
-  const nilai = objectives.map((o) => rataRataBerbobot(semua.filter((kr) => kr.objective_id === o.id)));
-  return Math.round(nilai.reduce((a, b) => a + b, 0) / nilai.length);
+  const nilai = objectives.map((o) => rataRataSederhana(semua.filter((kr) => kr.objective_id === o.id)));
+  return Math.round((nilai.reduce((a, b) => a + b, 0) / nilai.length) * 100) / 100;
 }
 
 /** Status capaian dari persentase. */
@@ -72,10 +72,21 @@ export function rataRataBerbobot(daftar) {
   const bobot = daftar.reduce((jumlah, kr) => jumlah + (Number(kr.bobot) || 1), 0);
   if (!bobot) return 0;
   const skor = daftar.reduce(
-    (jumlah, kr) => jumlah + Math.round(persenKR(kr)) * (Number(kr.bobot) || 1),
+    (jumlah, kr) => jumlah + persenKR(kr) * (Number(kr.bobot) || 1),
     0
   );
-  return Math.round(skor / bobot);
+  return Math.round((skor / bobot) * 100) / 100;
+}
+
+/**
+ * Rata-rata SEDERHANA: tiap key result dihitung setara, bobot diabaikan.
+ * Ini angka utama yang ditampilkan; nilai berbobot tetap tersedia sebagai
+ * pembanding (lihat `rataRataBerbobot`).
+ */
+export function rataRataSederhana(daftar) {
+  if (!daftar.length) return 0;
+  const total = daftar.reduce((jumlah, kr) => jumlah + persenKR(kr), 0);
+  return Math.round((total / daftar.length) * 100) / 100;
 }
 
 function ambilKR(periodId) {
@@ -148,6 +159,7 @@ export function buildDashboard(periodId) {
       objectives: 0,
       keyResults: 0,
       average: 0,
+      average_berbobot: 0,
       monitoring: { "kick off": 0, "on track": 0, problem: 0, tertinggal: 0 },
       trend: [],
       rincian: [],
@@ -170,7 +182,8 @@ export function buildDashboard(periodId) {
       id: o.id,
       name: o.name,
       description: o.description || "",
-      percent: rataRataBerbobot(daftar),
+      percent: rataRataSederhana(daftar),
+      percent_berbobot: rataRataBerbobot(daftar),
       keyResults: daftar.map((kr) => ({
         name: kr.name,
         percent: persenKR(kr),
@@ -206,6 +219,9 @@ export function buildDashboard(periodId) {
     objectives: objectives.length,
     keyResults: semuaKR.length,
     average,
+    average_berbobot: rincian.length
+      ? Math.round((rincian.reduce((jumlah, o) => jumlah + o.percent_berbobot, 0) / rincian.length) * 100) / 100
+      : 0,
     monitoring,
     trend: buildTrend(),
     revenue,

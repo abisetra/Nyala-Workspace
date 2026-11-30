@@ -129,6 +129,14 @@ export function OkrMonitoring({
     if (lingkup === "semua") return objectivePct(o.id);
     const daftar = krsTampil[o.id] || [];
     if (!daftar.length) return 0;
+    const total = daftar.reduce((n, kr) => n + krPct(kr), 0);
+    return Math.round((total / daftar.length) * 100) / 100;
+  };
+
+  /** Pembanding: rata-rata berbobot, ditampilkan di kanan angka utama. */
+  const persenObjectiveBerbobot = (o) => {
+    const daftar = lingkup === "semua" ? (krsByObjective[o.id] || []) : (krsTampil[o.id] || []);
+    if (!daftar.length) return 0;
     const bobot = daftar.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
     const skor = daftar.reduce((n, kr) => n + krPct(kr) * (Number(kr.bobot) || 1), 0);
     return bobot ? Math.round((skor / bobot) * 100) / 100 : 0;
@@ -371,6 +379,7 @@ export function OkrMonitoring({
       <div style={{ display: "grid", gap: 12 }}>
         {objectivesTampil.map((o) => {
           const pct = persenObjective(o);
+          const pctBerbobot = persenObjectiveBerbobot(o);
           const list = krsTampil[o.id] || [];
           const terbuka = buka[o.id] !== false; // default terbuka agar mudah dipindai
 
@@ -406,6 +415,9 @@ export function OkrMonitoring({
                 </button>
                 <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} height={6} /></span>
                 <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct)}</span>
+                <span className="hidden sm:block" style={{ fontSize: 10.5, color: t.textMuted, width: 104, textAlign: "right", whiteSpace: "nowrap" }}>
+                  Berbobot {formatPersen(pctBerbobot)}
+                </span>
                 {isHr && (
                   <TIconButton t={t} title="Edit objective" onClick={() => bukaObjective(o)} style={{ width: 28, height: 28 }}>
                     <Pencil size={13} />
