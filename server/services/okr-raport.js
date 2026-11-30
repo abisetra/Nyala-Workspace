@@ -446,7 +446,7 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
  * Susun raport PDF semua anggota pada satu periode, dibungkus satu ZIP.
  * Dipakai tombol "Unduh semua raport".
  */
-export function susunSemuaRaportZip(periodeId, pengirimNama = "") {
+export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookieHeader = "" }) {
   const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
   if (!periode) {
     const err = new Error("Periode tidak ditemukan");
@@ -455,6 +455,7 @@ export function susunSemuaRaportZip(periodeId, pengirimNama = "") {
   }
 
   const { rankings } = buildPerformanceRankings(periodeId, {});
+  const basis = process.env.CETAK_URL_BASE || "http://127.0.0.1:5170";
   const berkas = [];
   const dipakai = new Set();
 
@@ -463,9 +464,22 @@ export function susunSemuaRaportZip(periodeId, pengirimNama = "") {
     const daftarKr = ranking.key_results || [];
     if (!daftarKr.length) continue;
 
-    const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama });
+    // Cetak lewat Chromium supaya hasilnya identik dengan menu Raport OKR
+    // (satu per satu). Generator sederhana hanya jadi cadangan.
+    const urlCetak =
+      `${basis}/?cetak=1&period=${encodeURIComponent(periode.id)}` +
+      `&member=${encodeURIComponent(anggota.id || ranking.user_id)}#raport-okr`;
+    let pdf = null;
+    try {
+      pdf = await pdfDariHalaman({ url: urlCetak, cookieHeader });
+    } catch {
+      pdf = null;
+    }
+    if (!pdf) {
+      pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama });
+    }
+
     let nama = namaFileRaport(periode, anggota.name || ranking.user_name || ranking.user_id);
-    // Hindari nama berkas kembar di dalam ZIP.
     if (dipakai.has(nama)) {
       const titik = nama.toLowerCase().lastIndexOf(".pdf");
       nama = `${nama.slice(0, titik)} (${ranking.user_id})${nama.slice(titik)}`;

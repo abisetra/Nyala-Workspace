@@ -812,11 +812,15 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     "/api/okr/raport/unduh-semua",
     requireAuth,
     requireAdminOrHrOrPermission("raport_okr", "send"),
-    (req, res) => {
+    async (req, res) => {
       const periodeId = req.query.period_id;
       if (!periodeId) return res.status(400).json({ error: "period_id wajib diisi" });
       try {
-        const { zip, nama, jumlah } = susunSemuaRaportZip(periodeId, req.user?.name || "");
+        const { zip, nama, jumlah } = await susunSemuaRaportZip({
+          periodeId,
+          pengirimNama: req.user?.name || "",
+          cookieHeader: req.headers.cookie || "",
+        });
         if (!jumlah) return res.status(404).json({ error: "Belum ada raport pada periode ini" });
         res.set("Content-Type", "application/zip");
         res.set("Content-Disposition", `attachment; filename="${nama}"`);
