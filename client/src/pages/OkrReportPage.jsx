@@ -243,9 +243,21 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
       <style>{`
         @media print {
           aside, header, .cetak-sembunyi { display: none !important; }
-          .raport-cetak { position: static !important; height: auto !important; overflow: visible !important; }
-          .raport-kertas { box-shadow: none !important; border: 0 !important; }
+          .raport-cetak {
+            position: static !important; height: auto !important; overflow: visible !important;
+            max-width: 100% !important; width: 100% !important;
+            padding-left: 0 !important; padding-right: 0 !important; margin: 0 !important;
+          }
+          .raport-kertas { box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
           .raport-kertas img { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          /* A4 dengan margin 10mm hanya selebar ~718px: paksa tabel mengikuti
+             lebar kertas supaya kolom tidak bertumpuk. */
+          .raport-kertas table { table-layout: fixed !important; width: 100% !important; }
+          .raport-kertas th, .raport-kertas td {
+            font-size: 9px !important; padding: 3px 4px !important;
+            word-break: break-word; white-space: normal !important;
+          }
+          .raport-kertas .px-6 { padding-left: 12px !important; padding-right: 12px !important; }
           body { background: #fff !important; }
         }
       `}</style>

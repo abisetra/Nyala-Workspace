@@ -85,7 +85,7 @@ function lepasSlot() {
   else cetakBerjalan -= 1;
 }
 
-export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 900, percobaan = 2 }) {
+export async function pdfDariHalaman({ url, cookieHeader = "", tinggiTunggu = 1200, percobaan = 2 }) {
   await ambilSlot();
   try {
     for (let ke = 1; ke <= percobaan; ke += 1) {
@@ -120,6 +120,24 @@ async function sekaliCetak({ url, cookieHeader, tinggiTunggu }) {
       )
       .catch(() => {});
     await halaman.evaluate(() => document.fonts?.ready);
+    // Pastikan logo & font selesai dimuat sebelum dicetak; tanpa ini logo
+    // kadang belum sempat tergambar pada PDF.
+    await halaman
+      .evaluate(async () => {
+        const gambar = [...document.images].filter((i) => !i.complete);
+        await Promise.all(
+          gambar.map(
+            (i) =>
+              new Promise((selesai) => {
+                i.addEventListener("load", selesai, { once: true });
+                i.addEventListener("error", selesai, { once: true });
+                setTimeout(selesai, 3000);
+              })
+          )
+        );
+        if (document.fonts?.ready) await document.fonts.ready.catch(() => {});
+      })
+      .catch(() => {});
     await new Promise((r) => setTimeout(r, tinggiTunggu));
 
     await halaman.emulateMediaType("print");
