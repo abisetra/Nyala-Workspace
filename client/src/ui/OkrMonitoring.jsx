@@ -189,7 +189,12 @@ export function OkrMonitoring({
   }
 
   function bukaObjective(o) {
-    setForm({ name: o.name || "", description: o.description || "" });
+    setForm({
+      name: o.name || "",
+      description: o.description || "",
+      leader_id: o.leader_id || "",
+      assignee_ids: Array.isArray(o.assignee_ids) ? o.assignee_ids : [],
+    });
     setDrawer({ jenis: "objective", data: o });
   }
 
@@ -238,6 +243,8 @@ export function OkrMonitoring({
         await apiKr.updateObjective(drawer.data.id, {
           name: form.name,
           description: form.description,
+          leader_id: form.leader_id || null,
+          assignee_ids: Array.isArray(form.assignee_ids) ? form.assignee_ids : [],
         });
       }
       showSuccess("Perubahan disimpan");
@@ -548,6 +555,53 @@ export function OkrMonitoring({
               onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
               placeholder="Penjelasan singkat objective"
             />
+            <label style={{ display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: t.textSecondary }}>Leader objective</span>
+              <select
+                value={form.leader_id || ""}
+                onChange={(e) => setForm((p) => ({ ...p, leader_id: e.target.value }))}
+                style={{
+                  height: 38, padding: "0 10px", borderRadius: t.radius.md, fontFamily: t.font,
+                  border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 12.5,
+                }}>
+                <option value="">— belum dipilih —</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </label>
+            <div style={{ display: "grid", gap: 6 }}>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: t.textSecondary }}>
+                Assignee objective ({(form.assignee_ids || []).length} dipilih)
+              </span>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 168, overflowY: "auto" }}>
+                {members.map((m) => {
+                  const aktif = (form.assignee_ids || []).includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setForm((p) => ({
+                          ...p,
+                          assignee_ids: aktif
+                            ? (p.assignee_ids || []).filter((x) => x !== m.id)
+                            : [...(p.assignee_ids || []), m.id],
+                        }))
+                      }
+                      style={{
+                        fontSize: 11.5, padding: "4px 9px", borderRadius: 999, cursor: "pointer",
+                        fontFamily: t.font,
+                        border: `1px solid ${aktif ? t.accent : t.border}`,
+                        background: aktif ? t.accent : t.card,
+                        color: aktif ? (t.onAccent || "#fff") : t.text,
+                      }}>
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         ) : (
           <div style={{ display: "grid", gap: 14 }}>

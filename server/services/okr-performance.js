@@ -90,6 +90,68 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
     });
   });
 
+  // --- Objective: leader & assignee juga mendapat nilai objective ---
+  // Nilai objective = rata-rata sederhana capaian seluruh key result-nya
+  // (sama dengan angka utama di dashboard). Tidak dijumlahkan ke total skor
+  // performa karena KR-nya sudah dihitung; ini informasi capaian, bukan
+  // komponen ganda.
+  const daftarObjective = db
+    .prepare(
+      `SELECT o.id, o.name, o.leader_id,
+              (SELECT GROUP_CONCAT(a.member_id) FROM okr_objective_assignees a
+                WHERE a.objective_id = o.id) AS assignee_ids
+         FROM okr_objectives o
+        WHERE o.period_id = ?`
+    )
+    .all(periodId);
+
+  const krPerObjective = {};
+  keyResults.forEach((kr) => {
+    (krPerObjective[kr.objective_id] = krPerObjective[kr.objective_id] || []).push(kr);
+  });
+
+  const objectiveUntuk = (memberId) => {
+    const hasil = [];
+    daftarObjective.forEach((o) => {
+      const assignees = o.assignee_ids ? String(o.assignee_ids).split(",") : [];
+      const peran = o.leader_id === memberId ? "leader" : assignees.includes(memberId) ? "assignee" : null;
+      if (!peran) return;
+      const daftarKr = krPerObjective[o.id] || [];
+      const persen = daftarKr.length
+        ? Math.round((daftarKr.reduce((n, kr) => n + persenKR(kr), 0) / daftarKr.length) * 100) / 100
+        : 0;
+      hasil.push({ id: o.id, name: o.name, peran, percent: persen, jumlah_kr: daftarKr.length });
+    });
+    return hasil;
+  };
+
+  // Anggota yang hanya mengampu objective (tanpa KR) tetap muncul di raport.
+  members.forEach((m) => {
+    if (userId && m.id !== userId) return;
+    const objectives = objectiveUntuk(m.id);
+    if (!objectives.length) return;
+    if (!userPerformance[m.id]) {
+      userPerformance[m.id] = {
+        user_id: m.id,
+        user_name: m.name,
+        user_short: m.short,
+        user_color: m.color,
+        division_name: m.division_name,
+        total_bobot: 0,
+        total_skor: 0,
+        key_results: [],
+      };
+    }
+    userPerformance[m.id].objectives = objectives;
+  });
+
+  // Pemilik KR juga mendapat daftar objective-nya.
+  Object.values(userPerformance).forEach((up) => {
+    if (up.objectives) return;
+    const objectives = objectiveUntuk(up.user_id);
+    if (objectives.length) up.objectives = objectives;
+  });
+
   const thresholds = db
     .prepare("SELECT * FROM performance_thresholds ORDER BY min_percent")
     .all();

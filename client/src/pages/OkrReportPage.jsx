@@ -393,6 +393,34 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             ))}
           </div>
 
+          {/* Objective yang diampu (leader/assignee) */}
+          {!memuat && (ranking?.objectives || []).length > 0 && (
+            <div className="mt-5 px-6">
+              <div className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
+                Objective yang diampu
+              </div>
+              <div className="mt-2 grid gap-2">
+                {(ranking?.objectives || []).map((o) => (
+                  <div
+                    key={`${o.id}-${o.peran}`}
+                    className="flex items-baseline justify-between gap-3 rounded-lg border px-3 py-2"
+                    style={{ borderColor: C.line, background: C.surface2 }}>
+                    <div style={{ minWidth: 0 }}>
+                      <div className="truncate text-[12.5px] font-semibold" style={{ color: C.text }}>{o.name}</div>
+                      <div className="text-[10.5px]" style={{ color: C.mute }}>
+                        {o.peran === "leader" ? "Leader objective" : "Assignee objective"} · {o.jumlah_kr} key result
+                      </div>
+                    </div>
+                    <div className="text-[14px] font-extrabold" style={{ color: C.text }}>{angka(o.percent, 2)}%</div>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1.5 text-[10.5px]" style={{ color: C.mute }}>
+                Nilai objective = rata-rata sederhana capaian key result-nya (tidak dijumlahkan ke total nilai di atas).
+              </div>
+            </div>
+          )}
+
           {/* Isi */}
           <div className="px-6 py-5">
             {memuat && <div className="py-8 text-center text-[12.5px]" style={{ color: C.mute }}>Memuat raport…</div>}
