@@ -29,6 +29,8 @@ export function OkrReportPage({ currentUser }) {
   const [perf, setPerf] = useState(null);
   const [memuat, setMemuat] = useState(true);
   const [mengirim, setMengirim] = useState(false);
+  const [menyiapkanUnduhan, setMenyiapkanUnduhan] = useState(false);
+  const [progresUnduhan, setProgresUnduhan] = useState("");
   const [mengirimSatu, setMengirimSatu] = useState(false);
   const [hasilKirim, setHasilKirim] = useState(null);
   const [progres, setProgres] = useState(null);
@@ -238,6 +240,39 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
     }
   }
 
+
+  /** Unduh semua raport lewat antrean server (Chromium mencetak satu per satu). */
+  async function unduhSemua() {
+    if (!periodId) return showError("Pilih periode dulu");
+    setMenyiapkanUnduhan(true);
+    setProgresUnduhan("antrean…");
+    try {
+      const { job_id: jobId } = await api.mulaiUnduhSemuaRaport(periodId);
+      // Pantau progres; hentikan setelah 10 menit agar tidak menggantung.
+      const batas = Date.now() + 10 * 60 * 1000;
+      let status = null;
+      while (Date.now() < batas) {
+        status = await api.statusUnduhSemuaRaport(jobId);
+        if (status.status === "berjalan" || status.status === "selesai") {
+          setProgresUnduhan(`${status.selesai}/${status.total || "?"}`);
+        } else {
+          setProgresUnduhan(`antrean #${status.posisi || 1}`);
+        }
+        if (status.status === "selesai") break;
+        if (status.status === "gagal") throw new Error(status.error || "Gagal menyusun raport");
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+      if (status?.status !== "selesai") throw new Error("Waktu tunggu habis — coba lagi");
+      window.location.href = api.unduhSemuaRaportUrl(jobId);
+      showSuccess(`Raport siap diunduh (${status.total} berkas).`);
+    } catch (e) {
+      showError("Gagal mengunduh semua raport: " + e.message);
+    } finally {
+      setMenyiapkanUnduhan(false);
+      setProgresUnduhan("");
+    }
+  }
+
   return (
     <div className="h-full overflow-y-auto" style={{ background: C.paper }}>
       <style>{`
@@ -313,14 +348,13 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
               <Send size={15} /> {mengirimSatu ? "Mengirim…" : "Kirim"}
             </button>
             <button
-              onClick={() => {
-                if (!periodId) return showError("Pilih periode dulu");
-                window.location.href = api.unduhSemuaRaportUrl(periodId);
-              }}
+              onClick={unduhSemua}
+              disabled={menyiapkanUnduhan}
               className="ui-btn"
               style={{ padding: "9px 14px" }}
-              title="Unduh raport semua anggota sebagai satu berkas ZIP">
-              <Download size={15} /> Unduh semua raport
+              title="Unduh raport semua anggota sebagai satu berkas ZIP (diproses lewat antrean)">
+              <Download size={15} />{" "}
+              {menyiapkanUnduhan ? `Menyiapkan ${progresUnduhan}` : "Unduh semua raport"}
             </button>
             <button
               onClick={kirimKeAnggota}

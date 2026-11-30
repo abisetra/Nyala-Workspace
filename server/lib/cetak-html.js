@@ -67,7 +67,7 @@ function uraikanCookie(headerCookie, url) {
  */
 // Batasi cetak bersamaan: Chromium berat (RAM 420 MB di produksi) dan dua
 // permintaan serentak sebelumnya bisa meluncurkan instance tambahan.
-const MAKS_CETAK_BERSAMAAN = 2;
+const MAKS_CETAK_BERSAMAAN = Number(process.env.MAKS_CETAK_BERSAMAAN) || 1;
 let cetakBerjalan = 0;
 const antreanCetak = [];
 

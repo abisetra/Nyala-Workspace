@@ -452,7 +452,7 @@ function capWaktu(d = new Date()) {
   return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
 }
 
-export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookieHeader = "" }) {
+export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookieHeader = "", onProgres = null }) {
   const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
   if (!periode) {
     const err = new Error("Periode tidak ditemukan");
@@ -497,6 +497,7 @@ export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookie
     }
     dipakai.add(nama);
     berkas.push({ nama, data: pdf });
+    if (onProgres) onProgres(berkas.length, rankings.length);
   }
 
   return {

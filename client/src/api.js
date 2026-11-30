@@ -228,9 +228,16 @@ export const api = {
   deletePageCategory: (id) =>
     fetchJson(`/api/pages/categories/${id}`, { method: "DELETE" }),
   getPublicPage: (slug) => fetchJson(`/api/public/pages/${slug}`),
-  // URL unduhan ZIP semua raport periode (dipakai tombol di halaman Raport OKR).
-  unduhSemuaRaportUrl: (periodId) =>
-    `/api/okr/raport/unduh-semua?period_id=${encodeURIComponent(periodId || "")}`,
+  // Antrean unduhan semua raport: buat pekerjaan → pantau → unduh berkas.
+  mulaiUnduhSemuaRaport: (periodId) =>
+    fetchJson("/api/okr/raport/unduh-semua", {
+      method: "POST",
+      body: JSON.stringify({ period_id: periodId }),
+    }),
+  statusUnduhSemuaRaport: (jobId) =>
+    fetchJson(`/api/okr/raport/unduh-semua/${encodeURIComponent(jobId)}`),
+  unduhSemuaRaportUrl: (jobId) =>
+    `/api/okr/raport/unduh-semua/${encodeURIComponent(jobId)}/berkas`,
   kirimRaportOkr: (periodId, memberId = null) =>
     fetchJson("/api/okr/raport/kirim", {
       method: "POST",

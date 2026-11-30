@@ -2,7 +2,8 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermission, requireHrOrHelpdesk, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
-import { kirimRaportPeriode, susunSemuaRaportZip } from "../services/okr-raport.js";
+import { kirimRaportPeriode } from "../services/okr-raport.js";
+import { mulaiUnduhSemua, statusUnduhSemua, hasilUnduhSemua } from "../jobs/antrean-cetak.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
 
@@ -807,31 +808,49 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
 
   // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
-  // Unduh semua raport satu periode sebagai satu berkas ZIP.
-  router.get(
+  // Unduh semua raport lewat ANTREAN: permintaan hanya membuat pekerjaan,
+  // klien memantau progres lalu mengunduh hasilnya. Chromium mencetak satu
+  // raport pada satu waktu supaya RAM server tidak jebol.
+  router.post(
     "/api/okr/raport/unduh-semua",
     requireAuth,
     requireAdminOrHrOrPermission("raport_okr", "send"),
-    async (req, res) => {
-      const periodeId = req.query.period_id;
+    (req, res) => {
+      const periodeId = req.body?.period_id || req.query.period_id;
       if (!periodeId) return res.status(400).json({ error: "period_id wajib diisi" });
-      try {
-        const { zip, nama, jumlah } = await susunSemuaRaportZip({
-          periodeId,
-          pengirimNama: req.user?.name || "",
-          cookieHeader: req.headers.cookie || "",
-        });
-        if (!jumlah) return res.status(404).json({ error: "Belum ada raport pada periode ini" });
-        res.set("Content-Type", "application/zip");
-        res.set("Content-Disposition", `attachment; filename="${nama}"`);
-        res.set("X-Jumlah-Raport", String(jumlah));
-        // Jangan pernah di-cache: ZIP dibuat ulang tiap permintaan dan isinya
-        // bisa berubah (mis. perbaikan tata letak).
-        res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
-        res.send(zip);
-      } catch (e) {
-        res.status(e.status || 500).json({ error: e.message || "Gagal menyusun raport" });
-      }
+      const jobId = mulaiUnduhSemua({
+        periodeId,
+        pengirimNama: req.user?.name || "",
+        cookieHeader: req.headers.cookie || "",
+      });
+      res.status(202).json({ job_id: jobId });
+    }
+  );
+
+  router.get(
+    "/api/okr/raport/unduh-semua/:jobId",
+    requireAuth,
+    requireAdminOrHrOrPermission("raport_okr", "send"),
+    (req, res) => {
+      const status = statusUnduhSemua(req.params.jobId);
+      if (!status) return res.status(404).json({ error: "Pekerjaan tidak ditemukan atau sudah kedaluwarsa" });
+      res.set("Cache-Control", "no-store");
+      res.json(status);
+    }
+  );
+
+  router.get(
+    "/api/okr/raport/unduh-semua/:jobId/berkas",
+    requireAuth,
+    requireAdminOrHrOrPermission("raport_okr", "send"),
+    (req, res) => {
+      const hasil = hasilUnduhSemua(req.params.jobId);
+      if (!hasil) return res.status(409).json({ error: "Raport belum siap diunduh" });
+      res.set("Content-Type", "application/zip");
+      res.set("Content-Disposition", `attachment; filename="${hasil.nama}"`);
+      res.set("X-Jumlah-Raport", String(hasil.jumlah));
+      res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
+      res.send(hasil.zip);
     }
   );
 
