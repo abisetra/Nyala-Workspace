@@ -8,6 +8,7 @@ import { db } from "../db/connection.js";
 import { requireAuth } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
+import { URUT_PERIODE } from "../lib/periode-urut.js";
 
 const router = Router();
 
@@ -20,7 +21,7 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   const divisionId = req.query.division_id && req.query.division_id !== "all" ? String(req.query.division_id) : null;
 
   const periods = db
-    .prepare("SELECT * FROM okr_periods ORDER BY year DESC, month DESC")
+    .prepare(`SELECT * FROM okr_periods ${URUT_PERIODE}`)
     .all();
 
   let selectedPeriod = null;
@@ -285,7 +286,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   }
 
   const periods = db
-    .prepare("SELECT * FROM okr_periods ORDER BY year DESC, month DESC")
+    .prepare(`SELECT * FROM okr_periods ${URUT_PERIODE}`)
     .all();
 
   let selectedPeriod = null;

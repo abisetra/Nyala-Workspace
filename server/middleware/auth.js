@@ -3,6 +3,7 @@ import { getSession } from "../db/sessions.js";
 import { db } from "../db/connection.js";
 import { getSetting } from "../db/settings.js";
 import { namaEksternal } from "../db/members.js";
+import { URUT_PERIODE } from "../lib/periode-urut.js";
 
 // Best-effort session resolution: attaches `req.user` if a valid session
 // cookie is present, otherwise leaves it null. Routes decide their own
@@ -94,7 +95,7 @@ export function getRestructureWindow() {
   const period = db
     .prepare(
       `SELECT restructure_start_date, restructure_end_date FROM okr_periods
-       WHERE status = 'active' ORDER BY year DESC, month DESC LIMIT 1`
+       WHERE status = 'active' ${URUT_PERIODE} LIMIT 1`
     )
     .get();
   if (period?.restructure_start_date && period?.restructure_end_date) {
