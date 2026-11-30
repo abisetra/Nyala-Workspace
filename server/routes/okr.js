@@ -23,6 +23,7 @@ function simpanAssigneeObjective(objectiveId, assigneeIds) {
 import { normalisasiKR, persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
+import { URUT_PERIODE } from "../lib/periode-urut.js";
 
 const MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
   "Agustus","September","Oktober","November","Desember"];
@@ -214,7 +215,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const period = db.prepare(`
       SELECT * FROM okr_periods
       WHERE status = 'active'
-      ORDER BY year DESC, month DESC
+      ${URUT_PERIODE}
       LIMIT 1
     `).get();
 

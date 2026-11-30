@@ -8,6 +8,7 @@ import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { ambilPengumumanUntukUser, bolehKelolaPengumuman } from "./announcements.js";
+import { URUT_PERIODE } from "../lib/periode-urut.js";
 
 const router = Router();
 
@@ -138,8 +139,8 @@ router.get("/api/saya", requireAuth, (req, res) => {
   }
   if (!period) {
     period =
-      db.prepare("SELECT * FROM okr_periods WHERE status = 'active' ORDER BY year DESC, month DESC LIMIT 1").get() ||
-      db.prepare("SELECT * FROM okr_periods ORDER BY year DESC, month DESC LIMIT 1").get() ||
+      db.prepare(`SELECT * FROM okr_periods WHERE status = 'active' ${URUT_PERIODE} LIMIT 1`).get() ||
+      db.prepare(`SELECT * FROM okr_periods ${URUT_PERIODE} LIMIT 1`).get() ||
       null;
   }
 
