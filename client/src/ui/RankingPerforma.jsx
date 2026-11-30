@@ -40,7 +40,7 @@ export function RankingPerforma({
   title = "Rangking Performa",
   height = 380,
   sudahTersaring = false,
-  digit = 1,
+  digit = 2,
 }) {
   const [division, setDivision] = useState("all");
   const [sortBy, setSortBy] = useState("score");

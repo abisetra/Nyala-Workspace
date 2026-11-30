@@ -108,7 +108,7 @@ export function tanggalSelesai(kr) {
  * dipertahankan (bulat untuk tipe biasa, 1 desimal untuk tipe waktu) supaya
  * halaman OKR Monitoring & raport tidak ikut berubah.
  */
-export function persenKr(kr, digit = null) {
+export function persenKr(kr, digit = 2) {
   const bulat = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
   const tipe = tipeNormal(kr?.tipe_okr);
   const batas = batasCapping(kr?.capping_point);
@@ -124,13 +124,13 @@ export function persenKr(kr, digit = null) {
   // Tipe waktu: target & realisasi dalam hari, makin cepat makin tinggi.
   if (tipe === "waktu") {
     if (target <= 0 || hasil <= 0) return 0;
-    return bulat(batasAtas((target / hasil) * 100), digit ?? 1);
+    return bulat(batasAtas((target / hasil) * 100), digit ?? 2);
   }
 
   if (!target) return 0;
 
   // Tipe lain memakai rasio hasil/target; nilai negatif dibiarkan minus.
-  return bulat(batasAtas((hasil / target) * 100), digit ?? 0);
+  return bulat(batasAtas((hasil / target) * 100), digit ?? 2);
 }
 
 

@@ -490,11 +490,11 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   // `digit` = angka di belakang koma. Dashboard memakai 2; halaman OKR
   // Monitoring memanggil tanpa argumen sehingga tetap seperti sebelumnya.
-  const objectivePct = (id, digit = 0) => {
+  const objectivePct = (id, digit = 2) => {
     const list = krsByObjective[id] || [];
     if (!list.length) return 0;
     const bobot = list.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
-    const total = list.reduce((s, kr) => s + persenKr(kr, digit || null) * (Number(kr.bobot) || 1), 0);
+    const total = list.reduce((s, kr) => s + persenKr(kr, digit) * (Number(kr.bobot) || 1), 0);
     const rata = bobot ? total / bobot : 0;
     return Math.round(rata * 10 ** digit) / 10 ** digit;
   };

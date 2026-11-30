@@ -18,6 +18,7 @@ import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgr
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
+import { formatPersen } from "../lib/rupiah.js";
 
 const STATUS = {
   todo: { label: "To Do", tone: "neutral" },
@@ -624,7 +625,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
         <div className="mb-3 grid grid-cols-2 gap-2.5 lg:grid-cols-4">
           {[
             { label: "Total task", nilai: total, sub: `${categories.length} category · ${lists.length} list` },
-            { label: "Selesai", nilai: `${done}/${total}`, sub: `${pct}% penyelesaian` },
+            { label: "Selesai", nilai: `${done}/${total}`, sub: `${formatPersen(pct)} penyelesaian` },
             { label: "Terlambat", nilai: late.length, sub: late.length ? "perlu tindakan" : "sesuai jadwal", warna: late.length ? t.danger : t.text },
             { label: "Anggota", nilai: members.length, sub: "punya akses" },
           ].map((item) => (
