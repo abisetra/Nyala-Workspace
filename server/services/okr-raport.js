@@ -12,6 +12,7 @@ import path from "node:path";
 import { db } from "../db/connection.js";
 import { PdfSederhana } from "../lib/pdf-sederhana.js";
 import { pdfDariHalaman } from "../lib/cetak-html.js";
+import { buatZip } from "../lib/zip.js";
 import { buildPerformanceRankings } from "./okr-performance.js";
 import { createNotification } from "../routes/notifications.js";
 
@@ -438,5 +439,44 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
     dilewati,
     tidak_terdaftar: tidakTerdaftar,
     total: terkirim.length,
+  };
+}
+
+/**
+ * Susun raport PDF semua anggota pada satu periode, dibungkus satu ZIP.
+ * Dipakai tombol "Unduh semua raport".
+ */
+export function susunSemuaRaportZip(periodeId, pengirimNama = "") {
+  const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
+  if (!periode) {
+    const err = new Error("Periode tidak ditemukan");
+    err.status = 400;
+    throw err;
+  }
+
+  const { rankings } = buildPerformanceRankings(periodeId, {});
+  const berkas = [];
+  const dipakai = new Set();
+
+  for (const ranking of rankings) {
+    const anggota = db.prepare("SELECT * FROM members WHERE id = ?").get(ranking.user_id) || {};
+    const daftarKr = ranking.key_results || [];
+    if (!daftarKr.length) continue;
+
+    const pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama });
+    let nama = namaFileRaport(periode, anggota.name || ranking.user_name || ranking.user_id);
+    // Hindari nama berkas kembar di dalam ZIP.
+    if (dipakai.has(nama)) {
+      const titik = nama.toLowerCase().lastIndexOf(".pdf");
+      nama = `${nama.slice(0, titik)} (${ranking.user_id})${nama.slice(titik)}`;
+    }
+    dipakai.add(nama);
+    berkas.push({ nama, data: pdf });
+  }
+
+  return {
+    zip: buatZip(berkas),
+    jumlah: berkas.length,
+    nama: `Raport_OKR_${String(periode.month || "").replace(/\s+/g, "_")}_${periode.year || ""}.zip`,
   };
 }

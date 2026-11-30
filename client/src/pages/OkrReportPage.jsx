@@ -1,6 +1,6 @@
 import { boleh, bolehHalaman } from "../lib/izin.js";
 import React, { useEffect, useMemo, useState } from "react";
-import { Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
+import { Download, Printer, FileText, Send, CheckCircle2, XCircle } from "lucide-react";
 import { C } from "../constants.js";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { api } from "../api.js";
@@ -299,6 +299,16 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
               style={{ padding: "9px 14px" }}
               title="Kirim hanya ke anggota yang sedang dipilih">
               <Send size={15} /> {mengirimSatu ? "Mengirim…" : "Kirim"}
+            </button>
+            <button
+              onClick={() => {
+                if (!periodId) return showError("Pilih periode dulu");
+                window.location.href = api.unduhSemuaRaportUrl(periodId);
+              }}
+              className="ui-btn"
+              style={{ padding: "9px 14px" }}
+              title="Unduh raport semua anggota sebagai satu berkas ZIP">
+              <Download size={15} /> Unduh semua raport
             </button>
             <button
               onClick={kirimKeAnggota}
