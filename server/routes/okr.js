@@ -825,6 +825,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         res.set("Content-Type", "application/zip");
         res.set("Content-Disposition", `attachment; filename="${nama}"`);
         res.set("X-Jumlah-Raport", String(jumlah));
+        // Jangan pernah di-cache: ZIP dibuat ulang tiap permintaan dan isinya
+        // bisa berubah (mis. perbaikan tata letak).
+        res.set("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
         res.send(zip);
       } catch (e) {
         res.status(e.status || 500).json({ error: e.message || "Gagal menyusun raport" });

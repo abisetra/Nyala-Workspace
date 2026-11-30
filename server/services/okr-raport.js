@@ -446,6 +446,12 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
  * Susun raport PDF semua anggota pada satu periode, dibungkus satu ZIP.
  * Dipakai tombol "Unduh semua raport".
  */
+/** Cap waktu untuk nama berkas ZIP: 20261201-1930 (waktu lokal server). */
+function capWaktu(d = new Date()) {
+  const p2 = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}`;
+}
+
 export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookieHeader = "" }) {
   const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(periodeId);
   if (!periode) {
@@ -476,6 +482,11 @@ export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookie
       pdf = null;
     }
     if (!pdf) {
+      // Terlihat di `docker logs` bila suatu saat Chromium gagal, supaya tidak
+      // diam-diam menghasilkan PDF dengan tampilan berbeda.
+      console.warn(
+        `[raport] cetak Chromium gagal untuk ${anggota.name || ranking.user_id}; memakai generator cadangan`
+      );
       pdf = susunRaportPdf({ periode, anggota, ranking, daftarKr, pengirimNama });
     }
 
@@ -491,6 +502,6 @@ export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookie
   return {
     zip: buatZip(berkas),
     jumlah: berkas.length,
-    nama: `Raport_OKR_${String(periode.month || "").replace(/\s+/g, "_")}_${periode.year || ""}.zip`,
+    nama: `Raport_OKR_${String(periode.month || "").replace(/\s+/g, "_")}_${periode.year || ""}_${capWaktu()}.zip`,
   };
 }
