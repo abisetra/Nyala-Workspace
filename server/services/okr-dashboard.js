@@ -115,8 +115,11 @@ function ambilObjective(periodId) {
 export function buildTrend(batas = 6) {
   const periode = db
     .prepare(
+      // `is_hidden` sengaja TIDAK difilter: menyembunyikan periode hanya
+      // menyembunyikannya dari daftar/pemilih, riwayat capaian karyawan tetap
+      // harus utuh (permintaan pemilik: data bulan lalu jangan hilang).
       `SELECT id, month, year FROM okr_periods
-        WHERE status IN ('active', 'closed') AND COALESCE(is_hidden, 0) = 0
+        WHERE status IN ('active', 'closed')
         ORDER BY date(start_date) DESC
         LIMIT ?`
     )
