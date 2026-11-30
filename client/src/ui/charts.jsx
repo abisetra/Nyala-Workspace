@@ -6,7 +6,7 @@ import React from "react";
 import { formatPersen } from "../lib/rupiah.js";
 
 /** Area/line chart sederhana dengan gridline dan label bulan. */
-export function AreaChart({ t, data = [], height = 210 }) {
+export function AreaChart({ t, data = [], height = 210, labelRataRata = "rata-rata" }) {
   // Lebar mengikuti kontainer kartu (bukan angka tetap), tinggi tetap px,
   // supaya grafik tidak membesar melebihi kartunya.
   const wadahRef = React.useRef(null);
@@ -53,6 +53,9 @@ export function AreaChart({ t, data = [], height = 210 }) {
   const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${p.x},${p.y}`).join(" ");
   const area = `${line} L${points[points.length - 1].x},${pad.top + h} L${points[0].x},${pad.top + h} Z`;
   const gridY = [0, 25, 50, 75, 100];
+  const rataRata = data.length ? data.reduce((n, d) => n + (Number(d.value) || 0), 0) / data.length : 0;
+  const yRata = pad.top + h - (Math.max(0, Math.min(max, rataRata)) / max) * h;
+  const [hover, setHover] = React.useState(null);
 
   return (
     <div ref={wadahRef} style={{ width: "100%", height, overflow: "hidden" }}>
@@ -83,17 +86,55 @@ export function AreaChart({ t, data = [], height = 210 }) {
         );
       })}
 
+      {/* garis rata-rata keseluruhan */}
+      <line x1={pad.left} x2={pad.left + w} y1={yRata} y2={yRata}
+            stroke="#16A34A" strokeWidth="1.6" strokeDasharray="6 4" />
+      <text x={pad.left + w} y={yRata - 5} textAnchor="end" fontSize="9.5" fill="#16A34A" fontWeight="700">
+        {labelRataRata} {formatPersen(rataRata)}
+      </text>
+
       <path d={area} fill="url(#areaFill)" />
       <path d={line} fill="none" stroke={t.accent} strokeWidth="2.2" strokeLinejoin="round" strokeLinecap="round" />
 
+      {/* area tangkap hover: titik terdekat diberi keterangan periode + skor */}
+      <rect x={pad.left} y={pad.top} width={w} height={h} fill="transparent"
+        onMouseMove={(e) => {
+          const kotak = e.currentTarget.getBoundingClientRect();
+          const x = ((e.clientX - kotak.left) / kotak.width) * w;
+          let dekat = 0;
+          points.forEach((pt, i) => {
+            if (Math.abs(pt.x - pad.left - x) < Math.abs(points[dekat].x - pad.left - x)) dekat = i;
+          });
+          setHover(dekat);
+        }}
+        onMouseLeave={() => setHover(null)}
+      />
+
       {points.map((p, i) => (
         <g key={i}>
-          <circle cx={p.x} cy={p.y} r="4" fill={t.card} stroke={t.accent} strokeWidth="2" />
+          <circle cx={p.x} cy={p.y} r={hover === i ? 5.5 : 4} fill={t.card} stroke={t.accent} strokeWidth={hover === i ? 3 : 2} />
           <text x={p.x} y={height - 8} textAnchor="middle" fontSize="9.5" fill={t.textMuted}>
             {p.label}
           </text>
         </g>
       ))}
+
+      {hover !== null && points[hover] ? (
+        <g pointerEvents="none">
+          <line x1={points[hover].x} x2={points[hover].x} y1={pad.top} y2={pad.top + h}
+                stroke={t.border} strokeWidth="1" strokeDasharray="3 3" />
+          <rect
+            x={Math.min(Math.max(points[hover].x - 60, pad.left), pad.left + w - 120)}
+            y={Math.max(points[hover].y - 42, pad.top)}
+            width="120" height="28" rx="6" fill={t.card} stroke={t.border} />
+          <text
+            x={Math.min(Math.max(points[hover].x - 60, pad.left), pad.left + w - 120) + 60}
+            y={Math.max(points[hover].y - 42, pad.top) + 18}
+            textAnchor="middle" fontSize="10" fontWeight="700" fill={t.text}>
+            {points[hover].label} · {formatPersen(points[hover].value)}
+          </text>
+        </g>
+      ) : null}
       </svg>
     </div>
   );
