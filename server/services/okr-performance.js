@@ -97,7 +97,8 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
   // komponen ganda.
   const daftarObjective = db
     .prepare(
-      `SELECT o.id, o.name, o.leader_id,
+      `SELECT o.id, o.name, o.leader_id, o.bobot, o.qty_target, o.qty_result,
+              o.tipe_okr, o.capping_point,
               (SELECT GROUP_CONCAT(a.member_id) FROM okr_objective_assignees a
                 WHERE a.objective_id = o.id) AS assignee_ids
          FROM okr_objectives o
@@ -117,10 +118,25 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       const peran = o.leader_id === memberId ? "leader" : assignees.includes(memberId) ? "assignee" : null;
       if (!peran) return;
       const daftarKr = krPerObjective[o.id] || [];
-      const persen = daftarKr.length
-        ? Math.round((daftarKr.reduce((n, kr) => n + persenKR(kr), 0) / daftarKr.length) * 100) / 100
-        : 0;
-      hasil.push({ id: o.id, name: o.name, peran, percent: persen, jumlah_kr: daftarKr.length });
+      // Objective terukur (punya target) memakai rumus KR; kalau target belum
+      // diisi, nilainya tetap diturunkan dari rata-rata KR-nya.
+      const terukur = Number(o.qty_target) > 0;
+      const persen = terukur
+        ? persenKR(o)
+        : daftarKr.length
+          ? Math.round((daftarKr.reduce((n, kr) => n + persenKR(kr), 0) / daftarKr.length) * 100) / 100
+          : 0;
+      const bobot = Number(o.bobot) || 1;
+      hasil.push({
+        id: o.id,
+        name: o.name,
+        peran,
+        percent: persen,
+        bobot,
+        skor: Math.round((persen / 100) * bobot * 100) / 100,
+        terukur,
+        jumlah_kr: daftarKr.length,
+      });
     });
     return hasil;
   };
@@ -143,13 +159,19 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       };
     }
     userPerformance[m.id].objectives = objectives;
+    userPerformance[m.id].total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
+    userPerformance[m.id].total_skor += objectives.reduce((n, o) => n + o.skor, 0);
   });
 
   // Pemilik KR juga mendapat daftar objective-nya.
   Object.values(userPerformance).forEach((up) => {
     if (up.objectives) return;
     const objectives = objectiveUntuk(up.user_id);
-    if (objectives.length) up.objectives = objectives;
+    if (objectives.length) {
+      up.objectives = objectives;
+      up.total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
+      up.total_skor += objectives.reduce((n, o) => n + o.skor, 0);
+    }
   });
 
   const thresholds = db

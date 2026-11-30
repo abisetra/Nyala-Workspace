@@ -408,7 +408,8 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                     <div style={{ minWidth: 0 }}>
                       <div className="truncate text-[12.5px] font-semibold" style={{ color: C.text }}>{o.name}</div>
                       <div className="text-[10.5px]" style={{ color: C.mute }}>
-                        {o.peran === "leader" ? "Leader objective" : "Assignee objective"} · {o.jumlah_kr} key result
+                        {o.peran === "leader" ? "Leader objective" : "Assignee objective"} · bobot {angka(o.bobot, 1)}
+                        {o.terukur ? " · terukur" : " · dari KR"}
                       </div>
                     </div>
                     <div className="text-[14px] font-extrabold" style={{ color: C.text }}>{angka(o.percent, 2)}%</div>
@@ -416,7 +417,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                 ))}
               </div>
               <div className="mt-1.5 text-[10.5px]" style={{ color: C.mute }}>
-                Nilai objective = rata-rata sederhana capaian key result-nya (tidak dijumlahkan ke total nilai di atas).
+                Objective ikut dihitung dalam total nilai di atas (bobot {angka((ranking?.objectives || []).reduce((n, o) => n + (o.bobot || 1), 0), 1)}).
               </div>
             </div>
           )}

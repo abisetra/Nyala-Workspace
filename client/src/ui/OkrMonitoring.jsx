@@ -194,6 +194,9 @@ export function OkrMonitoring({
       description: o.description || "",
       leader_id: o.leader_id || "",
       assignee_ids: Array.isArray(o.assignee_ids) ? o.assignee_ids : [],
+      bobot: o.bobot ?? 1,
+      qty_target: o.qty_target ?? 0,
+      qty_result: o.qty_result ?? 0,
     });
     setDrawer({ jenis: "objective", data: o });
   }
@@ -245,6 +248,9 @@ export function OkrMonitoring({
           description: form.description,
           leader_id: form.leader_id || null,
           assignee_ids: Array.isArray(form.assignee_ids) ? form.assignee_ids : [],
+          bobot: Number(form.bobot) || 1,
+          qty_target: Number(form.qty_target) || 0,
+          qty_result: Number(form.qty_result) || 0,
         });
       }
       showSuccess("Perubahan disimpan");
@@ -555,6 +561,26 @@ export function OkrMonitoring({
               onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
               placeholder="Penjelasan singkat objective"
             />
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 10 }}>
+              {[
+                { kunci: "bobot", label: "Bobot" },
+                { kunci: "qty_target", label: "Target" },
+                { kunci: "qty_result", label: "Hasil" },
+              ].map((f) => (
+                <label key={f.kunci} style={{ display: "grid", gap: 6 }}>
+                  <span style={{ fontSize: 11.5, fontWeight: 600, color: t.textSecondary }}>{f.label}</span>
+                  <input
+                    type="number"
+                    value={form[f.kunci] ?? 0}
+                    onChange={(e) => setForm((p2) => ({ ...p2, [f.kunci]: e.target.value }))}
+                    style={{
+                      height: 38, padding: "0 10px", borderRadius: t.radius.md, fontFamily: t.font,
+                      border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 12.5,
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
             <label style={{ display: "grid", gap: 6 }}>
               <span style={{ fontSize: 11.5, fontWeight: 600, color: t.textSecondary }}>Leader objective</span>
               <select

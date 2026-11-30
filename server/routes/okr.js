@@ -422,15 +422,21 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.post("/api/okr/objectives", requireOKRMonthlyEdit, (req, res) => {
-    const { name, description, owner_id, period_id, leader_id, assignee_ids } = req.body;
+    const { name, description, owner_id, period_id, leader_id, assignee_ids, bobot, qty_target, qty_result, tipe_okr, capping_point } = req.body;
     const id = "obj_" + Date.now() + Math.random().toString(36).slice(2, 6);
     const now = Date.now();
 
     db.transaction(() => {
       db.prepare(`
-        INSERT INTO okr_objectives (id, name, description, owner_id, leader_id, period_id, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)
-      `).run(id, name, description || null, owner_id || null, leader_id || null, period_id || null, now);
+        INSERT INTO okr_objectives
+          (id, name, description, owner_id, leader_id, period_id, created_at,
+           bobot, qty_target, qty_result, tipe_okr, capping_point)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        id, name, description || null, owner_id || null, leader_id || null, period_id || null, now,
+        Number(bobot) || 1, Number(qty_target) || 0, Number(qty_result) || 0,
+        tipe_okr || "Kuantitas", capping_point || "unlimited"
+      );
       simpanAssigneeObjective(id, assignee_ids);
     })();
 
@@ -438,7 +444,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/objectives/:id", requireOKRManage, (req, res) => {
-    const { name, description, owner_id, leader_id, assignee_ids } = req.body;
+    const { name, description, owner_id, leader_id, assignee_ids, bobot, qty_target, qty_result, tipe_okr, capping_point } = req.body;
     const updates = [];
     const values = [];
 
@@ -446,6 +452,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     if (description !== undefined) { updates.push("description = ?"); values.push(description); }
     if (owner_id !== undefined) { updates.push("owner_id = ?"); values.push(owner_id); }
     if (leader_id !== undefined) { updates.push("leader_id = ?"); values.push(leader_id || null); }
+    if (bobot !== undefined) { updates.push("bobot = ?"); values.push(Number(bobot) || 1); }
+    if (qty_target !== undefined) { updates.push("qty_target = ?"); values.push(Number(qty_target) || 0); }
+    if (qty_result !== undefined) { updates.push("qty_result = ?"); values.push(Number(qty_result) || 0); }
+    if (tipe_okr !== undefined) { updates.push("tipe_okr = ?"); values.push(tipe_okr); }
+    if (capping_point !== undefined) { updates.push("capping_point = ?"); values.push(capping_point); }
 
     db.transaction(() => {
       if (updates.length > 0) {

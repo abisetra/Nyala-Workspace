@@ -8,6 +8,7 @@ import * as m005 from "./005-anggota-eksternal.js";
 import * as m006 from "./006-indeks-pemeliharaan.js";
 import * as m007 from "./007-perdin-feedback.js";
 import * as m008 from "./008-objective-leader-assignees.js";
+import * as m009 from "./009-objective-terukur.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -18,4 +19,5 @@ export const MIGRASI = [
   { nomor: 6, nama: "indeks-pemeliharaan", naik: m006.naik },
   { nomor: 7, nama: "perdin-feedback", naik: m007.naik },
   { nomor: 8, nama: "objective-leader-assignees", naik: m008.naik },
+  { nomor: 9, nama: "objective-terukur", naik: m009.naik },
 ];
