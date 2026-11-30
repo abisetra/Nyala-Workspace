@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, Users } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
@@ -13,10 +13,13 @@ import { showError } from "../utils/alert.js";
 import { kelompokHalaman } from "../lib/pageGroups.js";
 
 const MENU = [
+  { id: "tugas-saya", label: "Tugas Saya", icon: CheckSquare },
   { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
   { id: "okr", label: "OKR Monitoring", icon: Target },
   { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
   { id: "workspaces", label: "Workspaces", icon: Box },
+  { id: "kalender", label: "Kalender", icon: Calendar },
+  { id: "karyawan", label: "Karyawan", icon: Users },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
   {
     id: "perdin",

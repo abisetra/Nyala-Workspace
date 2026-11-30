@@ -27,10 +27,13 @@ export function bolehModul(user, ...izin) {
  * Admin/helpdesk selalu boleh (izin `*`).
  */
 export const IZIN_HALAMAN = {
+  "tugas-saya": null,
   dashboard: { izin: "dashboard.view" },
   okr: { izin: "monitoring.view" },
   "raport-okr": { izin: "raport_okr.view", hr: true },
   workspaces: { izin: "pm_workspace.view" },
+  kalender: null,
+  karyawan: null,
   dm: { izin: "direct_messages.view" },
   perdin: { izin: "perdin.view" },
   "perdin-konfigurasi": { izin: "perdin.config", hr: true },

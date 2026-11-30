@@ -29,6 +29,9 @@ const WorkspacePage = malas(() => import("./WorkspacePage.jsx"), "WorkspacePage"
 const OkrMonitoring = malas(() => import("./OkrMonitoring.jsx"), "OkrMonitoring");
 const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
 const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
+const KaryawanPage = malas(() => import("../pages/KaryawanPage.jsx"), "KaryawanPage");
+const KalenderPage = malas(() => import("../pages/KalenderPage.jsx"), "KalenderPage");
+import { TugasSayaPage } from "../pages/TugasSayaPage.jsx";
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { monitoringMeta, persenKr } from "./monitoring.js";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
@@ -98,7 +101,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Semua halaman yang punya cabang render di bawah. "activity" dan
   // "role-management" sebelumnya tidak terdaftar sehingga refresh/deep-link
   // ke sana jatuh ke dashboard.
-  const HALAMAN = ["dashboard", "okr", "raport-okr", "workspaces", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
+  const HALAMAN = ["tugas-saya", "dashboard", "okr", "raport-okr", "workspaces", "kalender", "karyawan", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   // Akun eksternal (mitra/vendor) hanya memakai Workspace & Pengaturan.
@@ -108,7 +111,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     // Sub-halaman perdin memakai hash sendiri (#perdin-konfigurasi) tetapi
     // dirender oleh halaman induk "perdin".
     const induk = h.startsWith("perdin-") ? "perdin" : h;
-    const awal = HALAMAN.includes(induk) ? induk : "dashboard";
+    const awal = HALAMAN.includes(induk) ? induk : "tugas-saya";
     return eksternal && !bolehHalaman(currentUser, awal) ? "workspaces" : awal;
   });
   // Tautan/hash ke halaman lain (mis. #dashboard) dialihkan ke Workspaces.
@@ -567,7 +570,34 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   let isi = null;
 
-  if (page === "workspaces" && workspace) {
+  if (page === "tugas-saya") {
+    isi = (
+      <TugasSayaPage
+        t={t}
+        currentUser={currentUser}
+        onNavigate={navigasi}
+        onOpenWorkspace={(wsId) => {
+          const found = daftarWs.find((w) => String(w.id) === String(wsId));
+          setWorkspace(found || { id: wsId, name: "" });
+          setPage("workspaces");
+        }}
+      />
+    );
+  } else if (page === "kalender") {
+    isi = (
+      <KalenderPage
+        t={t}
+        currentUser={currentUser}
+        onOpenWorkspace={(wsId) => {
+          const found = daftarWs.find((w) => String(w.id) === String(wsId));
+          setWorkspace(found || { id: wsId, name: "" });
+          setPage("workspaces");
+        }}
+      />
+    );
+  } else if (page === "karyawan") {
+    isi = <KaryawanPage t={t} currentUser={currentUser} />;
+  } else if (page === "workspaces" && workspace) {
     isi = (
       <WorkspacePage
         embedded

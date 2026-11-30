@@ -19,7 +19,7 @@ function simpanAssigneeObjective(objectiveId, assigneeIds) {
   );
   idAnggota.forEach((memberId) => tambah.run(objectiveId, memberId));
 }
-import { normalisasiKR } from "../services/okr-tipe.js";
+import { normalisasiKR, persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
 
@@ -820,13 +820,14 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/thresholds/:id", requirePermission("settings", "edit"), (req, res) => {
-    const { min_percent, max_percent, label } = req.body;
+    const { min_percent, max_percent, label, consequence } = req.body;
     const updates = [];
     const values = [];
 
     if (min_percent !== undefined) { updates.push("min_percent = ?"); values.push(min_percent); }
     if (max_percent !== undefined) { updates.push("max_percent = ?"); values.push(max_percent); }
     if (label !== undefined) { updates.push("label = ?"); values.push(label); }
+    if (consequence !== undefined) { updates.push("consequence = ?"); values.push(consequence || null); }
 
     if (updates.length > 0) {
       values.push(req.params.id);
@@ -834,6 +835,129 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     }
 
     res.json({ success: true });
+  });
+
+  // ============================================================
+  // KEY RESULT DETAIL: CHECK-IN MINGGUAN (M1–M4) & INITIATIVES
+  // ============================================================
+
+  router.get("/api/okr/key-results/:id/detail", requireAuth, (req, res) => {
+    const kr = db.prepare(`
+      SELECT kr.*,
+        obj.name AS objective_name,
+        obj.period_id AS period_id,
+        p.name AS period_name,
+        p.year AS period_year
+      FROM okr_key_results kr
+      JOIN okr_objectives obj ON kr.objective_id = obj.id
+      LEFT JOIN okr_periods p ON obj.period_id = p.id
+      WHERE kr.id = ?
+    `).get(req.params.id);
+
+    if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
+
+    const checkins = db.prepare(`
+      SELECT c.*, m.name AS updated_by_name, m.short AS updated_by_short, m.color AS updated_by_color
+      FROM okr_kr_checkins c
+      LEFT JOIN members m ON c.updated_by = m.id
+      WHERE c.kr_id = ?
+      ORDER BY c.week ASC
+    `).all(kr.id);
+
+    const initiatives = db.prepare(`
+      SELECT t.*,
+        l.name AS list_name,
+        w.name AS workspace_name,
+        w.color AS workspace_color,
+        m.name AS assignee_name, m.short AS assignee_short
+      FROM pm_tasks t
+      JOIN pm_workspaces w ON t.workspace_id = w.id
+      LEFT JOIN pm_lists l ON t.list_id = l.id
+      LEFT JOIN members m ON t.assignee_id = m.id
+      WHERE t.kr_id = ?
+        AND (w.status = 'active' OR w.status IS NULL)
+      ORDER BY
+        CASE WHEN t.status = 'done' THEN 1 ELSE 0 END ASC,
+        COALESCE(t.due_date, '9999-12-31') ASC,
+        t.created_at DESC
+    `).all(kr.id);
+
+    res.json({
+      kr: {
+        ...kr,
+        percent_result: Math.round(persenKRmentah(kr) * 100) / 100,
+        percent_final: Math.round(persenKR(kr) * 100) / 100,
+      },
+      checkins,
+      initiatives,
+    });
+  });
+
+  router.post("/api/okr/key-results/:id/checkins", requireOKRResultEdit, (req, res) => {
+    const kr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id);
+    if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
+
+    const week = parseInt(req.body?.week, 10);
+    if (![1, 2, 3, 4].includes(week)) {
+      return res.status(400).json({ error: "Minggu check-in harus 1, 2, 3, atau 4 (M1–M4)" });
+    }
+
+    const qtyResult = Number(req.body?.qty_result);
+    if (!Number.isFinite(qtyResult)) {
+      return res.status(400).json({ error: "Nilai realisasi (qty_result) tidak valid" });
+    }
+
+    const monitoring = String(req.body?.monitoring || kr.monitoring || "on track").trim();
+    const note = req.body?.note !== undefined ? String(req.body.note || "").trim() : "";
+    const now = Date.now();
+    const cid = `ck_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+
+    db.transaction(() => {
+      db.prepare(`
+        INSERT INTO okr_kr_checkins (id, kr_id, week, qty_result, monitoring, note, updated_by, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(kr_id, week) DO UPDATE SET
+          qty_result = excluded.qty_result,
+          monitoring = excluded.monitoring,
+          note = excluded.note,
+          updated_by = excluded.updated_by,
+          updated_at = excluded.updated_at
+      `).run(cid, kr.id, week, qtyResult, monitoring, note || null, req.user.id, now);
+
+      // Sinkronkan nilai terkini KR agar monitoring & raport selalu terbaru
+      db.prepare(`
+        UPDATE okr_key_results
+        SET qty_result = ?, monitoring = ?, note = COALESCE(?, note)
+        WHERE id = ?
+      `).run(qtyResult, monitoring, note || null, kr.id);
+    })();
+
+    recordLog({
+      actorId: req.user.id,
+      action: "update",
+      entityType: "key_result",
+      entityId: kr.id,
+      entityName: kr.name,
+      summary: `Check-in M${week} KR "${kr.name}": result=${qtyResult}, status=${monitoring}`,
+    });
+
+    const updatedKr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(kr.id);
+    const checkins = db.prepare(`
+      SELECT c.*, m.name AS updated_by_name, m.short AS updated_by_short, m.color AS updated_by_color
+      FROM okr_kr_checkins c
+      LEFT JOIN members m ON c.updated_by = m.id
+      WHERE c.kr_id = ?
+      ORDER BY c.week ASC
+    `).all(kr.id);
+
+    res.json({
+      kr: {
+        ...updatedKr,
+        percent_result: Math.round(persenKRmentah(updatedKr) * 100) / 100,
+        percent_final: Math.round(persenKR(updatedKr) * 100) / 100,
+      },
+      checkins,
+    });
   });
 
   // ============================================================

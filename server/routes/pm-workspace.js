@@ -453,7 +453,7 @@ router.get("/api/pm/tasks/my-assigned", requireAuth, requirePermission("pm_works
 
 // Create task
 router.post("/api/pm/lists/:listId/tasks", requireAuth, requireListAccess, (req, res) => {
-  const { name, description, leader_id, assignee_ids, status, priority, start_date, due_date } = req.body;
+  const { name, description, leader_id, assignee_ids, status, priority, start_date, due_date, kr_id, parent_id } = req.body;
 
   console.log("[CREATE TASK] Request body:", req.body);
   console.log("[CREATE TASK] assignee_ids:", assignee_ids, "Type:", typeof assignee_ids, "IsArray:", Array.isArray(assignee_ids));
@@ -474,13 +474,14 @@ router.post("/api/pm/lists/:listId/tasks", requireAuth, requireListAccess, (req,
       db.prepare(`
         INSERT INTO pm_tasks (
           id, list_id, workspace_id, name, description, leader_id, assignee_id,
-          status, priority, start_date, due_date, position, created_at, updated_at, created_by
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          status, priority, start_date, due_date, kr_id, parent_id, position, created_at, updated_at, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         id, req.params.listId, req.workspaceId, name, description || null,
         leader_id || null, null,
         status || "todo", priority || "medium",
         start_date || null, due_date || null,
+        kr_id || null, parent_id || null,
         maxPos.pos, now, now, req.user.id
       );
       const insertAssignee = db.prepare("INSERT INTO task_assignees (task_id, member_id) VALUES (?, ?)");
@@ -540,12 +541,80 @@ router.get("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => {
   res.json(task);
 });
 
+// Get subtasks of a task
+router.get("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, res) => {
+  const rows = db.prepare(`
+    SELECT t.*,
+      GROUP_CONCAT(DISTINCT ta.member_id) as assignee_ids
+    FROM pm_tasks t
+    LEFT JOIN task_assignees ta ON t.id = ta.task_id
+    WHERE t.parent_id = ?
+    GROUP BY t.id
+    ORDER BY
+      CASE WHEN t.status = 'done' THEN 1 ELSE 0 END ASC,
+      t.position ASC,
+      t.created_at ASC
+  `).all(req.params.id);
+  res.json(rows);
+});
+
+// Create subtask under a parent task
+router.post("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, res) => {
+  const parent = db.prepare("SELECT * FROM pm_tasks WHERE id = ?").get(req.params.id);
+  if (!parent) return res.status(404).json({ error: "Parent task not found" });
+
+  const name = String(req.body?.name || "").trim();
+  if (!name) return res.status(400).json({ error: "Judul subtugas wajib diisi" });
+
+  const id = "pmt_" + Date.now() + Math.random().toString(36).slice(2, 9);
+  const now = Date.now();
+  const maxPos = db.prepare(
+    "SELECT COALESCE(MAX(position), -1) + 1 as pos FROM pm_tasks WHERE parent_id = ?"
+  ).get(parent.id);
+
+  const assigneeIds = Array.isArray(req.body?.assignee_ids) && req.body.assignee_ids.length
+    ? [...new Set(req.body.assignee_ids.filter(Boolean))]
+    : [req.user.id];
+
+  db.transaction(() => {
+    db.prepare(`
+      INSERT INTO pm_tasks (
+        id, list_id, workspace_id, name, description, leader_id, assignee_id,
+        status, priority, start_date, due_date, kr_id, parent_id, position, created_at, updated_at, created_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      parent.list_id,
+      parent.workspace_id,
+      name,
+      req.body?.description || null,
+      null,
+      assigneeIds[0] || null,
+      "todo",
+      req.body?.priority || parent.priority || "medium",
+      null,
+      req.body?.due_date || null,
+      parent.kr_id || null,
+      parent.id,
+      maxPos.pos,
+      now,
+      now,
+      req.user.id
+    );
+    const insA = db.prepare("INSERT OR IGNORE INTO task_assignees (task_id, member_id) VALUES (?, ?)");
+    for (const mid of assigneeIds) insA.run(id, mid);
+  })();
+
+  const created = db.prepare("SELECT * FROM pm_tasks WHERE id = ?").get(id);
+  res.status(201).json(created);
+});
+
 // Update task
 router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => {
   try {
     const allowedFields = [
       "name", "description", "leader_id", "status",
-      "priority", "start_date", "due_date", "completed_at"
+      "priority", "start_date", "due_date", "completed_at", "kr_id", "parent_id"
     ];
 
     const updates = [];
@@ -554,9 +623,15 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
     allowedFields.forEach(field => {
       if (req.body[field] !== undefined) {
         updates.push(`${field} = ?`);
-        values.push(req.body[field]);
+        values.push(req.body[field] === "" && (field === "kr_id" || field === "parent_id") ? null : req.body[field]);
       }
     });
+
+    // Otomatis catat / bersihkan completed_at saat status berubah ke/dari "done"
+    if (req.body.status !== undefined && req.body.completed_at === undefined) {
+      updates.push("completed_at = ?");
+      values.push(req.body.status === "done" ? Date.now() : null);
+    }
 
     if (updates.length > 0) {
       updates.push("updated_at = ?");

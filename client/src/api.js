@@ -474,4 +474,32 @@ export const api = {
   getSystemConfigGrouped: () => fetchJson("/api/system-config/grouped"),
   updateSystemConfig: (id, value) =>
     fetchJson(`/api/system-config/${id}`, { method: "PUT", body: JSON.stringify({ value }) }),
+
+  // Tugas Saya, Karyawan, & Kalender Agenda
+  getSaya: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/saya${query ? "?" + query : ""}`);
+  },
+  getKaryawan: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/karyawan${query ? "?" + query : ""}`);
+  },
+  getKalender: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/kalender${query ? "?" + query : ""}`);
+  },
+  createAgenda: (data) =>
+    fetchJson("/api/kalender/agendas", { method: "POST", body: JSON.stringify(data) }),
+  updateAgenda: (id, data) =>
+    fetchJson(`/api/kalender/agendas/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteAgenda: (id) =>
+    fetchJson(`/api/kalender/agendas/${id}`, { method: "DELETE" }),
+
+  // Subtugas PM & Check-in Mingguan KR (M1–M4)
+  getTaskSubtasks: (taskId) => fetchJson(`/api/pm/tasks/${taskId}/subtasks`),
+  createTaskSubtask: (taskId, data) =>
+    fetchJson(`/api/pm/tasks/${taskId}/subtasks`, { method: "POST", body: JSON.stringify(data) }),
+  getKrDetail: (krId) => fetchJson(`/api/okr/key-results/${krId}/detail`),
+  saveKrCheckin: (krId, data) =>
+    fetchJson(`/api/okr/key-results/${krId}/checkins`, { method: "POST", body: JSON.stringify(data) }),
 };

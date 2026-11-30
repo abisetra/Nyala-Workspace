@@ -193,6 +193,7 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
         status: status.status,
         status_label: status.label,
         status_color: status.color,
+        status_consequence: status.consequence || null,
       };
     })
     .sort((a, b) => b.performance_percent - a.performance_percent);
