@@ -24,7 +24,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
   const [editingKR, setEditingKR] = useState(null);
   const [showEditKRModal, setShowEditKRModal] = useState(false);
   const [showObjectiveModal, setShowObjectiveModal] = useState(false);
-  const [newObjective, setNewObjective] = useState({ name: "", description: "", leader_id: "", assignee_ids: [] });
+  const [newObjective, setNewObjective] = useState({ name: "", description: "", leader_id: "", assignee_ids: [], bobot: 1, qty_target: 0, qty_result: 0 });
   const [showPeriodModal, setShowPeriodModal] = useState(false);
   const [newPeriod, setNewPeriod] = useState({ name: "", month: "", year: new Date().getFullYear(), start_date: "", due_date: "" });
   const [showKRModal, setShowKRModal] = useState(false);
@@ -567,6 +567,18 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 className="w-full rounded-lg px-3 py-2 text-sm outline-none"
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
               />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[["bobot", "Bobot"], ["qty_target", "Target"], ["qty_result", "Hasil"]].map(([kunci, label]) => (
+                <div key={kunci}>
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>{label}</label>
+                  <Input
+                    value={String(newObjective[kunci] ?? 0)}
+                    onChange={(v) => setNewObjective({ ...newObjective, [kunci]: v })}
+                    type="number"
+                  />
+                </div>
+              ))}
             </div>
             <div>
               <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
