@@ -490,17 +490,29 @@ export default function AppShell({ currentUser, workspaces = [] }) {
 
   // `digit` = angka di belakang koma. Dashboard memakai 2; halaman OKR
   // Monitoring memanggil tanpa argumen sehingga tetap seperti sebelumnya.
+  // Angka utama = rata-rata SEDERHANA (tiap KR setara). Nilai berbobot tetap
+  // dihitung dan ditampilkan di sebelah kanan sebagai pembanding.
   const objectivePct = (id, digit = 2) => {
+    const list = krsByObjective[id] || [];
+    if (!list.length) return 0;
+    const total = list.reduce((s, kr) => s + persenKr(kr, digit), 0);
+    return Math.round((total / list.length) * 10 ** digit) / 10 ** digit;
+  };
+
+  const objectivePctBerbobot = (id, digit = 2) => {
     const list = krsByObjective[id] || [];
     if (!list.length) return 0;
     const bobot = list.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
     const total = list.reduce((s, kr) => s + persenKr(kr, digit) * (Number(kr.bobot) || 1), 0);
-    const rata = bobot ? total / bobot : 0;
-    return Math.round(rata * 10 ** digit) / 10 ** digit;
+    return bobot ? Math.round((total / bobot) * 10 ** digit) / 10 ** digit : 0;
   };
 
   const rataRata = objectives.length
     ? Math.round((objectives.reduce((s, o) => s + objectivePct(o.id, 2), 0) / objectives.length) * 100) / 100
+    : 0;
+
+  const rataRataBerbobot = objectives.length
+    ? Math.round((objectives.reduce((s, o) => s + objectivePctBerbobot(o.id, 2), 0) / objectives.length) * 100) / 100
     : 0;
 
   /* ------------------------------------------------------------- halaman */
@@ -683,7 +695,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={objectives.length} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={formatPersen(rataRata, 2).replace(/%$/, "")} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={formatPersen(rataRata, 2).replace(/%$/, "")} suffix="%" foot={`Berbobot ${formatPersen(rataRataBerbobot, 2)}`} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -788,6 +800,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                 ) : (
                   objectives.map((o) => {
                     const pct = objectivePct(o.id, 2);
+                    const pctBerbobot = objectivePctBerbobot(o.id, 2);
                     const daftar = krsByObjective[o.id] || [];
                     const terbuka = !!bukaObjective[o.id];
                     return (
@@ -800,6 +813,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                             {o.name}
                           </span>
                           <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct, 2)}</span>
+                          <span style={{ fontSize: 10.5, color: t.textMuted, width: 104, textAlign: "right", whiteSpace: "nowrap" }}>
+                            Berbobot {formatPersen(pctBerbobot, 2)}
+                          </span>
                           <ChevronDown size={15} style={{ color: t.textMuted, flexShrink: 0, transform: terbuka ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                         </button>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>

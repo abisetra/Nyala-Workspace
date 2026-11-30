@@ -104,7 +104,7 @@ export default function PublicDashboard() {
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={ringkas?.objectives ?? "—"} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={ringkas?.keyResults ?? "—"} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average == null ? "—" : formatPersen(ringkas.average).replace(/%$/, "")} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average == null ? "—" : formatPersen(ringkas.average).replace(/%$/, "")} suffix="%" foot={ringkas?.average_berbobot == null ? "rata-rata sederhana" : `Berbobot ${formatPersen(ringkas.average_berbobot)}`} icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -288,8 +288,11 @@ export default function PublicDashboard() {
                     <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {o.name}
                     </span>
-                    <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 40, textAlign: "right" }}>
+                    <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 62, textAlign: "right" }}>
                       {formatPersen(o.percent)}
+                    </span>
+                    <span className="hidden sm:block" style={{ fontSize: 10.5, color: t.textMuted, minWidth: 104, textAlign: "right", whiteSpace: "nowrap" }}>
+                      Berbobot {formatPersen(o.percent_berbobot ?? o.percent)}
                     </span>
                     <ChevronDown
                       size={16}
