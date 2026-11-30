@@ -115,7 +115,7 @@ export function OkrReportPage({ currentUser }) {
   const totalSkor = Number(ranking?.total_skor) || 0;
 
   const angka = (v, digit = 2) =>
-    Number(v || 0).toLocaleString("id-ID", { maximumFractionDigits: digit });
+    Number(v || 0).toLocaleString("id-ID", { minimumFractionDigits: digit >= 2 ? digit : 0, maximumFractionDigits: digit });
 
   if (!bolehRaport) {
     return (
@@ -352,7 +352,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             <div className="text-right">
               <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>Capaian</div>
               <div className="text-[22px] font-extrabold leading-none" style={{ color: ranking?.status_color || C.text }}>
-                {angka(capaian, 1)}%
+                {angka(capaian, 2)}%
               </div>
               <div className="mt-0.5 text-[11px] font-semibold" style={{ color: ranking?.status_color || C.mute }}>
                 {ranking?.status_label || "Belum ada data"}
@@ -383,7 +383,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             {[
               { label: "Total Bobot", value: angka(totalBobot, 1) },
               { label: "Total Nilai", value: angka(totalSkor, 2) },
-              { label: "Capaian", value: `${angka(capaian, 1)}%` },
+              { label: "Capaian", value: `${angka(capaian, 2)}%` },
               { label: "Predikat", value: ranking?.status_label || "—" },
             ].map((k) => (
               <div key={k.label} className="rounded-lg border px-3 py-2.5" style={{ borderColor: C.line, background: C.surface2 }}>
@@ -418,7 +418,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                   <div className="mb-1.5 flex items-baseline justify-between gap-3">
                     <div className="text-[12.5px] font-extrabold" style={{ color: C.text }}>{namaObj}</div>
                     <div className="text-[11px] font-semibold" style={{ color: C.mute }}>
-                      bobot {angka(bobotObj, 1)} · {angka(persenObj, 1)}%
+                      bobot {angka(bobotObj, 1)} · {angka(persenObj, 2)}%
                     </div>
                   </div>
                   <table className="w-full" style={{ borderCollapse: "collapse", fontSize: 12 }}>
@@ -444,7 +444,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                           <td className="px-2 py-1.5" style={{ color: C.text }}>{kr.name}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.qty_target, 2)}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.qty_result, 2)}</td>
-                          <td className="px-2 py-1.5 text-right font-semibold" style={{ color: C.text }}>{angka(kr.percent_final, 1)}%</td>
+                          <td className="px-2 py-1.5 text-right font-semibold" style={{ color: C.text }}>{angka(kr.percent_final, 2)}%</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.bobot, 1)}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.total_skor, 2)}</td>
                           <td className="px-2 py-1.5 text-right capitalize" style={{ color: C.mute }}>{kr.monitoring || "—"}</td>

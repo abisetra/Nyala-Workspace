@@ -8,6 +8,7 @@ import { api } from "../api.js";
 import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 import { bolehModul } from "../lib/izin.js";
+import { formatPersen } from "../lib/rupiah.js";
 
 export function MasterOKRPage({ currentUser, readOnly = false }) {
   // HR dan admin/helpdesk boleh menambah/mengubah struktur OKR.
@@ -482,7 +483,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                               if (percentFinal >= 100) color = '#16A34A';
                               else if (percentFinal >= 50) color = '#F59E0B';
                               else color = '#DC2626';
-                              return <span style={{ color }}>{Math.round(percentFinal)}%</span>;
+                              return <span style={{ color }}>{formatPersen(percentFinal)}</span>;
                             })()}
                           </td>
                           <td className="px-2 py-2">

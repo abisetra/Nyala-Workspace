@@ -90,8 +90,10 @@ export function persenKRmentah(kr) {
 export function persenKR(kr) {
   const batas = batasCapping(kr?.capping_point);
   const mentah = persenKRmentah(kr);
-  if (batas !== null) return Math.round(Math.min(mentah, batas) * 10) / 10;
-  return Math.round(mentah * 10) / 10;
+  // Dua desimal agar tampilan (dashboard, monitoring, raport) bisa
+  // menunjukkan angka yang sama persis tanpa pembulatan ganda.
+  if (batas !== null) return Math.round(Math.min(mentah, batas) * 100) / 100;
+  return Math.round(mentah * 100) / 100;
 }
 
 /**

@@ -200,7 +200,7 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
     const persenObj = bobotObj ? (skorObj / bobotObj) * 100 : 0;
 
     pdf.teks(String(namaObj).slice(0, 68), kiri, y, { ukuran: 10, tebal: true, warna: WARNA.teks });
-    pdf.teksKanan(`bobot ${angka(bobotObj, 1)} · ${angka(persenObj, 1)}%`, kanan, y, {
+    pdf.teksKanan(`bobot ${angka(bobotObj, 1)} · ${angka(persenObj, 2)}%`, kanan, y, {
       ukuran: 8,
       warna: WARNA.redup,
     });
@@ -224,7 +224,7 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
       pdf.teks(namaPendek, kolom.kr, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.qty_target, 2), kolom.target, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.qty_result, 2), kolom.hasil, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
-      pdf.teksKanan(`${angka(kr.percent_final, 1)}%`, kolom.persen, y + 11.5, { ukuran: 8.4, tebal: true, warna: WARNA.teks });
+      pdf.teksKanan(`${angka(kr.percent_final, 2)}%`, kolom.persen, y + 11.5, { ukuran: 8.4, tebal: true, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.total_skor, 2), kolom.nilai, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(labelMonitoring(kr.monitoring), kolom.status, y + 11.5, { ukuran: 7.4, warna: WARNA.redup });

@@ -9,6 +9,7 @@ import { api } from "../api.js";
 import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
+import { formatPersen } from "../lib/rupiah.js";
 
 const labelPeriode = (p) => {
   if (!p) return "Belum ada periode aktif";
@@ -130,7 +131,7 @@ export function OkrMonitoring({
     if (!daftar.length) return 0;
     const bobot = daftar.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
     const skor = daftar.reduce((n, kr) => n + krPct(kr) * (Number(kr.bobot) || 1), 0);
-    return bobot ? Math.round(skor / bobot) : 0;
+    return bobot ? Math.round((skor / bobot) * 100) / 100 : 0;
   };
 
   /**
@@ -404,7 +405,7 @@ export function OkrMonitoring({
                   </span>
                 </button>
                 <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} height={6} /></span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct)}</span>
                 {isHr && (
                   <TIconButton t={t} title="Edit objective" onClick={() => bukaObjective(o)} style={{ width: 28, height: 28 }}>
                     <Pencil size={13} />
@@ -482,7 +483,7 @@ export function OkrMonitoring({
                           </span>
                         )}
                         <span className="hidden sm:block" style={{ width: 80 }}><TProgress t={t} value={p} width={80} height={5} /></span>
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 38, textAlign: "right" }}>{p}%</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 62, textAlign: "right" }}>{formatPersen(p)}</span>
                         {bolehEditKr(kr) && (
                           <TIconButton t={t} title="Edit key result" onClick={() => bukaKR(kr)} style={{ width: 28, height: 28 }}>
                             <Pencil size={13} />

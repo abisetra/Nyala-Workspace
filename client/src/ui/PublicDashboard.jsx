@@ -104,7 +104,7 @@ export default function PublicDashboard() {
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={ringkas?.objectives ?? "—"} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={ringkas?.keyResults ?? "—"} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average ?? "—"} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={ringkas?.average == null ? "—" : formatPersen(ringkas.average).replace(/%$/, "")} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -289,7 +289,7 @@ export default function PublicDashboard() {
                       {o.name}
                     </span>
                     <span style={{ fontSize: 13, fontWeight: 700, color: t.accent, minWidth: 40, textAlign: "right" }}>
-                      {o.percent}%
+                      {formatPersen(o.percent)}
                     </span>
                     <ChevronDown
                       size={16}
@@ -328,7 +328,7 @@ export default function PublicDashboard() {
                               <span style={{ color: t.textMuted, whiteSpace: "nowrap" }}>
                                 {kr.hasil}/{kr.target || "—"}
                               </span>
-                              <b style={{ color: w2, minWidth: 34, textAlign: "right" }}>{kr.percent}%</b>
+                              <b style={{ color: w2, minWidth: 58, textAlign: "right" }}>{formatPersen(kr.percent)}</b>
                             </div>
                             <div style={{ marginTop: 4 }}>
                               <TProgress t={t} value={kr.percent} width="100%" height={5} color={w2} />

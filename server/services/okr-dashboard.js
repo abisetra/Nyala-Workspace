@@ -173,7 +173,7 @@ export function buildDashboard(periodId) {
       percent: rataRataBerbobot(daftar),
       keyResults: daftar.map((kr) => ({
         name: kr.name,
-        percent: Math.round(persenKR(kr)),
+        percent: persenKR(kr),
         hasil: Number(kr.qty_result) || 0,
         target: Number(kr.qty_target) || 0,
         tipe: kr.tipe_okr || "",
@@ -186,7 +186,7 @@ export function buildDashboard(periodId) {
   // Rata-rata keseluruhan = rata-rata persentase tiap objective, sama persis
   // dengan perhitungan di dashboard internal.
   const average = rincian.length
-    ? Math.round(rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length)
+    ? Math.round((rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length) * 100) / 100
     : 0;
 
   // Revenue periode (bulanan): target, realisasi, dan persentase pencapaian.

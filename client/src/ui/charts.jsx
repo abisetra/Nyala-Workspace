@@ -101,7 +101,7 @@ export function AreaChart({ t, data = [], height = 210 }) {
 
 
 /** Bar horizontal untuk perbandingan (mis. progres per divisi). */
-export function BarList({ t, items = [], max: maxProp, digit = 0 }) {
+export function BarList({ t, items = [], max: maxProp, digit = 2 }) {
   const max = maxProp || Math.max(100, ...items.map((i) => i.value));
   if (!items.length) {
     return <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data</div>;
