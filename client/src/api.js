@@ -495,11 +495,30 @@ export const api = {
   deleteAgenda: (id) =>
     fetchJson(`/api/kalender/agendas/${id}`, { method: "DELETE" }),
 
-  // Subtugas PM & Check-in Mingguan KR (M1–M4)
+  // Subtugas PM, Initiatives KR, Check-in Mingguan KR (M1–M4), & Profil Karyawan
   getTaskSubtasks: (taskId) => fetchJson(`/api/pm/tasks/${taskId}/subtasks`),
   createTaskSubtask: (taskId, data) =>
     fetchJson(`/api/pm/tasks/${taskId}/subtasks`, { method: "POST", body: JSON.stringify(data) }),
   getKrDetail: (krId) => fetchJson(`/api/okr/key-results/${krId}/detail`),
   saveKrCheckin: (krId, data) =>
     fetchJson(`/api/okr/key-results/${krId}/checkins`, { method: "POST", body: JSON.stringify(data) }),
+  createKrInitiative: (krId, data) =>
+    fetchJson(`/api/okr/key-results/${krId}/initiatives`, { method: "POST", body: JSON.stringify(data) }),
+  updateKrInitiative: (id, data) =>
+    fetchJson(`/api/okr/initiatives/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteKrInitiative: (id) =>
+    fetchJson(`/api/okr/initiatives/${id}`, { method: "DELETE" }),
+  getKaryawanProfil: (id, params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/karyawan/${encodeURIComponent(id)}${query ? "?" + query : ""}`);
+  },
+
+  // Pengumuman (Direksi & HR)
+  getAnnouncements: () => fetchJson("/api/announcements"),
+  createAnnouncement: (data) =>
+    fetchJson("/api/announcements", { method: "POST", body: JSON.stringify(data) }),
+  updateAnnouncement: (id, data) =>
+    fetchJson(`/api/announcements/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteAnnouncement: (id) =>
+    fetchJson(`/api/announcements/${id}`, { method: "DELETE" }),
 };

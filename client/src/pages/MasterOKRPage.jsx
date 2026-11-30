@@ -25,6 +25,8 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
   const [showEditKRModal, setShowEditKRModal] = useState(false);
   const [showObjectiveModal, setShowObjectiveModal] = useState(false);
   const [newObjective, setNewObjective] = useState({ name: "", description: "", leader_id: "", assignee_ids: [], bobot: 1, qty_target: 0, qty_result: 0 });
+  const [editingObjective, setEditingObjective] = useState(null);
+  const [showEditObjectiveModal, setShowEditObjectiveModal] = useState(false);
   const [showPeriodModal, setShowPeriodModal] = useState(false);
   const [newPeriod, setNewPeriod] = useState({ name: "", month: "", year: new Date().getFullYear(), start_date: "", due_date: "" });
   const [showKRModal, setShowKRModal] = useState(false);
@@ -53,6 +55,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
     tipe_okr: "Kuantitas",
     capping_point: "unlimited",
     qty_target: 0,
+    qty_target_w2: 0,
     monitoring: "kick off",
     approval_status: "diajukan"
   });
@@ -197,6 +200,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
         bobot: 1,
         tipe_okr: "Kuantitas",
         qty_target: 0,
+        qty_target_w2: 0,
         monitoring: "kick off",
         approval_status: "diajukan"
       });
@@ -384,10 +388,26 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
       <div className="px-8 py-6 space-y-6">
         {objectives.map((obj) => {
           const krs = groupedKRs[obj.id] || [];
+          const sumKrResult = krs.length
+            ? Math.round(krs.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
+            : Number(obj.qty_result || 0);
+          const sumKrPctResult = krs.length
+            ? Math.round(krs.reduce((n, kr) => n + (Number(kr.percent_result) || (Number(kr.qty_target) > 0 ? (Number(kr.qty_result) / Number(kr.qty_target)) * 100 : 0)), 0) * 100) / 100
+            : Number(obj.qty_target) > 0
+              ? Math.round(((Number(obj.qty_result) || 0) / Number(obj.qty_target)) * 10000) / 100
+              : 0;
+          const leaderName = members.find((m) => String(m.id) === String(obj.leader_id))?.name || obj.leader_name || null;
+          const objAssigneeIds = Array.isArray(obj.assignee_ids)
+            ? obj.assignee_ids
+            : String(obj.assignee_ids || "").split(",").filter(Boolean);
+          const objAssigneeNames = objAssigneeIds
+            .map((id) => members.find((m) => String(m.id) === String(id))?.short || members.find((m) => String(m.id) === String(id))?.name)
+            .filter(Boolean);
+
           return (
             <Card key={obj.id}>
-              <div className="mb-4 flex items-start justify-between">
-                <div className="flex-1">
+              <div className="mb-4 flex items-start justify-between gap-3">
+                <div className="flex-1 min-w-0">
                   <div className="text-[14px] font-bold tracking-tight" style={{ color: C.text }}>
                     {obj.name}
                   </div>
@@ -396,6 +416,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       {obj.description}
                     </div>
                   )}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: C.mute }}>
+                    <span>Leader: <strong style={{ color: C.text }}>{leaderName || "—"}</strong></span>
+                    <span>Assignee: <strong style={{ color: C.text }}>{objAssigneeNames.length ? objAssigneeNames.join(", ") : "—"}</strong></span>
+                    <span>Bobot: <strong style={{ color: C.text }}>{obj.bobot ?? 1}</strong></span>
+                    <span>Target: <strong style={{ color: C.text }}>{obj.qty_target ?? 0}</strong></span>
+                    <span>Result (Σ KR): <strong style={{ color: C.text }}>{sumKrResult}</strong></span>
+                    <span>% Result (Σ %KR): <strong style={{ color: C.flame }}>{sumKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
+                  </div>
                 </div>
                 {!readOnly && (
                   <div className="flex gap-2">
@@ -408,6 +436,27 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       icon={<Plus size={14} />}>
                       Tambah KR
                     </Button>
+                    <button
+                      onClick={() => {
+                        setEditingObjective({
+                          id: obj.id,
+                          name: obj.name || "",
+                          description: obj.description || "",
+                          leader_id: obj.leader_id || "",
+                          assignee_ids: objAssigneeIds,
+                          bobot: obj.bobot ?? 1,
+                          qty_target: obj.qty_target ?? 0,
+                          qty_result: obj.qty_result ?? 0,
+                          sumKrResult,
+                          sumKrPctResult,
+                          krCount: krs.length,
+                        });
+                        setShowEditObjectiveModal(true);
+                      }}
+                      className="rounded-lg p-2 transition-colors hover:bg-blue-50"
+                      title="Edit Objective (Leader, Assignee, Target, Bobot)">
+                      <Edit2 size={16} style={{ color: C.accent }} />
+                    </button>
                     <button
                       onClick={() => handleDeleteObjective(obj.id, obj.name)}
                       className="rounded-lg p-2 transition-colors hover:bg-red-50"
@@ -632,6 +681,136 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               </Button>
               <Button onClick={handleCreateObjective} disabled={saving}>
                 {saving ? "Menyimpan..." : "Simpan"}
+              </Button>
+            </div>
+          </div>
+        </Drawer>
+      )}
+
+      {/* Edit Objective Drawer */}
+      {showEditObjectiveModal && editingObjective && (
+        <Drawer
+          title="Edit Objective"
+          onClose={() => {
+            setShowEditObjectiveModal(false);
+            setEditingObjective(null);
+          }}>
+          <div className="space-y-4">
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Nama Objective
+              </label>
+              <Input
+                value={editingObjective.name}
+                onChange={(v) => setEditingObjective({ ...editingObjective, name: v })}
+                autoFocus
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Deskripsi
+              </label>
+              <textarea
+                value={editingObjective.description}
+                onChange={(e) => setEditingObjective({ ...editingObjective, description: e.target.value })}
+                rows={3}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
+              />
+            </div>
+            <div className="grid grid-cols-3 gap-3">
+              {[["bobot", "Bobot"], ["qty_target", "Target"], ["qty_result", "Result (manual)"]].map(([kunci, label]) => (
+                <div key={kunci}>
+                  <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>{label}</label>
+                  <Input
+                    value={String(editingObjective[kunci] ?? 0)}
+                    onChange={(v) => setEditingObjective({ ...editingObjective, [kunci]: v })}
+                    type="number"
+                  />
+                </div>
+              ))}
+            </div>
+            {editingObjective.krCount > 0 && (
+              <div className="rounded-lg px-3 py-2 text-xs" style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.mute }}>
+                Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result = {editingObjective.sumKrPctResult.toFixed(2).replace(".", ",")}%</strong>
+              </div>
+            )}
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Leader objective
+              </label>
+              <select
+                value={editingObjective.leader_id || ""}
+                onChange={(e) => setEditingObjective({ ...editingObjective, leader_id: e.target.value })}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
+                <option value="">— belum dipilih —</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Assignee objective ({editingObjective.assignee_ids?.length || 0} dipilih)
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 168, overflowY: "auto" }}>
+                {members.map((m) => {
+                  const aktif = (editingObjective.assignee_ids || []).includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setEditingObjective((p) => ({
+                          ...p,
+                          assignee_ids: aktif
+                            ? (p.assignee_ids || []).filter((x) => x !== m.id)
+                            : [...(p.assignee_ids || []), m.id],
+                        }))
+                      }
+                      style={{
+                        fontSize: 11.5, padding: "4px 9px", borderRadius: 999, cursor: "pointer",
+                        border: `1px solid ${aktif ? C.accent : C.line}`,
+                        background: aktif ? C.accent : C.paper,
+                        color: aktif ? "#fff" : C.text,
+                      }}>
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-4">
+              <Button variant="secondary" onClick={() => { setShowEditObjectiveModal(false); setEditingObjective(null); }} disabled={saving}>
+                Batal
+              </Button>
+              <Button
+                disabled={saving}
+                onClick={async () => {
+                  if (!editingObjective.name?.trim()) return showError("Nama objective wajib diisi");
+                  try {
+                    setSaving(true);
+                    await api.updateObjective(editingObjective.id, {
+                      name: editingObjective.name.trim(),
+                      description: editingObjective.description || "",
+                      leader_id: editingObjective.leader_id || null,
+                      assignee_ids: editingObjective.assignee_ids || [],
+                      bobot: Number(editingObjective.bobot) || 1,
+                      qty_target: Number(editingObjective.qty_target) || 0,
+                      qty_result: Number(editingObjective.qty_result) || 0,
+                    });
+                    setShowEditObjectiveModal(false);
+                    setEditingObjective(null);
+                    showSuccess("Objective diperbarui");
+                    await loadPeriodData();
+                  } catch (err) {
+                    showError("Gagal memperbarui objective: " + err.message);
+                  } finally {
+                    setSaving(false);
+                  }
+                }}>
+                {saving ? "Menyimpan..." : "Simpan Perubahan"}
               </Button>
             </div>
           </div>
@@ -892,22 +1071,36 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               />
             )}
             {newKR.tipe_okr !== "waktu" && (
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : " — boleh minus"}
-              </label>
-              <NumberInput
-                izinkanMinus
-                max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
-                value={newKR.qty_target}
-                onChange={(v) =>
-                  setNewKR((prev) => ({
-                    ...prev,
-                    qty_target:
-                      prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
-                  }))
-                }
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Target (QTY){newKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : " — boleh minus"}
+                </label>
+                <NumberInput
+                  izinkanMinus
+                  max={newKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
+                  value={newKR.qty_target}
+                  onChange={(v) =>
+                    setNewKR((prev) => ({
+                      ...prev,
+                      qty_target:
+                        prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Target W2 (Minggu 2) — opsional
+                </label>
+                <NumberInput
+                  min={0}
+                  value={newKR.qty_target_w2 ?? 0}
+                  onChange={(v) =>
+                    setNewKR((prev) => ({ ...prev, qty_target_w2: Number(v) || 0 }))
+                  }
+                />
+              </div>
             </div>
             )}
             <div>
@@ -1131,22 +1324,36 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
               />
             )}
             {editingKR.tipe_okr !== "waktu" && (
-            <div>
-              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
-                Target (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
-              </label>
-              <NumberInput
-                izinkanMinus
-                max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
-                value={editingKR.qty_target}
-                onChange={(v) =>
-                  setEditingKR((prev) => ({
-                    ...prev,
-                    qty_target:
-                      prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
-                  }))
-                }
-              />
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Target (QTY){editingKR.tipe_okr === "1 Atau 0" ? " — maksimal 1" : ""}
+                </label>
+                <NumberInput
+                  izinkanMinus
+                  max={editingKR.tipe_okr === "1 Atau 0" ? 1 : undefined}
+                  value={editingKR.qty_target}
+                  onChange={(v) =>
+                    setEditingKR((prev) => ({
+                      ...prev,
+                      qty_target:
+                        prev.tipe_okr === "1 Atau 0" ? Math.min(1, Math.max(0, Number(v) || 0)) : v,
+                    }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                  Target W2 (Minggu 2) — opsional
+                </label>
+                <NumberInput
+                  min={0}
+                  value={editingKR.qty_target_w2 ?? 0}
+                  onChange={(v) =>
+                    setEditingKR((prev) => ({ ...prev, qty_target_w2: Number(v) || 0 }))
+                  }
+                />
+              </div>
             </div>
             )}
             <div>

@@ -488,7 +488,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         GROUP_CONCAT(DISTINCT a.member_id) as assignee_ids,
         GROUP_CONCAT(DISTINCT m.name) as assignee_names,
         GROUP_CONCAT(DISTINCT m.short) as assignee_shorts,
-        GROUP_CONCAT(DISTINCT m.color) as assignee_colors
+        GROUP_CONCAT(DISTINCT m.color) as assignee_colors,
+        (SELECT COUNT(*) FROM okr_kr_initiatives ki WHERE ki.kr_id = kr.id AND ki.parent_id IS NULL) as initiatives_total,
+        (SELECT COUNT(*) FROM okr_kr_initiatives ki WHERE ki.kr_id = kr.id AND ki.parent_id IS NULL AND ki.status = 'done') as initiatives_done
       FROM okr_key_results kr
       LEFT JOIN okr_objectives obj ON kr.objective_id = obj.id
       LEFT JOIN members leader ON kr.leader_id = leader.id
@@ -820,13 +822,14 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   router.patch("/api/okr/thresholds/:id", requirePermission("settings", "edit"), (req, res) => {
-    const { min_percent, max_percent, label, consequence } = req.body;
+    const { min_percent, max_percent, label, color, consequence } = req.body;
     const updates = [];
     const values = [];
 
     if (min_percent !== undefined) { updates.push("min_percent = ?"); values.push(min_percent); }
     if (max_percent !== undefined) { updates.push("max_percent = ?"); values.push(max_percent); }
     if (label !== undefined) { updates.push("label = ?"); values.push(label); }
+    if (color !== undefined) { updates.push("color = ?"); values.push(color); }
     if (consequence !== undefined) { updates.push("consequence = ?"); values.push(consequence || null); }
 
     if (updates.length > 0) {
@@ -841,12 +844,38 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // KEY RESULT DETAIL: CHECK-IN MINGGUAN (M1–M4) & INITIATIVES
   // ============================================================
 
+  /** Hitung minggu mana saja (M1–M4) yang periodenya sudah terlewat berdasarkan WIB hari ini. */
+  function hitungKunciMinggu(periodMonth, periodYear) {
+    const todayIso = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+    const [curY, curM, curD] = todayIso.split("-").map(Number);
+    const m = Number(periodMonth);
+    const y = Number(periodYear);
+    if (!m || !y) return { today: todayIso, locks: { 1: false, 2: false, 3: false, 4: false } };
+    if (y < curY || (y === curY && m < curM)) {
+      return { today: todayIso, locks: { 1: true, 2: true, 3: true, 4: true } };
+    }
+    if (y > curY || (y === curY && m > curM)) {
+      return { today: todayIso, locks: { 1: false, 2: false, 3: false, 4: false } };
+    }
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return {
+      today: todayIso,
+      locks: {
+        1: curD > 7,
+        2: curD > 14,
+        3: curD > 21,
+        4: curD > lastDay,
+      },
+    };
+  }
+
   router.get("/api/okr/key-results/:id/detail", requireAuth, (req, res) => {
     const kr = db.prepare(`
       SELECT kr.*,
         obj.name AS objective_name,
         obj.period_id AS period_id,
         p.name AS period_name,
+        p.month AS period_month,
         p.year AS period_year
       FROM okr_key_results kr
       JOIN okr_objectives obj ON kr.objective_id = obj.id
@@ -864,23 +893,48 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       ORDER BY c.week ASC
     `).all(kr.id);
 
-    const initiatives = db.prepare(`
-      SELECT t.*,
-        l.name AS list_name,
-        w.name AS workspace_name,
-        w.color AS workspace_color,
-        m.name AS assignee_name, m.short AS assignee_short
-      FROM pm_tasks t
-      JOIN pm_workspaces w ON t.workspace_id = w.id
-      LEFT JOIN pm_lists l ON t.list_id = l.id
-      LEFT JOIN members m ON t.assignee_id = m.id
-      WHERE t.kr_id = ?
-        AND (w.status = 'active' OR w.status IS NULL)
+    const rawInits = db.prepare(`
+      SELECT i.*,
+        m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color,
+        cb.name AS creator_name, cb.short AS creator_short
+      FROM okr_kr_initiatives i
+      LEFT JOIN members m ON i.assignee_id = m.id
+      LEFT JOIN members cb ON i.created_by = cb.id
+      WHERE i.kr_id = ?
       ORDER BY
-        CASE WHEN t.status = 'done' THEN 1 ELSE 0 END ASC,
-        COALESCE(t.due_date, '9999-12-31') ASC,
-        t.created_at DESC
+        CASE WHEN i.status = 'done' THEN 1 ELSE 0 END ASC,
+        COALESCE(i.due_date, '9999-12-31') ASC,
+        i.position ASC,
+        i.created_at ASC
     `).all(kr.id);
+
+    const subsByParent = {};
+    for (const row of rawInits) {
+      if (row.parent_id) {
+        (subsByParent[row.parent_id] = subsByParent[row.parent_id] || []).push(row);
+      }
+    }
+    const initiatives = rawInits
+      .filter((r) => !r.parent_id)
+      .map((r) => ({
+        ...r,
+        subtasks: subsByParent[r.id] || [],
+      }));
+
+    const history = db.prepare(`
+      SELECT l.id, l.action, l.entity_type, l.entity_name, l.summary, l.created_at,
+        m.name AS actor_name, m.short AS actor_short, m.color AS actor_color
+      FROM activity_log l
+      LEFT JOIN members m ON l.actor_id = m.id
+      WHERE (l.entity_type = 'key_result' AND l.entity_id = ?)
+         OR (l.entity_type IN ('initiative', 'subtugas') AND l.entity_id IN (
+              SELECT id FROM okr_kr_initiatives WHERE kr_id = ?
+            ))
+      ORDER BY l.created_at DESC
+      LIMIT 30
+    `).all(kr.id, kr.id);
+
+    const { today: todayIso, locks: weekLocks } = hitungKunciMinggu(kr.period_month, kr.period_year);
 
     res.json({
       kr: {
@@ -888,18 +942,173 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         percent_result: Math.round(persenKRmentah(kr) * 100) / 100,
         percent_final: Math.round(persenKR(kr) * 100) / 100,
       },
+      today: todayIso,
+      week_locks: weekLocks,
       checkins,
       initiatives,
+      history,
     });
   });
 
-  router.post("/api/okr/key-results/:id/checkins", requireOKRResultEdit, (req, res) => {
+  // Tambah Initiative atau Subtugas (1 level) langsung pada Key Result
+  router.post("/api/okr/key-results/:id/initiatives", requireAuth, (req, res) => {
     const kr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id);
     if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
+
+    const title = String(req.body?.title || req.body?.name || "").trim();
+    if (!title) return res.status(400).json({ error: "Judul initiative wajib diisi" });
+
+    const parentId = req.body?.parent_id || null;
+    if (parentId) {
+      const parent = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ? AND kr_id = ?").get(parentId, kr.id);
+      if (!parent) return res.status(404).json({ error: "Initiative induk tidak ditemukan" });
+      if (parent.parent_id) {
+        return res.status(400).json({ error: "Subtugas hanya mendukung 1 level kedalaman" });
+      }
+    }
+
+    const id = `kri_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    const now = Date.now();
+    const maxPos = db
+      .prepare("SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM okr_kr_initiatives WHERE kr_id = ? AND COALESCE(parent_id, '') = COALESCE(?, '')")
+      .get(kr.id, parentId);
+
+    const assigneeId = req.body?.assignee_id || req.user.id;
+    const priority = ["low", "medium", "high", "urgent"].includes(req.body?.priority) ? req.body.priority : "medium";
+    const status = ["todo", "in_progress", "review", "blocked", "done"].includes(req.body?.status) ? req.body.status : "todo";
+    const completedAt = status === "done" ? now : null;
+
+    db.prepare(`
+      INSERT INTO okr_kr_initiatives (
+        id, kr_id, parent_id, title, description, status, priority,
+        assignee_id, start_date, due_date, completed_at, position,
+        created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      kr.id,
+      parentId,
+      title,
+      req.body?.description ? String(req.body.description).trim() : null,
+      status,
+      priority,
+      assigneeId,
+      req.body?.start_date || null,
+      req.body?.due_date || null,
+      completedAt,
+      maxPos?.pos || 0,
+      req.user.id,
+      now,
+      now
+    );
+
+    recordLog({
+      actorId: req.user.id,
+      action: "create",
+      entityType: parentId ? "subtugas" : "initiative",
+      entityId: id,
+      entityName: title,
+      summary: `Menambah ${parentId ? "subtugas" : "initiative"} "${title}" pada KR "${kr.name}"`,
+    });
+
+    const created = db.prepare(`
+      SELECT i.*, m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color
+      FROM okr_kr_initiatives i
+      LEFT JOIN members m ON i.assignee_id = m.id
+      WHERE i.id = ?
+    `).get(id);
+
+    res.status(201).json(created);
+  });
+
+  // Update Initiative atau Subtugas KR
+  router.patch("/api/okr/initiatives/:id", requireAuth, (req, res) => {
+    const existing = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ?").get(req.params.id);
+    if (!existing) return res.status(404).json({ error: "Initiative tidak ditemukan" });
+
+    const body = req.body || {};
+    const title = body.title !== undefined ? String(body.title || "").trim() : existing.title;
+    if (!title) return res.status(400).json({ error: "Judul tidak boleh kosong" });
+
+    const status = body.status !== undefined && ["todo", "in_progress", "review", "blocked", "done"].includes(body.status)
+      ? body.status
+      : existing.status;
+    const priority = body.priority !== undefined && ["low", "medium", "high", "urgent"].includes(body.priority)
+      ? body.priority
+      : existing.priority;
+    const description = body.description !== undefined ? (String(body.description || "").trim() || null) : existing.description;
+    const assigneeId = body.assignee_id !== undefined ? (body.assignee_id || null) : existing.assignee_id;
+    const startDate = body.start_date !== undefined ? (body.start_date || null) : existing.start_date;
+    const dueDate = body.due_date !== undefined ? (body.due_date || null) : existing.due_date;
+
+    let completedAt = existing.completed_at;
+    if (body.status !== undefined) {
+      completedAt = status === "done" ? (existing.completed_at || Date.now()) : null;
+    }
+
+    db.prepare(`
+      UPDATE okr_kr_initiatives
+      SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?,
+          start_date = ?, due_date = ?, completed_at = ?, updated_at = ?
+      WHERE id = ?
+    `).run(title, description, status, priority, assigneeId, startDate, dueDate, completedAt, Date.now(), existing.id);
+
+    const updated = db.prepare(`
+      SELECT i.*, m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color
+      FROM okr_kr_initiatives i
+      LEFT JOIN members m ON i.assignee_id = m.id
+      WHERE i.id = ?
+    `).get(existing.id);
+
+    res.json(updated);
+  });
+
+  // Hapus Initiative atau Subtugas KR
+  router.delete("/api/okr/initiatives/:id", requireAuth, (req, res) => {
+    const existing = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ?").get(req.params.id);
+    if (!existing) return res.status(404).json({ error: "Initiative tidak ditemukan" });
+
+    db.prepare("DELETE FROM okr_kr_initiatives WHERE id = ?").run(existing.id);
+    recordLog({
+      actorId: req.user.id,
+      action: "delete",
+      entityType: existing.parent_id ? "subtugas" : "initiative",
+      entityId: existing.id,
+      entityName: existing.title,
+      summary: `Menghapus ${existing.parent_id ? "subtugas" : "initiative"} "${existing.title}"`,
+    });
+    res.json({ ok: true });
+  });
+
+  router.post("/api/okr/key-results/:id/checkins", requireAuth, (req, res) => {
+    const kr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id);
+    if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
+
+    // Boleh check-in: admin/helpdesk/HR, leader KR, atau assignee KR tersebut
+    const isAdminOrHr = !!(req.user.is_admin || req.user.role === "helpdesk" || Number(req.user.is_hr) === 1);
+    const isLeader = String(kr.leader_id || "") === String(req.user.id);
+    const isPrimaryAssignee = String(kr.assignee_id || "") === String(req.user.id);
+    const isExtraAssignee = Boolean(
+      db.prepare("SELECT 1 FROM okr_kr_assignees WHERE kr_id = ? AND member_id = ?").get(kr.id, req.user.id)
+    );
+    if (!isAdminOrHr && !isLeader && !isPrimaryAssignee && !isExtraAssignee) {
+      return res.status(403).json({ error: "Hanya leader atau assignee Key Result ini yang dapat melakukan check-in" });
+    }
 
     const week = parseInt(req.body?.week, 10);
     if (![1, 2, 3, 4].includes(week)) {
       return res.status(400).json({ error: "Minggu check-in harus 1, 2, 3, atau 4 (M1–M4)" });
+    }
+
+    // Kunci minggu yang sudah terlewat (berlaku untuk semua user agar disiplin check-in mingguan)
+    const krPeriod = db.prepare(`
+      SELECT p.month, p.year FROM okr_objectives o
+      LEFT JOIN okr_periods p ON o.period_id = p.id
+      WHERE o.id = ?
+    `).get(kr.objective_id);
+    const { locks: weekLocks } = hitungKunciMinggu(krPeriod?.month, krPeriod?.year);
+    if (weekLocks[week]) {
+      return res.status(403).json({ error: `Periode check-in minggu M${week} sudah terlewat dan terkunci.` });
     }
 
     const qtyResult = Number(req.body?.qty_result);

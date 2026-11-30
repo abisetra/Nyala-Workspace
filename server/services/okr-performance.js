@@ -118,30 +118,36 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
       const peran = o.leader_id === memberId ? "leader" : assignees.includes(memberId) ? "assignee" : null;
       if (!peran) return;
       const daftarKr = krPerObjective[o.id] || [];
-      // Objective terukur (punya target) memakai rumus KR; kalau target belum
-      // diisi, nilainya tetap diturunkan dari rata-rata KR-nya.
-      const terukur = Number(o.qty_target) > 0;
-      const persen = terukur
-        ? persenKR(o)
-        : daftarKr.length
-          ? Math.round((daftarKr.reduce((n, kr) => n + persenKR(kr), 0) / daftarKr.length) * 100) / 100
+      // Rumus Objective:
+      // - result  = jumlah qty_result seluruh KR turunannya
+      // - %result = jumlah %result (persenKRmentah) seluruh KR turunannya
+      // Jika belum ada KR turunan, fallback ke nilai manual objective.
+      const sumResult = daftarKr.length
+        ? Math.round(daftarKr.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
+        : Number(o.qty_result) || 0;
+      const sumPercentResult = daftarKr.length
+        ? Math.round(daftarKr.reduce((n, kr) => n + persenKRmentah(kr), 0) * 100) / 100
+        : Number(o.qty_target) > 0
+          ? Math.round(persenKRmentah(o) * 100) / 100
           : 0;
       const bobot = Number(o.bobot) || 1;
       hasil.push({
         id: o.id,
         name: o.name,
         peran,
-        percent: persen,
+        qty_target: Number(o.qty_target) || 0,
+        qty_result: sumResult,
+        percent_result: sumPercentResult,
+        percent: sumPercentResult,
         bobot,
-        skor: Math.round((persen / 100) * bobot * 100) / 100,
-        terukur,
+        skor: Math.round((sumPercentResult / 100) * bobot * 10000) / 10000,
         jumlah_kr: daftarKr.length,
       });
     });
     return hasil;
   };
 
-  // Anggota yang hanya mengampu objective (tanpa KR) tetap muncul di raport.
+  // Anggota yang mengampu objective (leader/assignee) ikut dihitung bobot & skornya di raport.
   members.forEach((m) => {
     if (userId && m.id !== userId) return;
     const objectives = objectiveUntuk(m.id);
@@ -158,16 +164,20 @@ export function buildPerformanceRankings(periodId, { userId = null } = {}) {
         key_results: [],
       };
     }
-    // Objective hanya informasi; nilainya TIDAK dijumlahkan ke total raport
-    // karena capaian yang dihitung adalah key result (keputusan pemilik data).
     userPerformance[m.id].objectives = objectives;
+    userPerformance[m.id].total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
+    userPerformance[m.id].total_skor += objectives.reduce((n, o) => n + o.skor, 0);
   });
 
-  // Pemilik KR juga mendapat daftar objective-nya.
+  // Pemilik KR yang juga mengampu objective (jika belum diproses di atas).
   Object.values(userPerformance).forEach((up) => {
     if (up.objectives) return;
     const objectives = objectiveUntuk(up.user_id);
-    if (objectives.length) up.objectives = objectives;
+    if (objectives.length) {
+      up.objectives = objectives;
+      up.total_bobot += objectives.reduce((n, o) => n + o.bobot, 0);
+      up.total_skor += objectives.reduce((n, o) => n + o.skor, 0);
+    }
   });
 
   const thresholds = db

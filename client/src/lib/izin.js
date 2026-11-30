@@ -19,6 +19,22 @@ export function bolehModul(user, ...izin) {
   return izin.some((i) => boleh(user, i));
 }
 
+export function bolehKelolaPengumuman(user) {
+  if (!user) return false;
+  const role = String(user.role || "").toLowerCase();
+  const level = String(user.level || "").toLowerCase();
+  return Boolean(
+    user.is_admin ||
+    role === "helpdesk" ||
+    Number(user.is_hr) === 1 ||
+    role === "vp" ||
+    level === "vice president" ||
+    role === "bod" ||
+    role === "direksi" ||
+    level === "direksi"
+  );
+}
+
 /**
  * Peta halaman → izin (satu sumber untuk sidebar, routing AppShell, dan uji).
  * Setiap halaman di aplikasi punya baris di sini sehingga semuanya bisa diatur
@@ -28,6 +44,7 @@ export function bolehModul(user, ...izin) {
  */
 export const IZIN_HALAMAN = {
   "tugas-saya": null,
+  pengumuman: { pengumuman: true },
   dashboard: { izin: "dashboard.view" },
   okr: { izin: "monitoring.view" },
   "raport-okr": { izin: "raport_okr.view", hr: true },
@@ -61,6 +78,7 @@ export function bolehHalaman(user, id) {
   if (akunEksternal(user)) return HALAMAN_EKSTERNAL.includes(id);
   const aturan = IZIN_HALAMAN[id];
   if (!aturan) return true;
+  if (aturan.pengumuman) return bolehKelolaPengumuman(user);
   if (user.is_admin || user.role === "helpdesk") return true;
   if (aturan.hr && Number(user.is_hr) === 1) return true;
   return boleh(user, aturan.izin);

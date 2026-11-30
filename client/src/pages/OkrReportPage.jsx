@@ -393,9 +393,8 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             ))}
           </div>
 
-          {/* Objective yang diampu: sengaja TIDAK ditampilkan/dihitung di raport.
-              Capaian raport murni dari key result. */}
-          {false && (
+          {/* Objective yang diampu (leader/assignee): ikut dihitung di raport */}
+          {!memuat && (ranking?.objectives || []).length > 0 && (
             <div className="mt-5 px-6">
               <div className="text-[10.5px] font-bold uppercase tracking-wider" style={{ color: C.mute }}>
                 Objective yang diampu
@@ -410,7 +409,8 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                       <div className="truncate text-[12.5px] font-semibold" style={{ color: C.text }}>{o.name}</div>
                       <div className="text-[10.5px]" style={{ color: C.mute }}>
                         {o.peran === "leader" ? "Leader objective" : "Assignee objective"} · bobot {angka(o.bobot, 1)}
-                        {o.terukur ? " · terukur" : " · dari KR"}
+                        {Number(o.qty_target || 0) > 0 ? ` · target ${o.qty_target}` : ""}
+                        {` · result ${o.qty_result ?? 0} (dari ${o.jumlah_kr || 0} KR)`}
                       </div>
                     </div>
                     <div className="text-[14px] font-extrabold" style={{ color: C.text }}>{angka(o.percent, 2)}%</div>
@@ -418,7 +418,7 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                 ))}
               </div>
               <div className="mt-1.5 text-[10.5px]" style={{ color: C.mute }}>
-                Objective ikut dihitung dalam total nilai di atas (bobot {angka((ranking?.objectives || []).reduce((n, o) => n + (o.bobot || 1), 0), 1)}).
+                Result objective = jumlah result KR turunannya; % Result = jumlah % Result KR turunannya. Ikut dihitung dalam total nilai di atas (bobot {angka((ranking?.objectives || []).reduce((n, o) => n + (o.bobot || 1), 0), 1)}).
               </div>
             </div>
           )}

@@ -25,7 +25,9 @@ import roleRoutes from "./routes/roles.js";
 import systemConfigRoutes from "./routes/systemConfig.js";
 import perdinRoutes from "./routes/perdin.js";
 import sayaRoutes from "./routes/saya.js";
+import karyawanRoutes from "./routes/karyawan.js";
 import kalenderRoutes from "./routes/kalender.js";
+import announcementRoutes from "./routes/announcements.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
 initDb();
@@ -103,7 +105,9 @@ app.use(adminRoutes);
 app.use(roleRoutes);
 app.use(perdinRoutes);
 app.use(sayaRoutes);
+app.use(karyawanRoutes);
 app.use(kalenderRoutes);
+app.use(announcementRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 // ---------------------------------------------------------------------------

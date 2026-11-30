@@ -642,6 +642,7 @@ function ThresholdTab({ t }) {
         min_percent: Number(row.min_percent),
         max_percent: Number(row.max_percent),
         color: row.color,
+        consequence: row.consequence || "",
       });
       showSuccess("Threshold disimpan");
     } catch (e) {
@@ -654,18 +655,31 @@ function ThresholdTab({ t }) {
   if (loading) return <div style={{ padding: 18, fontSize: 12.5, color: t.textMuted }}>Memuat…</div>;
 
   return (
-    <div style={{ padding: 18, display: "grid", gap: 12, maxWidth: 780 }}>
+    <div style={{ padding: 18, display: "grid", gap: 12, maxWidth: 980 }}>
       <TCard t={t}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "12px 16px", borderBottom: `1px solid ${t.border}` }}>
           <Gauge size={15} color={t.accent} />
           <span style={{ fontSize: 13, fontWeight: 700 }}>Threshold Performa</span>
           <span style={{ marginLeft: "auto", fontSize: 11, color: t.textMuted }}>{rows.length} tingkat</span>
         </div>
-        <div style={{ padding: 16, display: "grid", gap: 12 }}>
+        <div style={{ padding: 16, display: "grid", gap: 10 }}>
+          {rows.length > 0 && (
+            <div style={{
+              display: "grid", gridTemplateColumns: "160px 76px 76px 1fr 48px 92px", gap: 8,
+              fontSize: 11, fontWeight: 700, color: t.textMuted, paddingBottom: 4,
+            }}>
+              <span>Label</span>
+              <span>Min %</span>
+              <span>Max %</span>
+              <span>Konsekuensi / Tindak Lanjut</span>
+              <span>Warna</span>
+              <span></span>
+            </div>
+          )}
           {rows.length === 0 && <TEmpty t={t} title="Belum ada threshold" />}
           {rows.map((row, i) => (
             <div key={row.id} style={{
-              display: "grid", gridTemplateColumns: "1fr 90px 90px 60px 110px", gap: 8, alignItems: "center",
+              display: "grid", gridTemplateColumns: "160px 76px 76px 1fr 48px 92px", gap: 8, alignItems: "center",
               paddingBottom: 10, borderBottom: i < rows.length - 1 ? `1px solid ${t.border}` : "none",
             }}>
               <input
@@ -695,6 +709,15 @@ function ThresholdTab({ t }) {
                 }}
               />
               <input
+                value={row.consequence || ""}
+                placeholder="Mis. SP1 + TP Tidak Cair, Merchandise…"
+                onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, consequence: e.target.value } : r)))}
+                style={{
+                  height: 34, padding: "0 10px", borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                  background: t.subtle, color: t.text, fontSize: 12.5, fontFamily: t.font, outline: "none",
+                }}
+              />
+              <input
                 type="color"
                 value={row.color || "#11267d"}
                 onChange={(e) => setRows(rows.map((r) => (r.id === row.id ? { ...r, color: e.target.value } : r)))}
@@ -704,7 +727,7 @@ function ThresholdTab({ t }) {
             </div>
           ))}
           <p style={{ margin: 0, fontSize: 11, color: t.textMuted }}>
-            Kolom: label · min % · max % · warna · aksi. Rentang dipakai untuk menentukan status performa.
+            Rentang dipakai untuk menentukan status performa, dan <strong>Konsekuensi / Tindak Lanjut</strong> otomatis tampil di Tugas Saya serta Profil Karyawan.
           </p>
         </div>
       </TCard>
