@@ -24,7 +24,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
   const [editingKR, setEditingKR] = useState(null);
   const [showEditKRModal, setShowEditKRModal] = useState(false);
   const [showObjectiveModal, setShowObjectiveModal] = useState(false);
-  const [newObjective, setNewObjective] = useState({ name: "", description: "" });
+  const [newObjective, setNewObjective] = useState({ name: "", description: "", leader_id: "", assignee_ids: [] });
   const [showPeriodModal, setShowPeriodModal] = useState(false);
   const [newPeriod, setNewPeriod] = useState({ name: "", month: "", year: new Date().getFullYear(), start_date: "", due_date: "" });
   const [showKRModal, setShowKRModal] = useState(false);
@@ -567,6 +567,52 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                 className="w-full rounded-lg px-3 py-2 text-sm outline-none"
                 style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Leader objective
+              </label>
+              <select
+                value={newObjective.leader_id || ""}
+                onChange={(e) => setNewObjective({ ...newObjective, leader_id: e.target.value })}
+                className="w-full rounded-lg px-3 py-2 text-sm outline-none"
+                style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.text }}>
+                <option value="">— belum dipilih —</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold" style={{ color: C.mute }}>
+                Assignee objective ({newObjective.assignee_ids?.length || 0} dipilih)
+              </label>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6, maxHeight: 168, overflowY: "auto" }}>
+                {members.map((m) => {
+                  const aktif = (newObjective.assignee_ids || []).includes(m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() =>
+                        setNewObjective((p) => ({
+                          ...p,
+                          assignee_ids: aktif
+                            ? (p.assignee_ids || []).filter((x) => x !== m.id)
+                            : [...(p.assignee_ids || []), m.id],
+                        }))
+                      }
+                      style={{
+                        fontSize: 11.5, padding: "4px 9px", borderRadius: 999, cursor: "pointer",
+                        border: `1px solid ${aktif ? C.accent : C.line}`,
+                        background: aktif ? C.accent : C.paper,
+                        color: aktif ? "#fff" : C.text,
+                      }}>
+                      {m.name}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-4">
               <Button variant="secondary" onClick={() => setShowObjectiveModal(false)} disabled={saving}>

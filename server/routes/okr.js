@@ -5,6 +5,20 @@ import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermissi
 import { kirimRaportPeriode } from "../services/okr-raport.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
+
+/**
+ * Simpan daftar assignee objective (ganti total). `assignee_ids` undefined =
+ * jangan diubah; array kosong = kosongkan.
+ */
+function simpanAssigneeObjective(objectiveId, assigneeIds) {
+  if (!Array.isArray(assigneeIds)) return;
+  const idAnggota = [...new Set(assigneeIds.filter(Boolean))];
+  db.prepare("DELETE FROM okr_objective_assignees WHERE objective_id = ?").run(objectiveId);
+  const tambah = db.prepare(
+    "INSERT OR IGNORE INTO okr_objective_assignees (objective_id, member_id) VALUES (?, ?)"
+  );
+  idAnggota.forEach((memberId) => tambah.run(objectiveId, memberId));
+}
 import { normalisasiKR } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
@@ -375,9 +389,12 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
     let query = `
       SELECT o.*,
-        m.name as owner_name, m.short as owner_short, m.color as owner_color
+        m.name as owner_name, m.short as owner_short, m.color as owner_color,
+        lm.name as leader_name, lm.short as leader_short, lm.color as leader_color,
+        (SELECT GROUP_CONCAT(a.member_id) FROM okr_objective_assignees a WHERE a.objective_id = o.id) as assignee_ids
       FROM okr_objectives o
       LEFT JOIN members m ON o.owner_id = m.id
+      LEFT JOIN members lm ON o.leader_id = lm.id
     `;
 
     const params = [];
@@ -388,36 +405,55 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
     query += " ORDER BY o.created_at DESC";
 
-    const objectives = db.prepare(query).all(...params);
+    const objectives = db.prepare(query).all(...params).map((o) => ({
+      ...o,
+      assignee_ids: o.assignee_ids ? String(o.assignee_ids).split(",") : [],
+      assignees: o.assignee_ids
+        ? db
+            .prepare(
+              `SELECT m.id, m.name, m.short, m.color FROM okr_objective_assignees a
+                 JOIN members m ON m.id = a.member_id
+                WHERE a.objective_id = ? ORDER BY m.name`
+            )
+            .all(o.id)
+        : [],
+    }));
     res.json(objectives);
   });
 
   router.post("/api/okr/objectives", requireOKRMonthlyEdit, (req, res) => {
-    const { name, description, owner_id, period_id } = req.body;
+    const { name, description, owner_id, period_id, leader_id, assignee_ids } = req.body;
     const id = "obj_" + Date.now() + Math.random().toString(36).slice(2, 6);
     const now = Date.now();
 
-    db.prepare(`
-      INSERT INTO okr_objectives (id, name, description, owner_id, period_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
-    `).run(id, name, description || null, owner_id || null, period_id || null, now);
+    db.transaction(() => {
+      db.prepare(`
+        INSERT INTO okr_objectives (id, name, description, owner_id, leader_id, period_id, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+      `).run(id, name, description || null, owner_id || null, leader_id || null, period_id || null, now);
+      simpanAssigneeObjective(id, assignee_ids);
+    })();
 
     res.json({ id });
   });
 
   router.patch("/api/okr/objectives/:id", requireOKRManage, (req, res) => {
-    const { name, description, owner_id } = req.body;
+    const { name, description, owner_id, leader_id, assignee_ids } = req.body;
     const updates = [];
     const values = [];
 
     if (name !== undefined) { updates.push("name = ?"); values.push(name); }
     if (description !== undefined) { updates.push("description = ?"); values.push(description); }
     if (owner_id !== undefined) { updates.push("owner_id = ?"); values.push(owner_id); }
+    if (leader_id !== undefined) { updates.push("leader_id = ?"); values.push(leader_id || null); }
 
-    if (updates.length > 0) {
-      values.push(req.params.id);
-      db.prepare(`UPDATE okr_objectives SET ${updates.join(", ")} WHERE id = ?`).run(...values);
-    }
+    db.transaction(() => {
+      if (updates.length > 0) {
+        values.push(req.params.id);
+        db.prepare(`UPDATE okr_objectives SET ${updates.join(", ")} WHERE id = ?`).run(...values);
+      }
+      if (assignee_ids !== undefined) simpanAssigneeObjective(req.params.id, assignee_ids);
+    })();
 
     res.json({ success: true });
   });
