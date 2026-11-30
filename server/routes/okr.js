@@ -2,7 +2,7 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, requireAdmin, requireAdminOrHr, requireAdminOrHrOrPermission, requireHrOrHelpdesk, requireOKRMonthlyEdit, requireOKRManage, requireOKRResultEdit, restructureStatus, requirePermission } from "../middleware/auth.js";
-import { kirimRaportPeriode } from "../services/okr-raport.js";
+import { kirimRaportPeriode, susunSemuaRaportZip } from "../services/okr-raport.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
 
@@ -807,6 +807,27 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
 
   // Kirim raport OKR ke seluruh anggota yang terdaftar pada periode (HR/helpdesk).
+  // Unduh semua raport satu periode sebagai satu berkas ZIP.
+  router.get(
+    "/api/okr/raport/unduh-semua",
+    requireAuth,
+    requireAdminOrHrOrPermission("raport_okr", "send"),
+    (req, res) => {
+      const periodeId = req.query.period_id;
+      if (!periodeId) return res.status(400).json({ error: "period_id wajib diisi" });
+      try {
+        const { zip, nama, jumlah } = susunSemuaRaportZip(periodeId, req.user?.name || "");
+        if (!jumlah) return res.status(404).json({ error: "Belum ada raport pada periode ini" });
+        res.set("Content-Type", "application/zip");
+        res.set("Content-Disposition", `attachment; filename="${nama}"`);
+        res.set("X-Jumlah-Raport", String(jumlah));
+        res.send(zip);
+      } catch (e) {
+        res.status(e.status || 500).json({ error: e.message || "Gagal menyusun raport" });
+      }
+    }
+  );
+
   router.post("/api/okr/raport/kirim", requireAuth, requireAdminOrHrOrPermission("raport_okr", "send"), async (req, res) => {
     try {
       const hasil = await kirimRaportPeriode({
