@@ -96,39 +96,6 @@ export function initializeSystemConfig() {
       type: "json_array"
     },
 
-    // Performance Thresholds
-    {
-      category: "performance",
-      key: "bad_performer_max",
-      value: "59.9",
-      label: "Bad Performer Max",
-      description: "Nilai maksimal untuk Bad Performer",
-      type: "number"
-    },
-    {
-      category: "performance",
-      key: "low_performer_max",
-      value: "84.9",
-      label: "Low Performer Max",
-      description: "Nilai maksimal untuk Low Performer",
-      type: "number"
-    },
-    {
-      category: "performance",
-      key: "middle_performer_max",
-      value: "94.9",
-      label: "Middle Performer Max",
-      description: "Nilai maksimal untuk Middle Performer",
-      type: "number"
-    },
-    {
-      category: "performance",
-      key: "high_performer_max",
-      value: "119.9",
-      label: "High Performer Max",
-      description: "Nilai maksimal untuk High Performer",
-      type: "number"
-    }
   ];
 
   const stmt = db.prepare(`

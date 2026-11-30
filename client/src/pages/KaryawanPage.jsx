@@ -63,6 +63,13 @@ function GrafikPerforma12Bulan({ t, history = [] }) {
     .map((p, i) => ({ ...p, x: xOf(i), y: p.score !== null ? yOf(p.score) : null }))
     .filter((p) => p.y !== null);
 
+  // garis rata-rata 12 bulan + tooltip saat kursor diarahkan ke titik
+  const rataRata = validPts.length
+    ? validPts.reduce((n, p) => n + Number(p.score || 0), 0) / validPts.length
+    : null;
+  const yRata = rataRata !== null ? yOf(rataRata) : null;
+  const [hover, setHover] = useState(null);
+
   const linePath = validPts
     .map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x.toFixed(1)} ${p.y.toFixed(1)}`)
     .join(" ");
@@ -110,6 +117,50 @@ function GrafikPerforma12Bulan({ t, history = [] }) {
           strokeWidth="1"
         />
 
+        {yRata !== null && (
+          <>
+            <line
+              x1={padL}
+              x2={W - padR}
+              y1={yRata}
+              y2={yRata}
+              stroke="#16A34A"
+              strokeWidth="1.6"
+              strokeDasharray="6 4"
+            />
+            <text
+              x={W - padR}
+              y={yRata - 5}
+              textAnchor="end"
+              fontSize="10"
+              fontWeight="700"
+              fill="#16A34A"
+            >
+              {`rata-rata ${formatPersen(rataRata)}`}
+            </text>
+          </>
+        )}
+
+        {validPts.length > 0 && (
+          <rect
+            x={padL}
+            y={padT}
+            width={plotW}
+            height={plotH}
+            fill="transparent"
+            onMouseMove={(e) => {
+              const kotak = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+              const x = ((e.clientX - kotak.left) / kotak.width) * W;
+              let dekat = 0;
+              validPts.forEach((p, i) => {
+                if (Math.abs(p.x - x) < Math.abs(validPts[dekat].x - x)) dekat = i;
+              });
+              setHover(dekat);
+            }}
+            onMouseLeave={() => setHover(null)}
+          />
+        )}
+
         {validPts.length > 1 && (
           <path
             d={linePath}
@@ -120,6 +171,24 @@ function GrafikPerforma12Bulan({ t, history = [] }) {
             strokeLinejoin="round"
           />
         )}
+
+        {hover !== null && validPts[hover] && (() => {
+          const p = validPts[hover];
+          const kiri = Math.min(Math.max(p.x - 75, padL), W - padR - 150);
+          const atas = Math.max(p.y - 54, padT);
+          return (
+            <g pointerEvents="none">
+              <line x1={p.x} x2={p.x} y1={padT} y2={padT + plotH} stroke={t.border} strokeDasharray="3 3" />
+              <rect x={kiri} y={atas} width="150" height="34" rx="6" fill={t.card} stroke={t.border} />
+              <text x={kiri + 75} y={atas + 14} textAnchor="middle" fontSize="10.5" fontWeight="700" fill={t.text}>
+                {p.label}
+              </text>
+              <text x={kiri + 75} y={atas + 27} textAnchor="middle" fontSize="10.5" fill={t.textMuted}>
+                {`${formatPersen(p.score)} · ${p.status_label}`}
+              </text>
+            </g>
+          );
+        })()}
 
         {points.map((p, i) => {
           const x = xOf(i);

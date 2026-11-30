@@ -13,6 +13,7 @@ import * as m010 from "./010-kalender-agenda.js";
 import * as m011 from "./011-tugas-saya-full.js";
 import * as m012 from "./012-kr-initiatives.js";
 import * as m013 from "./013-pengumuman.js";
+import * as m014 from "./014-hapus-ambang-performa-lama.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -28,4 +29,5 @@ export const MIGRASI = [
   { nomor: 11, nama: "tugas-saya-full", naik: m011.naik },
   { nomor: 12, nama: "kr-initiatives", naik: m012.naik },
   { nomor: 13, nama: "pengumuman", naik: m013.naik },
+  { nomor: 14, nama: "hapus-ambang-performa-lama", naik: m014.naik },
 ];
