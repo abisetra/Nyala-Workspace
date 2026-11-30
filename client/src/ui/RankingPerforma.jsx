@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import { Trophy, ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from "lucide-react";
 import { TCard, TAvatar } from "./kit.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
+import { formatPersen } from "../lib/rupiah.js";
 
 const PER_HAL = 10;
 
@@ -39,6 +40,7 @@ export function RankingPerforma({
   title = "Rangking Performa",
   height = 380,
   sudahTersaring = false,
+  digit = 1,
 }) {
   const [division, setDivision] = useState("all");
   const [sortBy, setSortBy] = useState("score");
@@ -202,7 +204,7 @@ export function RankingPerforma({
                   fontSize: 10.5, fontWeight: 700, textAlign: "right", whiteSpace: "nowrap",
                   color: pct > 0 ? t.text : t.textMuted,
                 }}>
-                  {pct.toFixed(1)}%
+                  {formatPersen(pct, digit)}
                 </span>
                 <span style={{
                   justifySelf: "end", maxWidth: 64, overflow: "hidden", textOverflow: "ellipsis",

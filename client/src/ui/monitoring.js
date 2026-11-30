@@ -102,8 +102,14 @@ export function tanggalSelesai(kr) {
 
 /* -------------------------------- progres --------------------------------- */
 
-/** Persen capaian KR sesuai tipe & aturan capping. */
-export function persenKr(kr) {
+/**
+ * Persen capaian KR sesuai tipe & aturan capping.
+ * `digit` = jumlah angka di belakang koma. Tanpa argumen, perilaku lama
+ * dipertahankan (bulat untuk tipe biasa, 1 desimal untuk tipe waktu) supaya
+ * halaman OKR Monitoring & raport tidak ikut berubah.
+ */
+export function persenKr(kr, digit = null) {
+  const bulat = (n, d) => Math.round(n * 10 ** d) / 10 ** d;
   const tipe = tipeNormal(kr?.tipe_okr);
   const batas = batasCapping(kr?.capping_point);
   const batasAtas = (n) => (batas === null ? n : Math.min(n, batas));
@@ -118,13 +124,13 @@ export function persenKr(kr) {
   // Tipe waktu: target & realisasi dalam hari, makin cepat makin tinggi.
   if (tipe === "waktu") {
     if (target <= 0 || hasil <= 0) return 0;
-    return Math.round(batasAtas((target / hasil) * 100) * 10) / 10;
+    return bulat(batasAtas((target / hasil) * 100), digit ?? 1);
   }
 
   if (!target) return 0;
 
   // Tipe lain memakai rasio hasil/target; nilai negatif dibiarkan minus.
-  return Math.round(batasAtas((hasil / target) * 100));
+  return bulat(batasAtas((hasil / target) * 100), digit ?? 0);
 }
 
 

@@ -3,6 +3,7 @@
  * Palet mengikuti token tema: primary #11267d, coral #e9943c, rose #b04557.
  */
 import React from "react";
+import { formatPersen } from "../lib/rupiah.js";
 
 /** Area/line chart sederhana dengan gridline dan label bulan. */
 export function AreaChart({ t, data = [], height = 210 }) {
@@ -100,7 +101,7 @@ export function AreaChart({ t, data = [], height = 210 }) {
 
 
 /** Bar horizontal untuk perbandingan (mis. progres per divisi). */
-export function BarList({ t, items = [], max: maxProp }) {
+export function BarList({ t, items = [], max: maxProp, digit = 0 }) {
   const max = maxProp || Math.max(100, ...items.map((i) => i.value));
   if (!items.length) {
     return <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada data</div>;
@@ -113,7 +114,7 @@ export function BarList({ t, items = [], max: maxProp }) {
             <span style={{ fontSize: 11.5, color: t.textSecondary, flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               {it.label}
             </span>
-            <span style={{ fontSize: 11.5, fontWeight: 700, color: t.text }}>{Math.round(it.value)}%</span>
+            <span style={{ fontSize: 11.5, fontWeight: 700, color: t.text }}>{formatPersen(it.value, digit)}</span>
           </div>
           <div style={{ height: 7, borderRadius: 999, background: t.gray100, overflow: "hidden" }}>
             <div style={{

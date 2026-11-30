@@ -47,7 +47,6 @@ const rupiahJuta = (n) => {
   return `Rp ${jt.toFixed(jt % 1 ? 1 : 0).replace(".", ",")} jt`;
 };
 
-const krPct = (kr) => persenKr(kr);
 
 /** Kontrol segmented kecil untuk switcher dashboard modern. */
 function DashToggle({ t, value, onChange, options }) {
@@ -489,16 +488,19 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     return map;
   }, [krs]);
 
-  const objectivePct = (id) => {
+  // `digit` = angka di belakang koma. Dashboard memakai 2; halaman OKR
+  // Monitoring memanggil tanpa argumen sehingga tetap seperti sebelumnya.
+  const objectivePct = (id, digit = 0) => {
     const list = krsByObjective[id] || [];
     if (!list.length) return 0;
     const bobot = list.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
-    const total = list.reduce((s, kr) => s + krPct(kr) * (Number(kr.bobot) || 1), 0);
-    return bobot ? Math.round(total / bobot) : 0;
+    const total = list.reduce((s, kr) => s + persenKr(kr, digit || null) * (Number(kr.bobot) || 1), 0);
+    const rata = bobot ? total / bobot : 0;
+    return Math.round(rata * 10 ** digit) / 10 ** digit;
   };
 
   const rataRata = objectives.length
-    ? Math.round(objectives.reduce((s, o) => s + objectivePct(o.id), 0) / objectives.length)
+    ? Math.round((objectives.reduce((s, o) => s + objectivePct(o.id, 2), 0) / objectives.length) * 100) / 100
     : 0;
 
   /* ------------------------------------------------------------- halaman */
@@ -581,12 +583,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       performance.reduce((acc, perfItem) => {
         const key = perfItem.division_name || "Tanpa divisi";
         acc[key] = acc[key] || { label: key, total: 0, n: 0 };
-        acc[key].total += perfItem.persen || 0;
+        // pakai nilai mentah (bukan `persen` yang sudah dibulatkan) agar
+        // rata-rata divisi bisa ditampilkan dengan 2 desimal
+        acc[key].total += Number(perfItem.performance_percent ?? perfItem.persen) || 0;
         acc[key].n += 1;
         return acc;
       }, {})
     )
-      .map((d) => ({ label: d.label, value: Math.round(d.total / d.n), jumlah: d.n }))
+      .map((d) => ({ label: d.label, value: d.total / d.n, jumlah: d.n }))
       .sort((a, b) => b.value - a.value)
       .slice(0, 5);
 
@@ -611,10 +615,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       total: capaianObjective.size,
       achieved: [...capaianObjective.values()].filter((o) => o.total > 0 && o.done === o.total).length,
     };
-    const pctObjective = objectiveStats.total
-      ? Math.round((objectiveStats.achieved / objectiveStats.total) * 100)
-      : 0;
-    const pctKR = krStats.total ? Math.round((krStats.achieved / krStats.total) * 100) : 0;
+    const pctObjective = objectiveStats.total ? (objectiveStats.achieved / objectiveStats.total) * 100 : 0;
+    const pctKR = krStats.total ? (krStats.achieved / krStats.total) * 100 : 0;
 
     isi = (
       <div style={{ padding: 20, overflowY: "auto" }}>
@@ -681,7 +683,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
         <div className="mb-4 grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
           <TStatCard t={t} label="Objective" value={objectives.length} foot="periode aktif" icon={<Target size={30} strokeWidth={1.6} />} />
           <TStatCard t={t} label="Key Result" value={krs.length} foot="seluruh objective" icon={<TrendingUp size={30} strokeWidth={1.6} />} />
-          <TStatCard t={t} label="Rata-rata progres" value={rataRata} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
+          <TStatCard t={t} label="Rata-rata progres" value={formatPersen(rataRata, 2).replace(/%$/, "")} suffix="%" foot="berbobot" icon={<CheckCircle2 size={30} strokeWidth={1.6} />} />
           <TStatCard
             t={t}
             label="Revenue periode"
@@ -691,7 +693,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                 <div style={{ width: "100%" }}>
                   <div style={{ fontSize: 11, fontWeight: 600, color: t.textSecondary }}>
                     dari target {rupiahSingkat(period?.revenue_target)}
-                    <span style={{ color: t.accent }}> · {formatPersen(persenCapaian(period?.revenue_actual, period?.revenue_target))}</span>
+                    <span style={{ color: t.accent }}> · {formatPersen(persenCapaian(period?.revenue_actual, period?.revenue_target), 2)}</span>
                   </div>
                   <div style={{ marginTop: 6 }}>
                     <TProgress
@@ -722,7 +724,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               <div style={{ width: "100%" }}>
                 <TProgress t={t} value={pctObjective} width="100%" height={6} color={t.info} />
                 <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600 }}>
-                  {pctObjective}% dari {objectiveStats.total} objective
+                  {formatPersen(pctObjective, 2)} dari {objectiveStats.total} objective
                 </div>
               </div>
             }
@@ -737,7 +739,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               <div style={{ width: "100%" }}>
                 <TProgress t={t} value={pctKR} width="100%" height={6} color={t.success} />
                 <div style={{ marginTop: 6, fontSize: 11, fontWeight: 600 }}>
-                  {pctKR}% target tercapai · {krStats.filled} dari {krStats.total} KR terisi
+                  {formatPersen(pctKR, 2)} target tercapai · {krStats.filled} dari {krStats.total} KR terisi
                 </div>
               </div>
             }
@@ -757,7 +759,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             </div>
           </TCard>
 
-          <RankingPerforma t={t} rankings={performance} periodLabel={`OKR Bulanan ${monthlyPeriod?.name || ""}`} height={380} />
+          <RankingPerforma t={t} rankings={performance} digit={2} periodLabel={`OKR Bulanan ${monthlyPeriod?.name || ""}`} height={380} />
 
         </div>
 
@@ -785,7 +787,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   <TEmpty t={t} title="Belum ada objective" hint="Objective periode ini belum diisi." />
                 ) : (
                   objectives.map((o) => {
-                    const pct = objectivePct(o.id);
+                    const pct = objectivePct(o.id, 2);
                     const daftar = krsByObjective[o.id] || [];
                     const terbuka = !!bukaObjective[o.id];
                     return (
@@ -797,7 +799,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                           <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {o.name}
                           </span>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 42, textAlign: "right" }}>{pct}%</span>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct, 2)}</span>
                           <ChevronDown size={15} style={{ color: t.textMuted, flexShrink: 0, transform: terbuka ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                         </button>
                         <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
@@ -809,7 +811,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                         {terbuka && daftar.length > 0 && (
                           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
                             {daftar.map((kr) => {
-                              const pKr = krPct(kr);
+                              const pKr = persenKr(kr, 2);
                               const monMeta = monitoringMeta(kr.monitoring);
                               const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                               const warnaBar = monMeta.warna;
@@ -843,9 +845,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                                     </span>
                                     <span style={{
                                       fontSize: 12, fontWeight: 700, color: t.accent,
-                                      width: 36, textAlign: "right",
+                                      width: 62, textAlign: "right",
                                     }}>
-                                      {pKr}%
+                                      {formatPersen(pKr, 2)}
                                     </span>
                                   </div>
 
@@ -888,7 +890,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
               <p style={{ margin: "0 0 12px", fontSize: 11, lineHeight: 1.5, color: t.textMuted }}>
                 Rata-rata skor KR anggota per divisi (skor = progres KR berbobot bobot KR).
               </p>
-              <BarList t={t} items={perDivisi} max={100} />
+              <BarList t={t} items={perDivisi} max={100} digit={2} />
               <p style={{ margin: "12px 0 0", fontSize: 10.5, color: t.textMuted }}>
                 {performance.length === 0
                   ? "Belum ada anggota dengan skor KR pada periode ini."
