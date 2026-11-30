@@ -455,7 +455,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                       }}
                       className="rounded-lg p-2 transition-colors hover:bg-blue-50"
                       title="Edit Objective (Leader, Assignee, Target, Bobot)">
-                      <Edit2 size={16} style={{ color: C.accent }} />
+                      <Pencil size={16} style={{ color: C.accent }} />
                     </button>
                     <button
                       onClick={() => handleDeleteObjective(obj.id, obj.name)}
