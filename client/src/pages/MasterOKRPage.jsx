@@ -448,7 +448,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                           qty_target: obj.qty_target ?? 0,
                           qty_result: obj.qty_result ?? 0,
                           sumKrResult,
-                          sumKrPctResult,
+                          avgKrPctResult,
                           krCount: krs.length,
                         });
                         setShowEditObjectiveModal(true);
@@ -732,7 +732,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             </div>
             {editingObjective.krCount > 0 && (
               <div className="rounded-lg px-3 py-2 text-xs" style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.mute }}>
-                Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result = {editingObjective.sumKrPctResult.toFixed(2).replace(".", ",")}%</strong>
+                Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result (Rata-rata) = {Number(editingObjective.avgKrPctResult || 0).toFixed(2).replace(".", ",")}%</strong>
               </div>
             )}
             <div>
