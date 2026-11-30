@@ -48,10 +48,10 @@ export function PerdinPage({ currentUser }) {
     return (
       <div className="space-y-4">
         <div>
-          <h1 className="text-lg font-semibold" style={{ fontFamily: FONT_B, color: C.text }}>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: C.text }}>
             Konfigurasi Perjalanan Dinas
           </h1>
-          <p className="text-xs" style={{ color: C.mute }}>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.mute }}>
             Tarif uang makan, hari libur, SLA, dan kebijakan approval. Hanya HR, helpdesk, dan admin.
           </p>
         </div>

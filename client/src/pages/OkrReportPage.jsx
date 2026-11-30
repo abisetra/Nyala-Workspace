@@ -236,10 +236,10 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
         {/* Judul + filter */}
         <div className="cetak-sembunyi mb-4 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-[25px] font-extrabold leading-tight tracking-tight" style={{ color: C.text }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: C.text }}>
               Raport OKR
             </h1>
-            <p className="mt-1 text-[12.5px]" style={{ color: C.mute }}>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: C.mute }}>
               Identitas karyawan beserta capaian OKR pada periode terpilih.
             </p>
           </div>

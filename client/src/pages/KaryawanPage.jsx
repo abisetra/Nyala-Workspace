@@ -225,7 +225,7 @@ function ProfilKaryawanView({ t, memberId, initialPeriodId, onBack }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", maxWidth: 1200, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", width: "100%", boxSizing: "border-box" }}>
         {/* HEADER & BREADCRUMB */}
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
@@ -251,7 +251,7 @@ function ProfilKaryawanView({ t, memberId, initialPeriodId, onBack }) {
               <span>·</span>
               <span>Profil</span>
             </div>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: t.text, letterSpacing: "-0.02em" }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: "-.02em" }}>
               {member.name}
             </h1>
           </div>
@@ -680,13 +680,13 @@ export function KaryawanPage({ t, currentUser }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", maxWidth: 1360, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", width: "100%", boxSizing: "border-box" }}>
         {/* HEADER */}
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Trophy size={20} color={t.accent} />
-              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: t.text, letterSpacing: "-0.02em" }}>
+              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: "-.02em" }}>
                 Karyawan
               </h1>
             </div>

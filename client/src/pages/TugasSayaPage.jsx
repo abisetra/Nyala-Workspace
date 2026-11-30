@@ -696,16 +696,16 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", maxWidth: 1360, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", width: "100%", boxSizing: "border-box" }}>
         {/* HEADER */}
-        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 2 }}>
-              {formatTanggalLengkap(today)}
-            </div>
-            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: t.text, letterSpacing: "-0.02em" }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: "-.02em" }}>
               Tugas {namaPendek}
             </h1>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: t.textSecondary }}>
+              {formatTanggalLengkap(today)}
+            </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
             <TButton

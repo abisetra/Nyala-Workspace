@@ -12,6 +12,7 @@ import {
   Clock,
 } from "lucide-react";
 import { api } from "../api.js";
+import { TButton, TCard, TIconButton, TTag, TEmpty, TAvatar } from "../ui/kit.jsx";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 import { PengumumanModal } from "../components/PengumumanModal.jsx";
 
@@ -39,7 +40,7 @@ export default function PengumumanPage({ t }) {
   const [list, setList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cari, setCari] = useState("");
-  const [filterStatus, setFilterStatus] = useState("aktif"); // semua | aktif | kedaluwarsa
+  const [filterStatus, setFilterStatus] = useState("aktif"); // aktif | semua | kedaluwarsa
   const [filterTarget, setFilterTarget] = useState("all_filter"); // all_filter | all | division | members
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
@@ -98,131 +99,141 @@ export default function PengumumanPage({ t }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-      <div style={{ maxWidth: 1080, margin: "0 auto", padding: "24px 28px 56px" }}>
-        {/* Header */}
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          gap: 16,
+          padding: "20px 24px 48px",
+          width: "100%",
+          boxSizing: "border-box",
+        }}
+      >
+        {/* Header — selaras dengan Dashboard, OKR Monitoring, Workspaces, Karyawan */}
         <div
           style={{
             display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 16,
-            flexWrap: "wrap",
-            marginBottom: 20,
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div
-              style={{
-                width: 42,
-                height: 42,
-                borderRadius: 12,
-                background: isDark ? "rgba(234,179,8,0.2)" : "#FEF3C7",
-                border: `1px solid ${isDark ? "rgba(234,179,8,0.45)" : "#FCD34D"}`,
-                color: isDark ? "#FDE047" : "#B45309",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <Megaphone size={20} />
-            </div>
-            <div>
-              <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: -0.3 }}>
-                Pengumuman
-              </h1>
-              <div style={{ fontSize: 13, color: t.textMuted, marginTop: 2 }}>
-                Kirim pengumuman ke seluruh karyawan, per divisi, atau per orang — tampil otomatis di halaman Tugas Saya penerima.
-              </div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setEditItem(null);
-              setModalOpen(true);
-            }}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: 7,
-              height: 38,
-              padding: "0 16px",
-              borderRadius: 10,
-              border: "none",
-              background: "#D97706",
-              color: "#fff",
-              fontSize: 13,
-              fontWeight: 600,
-              cursor: "pointer",
-              boxShadow: "0 1px 2px rgba(0,0,0,0.08)",
-            }}
-          >
-            <Plus size={16} />
-            Buat Pengumuman
-          </button>
-        </div>
-
-        {/* Filter bar */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
+            alignItems: "flex-end",
             justifyContent: "space-between",
             gap: 12,
             flexWrap: "wrap",
-            marginBottom: 18,
-            padding: "12px 14px",
-            borderRadius: 12,
-            background: t.card,
-            border: `1px solid ${t.border}`,
           }}
         >
-          {/* Status tabs */}
-          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-            {[
-              { id: "aktif", label: `Aktif (${stats.aktif})` },
-              { id: "semua", label: `Semua (${stats.total})` },
-              { id: "kedaluwarsa", label: `Kedaluwarsa (${stats.kedaluwarsa})` },
-            ].map((tab) => {
-              const aktif = filterStatus === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setFilterStatus(tab.id)}
-                  style={{
-                    height: 32,
-                    padding: "0 12px",
-                    borderRadius: 8,
-                    border: `1px solid ${aktif ? "#F59E0B" : t.border}`,
-                    background: aktif ? (isDark ? "rgba(234,179,8,0.2)" : "#FEF3C7") : "transparent",
-                    color: aktif ? (isDark ? "#FDE047" : "#92400E") : t.textSecondary,
-                    fontSize: 12,
-                    fontWeight: aktif ? 600 : 500,
-                    cursor: "pointer",
-                  }}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
+          <div style={{ flex: 1, minWidth: 220 }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, color: t.text, letterSpacing: "-.02em" }}>
+              Pengumuman
+            </h1>
+            <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
+              {stats.aktif} pengumuman aktif · {stats.total} total · Tampil otomatis di Tugas Saya penerima
+            </p>
           </div>
 
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "inline-flex",
+                gap: 2,
+                padding: 3,
+                borderRadius: t.radius.md,
+                background: t.subtle,
+                border: `1px solid ${t.border}`,
+              }}
+            >
+              {[
+                { id: "aktif", label: `Aktif (${stats.aktif})` },
+                { id: "semua", label: `Semua (${stats.total})` },
+                { id: "kedaluwarsa", label: `Kedaluwarsa (${stats.kedaluwarsa})` },
+              ].map((tab) => {
+                const aktif = filterStatus === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilterStatus(tab.id)}
+                    style={{
+                      height: 28,
+                      padding: "0 12px",
+                      borderRadius: t.radius.sm,
+                      border: "none",
+                      background: aktif ? t.card : "transparent",
+                      color: aktif ? t.text : t.textSecondary,
+                      boxShadow: aktif ? "0 1px 2px rgba(18,26,51,.08)" : "none",
+                      fontSize: 12.5,
+                      fontWeight: aktif ? 600 : 500,
+                      fontFamily: t.font,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <TButton
+              t={t}
+              size="sm"
+              variant="primary"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                setEditItem(null);
+                setModalOpen(true);
+              }}
+              style={{ boxShadow: "none" }}
+            >
+              Buat Pengumuman
+            </TButton>
+          </div>
+        </div>
+
+        {/* Filter bar */}
+        <TCard t={t} padding="10px 14px">
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: 7,
+                height: 34,
+                padding: "0 10px",
+                borderRadius: t.radius.sm,
+                border: `1px solid ${t.border}`,
+                background: t.subtle,
+                flex: "1 1 240px",
+                minWidth: 200,
+              }}
+            >
+              <Search size={14} color={t.textMuted} />
+              <input
+                value={cari}
+                onChange={(e) => setCari(e.target.value)}
+                placeholder="Cari judul, isi, pembuat, atau target..."
+                style={{
+                  border: "none",
+                  background: "transparent",
+                  color: t.text,
+                  fontSize: 13,
+                  fontFamily: t.font,
+                  outline: "none",
+                  width: "100%",
+                }}
+              />
+            </div>
+
             <select
               value={filterTarget}
               onChange={(e) => setFilterTarget(e.target.value)}
               style={{
-                height: 32,
+                height: 34,
                 padding: "0 10px",
-                borderRadius: 8,
+                borderRadius: t.radius.sm,
                 border: `1px solid ${t.border}`,
-                background: t.subtle,
+                background: t.card,
                 color: t.text,
-                fontSize: 12,
+                fontSize: 12.5,
+                fontFamily: t.font,
                 outline: "none",
+                cursor: "pointer",
               }}
             >
               <option value="all_filter">Semua target</option>
@@ -231,253 +242,180 @@ export default function PengumumanPage({ t }) {
               <option value="members">Per Orang</option>
             </select>
 
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 6,
-                height: 32,
-                padding: "0 10px",
-                borderRadius: 8,
-                border: `1px solid ${t.border}`,
-                background: t.subtle,
-                minWidth: 200,
-              }}
-            >
-              <Search size={13} color={t.textMuted} />
-              <input
-                value={cari}
-                onChange={(e) => setCari(e.target.value)}
-                placeholder="Cari judul, isi, target..."
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  color: t.text,
-                  fontSize: 12,
-                  outline: "none",
-                  width: "100%",
+            {(cari || filterTarget !== "all_filter") && (
+              <TButton
+                t={t}
+                size="sm"
+                variant="ghost"
+                onClick={() => {
+                  setCari("");
+                  setFilterTarget("all_filter");
                 }}
+              >
+                Reset
+              </TButton>
+            )}
+          </div>
+        </TCard>
+
+        {/* Daftar Pengumuman */}
+        <TCard t={t}>
+          {loading ? (
+            <div style={{ padding: 48, textAlign: "center", color: t.textMuted, fontSize: 13 }}>
+              Memuat pengumuman...
+            </div>
+          ) : tersaring.length === 0 ? (
+            <div style={{ padding: "40px 24px" }}>
+              <TEmpty
+                t={t}
+                icon={<Megaphone size={22} />}
+                title={list.length === 0 ? "Belum ada pengumuman" : "Tidak ada pengumuman yang cocok"}
+                description={
+                  list.length === 0
+                    ? 'Klik "Buat Pengumuman" untuk mengirim pengumuman ke seluruh karyawan, divisi, atau orang tertentu.'
+                    : "Coba ubah filter status, target, atau kata kunci pencarian."
+                }
               />
             </div>
-          </div>
-        </div>
+          ) : (
+            <div>
+              {tersaring.map((ann, idx) => {
+                const expired = Boolean(ann.is_expired);
+                const TargetIcon =
+                  ann.target_type === "all" ? Globe : ann.target_type === "division" ? Building2 : UserCheck;
+                const targetText =
+                  ann.target_type === "all"
+                    ? "Semua Karyawan"
+                    : ann.target_type === "division"
+                      ? `Divisi: ${(ann.target_labels || []).join(", ")}`
+                      : `Khusus: ${(ann.target_labels || []).join(", ")}`;
 
-        {/* List */}
-        {loading ? (
-          <div style={{ padding: 48, textAlign: "center", color: t.textMuted, fontSize: 13 }}>
-            Memuat pengumuman...
-          </div>
-        ) : tersaring.length === 0 ? (
-          <div
-            style={{
-              padding: "48px 24px",
-              textAlign: "center",
-              borderRadius: 14,
-              background: t.card,
-              border: `1px dashed ${t.border}`,
-            }}
-          >
-            <div
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 12,
-                background: isDark ? "rgba(234,179,8,0.2)" : "#FEF3C7",
-                color: isDark ? "#FDE047" : "#B45309",
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: 10,
-              }}
-            >
-              <Megaphone size={20} />
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 600, color: t.text }}>
-              {list.length === 0 ? "Belum ada pengumuman" : "Tidak ada pengumuman yang cocok"}
-            </div>
-            <div style={{ fontSize: 12, color: t.textMuted, marginTop: 4 }}>
-              {list.length === 0
-                ? 'Klik tombol "Buat Pengumuman" untuk mengirim pengumuman pertama.'
-                : "Coba ubah filter atau kata kunci pencarian."}
-            </div>
-          </div>
-        ) : (
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            {tersaring.map((ann) => {
-              const expired = Boolean(ann.is_expired);
-              const TargetIcon =
-                ann.target_type === "all" ? Globe : ann.target_type === "division" ? Building2 : UserCheck;
-              const targetText =
-                ann.target_type === "all"
-                  ? "Semua Karyawan"
-                  : ann.target_type === "division"
-                    ? `Divisi: ${(ann.target_labels || []).join(", ")}`
-                    : `Khusus: ${(ann.target_labels || []).join(", ")}`;
-
-              return (
-                <div
-                  key={ann.id}
-                  style={{
-                    borderRadius: 14,
-                    padding: "16px 18px",
-                    background: expired ? t.card : isDark ? "rgba(234,179,8,0.12)" : "#FFFBEB",
-                    border: `1px solid ${expired ? t.border : isDark ? "rgba(234,179,8,0.4)" : "#FCD34D"}`,
-                    borderLeft: expired ? `4px solid ${t.border}` : "4px solid #EAB308",
-                    opacity: expired ? 0.78 : 1,
-                    display: "flex",
-                    alignItems: "flex-start",
-                    gap: 14,
-                  }}
-                >
+                return (
                   <div
+                    key={ann.id}
                     style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      background: expired ? t.subtle : isDark ? "rgba(234,179,8,0.25)" : "#FEF3C7",
-                      border: `1px solid ${expired ? t.border : isDark ? "rgba(234,179,8,0.4)" : "#FDE68A"}`,
-                      color: expired ? t.textMuted : isDark ? "#FDE047" : "#B45309",
+                      padding: "16px 18px",
+                      borderTop: idx === 0 ? "none" : `1px solid ${t.border}`,
                       display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      marginTop: 2,
+                      alignItems: "flex-start",
+                      gap: 14,
+                      opacity: expired ? 0.68 : 1,
                     }}
                   >
-                    <Megaphone size={17} />
-                  </div>
+                    <div
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: t.radius.md,
+                        background: expired
+                          ? t.subtle
+                          : isDark
+                            ? "rgba(234,179,8,0.18)"
+                            : "#FEF9C3",
+                        border: `1px solid ${
+                          expired
+                            ? t.border
+                            : isDark
+                              ? "rgba(234,179,8,0.4)"
+                              : "#FDE047"
+                        }`,
+                        color: expired ? t.textMuted : isDark ? "#FDE047" : "#A16207",
+                        display: "grid",
+                        placeItems: "center",
+                        flexShrink: 0,
+                        marginTop: 2,
+                      }}
+                    >
+                      <Megaphone size={16} />
+                    </div>
 
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                      <span
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                        <span style={{ fontSize: 14.5, fontWeight: 700, color: t.text }}>
+                          {ann.title}
+                        </span>
+                        <TTag t={t} tone={expired ? "neutral" : "accent"}>
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <TargetIcon size={11} />
+                            {targetText}
+                          </span>
+                        </TTag>
+                        {expired ? (
+                          <TTag t={t} tone="danger">Kedaluwarsa</TTag>
+                        ) : (
+                          <TTag t={t} tone="success">Aktif</TTag>
+                        )}
+                      </div>
+
+                      <div
                         style={{
-                          fontSize: 15,
-                          fontWeight: 700,
-                          color: expired ? t.text : isDark ? "#FEF08A" : "#78350F",
+                          fontSize: 13,
+                          color: t.textSecondary,
+                          marginTop: 6,
+                          whiteSpace: "pre-wrap",
+                          lineHeight: 1.55,
                         }}
                       >
-                        {ann.title}
-                      </span>
-                      <span
+                        {ann.content}
+                      </div>
+
+                      <div
                         style={{
-                          display: "inline-flex",
+                          display: "flex",
                           alignItems: "center",
-                          gap: 4,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          padding: "2px 8px",
-                          borderRadius: 99,
-                          background: expired ? t.subtle : isDark ? "rgba(234,179,8,0.22)" : "#FEF3C7",
-                          border: `1px solid ${expired ? t.border : isDark ? "rgba(234,179,8,0.4)" : "#FCD34D"}`,
-                          color: expired ? t.textMuted : isDark ? "#FEF08A" : "#92400E",
+                          gap: 12,
+                          flexWrap: "wrap",
+                          marginTop: 10,
+                          fontSize: 12,
+                          color: t.textMuted,
                         }}
                       >
-                        <TargetIcon size={11} />
-                        {targetText}
-                      </span>
-                      {expired && (
-                        <span
-                          style={{
-                            fontSize: 11,
-                            fontWeight: 600,
-                            padding: "2px 8px",
-                            borderRadius: 99,
-                            background: isDark ? "rgba(220,38,38,0.22)" : "#FEE2E2",
-                            color: isDark ? "#FCA5A5" : "#991B1B",
-                          }}
-                        >
-                          Kedaluwarsa
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                          <TAvatar t={t} name={ann.creator_name || "Manajemen"} size={18} />
+                          <span style={{ color: t.textSecondary, fontWeight: 500 }}>
+                            {ann.creator_name || ann.creator_short || "Manajemen"}
+                          </span>
                         </span>
-                      )}
-                    </div>
-
-                    <div
-                      style={{
-                        fontSize: 13,
-                        color: expired ? t.textSecondary : isDark ? t.text : "#78350F",
-                        marginTop: 6,
-                        whiteSpace: "pre-wrap",
-                        lineHeight: 1.55,
-                      }}
-                    >
-                      {ann.content}
-                    </div>
-
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 14,
-                        flexWrap: "wrap",
-                        marginTop: 10,
-                        fontSize: 11.5,
-                        color: expired ? t.textMuted : isDark ? "#FDE68A" : "#B45309",
-                      }}
-                    >
-                      <span>
-                        Dari <strong>{ann.creator_name || ann.creator_short || "Manajemen"}</strong>
-                      </span>
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                        <Clock size={12} />
-                        {formatWaktu(ann.created_at)}
-                      </span>
-                      {ann.expires_at && (
                         <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                          <Calendar size={12} />
-                          Tampil s/d {formatTanggal(ann.expires_at)}
+                          <Clock size={12} />
+                          {formatWaktu(ann.created_at)}
                         </span>
-                      )}
+                        {ann.expires_at && (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                            <Calendar size={12} />
+                            Tampil s/d {formatTanggal(ann.expires_at)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                      <TIconButton
+                        t={t}
+                        title="Edit pengumuman"
+                        onClick={() => {
+                          setEditItem(ann);
+                          setModalOpen(true);
+                        }}
+                        style={{ width: 32, height: 32 }}
+                      >
+                        <Pencil size={14} />
+                      </TIconButton>
+                      <TIconButton
+                        t={t}
+                        title="Hapus pengumuman"
+                        onClick={() => hapus(ann)}
+                        style={{ width: 32, height: 32, color: t.danger }}
+                      >
+                        <Trash2 size={14} />
+                      </TIconButton>
                     </div>
                   </div>
-
-                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditItem(ann);
-                        setModalOpen(true);
-                      }}
-                      title="Edit pengumuman"
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        border: `1px solid ${expired ? t.border : isDark ? "rgba(234,179,8,0.45)" : "#FCD34D"}`,
-                        background: isDark ? t.card : "#fff",
-                        color: isDark ? "#FDE047" : "#92400E",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Pencil size={14} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => hapus(ann)}
-                      title="Hapus pengumuman"
-                      style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 8,
-                        border: `1px solid ${isDark ? "rgba(220,38,38,0.45)" : "#FECACA"}`,
-                        background: isDark ? t.card : "#fff",
-                        color: "#DC2626",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Trash2 size={14} />
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
+                );
+              })}
+            </div>
+          )}
+        </TCard>
       </div>
 
       {modalOpen && (

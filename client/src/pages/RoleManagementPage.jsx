@@ -205,10 +205,10 @@ export function RoleManagementPage({ currentUser }) {
       <div className="shrink-0 px-6 pb-4 pt-5" style={{ borderBottom: `1px solid ${C.line}` }}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-[25px] font-extrabold leading-tight tracking-tight" style={{ color: C.text }}>
+            <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: C.text }}>
               Level &amp; Hak Akses
             </h1>
-            <p className="mt-1.5 text-[12.5px]" style={{ color: C.mute }}>
+            <p style={{ margin: "4px 0 0", fontSize: 13, color: C.mute }}>
               Level menentukan akses sekaligus jabatan. Atur apa yang boleh dilakukan tiap level.
             </p>
           </div>

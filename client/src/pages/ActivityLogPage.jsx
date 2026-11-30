@@ -248,12 +248,17 @@ export function ActivityLogPage() {
   };
 
   return (
-    <div style={{ padding: 16, display: "grid", gap: 12, maxWidth: 1100 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <Activity size={18} color={C.flame} />
-        <div style={{ fontFamily: FONT_B, fontSize: 16, fontWeight: 800, color: C.text }}>Activity Log</div>
-        <div style={{ fontSize: 12, color: C.mute }}>{total.toLocaleString("id-ID")} catatan</div>
-        <div style={{ marginLeft: "auto", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
+    <div style={{ padding: "20px 24px 48px", display: "grid", gap: 14, width: "100%", boxSizing: "border-box" }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: C.text }}>
+            Activity Log
+          </h1>
+          <p style={{ margin: "4px 0 0", fontSize: 13, color: C.mute }}>
+            {total.toLocaleString("id-ID")} catatan aktivitas sistem
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <label style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, color: C.mute, cursor: "pointer" }}>
             <input type="checkbox" checked={otomatis} onChange={(e) => setOtomatis(e.target.checked)} />
             Segarkan tiap 30 detik

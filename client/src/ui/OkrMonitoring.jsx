@@ -510,7 +510,7 @@ export function OkrMonitoring({
   };
 
   return (
-    <div style={{ padding: 20, overflowY: "auto" }}>
+    <div style={{ padding: "20px 24px 48px", overflowY: "auto" }}>
       <div style={{ display: "flex", alignItems: "flex-end", gap: 12, flexWrap: "wrap" }}>
         <div style={{ flex: 1, minWidth: 220 }}>
           <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text }}>

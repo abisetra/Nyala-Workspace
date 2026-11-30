@@ -162,7 +162,7 @@ export function KalenderPage({ t, currentUser }) {
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
-    <div style={{ display: "flex", flexDirection: "column", gap: 14, padding: "20px 24px 48px", maxWidth: 1360, margin: "0 auto", width: "100%", boxSizing: "border-box" }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 16, padding: "20px 24px 48px", width: "100%", boxSizing: "border-box" }}>
       {/* HEADER */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -186,7 +186,7 @@ export function KalenderPage({ t, currentUser }) {
             >
               <ChevronLeft size={16} />
             </button>
-            <h1 style={{ margin: "0 8px", fontSize: 20, fontWeight: 800, color: t.text, minWidth: 165, textAlign: "center" }}>
+            <h1 style={{ margin: "0 8px", fontSize: 22, fontWeight: 700, letterSpacing: "-.02em", color: t.text, minWidth: 165, textAlign: "center" }}>
               {BULAN_PENUH[ym.month - 1]} {ym.year}
             </h1>
             <button
