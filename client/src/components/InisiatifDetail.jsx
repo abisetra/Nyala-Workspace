@@ -5,6 +5,8 @@
  */
 import React, { useState } from "react";
 import { api } from "../api.js";
+import { TInput, TSelect } from "../ui/kit.jsx";
+import { DatePicker } from "./DatePicker.jsx";
 
 const STATUS = ["todo", "in_progress", "review", "blocked", "done"];
 const PRIORITAS = ["low", "medium", "high", "urgent"];
@@ -20,7 +22,6 @@ export function InisiatifDetail({ t, inisiatif, members = [], canInteract = true
     qty_target: inisiatif.qty_target ?? "",
     qty_result: inisiatif.qty_result ?? "",
     unit: inisiatif.unit || "",
-    collaborator_ids: (inisiatif.collaborators || []).map((k) => k.member_id),
   });
   const [komentar, setKomentar] = useState("");
   const [kirim, setKirim] = useState(false);
@@ -75,49 +76,49 @@ export function InisiatifDetail({ t, inisiatif, members = [], canInteract = true
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
         <div>
           <span style={label}>Status</span>
-          <select value={form.status} disabled={!canInteract} onChange={(e) => ubah("status", e.target.value)} style={gayaInput}>
+          <TSelect t={t} value={form.status} disabled={!canInteract} onChange={(e) => ubah("status", e.target.value)}>
             {STATUS.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
+          </TSelect>
         </div>
         <div>
           <span style={label}>Prioritas</span>
-          <select value={form.priority} disabled={!canInteract} onChange={(e) => ubah("priority", e.target.value)} style={gayaInput}>
+          <TSelect t={t} value={form.priority} disabled={!canInteract} onChange={(e) => ubah("priority", e.target.value)}>
             {PRIORITAS.map((v) => <option key={v} value={v}>{v}</option>)}
-          </select>
+          </TSelect>
         </div>
         <div>
           <span style={label}>Leader</span>
-          <select value={form.leader_id} disabled={!canInteract} onChange={(e) => ubah("leader_id", e.target.value)} style={gayaInput}>
+          <TSelect t={t} value={form.leader_id} disabled={!canInteract} onChange={(e) => ubah("leader_id", e.target.value)}>
             <option value="">—</option>
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </TSelect>
         </div>
         <div>
           <span style={label}>Assignee</span>
-          <select value={form.assignee_id} disabled={!canInteract} onChange={(e) => ubah("assignee_id", e.target.value)} style={gayaInput}>
+          <TSelect t={t} value={form.assignee_id} disabled={!canInteract} onChange={(e) => ubah("assignee_id", e.target.value)}>
             <option value="">—</option>
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </TSelect>
         </div>
         <div>
           <span style={label}>Mulai</span>
-          <input type="date" value={form.start_date} disabled={!canInteract} onChange={(e) => ubah("start_date", e.target.value)} style={gayaInput} />
+          <DatePicker value={form.start_date} disabled={!canInteract} onChange={(v) => ubah("start_date", v)} />
         </div>
         <div>
           <span style={label}>Tenggat</span>
-          <input type="date" value={form.due_date} disabled={!canInteract} onChange={(e) => ubah("due_date", e.target.value)} style={gayaInput} />
+          <DatePicker value={form.due_date} disabled={!canInteract} onChange={(v) => ubah("due_date", v)} />
         </div>
         <div>
           <span style={label}>Target</span>
-          <input type="number" value={form.qty_target} disabled={!canInteract} onChange={(e) => ubah("qty_target", e.target.value)} style={gayaInput} />
+          <TInput t={t} type="number" value={form.qty_target} disabled={!canInteract} onChange={(e) => ubah("qty_target", e.target.value)} />
         </div>
         <div>
           <span style={label}>Realisasi</span>
-          <input type="number" value={form.qty_result} disabled={!canInteract} onChange={(e) => ubah("qty_result", e.target.value)} style={gayaInput} />
+          <TInput t={t} type="number" value={form.qty_result} disabled={!canInteract} onChange={(e) => ubah("qty_result", e.target.value)} />
         </div>
         <div>
           <span style={label}>Satuan</span>
-          <input value={form.unit} disabled={!canInteract} placeholder="mis. peserta" onChange={(e) => ubah("unit", e.target.value)} style={gayaInput} />
+          <TInput t={t} value={form.unit} disabled={!canInteract} placeholder="mis. peserta" onChange={(e) => ubah("unit", e.target.value)} />
         </div>
       </div>
 
@@ -131,39 +132,6 @@ export function InisiatifDetail({ t, inisiatif, members = [], canInteract = true
           </div>
         </div>
       )}
-
-      <div>
-        <span style={label}>Kolaborator (boleh di luar assignee OKR)</span>
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
-          {members.map((m) => {
-            const dipilih = form.collaborator_ids.includes(m.id);
-            return (
-              <button
-                key={m.id}
-                type="button"
-                disabled={!canInteract}
-                onClick={() =>
-                  ubah(
-                    "collaborator_ids",
-                    dipilih ? form.collaborator_ids.filter((x) => x !== m.id) : [...form.collaborator_ids, m.id]
-                  )
-                }
-                style={{
-                  fontSize: 10.5,
-                  padding: "2px 8px",
-                  borderRadius: 999,
-                  cursor: canInteract ? "pointer" : "default",
-                  border: `1px solid ${dipilih ? t.accent : t.border}`,
-                  background: dipilih ? `${t.accent}1a` : "transparent",
-                  color: dipilih ? t.accent : t.textMuted,
-                }}
-              >
-                {m.short || m.name}
-              </button>
-            );
-          })}
-        </div>
-      </div>
 
       {canInteract && (
         <div>
@@ -193,12 +161,13 @@ export function InisiatifDetail({ t, inisiatif, members = [], canInteract = true
           {(inisiatif.comments || []).length === 0 && <span style={{ fontSize: 11, color: t.textMuted }}>Belum ada komentar.</span>}
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-          <input
+          <TInput
+            t={t}
             value={komentar}
             onChange={(e) => setKomentar(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") kirimKomentar(); }}
             placeholder="Tulis komentar…"
-            style={{ ...gayaInput, flex: 1 }}
+            style={{ flex: 1 }}
           />
           <button
             type="button"
