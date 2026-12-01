@@ -479,6 +479,10 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                               · {Number(sub.qty_result) || 0}/{Number(sub.qty_target)} {sub.unit || ""}
                             </span>
                           ) : null}
+                          <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>
+                            {sub.assignee_short || sub.assignee_name ? `· ${sub.assignee_short || sub.assignee_name}` : "· tanpa assignee"}
+                            {sub.leader_short || sub.leader_name ? ` · Leader ${sub.leader_short || sub.leader_name}` : ""}
+                          </span>
                         </span>
                         {canInteract && (
                           <button
