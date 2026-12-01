@@ -224,7 +224,7 @@ function cekBatasEditNonAdmin(aktor, targetId, body) {
 }
 
 router.patch("/api/members/:id", requireAdminOrHrOrPermission("team", "edit"), async (req, res) => {
-  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "is_direksi", "jabatan", "employee_id", "is_finance", "is_external", "is_active"];
+  const allowed = ["name", "short", "init", "color", "division_id", "level", "email", "password", "role", "is_hr", "jabatan", "employee_id", "is_finance", "is_external", "is_active"];
   const sets = [];
   const vals = [];
 

@@ -15,6 +15,7 @@ import * as m012 from "./012-kr-initiatives.js";
 import * as m013 from "./013-pengumuman.js";
 import * as m014 from "./014-hapus-ambang-performa-lama.js";
 import * as m015 from "./015-flag-direksi.js";
+import * as m016 from "./016-buang-kolom-is-direksi.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -32,4 +33,5 @@ export const MIGRASI = [
   { nomor: 13, nama: "pengumuman", naik: m013.naik },
   { nomor: 14, nama: "hapus-ambang-performa-lama", naik: m014.naik },
   { nomor: 15, nama: "flag-direksi", naik: m015.naik },
+  { nomor: 16, nama: "buang-kolom-is-direksi", naik: m016.naik },
 ];
