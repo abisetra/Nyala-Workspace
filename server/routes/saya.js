@@ -316,7 +316,7 @@ router.get("/api/saya", requireAuth, (req, res) => {
   let keyResults = [];
   let activeKrs = [];
   if (period) {
-    const perfData = buildPerformanceRankings(period.id);
+    const perfData = buildPerformanceRankings(period.id, { sertakanDireksi: true });
     const rankedWithData = (perfData.rankings || []).filter(
       (r) =>
         Number(r.performance_percent) > 0 ||

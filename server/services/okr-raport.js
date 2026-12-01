@@ -285,7 +285,7 @@ export async function kirimRaportPeriode({ periodeId, pengirim, anggotaId = null
     throw err;
   }
 
-  const { rankings } = buildPerformanceRankings(periodeId, {});
+  const { rankings } = buildPerformanceRankings(periodeId, { sertakanDireksi: true });
   const terkirim = [];
   const dilewati = [];
 
@@ -460,7 +460,7 @@ export async function susunSemuaRaportZip({ periodeId, pengirimNama = "", cookie
     throw err;
   }
 
-  const { rankings } = buildPerformanceRankings(periodeId, {});
+  const { rankings } = buildPerformanceRankings(periodeId, { sertakanDireksi: true });
   const basis = process.env.CETAK_URL_BASE || "http://127.0.0.1:5170";
   const berkas = [];
   const dipakai = new Set();
