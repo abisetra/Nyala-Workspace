@@ -357,6 +357,17 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   const avg12 = my12 ? Math.round(my12.avg * 100) / 100 : null;
   const st12 = avg12 !== null ? statusUntukPersen(avg12) : { label: "Belum dinilai", color: "#94A3B8", consequence: null };
 
+  // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
+  // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
+  const dilihatDireksi = Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM members
+          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
+      )
+      .get(memberId)
+  );
+
   const currBucket = perfByPeriod[selectedPeriod.id] || { map: {}, total: 0 };
   const myCurr = currBucket.map[memberId] || null;
   const scoreMonth = myCurr ? Math.round(Number(myCurr.performance_percent || 0) * 100) / 100 : null;
@@ -460,14 +471,14 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
       status_month_label: myCurr ? myCurr.status_label : "Belum dinilai",
       status_month_color: myCurr ? myCurr.status_color : "#94A3B8",
       status_month_consequence: myCurr ? myCurr.status_consequence || null : null,
-      rank_month: myCurr ? myCurr.rank : null,
-      total_ranked_month: currBucket.total,
+      rank_month: dilihatDireksi ? null : myCurr ? myCurr.rank : null,
+      total_ranked_month: dilihatDireksi ? null : currBucket.total,
       score_12m: avg12,
       months_12m_count: my12 ? my12.count : 0,
       status_12m_label: st12.label,
       status_12m_color: st12.color,
-      rank_12m: rank12Idx >= 0 ? rank12Idx + 1 : null,
-      total_ranked_12m: sorted12m.length,
+      rank_12m: dilihatDireksi ? null : rank12Idx >= 0 ? rank12Idx + 1 : null,
+      total_ranked_12m: dilihatDireksi ? null : sorted12m.length,
     },
     history_12m: history12m,
     okr_items: okrItems,
