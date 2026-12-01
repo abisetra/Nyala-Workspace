@@ -49,6 +49,7 @@ export const IZIN_HALAMAN = {
   okr: { izin: "monitoring.view" },
   "raport-okr": { izin: "raport_okr.view", hr: true },
   workspaces: { izin: "pm_workspace.view" },
+  agenda: null,
   kalender: null,
   karyawan: null,
   dm: { izin: "direct_messages.view" },

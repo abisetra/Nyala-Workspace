@@ -17,6 +17,10 @@ import * as m014 from "./014-hapus-ambang-performa-lama.js";
 import * as m015 from "./015-flag-direksi.js";
 import * as m016 from "./016-buang-kolom-is-direksi.js";
 import * as m017 from "./017-inisiatif-lengkap.js";
+import * as m018 from "./018-agenda-kehadiran-dan-baca-pengumuman.js";
+import * as m019 from "./019-achievement.js";
+import * as m020 from "./020-okr-workspace-sync.js";
+import * as m021 from "./021-initiative-workspace-list.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -36,4 +40,8 @@ export const MIGRASI = [
   { nomor: 15, nama: "flag-direksi", naik: m015.naik },
   { nomor: 16, nama: "buang-kolom-is-direksi", naik: m016.naik },
   { nomor: 17, nama: "inisiatif-lengkap", naik: m017.naik },
+  { nomor: 18, nama: "agenda-kehadiran-dan-baca-pengumuman", naik: m018.naik },
+  { nomor: 19, nama: "achievement", naik: m019.naik },
+  { nomor: 20, nama: "okr-workspace-sync", naik: m020.naik },
+  { nomor: 21, nama: "initiative-workspace-list", naik: m021.naik },
 ];

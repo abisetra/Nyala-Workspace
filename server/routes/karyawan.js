@@ -431,10 +431,11 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
     .all(memberId, memberId, memberId)
     .map((r) => ({ ...r, source: "pm" }));
 
+  const syncedPmIds = new Set(pmRows.map((t) => t.id));
   const initRows = db
     .prepare(
       `SELECT
-         i.id, i.kr_id, i.parent_id, i.title AS name, i.description, i.status, i.priority,
+         i.id, i.kr_id, i.parent_id, i.pm_task_id, i.title AS name, i.description, i.status, i.priority,
          i.start_date, i.due_date, i.completed_at, i.created_at, i.updated_at,
          kr.name AS kr_name,
          pi.title AS parent_name,
@@ -446,6 +447,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
        WHERE i.assignee_id = ? OR (i.assignee_id IS NULL AND i.created_by = ?)`
     )
     .all(memberId, memberId)
+    .filter((r) => !r.pm_task_id || !syncedPmIds.has(r.pm_task_id))
     .map((r) => ({ ...r, source: "kr_initiative" }));
 
   const allMemberTasks = [...initRows, ...pmRows];

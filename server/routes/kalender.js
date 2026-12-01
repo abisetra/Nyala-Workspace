@@ -1,20 +1,20 @@
 /**
- * Endpoint halaman "Kalender" (/api/kalender) dan CRUD Agenda (/api/kalender/agendas).
- * Kalender menggabungkan tugas PM (berdasarkan due_date) dan agenda jadwal
- * (pribadi maupun tim) yang otomatis tampil juga di halaman Tugas Saya.
+ * Endpoint halaman "Kalender" (/api/kalender), halaman "Agenda" (/api/kalender/agendas),
+ * CRUD Agenda, serta konfirmasi kehadiran (RSVP) peserta.
  */
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
-import { ambilWorkspaceDanList } from "./saya.js";
+import { ambilWorkspaceDanList, hariIniWIB } from "./saya.js";
 import { uid } from "../utils.js";
 
 const router = Router();
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
+const KATEGORI_VALID = ["Meeting", "Kegiatan kantor", "Event", "Pelatihan", "Lainnya"];
 
 function validTanggal(v) {
   return typeof v === "string" && ISO_DATE_RE.test(v);
@@ -24,16 +24,29 @@ function validJam(v) {
   return !v || (typeof v === "string" && TIME_RE.test(v));
 }
 
+function ambilAnggotaAktifIds() {
+  return db
+    .prepare("SELECT id FROM members WHERE is_bot = 0 AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1")
+    .all()
+    .map((m) => m.id);
+}
+
 function formatAgendaDenganPeserta(agendaRows, currentUser) {
   if (!agendaRows.length) return [];
   const ids = agendaRows.map((a) => a.id);
   const ph = ids.map(() => "?").join(",");
   const parts = db
     .prepare(
-      `SELECT p.agenda_id, m.id, m.name, m.short, m.init, m.color
+      `SELECT p.agenda_id, p.rsvp_status, p.rsvp_reason, p.rsvp_at,
+              m.id, m.name, m.short, m.init, m.color,
+              d.name AS division_name
        FROM calendar_agenda_participants p
        JOIN members m ON p.member_id = m.id
-       WHERE p.agenda_id IN (${ph})`
+       LEFT JOIN divisions d ON m.division_id = d.id
+       WHERE p.agenda_id IN (${ph})
+       ORDER BY
+         CASE p.rsvp_status WHEN 'attending' THEN 0 WHEN 'declined' THEN 1 ELSE 2 END,
+         m.name ASC`
     )
     .all(...ids);
 
@@ -45,15 +58,50 @@ function formatAgendaDenganPeserta(agendaRows, currentUser) {
       short: r.short,
       init: r.init,
       color: r.color,
+      division_name: r.division_name || null,
+      rsvp_status: r.rsvp_status || "pending",
+      rsvp_reason: r.rsvp_reason || "",
+      rsvp_at: r.rsvp_at || null,
     });
   }
 
   const isAdmin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
-  return agendaRows.map((a) => ({
-    ...a,
-    participants: map[a.id] || [],
-    can_edit: isAdmin || a.created_by === currentUser?.id,
-  }));
+  const myId = String(currentUser?.id || "");
+
+  return agendaRows.map((a) => {
+    const participants = map[a.id] || [];
+    let attending = 0;
+    let declined = 0;
+    let pending = 0;
+    let myPart = null;
+    for (const p of participants) {
+      if (p.rsvp_status === "attending") attending += 1;
+      else if (p.rsvp_status === "declined") declined += 1;
+      else pending += 1;
+      if (String(p.id) === myId) myPart = p;
+    }
+
+    const canRsvp = Boolean(myPart || a.scope === "all");
+    return {
+      ...a,
+      category: a.category || "Meeting",
+      attendance_type: a.attendance_type || "optional",
+      participants,
+      rsvp_summary: {
+        attending,
+        declined,
+        pending,
+        total: participants.length,
+      },
+      my_rsvp: myPart
+        ? { status: myPart.rsvp_status, reason: myPart.rsvp_reason, at: myPart.rsvp_at, invited: true }
+        : a.scope === "all"
+          ? { status: "pending", reason: "", at: null, invited: true }
+          : null,
+      can_rsvp: canRsvp,
+      can_edit: isAdmin || String(a.created_by) === myId,
+    };
+  });
 }
 
 // ============================================================
@@ -108,7 +156,7 @@ router.get("/api/kalender", requireAuth, (req, res) => {
     )
     .all(...taskParams);
 
-  // 2. Agenda pada bulan ini (agenda pribadi hanya terlihat pembuat & peserta; agenda 'all' terlihat semua)
+  // 2. Agenda pada bulan ini
   const agendaRows = db
     .prepare(
       `SELECT DISTINCT a.*,
@@ -139,6 +187,55 @@ router.get("/api/kalender", requireAuth, (req, res) => {
 });
 
 // ============================================================
+// GET /api/kalender/agendas?scope=mine|all — Daftar Agenda (halaman #agenda)
+// ============================================================
+router.get("/api/kalender/agendas", requireAuth, (req, res) => {
+  const scope = req.query.scope === "all" ? "all" : "mine";
+  const userId = req.user.id;
+  const today = hariIniWIB();
+
+  let agendaRows;
+  if (scope === "all") {
+    agendaRows = db
+      .prepare(
+        `SELECT DISTINCT a.*,
+           m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
+         FROM calendar_agendas a
+         LEFT JOIN members m ON a.created_by = m.id
+         LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
+         WHERE a.scope = 'all' OR a.created_by = ? OR p.member_id = ?
+         ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at DESC`
+      )
+      .all(userId, userId);
+  } else {
+    agendaRows = db
+      .prepare(
+        `SELECT DISTINCT a.*,
+           m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
+         FROM calendar_agendas a
+         LEFT JOIN members m ON a.created_by = m.id
+         LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
+         WHERE a.created_by = ? OR p.member_id = ? OR a.scope = 'all'
+         ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at DESC`
+      )
+      .all(userId, userId);
+  }
+
+  const formatted = formatAgendaDenganPeserta(agendaRows, req.user);
+  const agendas =
+    scope === "mine"
+      ? formatted.filter(
+          (ag) =>
+            String(ag.created_by) === String(userId) ||
+            ag.participants.some((p) => String(p.id) === String(userId)) ||
+            ag.scope === "all"
+        )
+      : formatted;
+
+  res.json({ today, scope, agendas });
+});
+
+// ============================================================
 // POST /api/kalender/agendas — Buat agenda baru
 // ============================================================
 router.post("/api/kalender/agendas", requireAuth, (req, res) => {
@@ -152,6 +249,11 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
     location = "",
     color = "#2F5BEA",
     scope = "personal",
+    category = "Meeting",
+    online_link = "",
+    attendance_type = "optional",
+    rsvp_deadline = null,
+    preparation = "",
     participant_ids = [],
   } = req.body || {};
 
@@ -162,17 +264,25 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
   if (!validJam(start_time) || !validJam(end_time)) {
     return res.status(400).json({ error: "Format jam tidak valid (HH:MM)" });
   }
-
+  const rsvpDeadlineVal = rsvp_deadline && validTanggal(rsvp_deadline) ? rsvp_deadline : null;
+  const kategoriVal = KATEGORI_VALID.includes(category) ? category : "Meeting";
+  const attendanceVal = attendance_type === "required" ? "required" : "optional";
   const scopeVal = scope === "all" ? "all" : "personal";
   const id = `ag_${uid()}_${Date.now().toString(36)}`;
   const now = Date.now();
-  const pesertaUnik = [...new Set((Array.isArray(participant_ids) ? participant_ids : []).filter(Boolean))];
+
+  let pesertaUnik = [...new Set((Array.isArray(participant_ids) ? participant_ids : []).filter(Boolean).map(String))];
+  if (scopeVal === "all" && pesertaUnik.length === 0) {
+    pesertaUnik = ambilAnggotaAktifIds();
+  }
 
   const tx = db.transaction(() => {
     db.prepare(
       `INSERT INTO calendar_agendas
-         (id, title, description, start_date, end_date, start_time, end_time, location, color, scope, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, title, description, start_date, end_date, start_time, end_time, location, color, scope,
+          category, online_link, attendance_type, rsvp_deadline, preparation,
+          created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     ).run(
       id,
       judul,
@@ -184,13 +294,18 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
       String(location || "").trim() || null,
       String(color || "#2F5BEA").slice(0, 24),
       scopeVal,
+      kategoriVal,
+      String(online_link || "").trim() || null,
+      attendanceVal,
+      rsvpDeadlineVal,
+      String(preparation || "").trim() || null,
       req.user.id,
       now,
       now
     );
 
     const insP = db.prepare(
-      "INSERT OR IGNORE INTO calendar_agenda_participants (agenda_id, member_id) VALUES (?, ?)"
+      "INSERT OR IGNORE INTO calendar_agenda_participants (agenda_id, member_id, rsvp_status) VALUES (?, ?, 'pending')"
     );
     for (const mid of pesertaUnik) {
       insP.run(id, mid);
@@ -200,14 +315,14 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
 
   // Notifikasi peserta yang diundang (selain pembuat)
   for (const mid of pesertaUnik) {
-    if (mid === req.user.id) continue;
+    if (String(mid) === String(req.user.id)) continue;
     try {
       createNotification(
         mid,
         "agenda_invited",
-        "Agenda Baru",
+        "Undangan Agenda",
         `${req.user.name} mengundang Anda ke agenda "${judul}" (${start_date}${start_time ? " " + start_time : ""})`,
-        "kalender"
+        "agenda"
       );
     } catch {
       // Abaikan jika member tidak valid
@@ -267,22 +382,48 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   const location = body.location !== undefined ? (String(body.location || "").trim() || null) : existing.location;
   const color = body.color !== undefined ? String(body.color || "#2F5BEA").slice(0, 24) : existing.color;
   const scopeVal = body.scope !== undefined ? (body.scope === "all" ? "all" : "personal") : existing.scope;
+  const kategoriVal = body.category !== undefined
+    ? (KATEGORI_VALID.includes(body.category) ? body.category : "Meeting")
+    : (existing.category || "Meeting");
+  const onlineLink = body.online_link !== undefined ? (String(body.online_link || "").trim() || null) : existing.online_link;
+  const attendanceVal = body.attendance_type !== undefined
+    ? (body.attendance_type === "required" ? "required" : "optional")
+    : (existing.attendance_type || "optional");
+  const rsvpDeadline = body.rsvp_deadline !== undefined
+    ? (body.rsvp_deadline && validTanggal(body.rsvp_deadline) ? body.rsvp_deadline : null)
+    : existing.rsvp_deadline;
+  const preparation = body.preparation !== undefined ? (String(body.preparation || "").trim() || null) : existing.preparation;
   const now = Date.now();
 
   const tx = db.transaction(() => {
     db.prepare(
       `UPDATE calendar_agendas
        SET title = ?, description = ?, start_date = ?, end_date = ?, start_time = ?, end_time = ?,
-           location = ?, color = ?, scope = ?, updated_at = ?
+           location = ?, color = ?, scope = ?, category = ?, online_link = ?, attendance_type = ?,
+           rsvp_deadline = ?, preparation = ?, updated_at = ?
        WHERE id = ?`
-    ).run(title, description, startDate, endDate, startTime, endTime, location, color, scopeVal, now, existing.id);
+    ).run(
+      title, description, startDate, endDate, startTime, endTime,
+      location, color, scopeVal, kategoriVal, onlineLink, attendanceVal,
+      rsvpDeadline, preparation, now, existing.id
+    );
 
     if (Array.isArray(body.participant_ids)) {
-      db.prepare("DELETE FROM calendar_agenda_participants WHERE agenda_id = ?").run(existing.id);
+      const nextIds = new Set(body.participant_ids.filter(Boolean).map(String));
+      const existingParts = db
+        .prepare("SELECT member_id FROM calendar_agenda_participants WHERE agenda_id = ?")
+        .all(existing.id)
+        .map((r) => String(r.member_id));
+
+      // Hapus hanya peserta yang dikeluarkan, pertahankan status RSVP peserta yang masih diundang
+      const delP = db.prepare("DELETE FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?");
+      for (const oldId of existingParts) {
+        if (!nextIds.has(oldId)) delP.run(existing.id, oldId);
+      }
       const insP = db.prepare(
-        "INSERT OR IGNORE INTO calendar_agenda_participants (agenda_id, member_id) VALUES (?, ?)"
+        "INSERT OR IGNORE INTO calendar_agenda_participants (agenda_id, member_id, rsvp_status) VALUES (?, ?, 'pending')"
       );
-      for (const mid of [...new Set(body.participant_ids.filter(Boolean))]) {
+      for (const mid of nextIds) {
         insP.run(existing.id, mid);
       }
     }
@@ -296,6 +437,57 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
     entityId: existing.id,
     entityName: title,
     summary: `Memperbarui agenda "${title}" (${startDate})`,
+  });
+
+  const row = db
+    .prepare(
+      `SELECT a.*, m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
+       FROM calendar_agendas a
+       LEFT JOIN members m ON a.created_by = m.id
+       WHERE a.id = ?`
+    )
+    .get(existing.id);
+
+  res.json(formatAgendaDenganPeserta([row], req.user)[0]);
+});
+
+// ============================================================
+// POST /api/kalender/agendas/:id/rsvp — Konfirmasi kehadiran peserta
+// ============================================================
+router.post("/api/kalender/agendas/:id/rsvp", requireAuth, (req, res) => {
+  const existing = db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Agenda tidak ditemukan" });
+
+  const status = String(req.body?.status || "").trim();
+  if (!["attending", "declined"].includes(status)) {
+    return res.status(400).json({ error: "Status kehadiran harus 'attending' (hadir) atau 'declined' (tidak hadir)" });
+  }
+  const reason = status === "declined" ? String(req.body?.reason || "").trim().slice(0, 300) : "";
+
+  const myId = req.user.id;
+  const sudahPeserta = db
+    .prepare("SELECT 1 FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?")
+    .get(existing.id, myId);
+
+  if (!sudahPeserta && existing.scope !== "all" && String(existing.created_by) !== String(myId)) {
+    return res.status(403).json({ error: "Anda tidak terdaftar sebagai undangan pada agenda ini" });
+  }
+
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO calendar_agenda_participants (agenda_id, member_id, rsvp_status, rsvp_reason, rsvp_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(agenda_id, member_id)
+     DO UPDATE SET rsvp_status = excluded.rsvp_status, rsvp_reason = excluded.rsvp_reason, rsvp_at = excluded.rsvp_at`
+  ).run(existing.id, myId, status, reason || null, now);
+
+  recordLog({
+    actorId: myId,
+    action: "update",
+    entityType: "agenda_rsvp",
+    entityId: existing.id,
+    entityName: existing.title,
+    summary: `Konfirmasi ${status === "attending" ? "hadir" : "tidak hadir"} pada agenda "${existing.title}"`,
   });
 
   const row = db

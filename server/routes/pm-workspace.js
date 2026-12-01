@@ -4,6 +4,7 @@ import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, requirePermission, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
+import { sinkronkanPmTaskKeInitiative } from "../services/okr-workspace.js";
 import {
   requireWorkspaceAccess,
   requireWorkspaceOwner,
@@ -228,6 +229,7 @@ router.get("/api/pm/workspaces/:id/members", requireAuth, requireWorkspaceAccess
     LEFT JOIN members m ON wm.member_id = m.id
     LEFT JOIN divisions d ON m.division_id = d.id
     WHERE wm.workspace_id = ?
+      AND COALESCE(m.is_active, 1) = 1
     ORDER BY wm.added_at
   `).all(req.params.id);
 
@@ -614,7 +616,7 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
   try {
     const allowedFields = [
       "name", "description", "leader_id", "status",
-      "priority", "start_date", "due_date", "completed_at", "kr_id", "parent_id"
+      "priority", "start_date", "due_date", "completed_at", "kr_id", "parent_id", "list_id"
     ];
 
     const updates = [];
@@ -674,6 +676,12 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
           );
         }
       }
+    }
+
+    try {
+      sinkronkanPmTaskKeInitiative(db, req.params.id);
+    } catch (syncErr) {
+      console.error("[okr-workspace] sync balik task ke initiative gagal:", syncErr.message);
     }
 
     res.json({ success: true });

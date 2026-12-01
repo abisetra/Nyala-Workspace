@@ -17,6 +17,7 @@ import {
 import { api } from "../api.js";
 import { TCard, TAvatar, TInput, TButton } from "../ui/kit.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
+import { AchievementSection } from "../components/AchievementSection.jsx";
 import { formatPersen } from "../lib/rupiah.js";
 import { showError } from "../utils/alert.js";
 
@@ -508,6 +509,9 @@ function ProfilKaryawanView({ t, memberId, initialPeriodId, onBack }) {
             </table>
           </div>
         </TCard>
+
+        {/* ACHIEVEMENT KARYAWAN */}
+        <AchievementSection t={t} memberId={memberId} limit={30} />
 
         {/* RINCIAN OKR BULAN TERPILIH */}
         <TCard t={t} style={{ overflow: "hidden" }}>

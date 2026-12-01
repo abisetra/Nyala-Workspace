@@ -72,7 +72,8 @@ router.get("/api/activity-log/export.csv", requireAuth, requirePermission("activ
 // Mutations stay admin-guarded below.
 router.get("/api/members", requireAuth, (req, res) => {
   const includeBot = req.query.include_bot !== "false";
-  let rows = listMembers({ includeBot });
+  const includeInactive = req.query.include_inactive === "true" || req.query.include_inactive === "1";
+  let rows = listMembers({ includeBot, includeInactive });
   // Akun eksternal hanya melihat dirinya dan rekan di workspace yang sama
   // (dibutuhkan untuk memilih penanggung jawab task), bukan seluruh karyawan.
   if (aksesEksternal(req.user)) {

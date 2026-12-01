@@ -54,7 +54,10 @@ export const api = {
     }),
 
   // Members
-  members: () => fetchJson("/api/members"),
+  members: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/members${query ? "?" + query : ""}`);
+  },
   createMember: (data) =>
     fetchJson("/api/members", { method: "POST", body: JSON.stringify(data) }),
   updateMember: (id, data) =>
@@ -160,6 +163,12 @@ export const api = {
     fetchJson(`/api/okr/periods/${id}`, {
       method: "PATCH",
       body: JSON.stringify(data),
+    }),
+
+  syncPeriodWorkspace: (id) =>
+    fetchJson(`/api/okr/periods/${id}/sync-workspace`, {
+      method: "POST",
+      body: "{}",
     }),
 
   // OKR Objectives
@@ -502,10 +511,16 @@ export const api = {
     const query = new URLSearchParams(params).toString();
     return fetchJson(`/api/kalender${query ? "?" + query : ""}`);
   },
+  getAgendas: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/kalender/agendas${query ? "?" + query : ""}`);
+  },
   createAgenda: (data) =>
     fetchJson("/api/kalender/agendas", { method: "POST", body: JSON.stringify(data) }),
   updateAgenda: (id, data) =>
     fetchJson(`/api/kalender/agendas/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  rsvpAgenda: (id, data) =>
+    fetchJson(`/api/kalender/agendas/${id}/rsvp`, { method: "POST", body: JSON.stringify(data) }),
   deleteAgenda: (id) =>
     fetchJson(`/api/kalender/agendas/${id}`, { method: "DELETE" }),
 
@@ -527,7 +542,7 @@ export const api = {
     return fetchJson(`/api/karyawan/${encodeURIComponent(id)}${query ? "?" + query : ""}`);
   },
 
-  // Pengumuman (Direksi & HR)
+  // Pengumuman (VP, Direksi, & HR)
   getAnnouncements: () => fetchJson("/api/announcements"),
   createAnnouncement: (data) =>
     fetchJson("/api/announcements", { method: "POST", body: JSON.stringify(data) }),
@@ -535,4 +550,20 @@ export const api = {
     fetchJson(`/api/announcements/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteAnnouncement: (id) =>
     fetchJson(`/api/announcements/${id}`, { method: "DELETE" }),
+  markAnnouncementRead: (id) =>
+    fetchJson(`/api/announcements/${id}/read`, { method: "POST", body: "{}" }),
+  getAnnouncementReaders: (id) =>
+    fetchJson(`/api/announcements/${id}/readers`),
+
+  // Achievement (Apresiasi Capaian Kerja)
+  getAchievements: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/achievements${query ? "?" + query : ""}`);
+  },
+  createAchievement: (data) =>
+    fetchJson("/api/achievements", { method: "POST", body: JSON.stringify(data) }),
+  addAchievementComment: (id, content) =>
+    fetchJson(`/api/achievements/${id}/comments`, { method: "POST", body: JSON.stringify({ content }) }),
+  deleteAchievement: (id) =>
+    fetchJson(`/api/achievements/${id}`, { method: "DELETE" }),
 };

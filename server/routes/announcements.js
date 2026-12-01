@@ -40,11 +40,66 @@ function parseIds(raw) {
   }
 }
 
+function ambilTargetAnggotaPengumuman(ann) {
+  const targetIds = parseIds(ann.target_ids);
+  if (ann.target_type === "all") {
+    return db
+      .prepare(
+        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
+         FROM members m
+         LEFT JOIN divisions d ON m.division_id = d.id
+         WHERE m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0 AND COALESCE(m.is_active, 1) = 1
+         ORDER BY m.name ASC`
+      )
+      .all();
+  }
+  if (ann.target_type === "division" && targetIds.length) {
+    const ph = targetIds.map(() => "?").join(",");
+    return db
+      .prepare(
+        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
+         FROM members m
+         LEFT JOIN divisions d ON m.division_id = d.id
+         WHERE m.division_id IN (${ph})
+           AND m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0 AND COALESCE(m.is_active, 1) = 1
+         ORDER BY m.name ASC`
+      )
+      .all(...targetIds);
+  }
+  if (ann.target_type === "members" && targetIds.length) {
+    const ph = targetIds.map(() => "?").join(",");
+    return db
+      .prepare(
+        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
+         FROM members m
+         LEFT JOIN divisions d ON m.division_id = d.id
+         WHERE m.id IN (${ph}) AND COALESCE(m.is_active, 1) = 1
+         ORDER BY m.name ASC`
+      )
+      .all(...targetIds);
+  }
+  return [];
+}
+
 function formatBarisPengumuman(rows, todayIso) {
   const divisions = db.prepare("SELECT id, name FROM divisions").all();
   const divMap = Object.fromEntries(divisions.map((d) => [String(d.id), d.name]));
-  const members = db.prepare("SELECT id, name, short FROM members").all();
+  const members = db.prepare("SELECT id, name, short, division_id, is_bot, is_external, is_active FROM members").all();
   const memMap = Object.fromEntries(members.map((m) => [String(m.id), m.short || m.name]));
+  const activeMembers = members.filter(
+    (m) => !m.is_bot && Number(m.is_external ?? 0) === 0 && Number(m.is_active ?? 1) !== 0
+  );
+
+  // Hitung jumlah pembaca per pengumuman
+  const readCounts = {};
+  if (rows.length) {
+    const ids = rows.map((r) => r.id);
+    const ph = ids.map(() => "?").join(",");
+    const rcRows = db
+      .prepare(`SELECT announcement_id, COUNT(*) AS cnt FROM announcement_reads WHERE announcement_id IN (${ph}) GROUP BY announcement_id`)
+      .all(...ids);
+    for (const rc of rcRows) readCounts[rc.announcement_id] = Number(rc.cnt) || 0;
+  }
 
   return rows.map((r) => {
     const targetIds = parseIds(r.target_ids);
@@ -54,31 +109,41 @@ function formatBarisPengumuman(rows, todayIso) {
         : r.target_type === "division"
           ? targetIds.map((id) => divMap[id] || id)
           : targetIds.map((id) => memMap[id] || id);
+    const totalTargets =
+      r.target_type === "all"
+        ? activeMembers.length
+        : r.target_type === "division"
+          ? activeMembers.filter((m) => m.division_id && targetIds.includes(String(m.division_id))).length
+          : targetIds.length;
     const isExpired = Boolean(r.expires_at && r.expires_at < todayIso);
     return {
       ...r,
       target_ids: targetIds,
       target_labels: targetLabels,
       is_expired: isExpired,
+      read_count: readCounts[r.id] || 0,
+      total_targets: totalTargets,
     };
   });
 }
 
 export function ambilPengumumanUntukUser(user, todayIso = hariIniWIB()) {
+  const myId = String(user?.id || "");
   const rows = db
     .prepare(
       `SELECT a.*,
          m.name AS creator_name, m.short AS creator_short, m.role AS creator_role, m.level AS creator_level
        FROM announcements a
        LEFT JOIN members m ON a.created_by = m.id
+       LEFT JOIN announcement_reads ar ON ar.announcement_id = a.id AND ar.member_id = ?
        WHERE a.is_active = 1
+         AND ar.member_id IS NULL
          AND (a.expires_at IS NULL OR a.expires_at = '' OR a.expires_at >= ?)
        ORDER BY a.created_at DESC`
     )
-    .all(todayIso);
+    .all(myId, todayIso);
 
   const formatted = formatBarisPengumuman(rows, todayIso);
-  const myId = String(user?.id || "");
   const myDiv = String(user?.division_id || "");
 
   return formatted.filter(
@@ -223,6 +288,71 @@ router.patch("/api/announcements/:id", requireAuth, (req, res) => {
 
   const updated = ambilSemuaPengumuman().find((a) => a.id === existing.id);
   res.json(updated || { id: existing.id });
+});
+
+// POST /api/announcements/:id/read — Tandai pengumuman sudah dibaca oleh user saat ini
+router.post("/api/announcements/:id/read", requireAuth, (req, res) => {
+  const existing = db.prepare("SELECT id, title FROM announcements WHERE id = ?").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Pengumuman tidak ditemukan" });
+
+  const now = Date.now();
+  db.prepare(
+    `INSERT INTO announcement_reads (announcement_id, member_id, read_at)
+     VALUES (?, ?, ?)
+     ON CONFLICT(announcement_id, member_id) DO NOTHING`
+  ).run(existing.id, req.user.id, now);
+
+  res.json({ ok: true, read_at: now });
+});
+
+// GET /api/announcements/:id/readers — Detail siapa yang sudah dan belum membaca
+router.get("/api/announcements/:id/readers", requireAuth, (req, res) => {
+  if (!bolehKelolaPengumuman(req.user)) {
+    return res.status(403).json({ error: "Hanya VP, Direksi, atau HR yang dapat melihat detail pembaca" });
+  }
+  const existing = db.prepare("SELECT * FROM announcements WHERE id = ?").get(req.params.id);
+  if (!existing) return res.status(404).json({ error: "Pengumuman tidak ditemukan" });
+
+  const targets = ambilTargetAnggotaPengumuman(existing);
+  const readRows = db
+    .prepare(
+      `SELECT ar.member_id, ar.read_at, m.name, m.short, m.color, d.name AS division_name
+       FROM announcement_reads ar
+       JOIN members m ON ar.member_id = m.id
+       LEFT JOIN divisions d ON m.division_id = d.id
+       WHERE ar.announcement_id = ?
+       ORDER BY ar.read_at DESC`
+    )
+    .all(existing.id);
+
+  const readMap = new Map(readRows.map((r) => [String(r.member_id), r]));
+  const readers = readRows.map((r) => ({
+    id: r.member_id,
+    name: r.name,
+    short: r.short,
+    color: r.color,
+    division_name: r.division_name || null,
+    read_at: r.read_at,
+  }));
+  const unread = targets
+    .filter((t) => !readMap.has(String(t.id)))
+    .map((t) => ({
+      id: t.id,
+      name: t.name,
+      short: t.short,
+      color: t.color,
+      division_name: t.division_name || null,
+    }));
+
+  res.json({
+    announcement_id: existing.id,
+    title: existing.title,
+    total_targets: targets.length,
+    read_count: readers.length,
+    unread_count: unread.length,
+    readers,
+    unread,
+  });
 });
 
 // DELETE /api/announcements/:id

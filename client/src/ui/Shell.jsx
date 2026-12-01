@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, Users, Megaphone } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, CalendarCheck, Users, Megaphone } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
@@ -19,6 +19,7 @@ const MENU = [
   { id: "okr", label: "OKR Monitoring", icon: Target },
   { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
   { id: "workspaces", label: "Workspaces", icon: Box },
+  { id: "agenda", label: "Agenda", icon: CalendarCheck },
   { id: "kalender", label: "Kalender", icon: Calendar },
   { id: "karyawan", label: "Karyawan", icon: Users },
   { id: "dm", label: "Direct Messages", icon: MessageSquare },
@@ -83,6 +84,27 @@ export default function Shell({
       return true;
     }
   });
+  const [bagianTutup, setBagianTutup] = React.useState(() => {
+    try {
+      const raw = localStorage.getItem("nyala-sidebar-collapsed");
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  });
+
+  function toggleBagian(kunci) {
+    setBagianTutup((prev) => {
+      const next = { ...prev, [kunci]: !prev[kunci] };
+      try {
+        localStorage.setItem("nyala-sidebar-collapsed", JSON.stringify(next));
+      } catch {
+        /* localStorage tidak tersedia */
+      }
+      return next;
+    });
+  }
 
   React.useEffect(() => {
     let batal = false;
@@ -765,11 +787,30 @@ export default function Shell({
             : {}),
         }}>
           <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-          <div style={{ padding: "14px 12px 6px", fontSize: 12, fontWeight: 700, letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted }}>
+          <button
+            type="button"
+            onClick={() => toggleBagian("menu-utama")}
+            aria-expanded={!bagianTutup["menu-utama"]}
+            title={bagianTutup["menu-utama"] ? "Tampilkan Menu utama" : "Sembunyikan Menu utama"}
+            style={{
+              width: "100%", display: "flex", alignItems: "center", gap: 6,
+              padding: "14px 12px 6px", background: "transparent", border: 0,
+              cursor: "pointer", fontFamily: t.font, textAlign: "left",
+              fontSize: 12, fontWeight: 700, letterSpacing: ".04em",
+              textTransform: "uppercase", color: t.textMuted,
+            }}>
             Menu utama
-          </div>
+            <ChevronDown
+              size={14}
+              style={{
+                marginLeft: "auto",
+                transform: bagianTutup["menu-utama"] ? "rotate(-90deg)" : "rotate(0deg)",
+                transition: "transform .18s ease",
+              }}
+            />
+          </button>
 
-          {[...MENU, ...MENU_ADMIN].filter((m) => menuBoleh(m, user)).map((item) => {
+          {!bagianTutup["menu-utama"] && [...MENU, ...MENU_ADMIN].filter((m) => menuBoleh(m, user)).map((item) => {
             const Icon = item.icon;
             const active = page === item.id;
 
@@ -866,32 +907,58 @@ export default function Shell({
 
           {halaman.length > 0 && (
             <>
-              {kelompokHalaman(halaman).map(({ kategori, halaman: isiKategori }) => (
-                    <div key={kategori}>
-                      <div style={{
-                        padding: "14px 12px 6px", fontSize: 12, fontWeight: 700,
-                        letterSpacing: ".04em", textTransform: "uppercase", color: t.textMuted,
+              {kelompokHalaman(halaman).map(({ kategori, halaman: isiKategori }) => {
+                const keyKat = `kat:${kategori}`;
+                const terbuka = !bagianTutup[keyKat];
+                return (
+                  <div key={kategori}>
+                    <button
+                      type="button"
+                      onClick={() => toggleBagian(keyKat)}
+                      aria-expanded={terbuka}
+                      title={terbuka ? `Sembunyikan ${kategori}` : `Tampilkan ${kategori}`}
+                      style={{
+                        width: "100%", display: "flex", alignItems: "center", gap: 6,
+                        padding: "14px 12px 6px", background: "transparent", border: 0,
+                        cursor: "pointer", fontFamily: t.font, textAlign: "left",
+                        fontSize: 12, fontWeight: 700, letterSpacing: ".04em",
+                        textTransform: "uppercase", color: t.textMuted,
                       }}>
-                        {kategori}
-                      </div>
-                      {isiKategori
-                        .map((h) => {
-                          const aktif = page === "halaman" && String(halamanAktif) === String(h.slug);
-                          return (
-                            <button
-                              key={h.id}
-                              onClick={() => { onNavigate?.(`halaman:${h.slug}`); setMenuMobil(false); }}
-                              title={h.title}
-                              style={{ ...itemStyle(aktif), fontSize: 13 }}>
-                              <span style={{ fontSize: 13, lineHeight: 1 }}>{h.icon || "📄"}</span>
-                              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                {h.title}
-                              </span>
-                            </button>
-                          );
-                        })}
-                    </div>
-                  ))}
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{kategori}</span>
+                      <span style={{
+                        marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 4,
+                        fontSize: 10.5, fontWeight: 700, letterSpacing: 0, textTransform: "none",
+                        color: t.textMuted, flex: "none",
+                      }}>
+                        {isiKategori.length}
+                        <ChevronDown
+                          size={14}
+                          style={{
+                            transform: terbuka ? "rotate(0deg)" : "rotate(-90deg)",
+                            transition: "transform .18s ease",
+                          }}
+                        />
+                      </span>
+                    </button>
+                    {terbuka && isiKategori
+                      .map((h) => {
+                        const aktif = page === "halaman" && String(halamanAktif) === String(h.slug);
+                        return (
+                          <button
+                            key={h.id}
+                            onClick={() => { onNavigate?.(`halaman:${h.slug}`); setMenuMobil(false); }}
+                            title={h.title}
+                            style={{ ...itemStyle(aktif), fontSize: 13 }}>
+                            <span style={{ fontSize: 13, lineHeight: 1 }}>{h.icon || "📄"}</span>
+                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {h.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                  </div>
+                );
+              })}
             </>
           )}
 

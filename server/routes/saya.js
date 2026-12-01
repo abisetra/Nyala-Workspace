@@ -205,12 +205,14 @@ router.get("/api/saya", requireAuth, (req, res) => {
   const pmTasks = rawTasks.map((t) => ({ ...t, source: "pm", assignees: assigneesMap[t.id] || [] }));
 
   // 2b. Initiatives & Subtugas yang menempel langsung pada Key Result milik user
+  const syncedPmIds = new Set(pmTasks.map((t) => t.id));
   const krInitRows = db
     .prepare(
       `SELECT
          i.id,
          i.kr_id,
          i.parent_id,
+         i.pm_task_id,
          i.title AS name,
          i.description,
          i.status,
@@ -241,6 +243,7 @@ router.get("/api/saya", requireAuth, (req, res) => {
          i.updated_at DESC`
     )
     .all(userId, userId)
+    .filter((r) => !r.pm_task_id || !syncedPmIds.has(r.pm_task_id))
     .map((r) => ({
       ...r,
       source: "kr_initiative",

@@ -6,6 +6,12 @@ import { kirimRaportPeriode } from "../services/okr-raport.js";
 import { mulaiUnduhSemua, statusUnduhSemua, hasilUnduhSemua } from "../jobs/antrean-cetak.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
+import {
+  sinkronkanWorkspacePeriodeOkr,
+  daftarListWorkspacePeriode,
+  sinkronkanInitiativeKeWorkspaceTask,
+  hapusTaskWorkspaceUntukInitiative,
+} from "../services/okr-workspace.js";
 
 /**
  * Simpan daftar assignee objective (ganti total). `assignee_ids` undefined =
@@ -83,9 +89,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     // Urut berdasarkan start_date, bukan nama bulan (TEXT) yang urutannya
     // alfabetis dan salah (Agustus < Juli < September).
     const periods = db.prepare(`
-      SELECT p.*, y.id AS yearly_id, y.name AS yearly_name, y.year AS yearly_year
+      SELECT p.*, y.id AS yearly_id, y.name AS yearly_name, y.year AS yearly_year,
+             w.id AS workspace_id, w.name AS workspace_name
       FROM okr_periods p
       LEFT JOIN okr_yearly_periods y ON y.id = p.yearly_period_id
+      LEFT JOIN pm_workspaces w ON w.okr_period_id = p.id
       ORDER BY p.year DESC, p.start_date DESC
     `).all();
     res.json(periods.map((p) => ({ ...p, is_locked: isLocked(p) })));
@@ -94,7 +102,12 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // Hierarki: tiap periode tahunan berisi periode bulanan miliknya.
   router.get("/api/okr/periods/grouped", requireAuth, requirePermission("okr_monthly", "view"), (req, res) => {
     const yearly = db.prepare("SELECT * FROM okr_yearly_periods ORDER BY year DESC").all();
-    const months = db.prepare("SELECT * FROM okr_periods ORDER BY start_date DESC").all();
+    const months = db.prepare(`
+      SELECT p.*, w.id AS workspace_id, w.name AS workspace_name
+      FROM okr_periods p
+      LEFT JOIN pm_workspaces w ON w.okr_period_id = p.id
+      ORDER BY p.start_date DESC
+    `).all();
 
     const perInduk = new Map();
     const tanpaInduk = [];
@@ -266,7 +279,22 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       induk.id
     );
 
-    res.json({ id, yearly_period_id: induk.id, year: tahun });
+    const ws = sinkronkanWorkspacePeriodeOkr(db, id, req.user?.id || null);
+
+    res.json({
+      id,
+      yearly_period_id: induk.id,
+      year: tahun,
+      workspace_id: ws?.id || null,
+      workspace_name: ws?.name || null,
+    });
+  });
+
+  router.post("/api/okr/periods/:id/sync-workspace", requireAdminOrHrOrPermission("okr_monthly", "edit"), (req, res) => {
+    const periode = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.params.id);
+    if (!periode) return res.status(404).json({ error: "Periode tidak ditemukan" });
+    const ws = sinkronkanWorkspacePeriodeOkr(db, periode.id, req.user?.id || null);
+    res.json({ workspace: ws });
   });
 
   router.patch("/api/okr/periods/:id", requireAdminOrHrOrPermission("okr_monthly", "edit"), (req, res) => {
@@ -463,6 +491,14 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       simpanAssigneeObjective(id, assignee_ids);
     })();
 
+    if (period_id) {
+      try {
+        sinkronkanWorkspacePeriodeOkr(db, period_id, req.user?.id || null);
+      } catch (e) {
+        console.error("[okr-workspace] sync gagal saat tambah objective:", e.message);
+      }
+    }
+
     res.json({ id });
   });
 
@@ -490,6 +526,17 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       }
       if (assignee_ids !== undefined) simpanAssigneeObjective(req.params.id, assignee_ids);
     })();
+
+    if (name !== undefined) {
+      try {
+        const objRow = db.prepare("SELECT period_id FROM okr_objectives WHERE id = ?").get(req.params.id);
+        if (objRow?.period_id) {
+          sinkronkanWorkspacePeriodeOkr(db, objRow.period_id, req.user?.id || null);
+        }
+      } catch (e) {
+        console.error("[okr-workspace] sync gagal saat ubah objective:", e.message);
+      }
+    }
 
     res.json({ success: true });
   });
@@ -976,11 +1023,15 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       SELECT i.*,
         m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color,
           ld.name AS leader_name, ld.short AS leader_short,
-        cb.name AS creator_name, cb.short AS creator_short
+        cb.name AS creator_name, cb.short AS creator_short,
+        pl.name AS pm_list_name, pl.workspace_id AS pm_workspace_id,
+        pc.name AS pm_category_name
       FROM okr_kr_initiatives i
       LEFT JOIN members m ON i.assignee_id = m.id
       LEFT JOIN members ld ON i.leader_id = ld.id
       LEFT JOIN members cb ON i.created_by = cb.id
+      LEFT JOIN pm_lists pl ON i.pm_list_id = pl.id
+      LEFT JOIN pm_categories pc ON pl.category_id = pc.id
       WHERE i.kr_id = ?
       ORDER BY
         CASE WHEN i.status = 'done' THEN 1 ELSE 0 END ASC,
@@ -1041,6 +1092,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     `).all(kr.id, kr.id);
 
     const { today: todayIso, locks: weekLocks } = hitungKunciMinggu(kr.period_month, kr.period_year, Boolean(kr.period_unlocked));
+    const okrWorkspace = daftarListWorkspacePeriode(db, kr.period_id, kr.objective_id);
 
     res.json({
       kr: {
@@ -1053,6 +1105,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       checkins,
       initiatives,
       history,
+      okr_workspace: okrWorkspace,
     });
   });
 
@@ -1065,13 +1118,19 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     if (!title) return res.status(400).json({ error: "Judul initiative wajib diisi" });
 
     const parentId = req.body?.parent_id || null;
+    let parentRow = null;
     if (parentId) {
-      const parent = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ? AND kr_id = ?").get(parentId, kr.id);
-      if (!parent) return res.status(404).json({ error: "Initiative induk tidak ditemukan" });
-      if (parent.parent_id) {
+      parentRow = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ? AND kr_id = ?").get(parentId, kr.id);
+      if (!parentRow) return res.status(404).json({ error: "Initiative induk tidak ditemukan" });
+      if (parentRow.parent_id) {
         return res.status(400).json({ error: "Subtugas hanya mendukung 1 level kedalaman" });
       }
     }
+
+    const pmListId =
+      req.body?.pm_list_id !== undefined
+        ? req.body.pm_list_id || null
+        : parentRow?.pm_list_id || null;
 
     const id = `kri_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     const now = Date.now();
@@ -1088,8 +1147,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       INSERT INTO okr_kr_initiatives (
         id, kr_id, parent_id, title, description, status, priority,
         assignee_id, leader_id, start_date, due_date, qty_target, qty_result, unit,
-        completed_at, position, created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        pm_list_id, completed_at, position, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       kr.id,
@@ -1105,6 +1164,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       req.body?.qty_target === undefined || req.body?.qty_target === "" ? null : Number(req.body.qty_target),
       req.body?.qty_result === undefined || req.body?.qty_result === "" ? null : Number(req.body.qty_result),
       req.body?.unit ? String(req.body.unit).trim() : null,
+      pmListId,
       completedAt,
       maxPos?.pos || 0,
       req.user.id,
@@ -1120,6 +1180,14 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         .map((v) => String(v || "").trim())
         .filter(Boolean)
         .forEach((m) => tambahKolab.run(id, m, now));
+    }
+
+    if (pmListId) {
+      try {
+        sinkronkanInitiativeKeWorkspaceTask(db, id, req.user.id);
+      } catch (e) {
+        console.error("[okr-workspace] sync initiative ke workspace gagal:", e.message);
+      }
     }
 
     recordLog({
@@ -1165,6 +1233,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const qtyTarget = angka(body.qty_target, existing.qty_target);
     const qtyResult = angka(body.qty_result, existing.qty_result);
     const unit = body.unit !== undefined ? (String(body.unit || "").trim() || null) : existing.unit;
+    const pmListId = body.pm_list_id !== undefined ? (body.pm_list_id || null) : existing.pm_list_id;
 
     let completedAt = existing.completed_at;
     if (body.status !== undefined) {
@@ -1175,10 +1244,10 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       UPDATE okr_kr_initiatives
       SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, leader_id = ?,
           start_date = ?, due_date = ?, qty_target = ?, qty_result = ?, unit = ?,
-          completed_at = ?, updated_at = ?
+          pm_list_id = ?, completed_at = ?, updated_at = ?
       WHERE id = ?
     `).run(title, description, status, priority, assigneeId, leaderId, startDate, dueDate,
-      qtyTarget, qtyResult, unit, completedAt, Date.now(), existing.id);
+      qtyTarget, qtyResult, unit, pmListId, completedAt, Date.now(), existing.id);
 
     if (Array.isArray(body.collaborator_ids)) {
       db.prepare("DELETE FROM okr_initiative_collaborators WHERE initiative_id = ?").run(existing.id);
@@ -1191,10 +1260,30 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         .forEach((m) => tambahKolab.run(existing.id, m, Date.now()));
     }
 
+    try {
+      sinkronkanInitiativeKeWorkspaceTask(db, existing.id, req.user.id);
+      // Jika list induk berubah, sinkronkan ulang subtugas yang mengikuti list induk
+      if (!existing.parent_id && body.pm_list_id !== undefined && String(pmListId || "") !== String(existing.pm_list_id || "")) {
+        const subs = db.prepare("SELECT id, pm_list_id FROM okr_kr_initiatives WHERE parent_id = ?").all(existing.id);
+        for (const sub of subs) {
+          if (!sub.pm_list_id || String(sub.pm_list_id) === String(existing.pm_list_id || "")) {
+            db.prepare("UPDATE okr_kr_initiatives SET pm_list_id = ? WHERE id = ?").run(pmListId, sub.id);
+          }
+          sinkronkanInitiativeKeWorkspaceTask(db, sub.id, req.user.id);
+        }
+      }
+    } catch (e) {
+      console.error("[okr-workspace] sync update initiative gagal:", e.message);
+    }
+
     const updated = db.prepare(`
-      SELECT i.*, m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color
+      SELECT i.*, m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color,
+             pl.name AS pm_list_name, pl.workspace_id AS pm_workspace_id,
+             pc.name AS pm_category_name
       FROM okr_kr_initiatives i
       LEFT JOIN members m ON i.assignee_id = m.id
+      LEFT JOIN pm_lists pl ON i.pm_list_id = pl.id
+      LEFT JOIN pm_categories pc ON pl.category_id = pc.id
       WHERE i.id = ?
     `).get(existing.id);
 
@@ -1230,6 +1319,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const existing = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ?").get(req.params.id);
     if (!existing) return res.status(404).json({ error: "Initiative tidak ditemukan" });
 
+    hapusTaskWorkspaceUntukInitiative(db, existing.id);
     db.prepare("DELETE FROM okr_kr_initiatives WHERE id = ?").run(existing.id);
     recordLog({
       actorId: req.user.id,

@@ -6,19 +6,19 @@ export function getMember(id) {
     WHERE m.id = ?`).get(id) || null;
 }
 
-export function listMembers({ includeBot = true } = {}) {
+export function listMembers({ includeBot = true, includeInactive = false } = {}) {
   // Jangan pernah ikutkan password_hash: fungsi ini dipakai endpoint publik
   // GET /api/members (dibutuhkan render dashboard sebelum login).
   const rows = db.prepare(`SELECT m.*, d.name division_name, d.color division_color
     FROM members m LEFT JOIN divisions d ON d.id = m.division_id
     ORDER BY m.is_bot DESC, m.name`).all();
   return rows
-    .filter((m) => includeBot || m.is_bot !== 1)
+    .filter((m) => (includeBot || m.is_bot !== 1) && (includeInactive || Number(m.is_active ?? 1) === 1))
     .map(({ password_hash, ...m }) => m);
 }
 
 export function listDivisions() {
-  return db.prepare("SELECT d.*, (SELECT COUNT(*) FROM members m WHERE m.division_id = d.id) member_count FROM divisions d ORDER BY d.name").all();
+  return db.prepare("SELECT d.*, (SELECT COUNT(*) FROM members m WHERE m.division_id = d.id AND m.is_bot = 0 AND COALESCE(m.is_active, 1) = 1) member_count FROM divisions d ORDER BY d.name").all();
 }
 
 

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info, CheckCircle2, ChevronDown, ChevronRight, Wallet, Pencil, History } from "lucide-react";
+import { Calendar, CalendarPlus, Lock, Unlock, Eye, EyeOff, Save, Plus, Info, CheckCircle2, ChevronDown, ChevronRight, Wallet, Pencil, History, RefreshCw, FolderKanban } from "lucide-react";
 import { C } from "../constants.js";
 import { persenCapaian, formatPersen } from "../lib/rupiah.js";
 import { showSuccess, showError, showWarning } from "../utils/alert.js";
@@ -253,6 +253,18 @@ export function OkrPeriodSettings({ currentUser }) {
     } catch (e) {
       showError("Gagal mengubah visibilitas: " + e.message);
     }
+  }
+
+  async function sinkronkanWorkspace(m) {
+    setBusy(`sync:${m.id}`);
+    try {
+      const res = await api.syncPeriodWorkspace(m.id);
+      await load();
+      showSuccess(`Workspace "${res?.workspace?.name || `[${m.name} Workspace]`}" tersinkronkan`);
+    } catch (e) {
+      showError("Gagal menyinkronkan workspace: " + e.message);
+    }
+    setBusy("");
   }
 
   /* ------------------------------ render ------------------------------ */
@@ -612,8 +624,22 @@ export function OkrPeriodSettings({ currentUser }) {
                                       </span>
                                     ) : null}
                                   </div>
-                                  <div className="mt-0.5 text-[10.5px]" style={{ color: C.mute }}>
-                                    {fmtDate(m.start_date)} – {fmtDate(m.due_date)}
+                                  <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10.5px]" style={{ color: C.mute }}>
+                                    <span>{fmtDate(m.start_date)} – {fmtDate(m.due_date)}</span>
+                                    {m.workspace_id ? (
+                                      <a
+                                        href={`#workspaces:${m.workspace_id}`}
+                                        className="inline-flex items-center gap-1 rounded-full px-1.5 py-[1px] text-[10px] font-semibold transition-opacity hover:opacity-80"
+                                        style={{ background: C.blue + "14", color: C.blue }}
+                                        title="Buka Workspace OKR periode ini">
+                                        <FolderKanban size={10} />
+                                        {m.workspace_name || `[${m.name} Workspace]`}
+                                      </a>
+                                    ) : (
+                                      <span className="text-[10px]" style={{ color: C.mute }}>
+                                        Belum ada workspace OKR
+                                      </span>
+                                    )}
                                   </div>
                                 </td>
                                 <td className="w-[170px] px-3 py-2 text-right">
@@ -694,8 +720,15 @@ export function OkrPeriodSettings({ currentUser }) {
                                     )}
                                   </div>
                                 </td>
-                                <td className="w-[110px] px-3 py-2 text-right">
+                                <td className="w-[140px] px-3 py-2 text-right">
                                   <div className="flex items-center justify-end gap-1">
+                                    <button
+                                      onClick={() => sinkronkanWorkspace(m)}
+                                      disabled={busy === `sync:${m.id}`}
+                                      className="ui-btn ui-btn-ghost ui-btn-sm disabled:opacity-40"
+                                      title={m.workspace_id ? "Sinkronkan ulang Workspace OKR (kategori & objective)" : "Buat Workspace OKR untuk bulan ini"}>
+                                      <RefreshCw size={12} className={busy === `sync:${m.id}` ? "animate-spin" : ""} />
+                                    </button>
                                     {isSuperAdmin && m.is_locked && (
                                       <button
                                         onClick={() => toggleLock("monthly", m)}

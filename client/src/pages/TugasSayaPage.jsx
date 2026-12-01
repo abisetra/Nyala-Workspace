@@ -127,6 +127,22 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
   const [initForm, setInitForm] = useState({ title: "", due_date: "" });
   const [addingInit, setAddingInit] = useState(false);
   const [subInitDrafts, setSubInitDrafts] = useState({}); // { [initId]: string }
+  const [members, setMembers] = useState([]);
+  const [newSubtaskAssigneeId, setNewSubtaskAssigneeId] = useState(currentUser?.id || "");
+
+  useEffect(() => {
+    api
+      .members()
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res?.members || [];
+        setMembers(
+          list.filter(
+            (m) => !m.is_bot && Number(m.is_active ?? 1) !== 0 && Number(m.is_external ?? 0) === 0
+          )
+        );
+      })
+      .catch(() => setMembers([]));
+  }, []);
 
   const muat = useCallback(async () => {
     try {
@@ -202,6 +218,19 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
   const adaPerhatian =
     tugasPerluPerhatian.length > 0 || krProblem.length > 0 || agendaHariIni.length > 0;
 
+  async function tandaiPengumumanDibaca(ann) {
+    try {
+      await api.markAnnouncementRead(ann.id);
+      setData((prev) =>
+        prev
+          ? { ...prev, announcements: (prev.announcements || []).filter((x) => x.id !== ann.id) }
+          : prev
+      );
+    } catch (err) {
+      showError("Gagal menandai pengumuman dibaca: " + err.message);
+    }
+  }
+
   async function toggleSelesaiTask(task, e) {
     e?.stopPropagation();
     const nextStatus = task.status === "done" ? "todo" : "done";
@@ -232,6 +261,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
       list_id: firstWs?.lists?.[0]?.id || "",
       due_date: today,
       priority: "medium",
+      assignee_id: currentUser?.id || "",
       description: "",
     });
     setModalTugasBaru(true);
@@ -242,6 +272,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
     if (!formTask.name.trim()) return showError("Judul wajib diisi");
     try {
       setBusyTask(true);
+      const chosenAssignee = formTask.assignee_id || currentUser?.id || null;
       if (formTask.mode === "kr_initiative") {
         if (!formTask.kr_id) return showError("Pilih Key Result tujuan terlebih dahulu");
         await api.createKrInitiative(formTask.kr_id, {
@@ -249,7 +280,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
           description: formTask.description.trim() || null,
           due_date: formTask.due_date || null,
           priority: formTask.priority || "medium",
-          assignee_id: currentUser?.id,
+          assignee_id: chosenAssignee,
         });
         showSuccess("Initiative ditambahkan ke Key Result");
       } else {
@@ -260,8 +291,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
           due_date: formTask.due_date || null,
           priority: formTask.priority || "medium",
           kr_id: formTask.kr_id || null,
-          assignee_id: currentUser?.id,
-          assignee_ids: currentUser?.id ? [currentUser.id] : [],
+          assignee_id: chosenAssignee,
+          assignee_ids: chosenAssignee ? [chosenAssignee] : [],
         });
         showSuccess("Tugas ditambahkan ke Workspace");
       }
@@ -305,9 +336,11 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
       start_date: task.start_date || "",
       due_date: task.due_date || "",
       kr_id: task.kr_id || "",
+      assignee_id: task.assignee_id || "",
       description: task.description || "",
     });
     setNewSubtaskName("");
+    setNewSubtaskAssigneeId(currentUser?.id || "");
     muatSubtugas(task);
   }
 
@@ -323,6 +356,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
           priority: editTask.priority,
           start_date: editTask.start_date || null,
           due_date: editTask.due_date || null,
+          assignee_id: editTask.assignee_id || null,
           description: editTask.description || "",
         });
       } else {
@@ -333,6 +367,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
           start_date: editTask.start_date || null,
           due_date: editTask.due_date || null,
           kr_id: editTask.kr_id || null,
+          assignee_id: editTask.assignee_id || null,
+          assignee_ids: editTask.assignee_id ? [editTask.assignee_id] : [],
           description: editTask.description || "",
         });
       }
@@ -369,16 +405,17 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
     if (!drawerTask || !newSubtaskName.trim() || drawerTask.parent_id) return;
     try {
       setAddingSubtask(true);
+      const chosenSubAssignee = newSubtaskAssigneeId || currentUser?.id || null;
       if (drawerTask.source === "kr_initiative") {
         await api.createKrInitiative(drawerTask.kr_id, {
           title: newSubtaskName.trim(),
           parent_id: drawerTask.id,
-          assignee_id: currentUser?.id,
+          assignee_id: chosenSubAssignee,
         });
       } else {
         await api.createTaskSubtask(drawerTask.id, {
           name: newSubtaskName.trim(),
-          assignee_ids: currentUser?.id ? [currentUser.id] : [],
+          assignee_ids: chosenSubAssignee ? [chosenSubAssignee] : [],
         });
       }
       setNewSubtaskName("");
@@ -781,30 +818,54 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                     border: `1px solid ${t.mode === "dark" ? "rgba(234,179,8,0.28)" : "rgba(234,179,8,0.4)"}`,
                   }}
                 >
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>{ann.title}</div>
-                    <div style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 4, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
-                      {ann.content}
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>{ann.title}</div>
+                      <div style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 4, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
+                        {ann.content}
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6, fontSize: 11, color: t.textMuted }}>
+                        <span>Oleh <strong style={{ color: t.textSecondary }}>{ann.creator_name || "Manajemen"}</strong></span>
+                        <span>·</span>
+                        <span
+                          style={{
+                            padding: "1px 7px",
+                            borderRadius: 99,
+                            background: t.mode === "dark" ? "rgba(234,179,8,0.22)" : "#FEF08A",
+                            color: t.mode === "dark" ? "#FEF08A" : "#854D0E",
+                            fontWeight: 700,
+                            fontSize: 10.5,
+                          }}
+                        >
+                          Kepada: {(ann.target_labels || []).join(", ")}
+                        </span>
+                        {ann.expires_at && (
+                          <span>· s/d {formatTanggalSingkat(ann.expires_at)}</span>
+                        )}
+                      </div>
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6, fontSize: 11, color: t.textMuted }}>
-                      <span>Oleh <strong style={{ color: t.textSecondary }}>{ann.creator_name || "Manajemen"}</strong></span>
-                      <span>·</span>
-                      <span
-                        style={{
-                          padding: "1px 7px",
-                          borderRadius: 99,
-                          background: t.mode === "dark" ? "rgba(234,179,8,0.22)" : "#FEF08A",
-                          color: t.mode === "dark" ? "#FEF08A" : "#854D0E",
-                          fontWeight: 700,
-                          fontSize: 10.5,
-                        }}
-                      >
-                        Kepada: {(ann.target_labels || []).join(", ")}
-                      </span>
-                      {ann.expires_at && (
-                        <span>· s/d {formatTanggalSingkat(ann.expires_at)}</span>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => tandaiPengumumanDibaca(ann)}
+                      title="Tandai sudah dibaca"
+                      style={{
+                        height: 28,
+                        padding: "0 10px",
+                        borderRadius: t.radius.sm,
+                        border: `1px solid ${t.mode === "dark" ? "rgba(234,179,8,0.45)" : "#CA8A04"}`,
+                        background: t.mode === "dark" ? "rgba(234,179,8,0.2)" : "#FFFFFF",
+                        color: t.mode === "dark" ? "#FEF08A" : "#854D0E",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        cursor: "pointer",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <Check size={12} /> Dibaca
+                    </button>
                   </div>
                 </div>
               ))}
@@ -1556,6 +1617,23 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
                 <div>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                    Assignee
+                  </label>
+                  <FormDropdown
+                    value={formTask.assignee_id || ""}
+                    onChange={(v) => setFormTask((p) => ({ ...p, assignee_id: v }))}
+                    searchable
+                    placeholder="Pilih Assignee…"
+                    options={members.map((m) => ({
+                      value: m.id,
+                      label: m.name,
+                      sub: m.division_name || "",
+                    }))}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
                     Deskripsi
                   </label>
                   <TTextarea
@@ -1657,6 +1735,26 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
                 <div>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                    Assignee
+                  </label>
+                  <FormDropdown
+                    value={editTask.assignee_id || ""}
+                    onChange={(v) => setEditTask((p) => ({ ...p, assignee_id: v }))}
+                    searchable
+                    placeholder="Pilih Assignee…"
+                    options={[
+                      { value: "", label: "— Tanpa assignee —" },
+                      ...members.map((m) => ({
+                        value: m.id,
+                        label: m.name,
+                        sub: m.division_name || "",
+                      })),
+                    ]}
+                  />
+                </div>
+
+                <div>
+                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
                     Deskripsi
                   </label>
                   <TTextarea
@@ -1752,6 +1850,11 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                             >
                               {sub.title || sub.name}
                             </span>
+                            {(sub.assignee_short || sub.assignee_name) && (
+                              <span style={{ fontSize: 11, color: t.textMuted, whiteSpace: "nowrap" }}>
+                                {sub.assignee_short || sub.assignee_name}
+                              </span>
+                            )}
                           </div>
                         );
                       })}
@@ -1761,14 +1864,35 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                     </div>
                   )}
 
-                  <form onSubmit={tambahSubtugas} style={{ display: "flex", gap: 6 }}>
+                  <form onSubmit={tambahSubtugas} style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
                     <TInput
                       t={t}
                       value={newSubtaskName}
                       onChange={(e) => setNewSubtaskName(e.target.value)}
                       placeholder="+ Tambah subtugas baru…"
-                      style={{ flex: 1 }}
+                      style={{ flex: "1 1 160px" }}
                     />
+                    <select
+                      value={newSubtaskAssigneeId}
+                      onChange={(e) => setNewSubtaskAssigneeId(e.target.value)}
+                      title="Assignee subtugas"
+                      style={{
+                        height: 36,
+                        maxWidth: 145,
+                        padding: "0 8px",
+                        borderRadius: t.radius.sm,
+                        border: `1px solid ${t.border}`,
+                        background: t.card,
+                        color: t.text,
+                        fontSize: 12,
+                        outline: "none",
+                      }}
+                    >
+                      <option value="">Tanpa assignee</option>
+                      {members.map((m) => (
+                        <option key={m.id} value={m.id}>{m.short || m.name}</option>
+                      ))}
+                    </select>
                     <TButton t={t} size="sm" type="submit" variant="default" disabled={addingSubtask || !newSubtaskName.trim()}>
                       Tambah
                     </TButton>

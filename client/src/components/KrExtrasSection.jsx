@@ -6,7 +6,7 @@
  * 3. Riwayat Perubahan (activity_log untuk KR & initiative-nya)
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight } from "lucide-react";
+import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban } from "lucide-react";
 import { api } from "../api.js";
 import { InisiatifDetail } from "./InisiatifDetail.jsx";
 import { TButton, TInput, TTextarea, TSelect } from "../ui/kit.jsx";
@@ -49,9 +49,11 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   });
   const [savingCheckin, setSavingCheckin] = useState(false);
 
-  const [initForm, setInitForm] = useState({ title: "", due_date: "" });
+  const [initForm, setInitForm] = useState({ title: "", due_date: "", assignee_id: currentUser?.id || "", pm_list_id: "" });
   const [addingInit, setAddingInit] = useState(false);
   const [subInitDrafts, setSubInitDrafts] = useState({});
+  const [subInitAssignees, setSubInitAssignees] = useState({});
+  const [subInitLists, setSubInitLists] = useState({});
 
   const muat = useCallback(async () => {
     if (!kr?.id) return;
@@ -59,6 +61,9 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
       setLoading(true);
       const det = await api.getKrDetail(kr.id);
       setDetail(det);
+      if (det?.okr_workspace?.default_list_id) {
+        setInitForm((prev) => (prev.pm_list_id ? prev : { ...prev, pm_list_id: det.okr_workspace.default_list_id }));
+      }
       const cks = det?.checkins || [];
       const locks = det?.week_locks || {};
       const existingWeeks = new Set(cks.map((c) => Number(c.week)));
@@ -82,10 +87,17 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   }, [kr?.id, kr?.qty_result, kr?.monitoring]);
 
   useEffect(() => {
-    // daftar anggota untuk pilihan leader/assignee/kolaborator
-    fetch("/api/members", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((r) => setAnggota(Array.isArray(r) ? r : r?.members || []))
+    // daftar anggota aktif internal untuk pilihan leader/assignee/kolaborator
+    api
+      .members()
+      .then((r) => {
+        const list = Array.isArray(r) ? r : r?.members || [];
+        setAnggota(
+          list.filter(
+            (m) => !m.is_bot && Number(m.is_active ?? 1) !== 0 && Number(m.is_external ?? 0) === 0
+          )
+        );
+      })
       .catch(() => {});
   }, []);
 
@@ -132,9 +144,15 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
       await api.createKrInitiative(kr.id, {
         title: initForm.title.trim(),
         due_date: initForm.due_date || null,
-        assignee_id: currentUser?.id,
+        assignee_id: initForm.assignee_id || currentUser?.id || null,
+        pm_list_id: initForm.pm_list_id || null,
       });
-      setInitForm({ title: "", due_date: "" });
+      setInitForm((prev) => ({
+        title: "",
+        due_date: "",
+        assignee_id: currentUser?.id || "",
+        pm_list_id: prev.pm_list_id || detail?.okr_workspace?.default_list_id || "",
+      }));
       showSuccess("Initiative ditambahkan");
       await muat();
       onUpdated?.();
@@ -145,14 +163,20 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
     }
   }
 
-  async function tambahSubInitiative(parentInitId) {
+  async function tambahSubInitiative(parentIni) {
+    const parentInitId = parentIni.id;
     const judul = String(subInitDrafts[parentInitId] || "").trim();
     if (!kr?.id || !judul) return;
+    const chosenListId =
+      subInitLists[parentInitId] !== undefined
+        ? subInitLists[parentInitId]
+        : parentIni.pm_list_id || detail?.okr_workspace?.default_list_id || "";
     try {
       await api.createKrInitiative(kr.id, {
         title: judul,
         parent_id: parentInitId,
-        assignee_id: currentUser?.id,
+        assignee_id: subInitAssignees[parentInitId] || currentUser?.id || null,
+        pm_list_id: chosenListId || null,
       });
       setSubInitDrafts((p) => ({ ...p, [parentInitId]: "" }));
       await muat();
@@ -189,7 +213,34 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   const weekLocks = detail?.week_locks || {};
   const initiatives = detail?.initiatives || [];
   const history = detail?.history || [];
+  const okrWorkspace = detail?.okr_workspace || null;
   const selectedLocked = Boolean(weekLocks[checkinForm.week]);
+
+  const renderWorkspaceListOptions = () => {
+    const cats = okrWorkspace?.categories || [];
+    const lists = okrWorkspace?.lists || [];
+    return (
+      <>
+        <option value="">— Tidak masuk Workspace —</option>
+        {cats.map((cat) => {
+          const katLists = lists.filter((l) => l.category_id === cat.id);
+          if (!katLists.length) return null;
+          return (
+            <optgroup key={cat.id} label={cat.name}>
+              {katLists.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </optgroup>
+          );
+        })}
+        {lists
+          .filter((l) => !l.category_id)
+          .map((l) => (
+            <option key={l.id} value={l.id}>{l.name}</option>
+          ))}
+      </>
+    );
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
@@ -409,12 +460,36 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         style={{ transform: bukaIni === ini.id ? "rotate(90deg)" : "none", transition: "transform .15s", opacity: 0.6 }}
                       />
                     </div>
-                    <div style={{ fontSize: 10.5, color: t.textMuted }}>
-                      {ini.assignee_short || ini.assignee_name || ""}
-                      {ini.due_date ? `${ini.assignee_short ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
-                      {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
-                      {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
-                      {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
+                    <div style={{ fontSize: 10.5, color: t.textMuted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+                      <span>
+                        {ini.assignee_short || ini.assignee_name || ""}
+                        {ini.due_date ? `${ini.assignee_short ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
+                        {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
+                        {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
+                        {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
+                      </span>
+                      {ini.pm_list_name && (
+                        <a
+                          href={`#workspaces:${ini.pm_workspace_id || okrWorkspace?.workspace?.id || ""}`}
+                          onClick={(e) => e.stopPropagation()}
+                          title={`Tersinkron ke ${okrWorkspace?.workspace?.name || "Workspace OKR"} → ${ini.pm_list_name}`}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 3,
+                            padding: "1px 6px",
+                            borderRadius: 99,
+                            background: t.accentSoft,
+                            color: t.accent,
+                            fontSize: 10,
+                            fontWeight: 600,
+                            textDecoration: "none",
+                          }}
+                        >
+                          <FolderKanban size={10} />
+                          {ini.pm_list_name}
+                        </a>
+                      )}
                     </div>
                   </div>
                   {canInteract && (
@@ -434,6 +509,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                     t={t}
                     inisiatif={ini}
                     members={anggota}
+                    okrWorkspace={okrWorkspace}
                     canInteract={canInteract}
                     onBerubah={muat}
                   />
@@ -483,6 +559,28 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                             {sub.assignee_short || sub.assignee_name ? `· ${sub.assignee_short || sub.assignee_name}` : "· tanpa assignee"}
                             {sub.leader_short || sub.leader_name ? ` · Leader ${sub.leader_short || sub.leader_name}` : ""}
                           </span>
+                          {sub.pm_list_name && (
+                            <a
+                              href={`#workspaces:${sub.pm_workspace_id || okrWorkspace?.workspace?.id || ""}`}
+                              onClick={(e) => e.stopPropagation()}
+                              title={`Tersinkron ke List ${sub.pm_list_name}`}
+                              style={{
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: 3,
+                                padding: "0 5px",
+                                borderRadius: 99,
+                                background: t.accentSoft,
+                                color: t.accent,
+                                fontSize: 9.5,
+                                fontWeight: 600,
+                                textDecoration: "none",
+                              }}
+                            >
+                              <FolderKanban size={9} />
+                              {sub.pm_list_name}
+                            </a>
+                          )}
                         </span>
                         {canInteract && (
                           <button
@@ -495,7 +593,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         )}
                         {bukaSub === sub.id && (
                           <div style={{ paddingLeft: 21, flexBasis: "100%" }}>
-                            <InisiatifDetail t={t} inisiatif={sub} members={anggota} canInteract={canInteract} onBerubah={muat} />
+                            <InisiatifDetail t={t} inisiatif={sub} members={anggota} okrWorkspace={okrWorkspace} canInteract={canInteract} onBerubah={muat} />
                           </div>
                         )}
                       </div>
@@ -503,7 +601,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                   })}
 
                   {canInteract && (
-                    <div style={{ display: "flex", gap: 6, marginTop: 2 }}>
+                    <div style={{ display: "flex", gap: 6, marginTop: 2, flexWrap: "wrap", alignItems: "center" }}>
                       <TInput
                         t={t}
                         value={subInitDrafts[ini.id] || ""}
@@ -511,18 +609,59 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         onKeyDown={(e) => {
                           if (e.key === "Enter") {
                             e.preventDefault();
-                            tambahSubInitiative(ini.id);
+                            tambahSubInitiative(ini);
                           }
                         }}
                         placeholder="+ Subtugas (tekan Enter)…"
-                        style={{ height: 28, fontSize: 11.5, padding: "0 8px", flex: 1 }}
+                        style={{ height: 28, fontSize: 11.5, padding: "0 8px", flex: "1 1 140px" }}
                       />
+                      {(okrWorkspace?.lists || []).length > 0 && (
+                        <select
+                          value={subInitLists[ini.id] ?? (ini.pm_list_id || okrWorkspace?.default_list_id || "")}
+                          onChange={(e) => setSubInitLists((p) => ({ ...p, [ini.id]: e.target.value }))}
+                          title={`Masuk ke List (${okrWorkspace?.workspace?.name || "Workspace OKR"})`}
+                          style={{
+                            height: 28,
+                            maxWidth: 155,
+                            padding: "0 6px",
+                            borderRadius: t.radius.sm,
+                            border: `1px solid ${t.border}`,
+                            background: t.card,
+                            color: t.text,
+                            fontSize: 11,
+                            outline: "none",
+                          }}
+                        >
+                          {renderWorkspaceListOptions()}
+                        </select>
+                      )}
+                      <select
+                        value={subInitAssignees[ini.id] ?? (currentUser?.id || "")}
+                        onChange={(e) => setSubInitAssignees((p) => ({ ...p, [ini.id]: e.target.value }))}
+                        title="Assignee subtugas"
+                        style={{
+                          height: 28,
+                          maxWidth: 125,
+                          padding: "0 6px",
+                          borderRadius: t.radius.sm,
+                          border: `1px solid ${t.border}`,
+                          background: t.card,
+                          color: t.text,
+                          fontSize: 11,
+                          outline: "none",
+                        }}
+                      >
+                        <option value="">Tanpa assignee</option>
+                        {anggota.map((m) => (
+                          <option key={m.id} value={m.id}>{m.short || m.name}</option>
+                        ))}
+                      </select>
                       <TButton
                         t={t}
                         size="sm"
                         type="button"
                         variant="default"
-                        onClick={() => tambahSubInitiative(ini.id)}
+                        onClick={() => tambahSubInitiative(ini)}
                         disabled={!String(subInitDrafts[ini.id] || "").trim()}
                         style={{ height: 28, padding: "0 8px", fontSize: 11 }}
                       >
@@ -548,10 +687,55 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
               onChange={(e) => setInitForm((p) => ({ ...p, title: e.target.value }))}
               placeholder="+ Tambah initiative baru pada KR ini…"
             />
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <div style={{ flex: 1 }}>
+            {(okrWorkspace?.lists || []).length > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <FolderKanban size={13} color={t.accent} style={{ flexShrink: 0 }} />
+                <select
+                  value={initForm.pm_list_id}
+                  onChange={(e) => setInitForm((p) => ({ ...p, pm_list_id: e.target.value }))}
+                  aria-label="Masuk ke List"
+                  title={`Masuk ke List di ${okrWorkspace?.workspace?.name || "Workspace OKR"}`}
+                  style={{
+                    height: 32,
+                    flex: 1,
+                    padding: "0 8px",
+                    borderRadius: t.radius.sm,
+                    border: `1px solid ${t.border}`,
+                    background: t.card,
+                    color: t.text,
+                    fontSize: 12,
+                    outline: "none",
+                  }}
+                >
+                  {renderWorkspaceListOptions()}
+                </select>
+              </div>
+            )}
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+              <div style={{ flex: "1 1 130px" }}>
                 <DatePicker value={initForm.due_date} onChange={(v) => setInitForm((p) => ({ ...p, due_date: v }))} />
               </div>
+              <select
+                value={initForm.assignee_id ?? (currentUser?.id || "")}
+                onChange={(e) => setInitForm((p) => ({ ...p, assignee_id: e.target.value }))}
+                title="Assignee initiative"
+                style={{
+                  height: 32,
+                  flex: "1 1 140px",
+                  padding: "0 8px",
+                  borderRadius: t.radius.sm,
+                  border: `1px solid ${t.border}`,
+                  background: t.card,
+                  color: t.text,
+                  fontSize: 12,
+                  outline: "none",
+                }}
+              >
+                <option value="">Tanpa assignee</option>
+                {anggota.map((m) => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
               <TButton t={t} size="sm" type="submit" variant="primary" disabled={addingInit || !initForm.title.trim()} style={{ boxShadow: "none" }}>
                 {addingInit ? "Menambah…" : "+ Tambah"}
               </TButton>

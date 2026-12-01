@@ -30,9 +30,11 @@ const OkrMonitoring = malas(() => import("./OkrMonitoring.jsx"), "OkrMonitoring"
 const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
 const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
 const KaryawanPage = malas(() => import("../pages/KaryawanPage.jsx"), "KaryawanPage");
+const AgendaPage = malas(() => import("../pages/AgendaPage.jsx"), "AgendaPage");
 const KalenderPage = malas(() => import("../pages/KalenderPage.jsx"), "KalenderPage");
 const PengumumanPage = malas(() => import("../pages/PengumumanPage.jsx"), "default");
 import { TugasSayaPage } from "../pages/TugasSayaPage.jsx";
+import { AchievementSection } from "../components/AchievementSection.jsx";
 import { RankingPerforma } from "./RankingPerforma.jsx";
 import { monitoringMeta, persenKr } from "./monitoring.js";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
@@ -102,7 +104,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Semua halaman yang punya cabang render di bawah. "activity" dan
   // "role-management" sebelumnya tidak terdaftar sehingga refresh/deep-link
   // ke sana jatuh ke dashboard.
-  const HALAMAN = ["tugas-saya", "pengumuman", "dashboard", "okr", "raport-okr", "workspaces", "kalender", "karyawan", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
+  const HALAMAN = ["tugas-saya", "pengumuman", "dashboard", "okr", "raport-okr", "workspaces", "agenda", "kalender", "karyawan", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   // Akun eksternal (mitra/vendor) hanya memakai Workspace & Pengaturan.
@@ -586,6 +588,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     );
   } else if (page === "pengumuman") {
     isi = <PengumumanPage t={t} currentUser={currentUser} />;
+  } else if (page === "agenda") {
+    isi = <AgendaPage t={t} currentUser={currentUser} />;
   } else if (page === "kalender") {
     isi = (
       <KalenderPage
@@ -948,6 +952,14 @@ export default function AppShell({ currentUser, workspaces = [] }) {
             </div>
           </TCard>
         </div>
+
+        <div className="mt-4">
+          <AchievementSection
+            t={t}
+            limit={12}
+            onSelectMember={() => navigasi("karyawan")}
+          />
+        </div>
       </div>
     );
 
@@ -1037,11 +1049,12 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   <ChevronRight size={16} color={t.textMuted} style={{ flex: "none" }} />
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: "auto", flexWrap: "wrap" }}>
                   <TTag t={t} tone={w.status === "archived" ? "neutral" : "success"}>
                     {w.status === "archived" ? "Archived" : "Aktif"}
                   </TTag>
                   <TTag t={t} tone="brand">{Number(w.is_private) === 1 ? "Private" : "Public"}</TTag>
+                  {w.okr_period_id && <TTag t={t} tone="warning">OKR Terintegrasi</TTag>}
 
                   {bolehKelolaWs(w) && (
                     <span style={{ marginLeft: "auto", display: "flex", gap: 2 }}>

@@ -46,6 +46,7 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
        FROM members m
        LEFT JOIN divisions d ON m.division_id = d.id
        WHERE m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0
+         ${userId ? "" : "AND COALESCE(m.is_active, 1) = 1"}
          ${sertakanDireksi || adalahDireksi(db, userId) ? "" : `AND ${SYARAT_BUKAN_DIREKSI}`}`
     )
     .all();

@@ -72,7 +72,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     setLoading(true);
     try {
       const [membersData, divisionsData, rolesData] = await Promise.all([
-        api.members(),
+        api.members({ include_inactive: 1 }),
         api.getDivisions(),
         api.getRoles().catch(() => []),
       ]);

@@ -10,6 +10,9 @@ import {
   UserCheck,
   Calendar,
   Clock,
+  Eye,
+  X,
+  CheckCircle2,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TIconButton, TTag, TEmpty, TAvatar } from "../ui/kit.jsx";
@@ -44,8 +47,20 @@ export default function PengumumanPage({ t }) {
   const [filterTarget, setFilterTarget] = useState("all_filter"); // all_filter | all | division | members
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
+  const [readersModal, setReadersModal] = useState(null); // { loading, data, tab: 'readers' | 'unread' }
 
   const isDark = t.mode === "dark";
+
+  async function bukaDetailPembaca(ann) {
+    setReadersModal({ loading: true, title: ann.title, data: null, tab: "readers" });
+    try {
+      const res = await api.getAnnouncementReaders(ann.id);
+      setReadersModal({ loading: false, title: ann.title, data: res, tab: "readers" });
+    } catch (e) {
+      setReadersModal(null);
+      showError("Gagal memuat detail pembaca: " + e.message);
+    }
+  }
 
   const muat = useCallback(async () => {
     try {
@@ -386,6 +401,26 @@ export default function PengumumanPage({ t }) {
                             Tampil s/d {formatTanggal(ann.expires_at)}
                           </span>
                         )}
+                        <button
+                          type="button"
+                          onClick={() => bukaDetailPembaca(ann)}
+                          style={{
+                            border: `1px solid ${t.border}`,
+                            background: t.subtle,
+                            color: t.accent,
+                            borderRadius: 99,
+                            padding: "2px 9px",
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 4,
+                            cursor: "pointer",
+                          }}
+                        >
+                          <Eye size={12} />
+                          {ann.read_count || 0} / {ann.total_targets || 0} dibaca
+                        </button>
                       </div>
                     </div>
 
@@ -417,6 +452,161 @@ export default function PengumumanPage({ t }) {
           )}
         </TCard>
       </div>
+
+      {readersModal && (
+        <div
+          onClick={(e) => e.target === e.currentTarget && setReadersModal(null)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 85,
+            background: "rgba(15, 23, 42, 0.48)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 540,
+              maxHeight: "85vh",
+              display: "flex",
+              flexDirection: "column",
+              background: t.card,
+              borderRadius: t.radius.lg,
+              border: `1px solid ${t.border}`,
+              boxShadow: t.shadow.pop,
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "14px 18px",
+                borderBottom: `1px solid ${t.border}`,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Detail Pembaca</div>
+                <div style={{ fontSize: 12, color: t.textMuted, marginTop: 2 }}>{readersModal.title}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReadersModal(null)}
+                style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 4 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {readersModal.loading ? (
+              <div style={{ padding: 36, textAlign: "center", color: t.textMuted, fontSize: 13 }}>
+                Memuat daftar pembaca...
+              </div>
+            ) : (
+              <>
+                <div style={{ padding: "12px 18px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+                  <div
+                    style={{
+                      display: "inline-flex",
+                      gap: 2,
+                      padding: 3,
+                      borderRadius: t.radius.md,
+                      background: t.subtle,
+                      border: `1px solid ${t.border}`,
+                    }}
+                  >
+                    {[
+                      { id: "readers", label: `Sudah membaca (${readersModal.data?.read_count || 0})` },
+                      { id: "unread", label: `Belum membaca (${readersModal.data?.unread_count || 0})` },
+                    ].map((tab) => {
+                      const aktif = readersModal.tab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setReadersModal((p) => ({ ...p, tab: tab.id }))}
+                          style={{
+                            height: 28,
+                            padding: "0 12px",
+                            borderRadius: t.radius.sm,
+                            border: "none",
+                            background: aktif ? t.card : "transparent",
+                            color: aktif ? t.text : t.textSecondary,
+                            boxShadow: aktif ? "0 1px 2px rgba(18,26,51,.08)" : "none",
+                            fontSize: 12,
+                            fontWeight: aktif ? 600 : 500,
+                            cursor: "pointer",
+                          }}
+                        >
+                          {tab.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ fontSize: 12, color: t.textMuted }}>
+                    Total target: <strong style={{ color: t.text }}>{readersModal.data?.total_targets || 0}</strong>
+                  </div>
+                </div>
+
+                <div style={{ flex: 1, overflowY: "auto", padding: "8px 18px 16px" }}>
+                  {(() => {
+                    const items =
+                      readersModal.tab === "readers"
+                        ? readersModal.data?.readers || []
+                        : readersModal.data?.unread || [];
+                    if (items.length === 0) {
+                      return (
+                        <div style={{ padding: 32, textAlign: "center", color: t.textMuted, fontSize: 13 }}>
+                          {readersModal.tab === "readers"
+                            ? "Belum ada yang menandai pengumuman ini sebagai dibaca."
+                            : "Semua penerima target sudah membaca pengumuman ini!"}
+                        </div>
+                      );
+                    }
+                    return items.map((u, i) => (
+                      <div
+                        key={u.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 10,
+                          padding: "9px 0",
+                          borderTop: i === 0 ? "none" : `1px solid ${t.border}`,
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", gap: 10, minWidth: 0 }}>
+                          <TAvatar t={t} name={u.name} size={28} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {u.name}
+                            </div>
+                            {u.division_name && (
+                              <div style={{ fontSize: 11.5, color: t.textMuted }}>{u.division_name}</div>
+                            )}
+                          </div>
+                        </div>
+                        {readersModal.tab === "readers" ? (
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11.5, color: "#15803D", whiteSpace: "nowrap" }}>
+                            <CheckCircle2 size={13} /> {formatWaktu(u.read_at)}
+                          </span>
+                        ) : (
+                          <TTag t={t} tone="neutral">Belum</TTag>
+                        )}
+                      </div>
+                    ));
+                  })()}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {modalOpen && (
         <PengumumanModal
