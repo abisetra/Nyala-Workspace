@@ -6,8 +6,9 @@
  * 3. Riwayat Perubahan (activity_log untuk KR & initiative-nya)
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock } from "lucide-react";
+import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight } from "lucide-react";
 import { api } from "../api.js";
+import { InisiatifDetail } from "./InisiatifDetail.jsx";
 import { TButton, TInput, TTextarea, TSelect } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { monitoringMeta } from "../ui/monitoring.js";
@@ -35,6 +36,8 @@ function formatWaktuWIB(ms) {
 
 export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpdated }) {
   const [detail, setDetail] = useState(null);
+  const [bukaIni, setBukaIni] = useState(null);
+  const [anggota, setAnggota] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [checkinForm, setCheckinForm] = useState({
@@ -76,6 +79,14 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
       setLoading(false);
     }
   }, [kr?.id, kr?.qty_result, kr?.monitoring]);
+
+  useEffect(() => {
+    // daftar anggota untuk pilihan leader/assignee/kolaborator
+    fetch("/api/members", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((r) => setAnggota(Array.isArray(r) ? r : r?.members || []))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     muat();
@@ -386,13 +397,24 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                   >
                     {done && <Check size={11} strokeWidth={3} />}
                   </button>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div style={{ fontSize: 12.5, fontWeight: 600, color: done ? t.textMuted : t.text, textDecoration: done ? "line-through" : "none" }}>
+                  <div
+                    style={{ flex: 1, minWidth: 0, cursor: "pointer" }}
+                    onClick={() => setBukaIni((prev) => (prev === ini.id ? null : ini.id))}
+                  >
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: done ? t.textMuted : t.text, textDecoration: done ? "line-through" : "none", display: "flex", alignItems: "center", gap: 6 }}>
                       {ini.title}
+                      <ChevronRight
+                        size={12}
+                        style={{ transform: bukaIni === ini.id ? "rotate(90deg)" : "none", transition: "transform .15s", opacity: 0.6 }}
+                      />
                     </div>
                     <div style={{ fontSize: 10.5, color: t.textMuted }}>
                       {ini.assignee_short || ini.assignee_name || ""}
                       {ini.due_date ? `${ini.assignee_short ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
+                      {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
+                      {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
+                      {(ini.collaborators || []).length ? ` · ${ini.collaborators.length} kolaborator` : ""}
+                      {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
                     </div>
                   </div>
                   {canInteract && (
@@ -406,6 +428,16 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                     </button>
                   )}
                 </div>
+
+                {bukaIni === ini.id && (
+                  <InisiatifDetail
+                    t={t}
+                    inisiatif={ini}
+                    members={anggota}
+                    canInteract={canInteract}
+                    onBerubah={muat}
+                  />
+                )}
 
                 {/* Subtugas 1 level */}
                 <div style={{ marginTop: 7, paddingLeft: 24, display: "flex", flexDirection: "column", gap: 5 }}>
