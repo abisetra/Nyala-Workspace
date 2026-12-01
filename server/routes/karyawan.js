@@ -74,6 +74,9 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
        WHERE m.is_bot = 0
          AND COALESCE(m.is_external, 0) = 0
          AND COALESCE(m.is_active, 1) = 1
+         -- direksi tidak ikut klasemen
+         AND lower(COALESCE(m.role, '')) <> 'bod'
+         AND lower(COALESCE(m.level, '')) <> 'direksi'
        ORDER BY m.name ASC`
     )
     .all();
