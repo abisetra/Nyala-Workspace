@@ -7,22 +7,13 @@
  */
 import { persenKR, persenKRmentah } from "./okr-tipe.js";
 import { db } from "../db/connection.js";
+import { adalahDireksi, SYARAT_BUKAN_DIREKSI } from "../lib/direksi.js";
 
 /**
  * Direksi (role 'bod' / level 'Direksi') tidak ikut klasemen, tetapi nilai
  * pribadinya tetap dihitung saat membuka profil/raport miliknya sendiri.
  */
-function adalahDireksi(memberId) {
-  if (!memberId) return false;
-  return Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM members
-          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
-      )
-      .get(memberId)
-  );
-}
+
 
 export function buildPerformanceRankings(periodId, { userId = null, sertakanDireksi = false } = {}) {
   if (!periodId) {
@@ -55,7 +46,7 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
        FROM members m
        LEFT JOIN divisions d ON m.division_id = d.id
        WHERE m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0
-         ${sertakanDireksi || adalahDireksi(userId) ? "" : "AND lower(COALESCE(m.role, '')) <> 'bod' AND lower(COALESCE(m.level, '')) <> 'direksi'"}`
+         ${sertakanDireksi || adalahDireksi(db, userId) ? "" : `AND ${SYARAT_BUKAN_DIREKSI}`}`
     )
     .all();
 
