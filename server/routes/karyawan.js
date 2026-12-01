@@ -54,21 +54,9 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   const prevPeriod = window12[1] || null;
 
   // Hitung ranking untuk setiap periode dalam jendela 12 bulan
-  // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
-  // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
-  const dilihatDireksi = Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM members
-          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
-      )
-      .get(memberId)
-  );
-
   const perfByPeriod = {};
   for (const p of window12) {
-    // Profil pribadi: direksi tetap dihitung walau tidak ikut klasemen.
-    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: dilihatDireksi });
+    const resP = buildPerformanceRankings(p.id);
     const map = {};
     (resP.rankings || []).forEach((r, idx) => {
       map[r.user_id] = { ...r, rank: idx + 1 };
@@ -340,12 +328,23 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   const selIdx = periods.findIndex((p) => p.id === selectedPeriod.id);
   const window12 = periods.slice(selIdx, selIdx + 12); // newest -> oldest
 
+  // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
+  // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
+  const dilihatDireksi = Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM members
+          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
+      )
+      .get(memberId)
+  );
+
   // Hitung ranking untuk seluruh jendela 12 bulan
   const perfByPeriod = {};
   const member12mTotals = {}; // memberId -> { sum, count }
   for (const p of window12) {
-    // Profil pribadi: direksi tetap dihitung walau tidak ikut klasemen.
-    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: true });
+    // Profil direksi tetap dihitung skornya, tetapi tidak diberi peringkat.
+    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: dilihatDireksi });
     const assessed = (resP.rankings || [])
       .filter((r) => Array.isArray(r.key_results) && r.key_results.length > 0)
       .sort((a, b) => Number(b.performance_percent || 0) - Number(a.performance_percent || 0));
