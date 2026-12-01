@@ -1,13 +1,17 @@
 /**
- * Satu-satunya definisi "flag direksi" di aplikasi.
+ * Satu-satunya definisi "flag direksi" di aplikasi: anggota yang terdaftar
+ * sebagai approver final perjalanan dinas (system_config kategori 'perdin',
+ * key 'final_approver_ids'). Checkbox di halaman Tim bernama "Direksi".
  *
- * Flag direksi = kolom `members.is_direksi` (dicentang manual di halaman Tim).
  * Divisi maupun level TIDAK dipakai: anggota divisi "Board of Directors" yang
- * tidak dicentang tetap ikut klasemen. Syarat SQL memakai alias `m`.
+ * bukan approver final tetap ikut klasemen. Syarat SQL memakai alias `m`.
  */
-export const SYARAT_DIREKSI = "COALESCE(m.is_direksi, 0) = 1";
+const DAFTAR_DIREKSI =
+  "(SELECT value FROM json_each(COALESCE((SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'), '[]')))";
 
-export const SYARAT_BUKAN_DIREKSI = "COALESCE(m.is_direksi, 0) = 0";
+export const SYARAT_DIREKSI = `m.id IN ${DAFTAR_DIREKSI}`;
+
+export const SYARAT_BUKAN_DIREKSI = `m.id NOT IN ${DAFTAR_DIREKSI}`;
 
 export function adalahDireksi(db, memberId) {
   if (!memberId) return false;

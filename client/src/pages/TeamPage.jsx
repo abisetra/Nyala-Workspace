@@ -475,7 +475,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                               <span
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                                 style={{ background: "#EDE9FE", color: "#5B21B6" }}
-                                title="Approver final perjalanan dinas (Direksi)">
+                                title="Direksi — approver final perjalanan dinas, tidak ikut klasemen">
                                 DIR
                               </span>
                             ) : null}
@@ -577,7 +577,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                             <span
                               className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                               style={{ background: "#EDE9FE", color: "#5B21B6" }}
-                              title="Approver final perjalanan dinas (Direksi)">
+                              title="Direksi — approver final perjalanan dinas, tidak ikut klasemen">
                               DIR
                             </span>
                           ) : null}
@@ -881,9 +881,9 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                       style={{ accentColor: "#7C3AED" }}
                     />
                     <span>
-                      Approver final (Direksi)
+                      Direksi
                       <span className="block text-xs" style={{ color: C.mute }}>
-                        Menyetujui tahap terakhir perjalanan dinas. Minimal satu anggota harus aktif.
+                        Menyetujui tahap akhir perjalanan dinas dan tidak ikut klasemen performa (flag Direksi).
                       </span>
                     </span>
                   </label>
