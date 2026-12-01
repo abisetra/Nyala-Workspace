@@ -37,6 +37,7 @@ function formatWaktuWIB(ms) {
 export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpdated }) {
   const [detail, setDetail] = useState(null);
   const [bukaIni, setBukaIni] = useState(null);
+  const [bukaSub, setBukaSub] = useState(null);
   const [anggota, setAnggota] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -413,7 +414,6 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                       {ini.due_date ? `${ini.assignee_short ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
                       {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
                       {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
-                      {(ini.collaborators || []).length ? ` · ${ini.collaborators.length} kolaborator` : ""}
                       {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
                     </div>
                   </div>
@@ -444,7 +444,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                   {subs.map((sub) => {
                     const sDone = sub.status === "done";
                     return (
-                      <div key={sub.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                      <div key={sub.id} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <button
                           type="button"
                           onClick={() => canInteract && toggleInitDone(sub)}
@@ -465,8 +465,20 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         >
                           {sDone && <Check size={10} strokeWidth={3} />}
                         </button>
-                        <span style={{ flex: 1, fontSize: 12, color: sDone ? t.textMuted : t.text, textDecoration: sDone ? "line-through" : "none" }}>
+                        <span
+                          style={{ flex: 1, fontSize: 12, color: sDone ? t.textMuted : t.text, textDecoration: sDone ? "line-through" : "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5 }}
+                          onClick={() => setBukaSub((prev) => (prev === sub.id ? null : sub.id))}
+                        >
                           {sub.title}
+                          <ChevronRight
+                            size={11}
+                            style={{ transform: bukaSub === sub.id ? "rotate(90deg)" : "none", transition: "transform .15s", opacity: 0.6 }}
+                          />
+                          {sub.qty_target ? (
+                            <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                              · {Number(sub.qty_result) || 0}/{Number(sub.qty_target)} {sub.unit || ""}
+                            </span>
+                          ) : null}
                         </span>
                         {canInteract && (
                           <button
@@ -476,6 +488,11 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                           >
                             <X size={12} />
                           </button>
+                        )}
+                        {bukaSub === sub.id && (
+                          <div style={{ paddingLeft: 21, flexBasis: "100%" }}>
+                            <InisiatifDetail t={t} inisiatif={sub} members={anggota} canInteract={canInteract} onBerubah={muat} />
+                          </div>
                         )}
                       </div>
                     );
