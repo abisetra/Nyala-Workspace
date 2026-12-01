@@ -43,8 +43,8 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
     const badges = {
       admin: { bg: C.flame + "20", color: C.flame, label: "ADMIN" },
       helpdesk: { bg: "#0EA5E9" + "20", color: "#0EA5E9", label: "HELPDESK" },
-      bod: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
-      direksi: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "DIREKSI" },
+      bod: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "BOD" },
+      direksi: { bg: "#8B5CF6" + "20", color: "#8B5CF6", label: "BOD" },
       vp: { bg: "#06B6D4" + "20", color: "#06B6D4", label: "VP" },
       manager: { bg: "#16A34A" + "20", color: "#16A34A", label: "MANAGER" },
       staff: { bg: "#94A3B8" + "20", color: "#94A3B8", label: "STAFF" },
@@ -473,7 +473,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                                 className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                                 style={{ background: "#EDE9FE", color: "#5B21B6" }}
                                 title="Direksi — approver final perjalanan dinas, tidak ikut klasemen">
-                                DIR
+                                DIREKSI
                               </span>
                             ) : null}
                           </div>
@@ -575,7 +575,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                               className="rounded px-1.5 py-0.5 text-[10px] font-bold"
                               style={{ background: "#EDE9FE", color: "#5B21B6" }}
                               title="Direksi — approver final perjalanan dinas, tidak ikut klasemen">
-                              DIR
+                              DIREKSI
                             </span>
                           ) : null}
                         </div>
