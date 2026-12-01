@@ -26,11 +26,16 @@ import {
   Trash2,
   Megaphone,
   Pencil,
+  ChevronDown,
+  Trophy,
+  Star,
+  Sparkles,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TInput, TTextarea, TSelect, TDrawer } from "../ui/kit.jsx";
 import { DatePicker } from "../components/DatePicker.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
+import { AssigneePicker } from "../components/AssigneePicker.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 import { formatPersen } from "../lib/rupiah.js";
@@ -129,6 +134,61 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
   const [subInitDrafts, setSubInitDrafts] = useState({}); // { [initId]: string }
   const [members, setMembers] = useState([]);
   const [newSubtaskAssigneeId, setNewSubtaskAssigneeId] = useState(currentUser?.id || "");
+  const [expandedSubs, setExpandedSubs] = useState({}); // { [taskKey]: Array | "loading" }
+
+  async function toggleExpandSubs(item, e) {
+    e?.stopPropagation?.();
+    const key = `${item.source || "pm"}-${item.id}`;
+    if (expandedSubs[key]) {
+      setExpandedSubs((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      return;
+    }
+    setExpandedSubs((prev) => ({ ...prev, [key]: "loading" }));
+    try {
+      let rows = [];
+      if (item.source === "kr_initiative") {
+        const det = await api.getKrDetail(item.kr_id);
+        const found = (det?.initiatives || []).find((x) => x.id === item.id);
+        rows = found?.subtasks || [];
+      } else {
+        const res = await api.getTaskSubtasks(item.id);
+        rows = Array.isArray(res) ? res : [];
+      }
+      setExpandedSubs((prev) => ({ ...prev, [key]: rows }));
+    } catch (err) {
+      setExpandedSubs((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      showError("Gagal memuat subtugas: " + err.message);
+    }
+  }
+
+  async function toggleInlineSub(parentItem, sub, e) {
+    e?.stopPropagation?.();
+    const key = `${parentItem.source || "pm"}-${parentItem.id}`;
+    const nextStatus = sub.status === "done" ? "todo" : "done";
+    try {
+      if (parentItem.source === "kr_initiative") {
+        await api.updateKrInitiative(sub.id, { status: nextStatus });
+      } else {
+        await api.updatePMTask(sub.id, { status: nextStatus });
+      }
+      setExpandedSubs((prev) => {
+        const cur = prev[key];
+        if (!Array.isArray(cur)) return prev;
+        return { ...prev, [key]: cur.map((s) => (s.id === sub.id ? { ...s, status: nextStatus } : s)) };
+      });
+      muat();
+    } catch (err) {
+      showError("Gagal mengubah status subtugas: " + err.message);
+    }
+  }
 
   useEffect(() => {
     api
@@ -580,17 +640,18 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
     const isToday = !done && item.due_date === today;
     const subTotal = Number(item.subtask_total || 0);
     const subDone = Number(item.subtask_done || 0);
+    const rowKey = `${item.source || "pm"}-${item.id}`;
+    const inlineSubs = expandedSubs[rowKey];
 
     return (
+      <div key={rowKey} style={{ borderTop: `1px solid ${t.border}` }}>
       <div
-        key={`${item.source || "pm"}-${item.id}`}
         onClick={() => bukaDrawerTask(item)}
         style={{
           display: "flex",
           alignItems: "flex-start",
           gap: 10,
           padding: "10px 14px",
-          borderTop: `1px solid ${t.border}`,
           cursor: "pointer",
           transition: "background 0.12s",
           opacity: done ? 0.65 : 1,
@@ -642,22 +703,33 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
               </span>
             )}
             {subTotal > 0 && (
-              <span
+              <button
+                type="button"
+                onClick={(e) => toggleExpandSubs(item, e)}
+                title={inlineSubs ? "Sembunyikan subtugas" : "Lihat & centang subtugas langsung"}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
                   gap: 3,
-                  padding: "1px 6px",
+                  padding: "1px 7px",
                   borderRadius: 99,
-                  background: t.subtle,
-                  border: `1px solid ${t.border}`,
+                  background: inlineSubs ? t.accentSoft : t.subtle,
+                  border: `1px solid ${inlineSubs ? t.accent : t.border}`,
                   fontSize: 10.5,
                   fontWeight: 600,
-                  color: t.textSecondary,
+                  color: inlineSubs ? t.accent : t.textSecondary,
+                  cursor: "pointer",
                 }}
               >
                 <ListChecks size={10} /> {subDone}/{subTotal} subtugas
-              </span>
+                <ChevronDown
+                  size={10}
+                  style={{
+                    transform: inlineSubs ? "rotate(180deg)" : "none",
+                    transition: "transform .15s",
+                  }}
+                />
+              </button>
             )}
             {item.parent_id && item.parent_name && (
               <span
@@ -719,6 +791,82 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
             {formatTanggalSingkat(item.due_date)}
           </span>
         )}
+      </div>
+
+      {inlineSubs && (
+        <div
+          style={{
+            padding: "4px 14px 10px 42px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 5,
+            background: t.subtle + "66",
+          }}
+        >
+          {inlineSubs === "loading" ? (
+            <div style={{ fontSize: 11.5, color: t.textMuted }}>Memuat subtugas…</div>
+          ) : inlineSubs.length === 0 ? (
+            <div style={{ fontSize: 11.5, color: t.textMuted }}>Belum ada subtugas.</div>
+          ) : (
+            inlineSubs.map((sub) => {
+              const sDone = sub.status === "done";
+              return (
+                <div
+                  key={sub.id}
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 8,
+                    padding: "4px 8px",
+                    borderRadius: t.radius.sm,
+                    background: t.card,
+                    border: `1px solid ${t.border}`,
+                  }}
+                >
+                  <button
+                    type="button"
+                    aria-label="Tandai subtugas selesai"
+                    onClick={(e) => toggleInlineSub(item, sub, e)}
+                    style={{
+                      width: 16,
+                      height: 16,
+                      borderRadius: 4,
+                      border: `1.5px solid ${sDone ? "#16A34A" : t.borderStrong || "#94A3B8"}`,
+                      background: sDone ? "#16A34A" : t.card,
+                      color: "#fff",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      cursor: "pointer",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {sDone && <Check size={10} strokeWidth={3} />}
+                  </button>
+                  <span
+                    style={{
+                      flex: 1,
+                      fontSize: 12,
+                      color: sDone ? t.textMuted : t.text,
+                      textDecoration: sDone ? "line-through" : "none",
+                      overflow: "hidden",
+                      textOverflow: "ellipsis",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {sub.title || sub.name}
+                  </span>
+                  {(sub.assignee_short || sub.assignee_name) && (
+                    <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>
+                      {sub.assignee_short || sub.assignee_name}
+                    </span>
+                  )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
       </div>
     );
   };
@@ -808,18 +956,108 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
             </div>
 
             <div style={{ display: "grid", gap: 8 }}>
-              {announcements.map((ann) => (
+              {announcements.map((ann) => {
+                const tier = ann.achievement_tier || null;
+                const isDark = t.mode === "dark";
+                const achStyle = tier === "ceo"
+                  ? {
+                      label: "Dari Direksi",
+                      Icon: Trophy,
+                      accent: "#C99A0E",
+                      iconBg: "linear-gradient(135deg, #F5C542, #C99A0E)",
+                      cardBg: isDark ? "rgba(245,197,66,0.16)" : "#FFF8E1",
+                      border: isDark ? "rgba(245,197,66,0.45)" : "#F5DE8A",
+                      chipBg: isDark ? "rgba(245,197,66,0.24)" : "#FEF08A",
+                      chipText: isDark ? "#FDE047" : "#7A5A00",
+                    }
+                  : tier === "boss"
+                  ? {
+                      label: "Dari Atasan",
+                      Icon: Star,
+                      accent: "#007AFF",
+                      iconBg: "#007AFF",
+                      cardBg: isDark ? "rgba(0,122,255,0.16)" : "#EEF5FF",
+                      border: isDark ? "rgba(0,122,255,0.42)" : "#CFE3FF",
+                      chipBg: isDark ? "rgba(0,122,255,0.26)" : "#DBEAFE",
+                      chipText: isDark ? "#93C5FD" : "#0055B3",
+                    }
+                  : tier === "peer"
+                  ? {
+                      label: "Dari Rekan",
+                      Icon: Sparkles,
+                      accent: "#EC4899",
+                      iconBg: "#EC4899",
+                      cardBg: isDark ? "rgba(236,72,153,0.16)" : "#FDF2F8",
+                      border: isDark ? "rgba(236,72,153,0.42)" : "#FBCFE8",
+                      chipBg: isDark ? "rgba(236,72,153,0.26)" : "#FCE7F3",
+                      chipText: isDark ? "#F9A8D4" : "#9D174D",
+                    }
+                  : tier === "self"
+                  ? {
+                      label: "Apresiasi Diri",
+                      Icon: Check,
+                      accent: "#8E8E93",
+                      iconBg: "#8E8E93",
+                      cardBg: isDark ? "rgba(142,142,147,0.18)" : "#F2F2F7",
+                      border: isDark ? "rgba(142,142,147,0.4)" : "#D1D5DB",
+                      chipBg: isDark ? "rgba(142,142,147,0.28)" : "#E5E5EA",
+                      chipText: isDark ? "#E5E7EB" : "#3A3A3C",
+                    }
+                  : null;
+                const AchIcon = achStyle?.Icon || null;
+
+                return (
                 <div
                   key={ann.id}
                   style={{
                     padding: "10px 12px",
                     borderRadius: t.radius.md,
-                    background: t.mode === "dark" ? "rgba(15,23,42,0.45)" : "rgba(255,255,255,0.78)",
-                    border: `1px solid ${t.mode === "dark" ? "rgba(234,179,8,0.28)" : "rgba(234,179,8,0.4)"}`,
+                    background: achStyle
+                      ? achStyle.cardBg
+                      : (isDark ? "rgba(15,23,42,0.45)" : "rgba(255,255,255,0.78)"),
+                    border: `1px solid ${achStyle ? achStyle.border : (isDark ? "rgba(234,179,8,0.28)" : "rgba(234,179,8,0.4)")}`,
+                    borderLeft: achStyle ? `3.5px solid ${achStyle.accent}` : undefined,
                   }}
                 >
                   <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                    {AchIcon && (
+                      <span
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 999,
+                          background: achStyle.iconBg,
+                          color: "#FFFFFF",
+                          display: "inline-flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                          marginTop: 2,
+                        }}
+                      >
+                        <AchIcon size={16} strokeWidth={2.3} />
+                      </span>
+                    )}
                     <div style={{ minWidth: 0, flex: 1 }}>
+                      {achStyle && (
+                        <div style={{ marginBottom: 4 }}>
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              padding: "1px 8px",
+                              borderRadius: 99,
+                              background: achStyle.chipBg,
+                              color: achStyle.chipText,
+                              fontSize: 10.5,
+                              fontWeight: 700,
+                            }}
+                          >
+                            Achievement · {achStyle.label}
+                          </span>
+                        </div>
+                      )}
                       <div style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>{ann.title}</div>
                       <div style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 4, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
                         {ann.content}
@@ -831,8 +1069,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                           style={{
                             padding: "1px 7px",
                             borderRadius: 99,
-                            background: t.mode === "dark" ? "rgba(234,179,8,0.22)" : "#FEF08A",
-                            color: t.mode === "dark" ? "#FEF08A" : "#854D0E",
+                            background: achStyle ? achStyle.chipBg : (isDark ? "rgba(234,179,8,0.22)" : "#FEF08A"),
+                            color: achStyle ? achStyle.chipText : (isDark ? "#FEF08A" : "#854D0E"),
                             fontWeight: 700,
                             fontSize: 10.5,
                           }}
@@ -852,9 +1090,9 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                         height: 28,
                         padding: "0 10px",
                         borderRadius: t.radius.sm,
-                        border: `1px solid ${t.mode === "dark" ? "rgba(234,179,8,0.45)" : "#CA8A04"}`,
-                        background: t.mode === "dark" ? "rgba(234,179,8,0.2)" : "#FFFFFF",
-                        color: t.mode === "dark" ? "#FEF08A" : "#854D0E",
+                        border: `1px solid ${achStyle ? achStyle.accent : (isDark ? "rgba(234,179,8,0.45)" : "#CA8A04")}`,
+                        background: isDark ? "rgba(15,23,42,0.5)" : "#FFFFFF",
+                        color: achStyle ? achStyle.chipText : (isDark ? "#FEF08A" : "#854D0E"),
                         fontSize: 11.5,
                         fontWeight: 700,
                         display: "inline-flex",
@@ -868,7 +1106,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                     </button>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
@@ -1619,16 +1858,13 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
                     Assignee
                   </label>
-                  <FormDropdown
-                    value={formTask.assignee_id || ""}
-                    onChange={(v) => setFormTask((p) => ({ ...p, assignee_id: v }))}
-                    searchable
+                  <AssigneePicker
+                    t={t}
+                    members={members}
+                    value={formTask.assignee_id ? [formTask.assignee_id] : []}
+                    currentUserId={currentUser?.id}
+                    onChange={(ids) => setFormTask((p) => ({ ...p, assignee_id: ids[ids.length - 1] || "" }))}
                     placeholder="Pilih Assignee…"
-                    options={members.map((m) => ({
-                      value: m.id,
-                      label: m.name,
-                      sub: m.division_name || "",
-                    }))}
                   />
                 </div>
 
@@ -1737,19 +1973,13 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
                     Assignee
                   </label>
-                  <FormDropdown
-                    value={editTask.assignee_id || ""}
-                    onChange={(v) => setEditTask((p) => ({ ...p, assignee_id: v }))}
-                    searchable
+                  <AssigneePicker
+                    t={t}
+                    members={members}
+                    value={editTask.assignee_id ? [editTask.assignee_id] : []}
+                    currentUserId={currentUser?.id}
+                    onChange={(ids) => setEditTask((p) => ({ ...p, assignee_id: ids[ids.length - 1] || "" }))}
                     placeholder="Pilih Assignee…"
-                    options={[
-                      { value: "", label: "— Tanpa assignee —" },
-                      ...members.map((m) => ({
-                        value: m.id,
-                        label: m.name,
-                        sub: m.division_name || "",
-                      })),
-                    ]}
                   />
                 </div>
 
@@ -1872,27 +2102,15 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       placeholder="+ Tambah subtugas baru…"
                       style={{ flex: "1 1 160px" }}
                     />
-                    <select
-                      value={newSubtaskAssigneeId}
-                      onChange={(e) => setNewSubtaskAssigneeId(e.target.value)}
-                      title="Assignee subtugas"
-                      style={{
-                        height: 36,
-                        maxWidth: 145,
-                        padding: "0 8px",
-                        borderRadius: t.radius.sm,
-                        border: `1px solid ${t.border}`,
-                        background: t.card,
-                        color: t.text,
-                        fontSize: 12,
-                        outline: "none",
-                      }}
-                    >
-                      <option value="">Tanpa assignee</option>
-                      {members.map((m) => (
-                        <option key={m.id} value={m.id}>{m.short || m.name}</option>
-                      ))}
-                    </select>
+                    <AssigneePicker
+                      t={t}
+                      members={members}
+                      value={newSubtaskAssigneeId ? [newSubtaskAssigneeId] : []}
+                      currentUserId={currentUser?.id}
+                      onChange={(ids) => setNewSubtaskAssigneeId(ids[ids.length - 1] || "")}
+                      placeholder="Assignee"
+                      compact
+                    />
                     <TButton t={t} size="sm" type="submit" variant="default" disabled={addingSubtask || !newSubtaskName.trim()}>
                       Tambah
                     </TButton>

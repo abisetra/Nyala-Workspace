@@ -15,6 +15,9 @@ export function AssigneePicker({
   disabled = false,
   placeholder = "Pilih Assignee…",
   compact = false,
+  currentUserId = null,
+  single = false,
+  prefix = "",
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -66,6 +69,13 @@ export function AssigneePicker({
 
   function toggle(id) {
     const sid = String(id);
+    if (single) {
+      const next = selectedIds.includes(sid) ? [] : [sid];
+      onChange?.(next[0] || "");
+      setOpen(false);
+      setQuery("");
+      return;
+    }
     const next = selectedIds.includes(sid)
       ? selectedIds.filter((x) => x !== sid)
       : [...selectedIds, sid];
@@ -74,6 +84,10 @@ export function AssigneePicker({
 
   function remove(id, e) {
     e?.stopPropagation?.();
+    if (single) {
+      onChange?.("");
+      return;
+    }
     onChange?.(selectedIds.filter((x) => x !== String(id)));
   }
 
@@ -112,6 +126,7 @@ export function AssigneePicker({
             </span>
           ) : compact ? (
             <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>
+              {prefix ? `${prefix}: ` : ""}
               {selectedMembers.length === 1
                 ? selectedMembers[0].short || selectedMembers[0].name
                 : `${selectedMembers[0].short || selectedMembers[0].name} +${selectedMembers.length - 1}`}
@@ -197,7 +212,7 @@ export function AssigneePicker({
             {selectedIds.length > 0 && (
               <button
                 type="button"
-                onClick={() => onChange?.([])}
+                onClick={() => onChange?.(single ? "" : [])}
                 style={{
                   border: 0,
                   background: "transparent",
@@ -246,7 +261,7 @@ export function AssigneePicker({
                         height: 15,
                         borderRadius: 4,
                         border: `1.5px solid ${checked ? t.accent : t.borderStrong || t.border}`,
-                        background: checked ? t.accent : "transparent",
+                        background: checked ? t.accent : t.card,
                         color: "#fff",
                         display: "inline-flex",
                         alignItems: "center",
@@ -271,6 +286,61 @@ export function AssigneePicker({
                 );
               })
             )}
+          </div>
+
+          <div
+            style={{
+              padding: "6px 8px",
+              borderTop: `1px solid ${t.border}`,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 6,
+              background: t.subtle,
+            }}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              {currentUserId && (
+                <button
+                  type="button"
+                  onClick={() => toggle(currentUserId)}
+                  style={{
+                    border: `1px solid ${selectedIds.includes(String(currentUserId)) ? t.accent : t.border}`,
+                    background: selectedIds.includes(String(currentUserId)) ? t.accentSoft : t.card,
+                    color: selectedIds.includes(String(currentUserId)) ? t.accent : t.textSecondary,
+                    borderRadius: 99,
+                    padding: "2px 8px",
+                    fontSize: 10.5,
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {selectedIds.includes(String(currentUserId)) ? "✓ Saya" : "+ Saya"}
+                </button>
+              )}
+              <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                {selectedIds.length} dipilih
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                setQuery("");
+              }}
+              style={{
+                border: 0,
+                background: t.accent,
+                color: "#fff",
+                borderRadius: 6,
+                padding: "3px 10px",
+                fontSize: 11,
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Selesai
+            </button>
           </div>
         </div>
       )}

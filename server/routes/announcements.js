@@ -132,10 +132,12 @@ export function ambilPengumumanUntukUser(user, todayIso = hariIniWIB()) {
   const rows = db
     .prepare(
       `SELECT a.*,
-         m.name AS creator_name, m.short AS creator_short, m.role AS creator_role, m.level AS creator_level
+         m.name AS creator_name, m.short AS creator_short, m.role AS creator_role, m.level AS creator_level,
+         ach.id AS achievement_id, ach.tier AS achievement_tier
        FROM announcements a
        LEFT JOIN members m ON a.created_by = m.id
        LEFT JOIN announcement_reads ar ON ar.announcement_id = a.id AND ar.member_id = ?
+       LEFT JOIN achievements ach ON ach.announcement_id = a.id
        WHERE a.is_active = 1
          AND ar.member_id IS NULL
          AND (a.expires_at IS NULL OR a.expires_at = '' OR a.expires_at >= ?)

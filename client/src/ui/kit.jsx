@@ -503,10 +503,10 @@ export function TProgress({ t, value = 0, width = 90, height = 6, color }) {
 }
 
 /* ------------------------------------------------------------------ drawer */
-export function TDrawer({ t, open, onClose, title, subtitle, children, footer, width = 460 }) {
+export function TDrawer({ t, open, onClose, title, subtitle, children, footer, width = 460, zIndex = 80 }) {
   if (!open) return null;
   return (
-    <div className="nyala-drawer-backdrop" data-component="TDrawer" style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex" }}>
+    <div className="nyala-drawer-backdrop" data-component="TDrawer" style={{ position: "fixed", inset: 0, zIndex, display: "flex" }}>
       <div
         onClick={onClose}
         style={{ position: "absolute", inset: 0, background: "rgba(10,17,48,.42)" }}

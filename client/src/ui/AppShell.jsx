@@ -30,6 +30,7 @@ const OkrMonitoring = malas(() => import("./OkrMonitoring.jsx"), "OkrMonitoring"
 const PagesAdmin = malas(() => import("./PagesAdmin.jsx"), "PagesAdmin");
 const PageViewer = malas(() => import("./PagesAdmin.jsx"), "PageViewer");
 const KaryawanPage = malas(() => import("../pages/KaryawanPage.jsx"), "KaryawanPage");
+const DivisiSayaPage = malas(() => import("../pages/DivisiSayaPage.jsx"), "DivisiSayaPage");
 const AgendaPage = malas(() => import("../pages/AgendaPage.jsx"), "AgendaPage");
 const KalenderPage = malas(() => import("../pages/KalenderPage.jsx"), "KalenderPage");
 const PengumumanPage = malas(() => import("../pages/PengumumanPage.jsx"), "default");
@@ -104,7 +105,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Semua halaman yang punya cabang render di bawah. "activity" dan
   // "role-management" sebelumnya tidak terdaftar sehingga refresh/deep-link
   // ke sana jatuh ke dashboard.
-  const HALAMAN = ["tugas-saya", "pengumuman", "dashboard", "okr", "raport-okr", "workspaces", "agenda", "kalender", "karyawan", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
+  const HALAMAN = ["tugas-saya", "pengumuman", "dashboard", "divisi-saya", "okr", "raport-okr", "workspaces", "agenda", "kalender", "karyawan", "perdin", "dm", "settings", "pages", "halaman", "activity", "role-management"];
 
   // Routing sederhana lewat hash agar refresh/deep-link tetap di halaman yang sama.
   // Akun eksternal (mitra/vendor) hanya memakai Workspace & Pengaturan.
@@ -604,6 +605,19 @@ export default function AppShell({ currentUser, workspaces = [] }) {
     );
   } else if (page === "karyawan") {
     isi = <KaryawanPage t={t} currentUser={currentUser} />;
+  } else if (page === "divisi-saya") {
+    isi = (
+      <DivisiSayaPage
+        t={t}
+        currentUser={currentUser}
+        onNavigate={navigasi}
+        onOpenWorkspace={(wsId) => {
+          const found = daftarWsAktif.find((x) => String(x.id) === String(wsId));
+          setWorkspace(found || { id: wsId, name: "" });
+          navigasi("workspaces");
+        }}
+      />
+    );
   } else if (page === "workspaces" && workspace) {
     isi = (
       <WorkspacePage

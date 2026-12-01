@@ -39,7 +39,7 @@ function kumpulkanAssigneeIds(ini) {
   return [...new Set(ids)];
 }
 
-export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = null, canInteract = true, onBerubah }) {
+export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = null, currentUserId = null, canInteract = true, onBerubah }) {
   const [form, setForm] = useState({
     status: inisiatif.status || "todo",
     priority: inisiatif.priority || "medium",
@@ -54,27 +54,37 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
   });
   const [komentar, setKomentar] = useState("");
   const [kirim, setKirim] = useState(false);
+  const [statusSimpan, setStatusSimpan] = useState(""); // "" | "saving" | "saved"
 
-  const ubah = (kunci, nilai) => setForm((prev) => ({ ...prev, [kunci]: nilai }));
-
-  async function simpan() {
-    setKirim(true);
+  async function simpanOtomatis(nextForm) {
+    if (!canInteract) return;
+    setStatusSimpan("saving");
     try {
       await api.updateInitiative(inisiatif.id, {
-        ...form,
-        assignee_id: form.assignee_ids[0] || null,
-        assignee_ids: form.assignee_ids,
-        qty_target: form.qty_target === "" ? null : Number(form.qty_target),
-        qty_result: form.qty_result === "" ? null : Number(form.qty_result),
+        ...nextForm,
+        assignee_id: nextForm.assignee_ids[0] || null,
+        assignee_ids: nextForm.assignee_ids,
+        qty_target: nextForm.qty_target === "" ? null : Number(nextForm.qty_target),
+        qty_result: nextForm.qty_result === "" ? null : Number(nextForm.qty_result),
       });
-      showSuccess("Rincian tersimpan");
+      setStatusSimpan("saved");
       onBerubah?.();
+      setTimeout(() => setStatusSimpan((cur) => (cur === "saved" ? "" : cur)), 1800);
     } catch (err) {
+      setStatusSimpan("");
       showError("Gagal menyimpan rincian: " + err.message);
-    } finally {
-      setKirim(false);
     }
   }
+
+  // Untuk dropdown, date picker, assignee, list: langsung simpan otomatis tanpa klik tombol Simpan
+  const ubahLangsung = (kunci, nilai) => {
+    const next = { ...form, [kunci]: nilai };
+    setForm(next);
+    simpanOtomatis(next);
+  };
+
+  // Untuk input teks/angka: simpan saat blur (atau Enter)
+  const ubah = (kunci, nilai) => setForm((prev) => ({ ...prev, [kunci]: nilai }));
 
   async function kirimKomentar() {
     const isi = komentar.trim();
@@ -109,25 +119,36 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
 
   return (
     <div style={{ marginTop: 10, paddingTop: 10, borderTop: `1px dashed ${t.border}`, display: "grid", gap: 8 }}>
+      {statusSimpan && (
+        <div style={{ fontSize: 10.5, fontWeight: 600, color: statusSimpan === "saved" ? "#16A34A" : t.textMuted, textAlign: "right" }}>
+          {statusSimpan === "saving" ? "Menyimpan perubahan…" : "✓ Tersimpan otomatis"}
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
         <div>
           <span style={label}>Status</span>
-          <TSelect t={t} value={form.status} disabled={!canInteract} onChange={(e) => ubah("status", e.target.value)}>
+          <TSelect t={t} value={form.status} disabled={!canInteract} onChange={(e) => ubahLangsung("status", e.target.value)}>
             {STATUS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </TSelect>
         </div>
         <div>
           <span style={label}>Prioritas</span>
-          <TSelect t={t} value={form.priority} disabled={!canInteract} onChange={(e) => ubah("priority", e.target.value)}>
+          <TSelect t={t} value={form.priority} disabled={!canInteract} onChange={(e) => ubahLangsung("priority", e.target.value)}>
             {PRIORITAS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </TSelect>
         </div>
         <div>
           <span style={label}>Leader</span>
-          <TSelect t={t} value={form.leader_id} disabled={!canInteract} onChange={(e) => ubah("leader_id", e.target.value)}>
-            <option value="">—</option>
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </TSelect>
+          <AssigneePicker
+            t={t}
+            members={members}
+            value={form.leader_id ? [form.leader_id] : []}
+            currentUserId={currentUserId}
+            disabled={!canInteract}
+            single
+            onChange={(id) => ubahLangsung("leader_id", id)}
+            placeholder="Pilih Leader…"
+          />
         </div>
         <div style={{ gridColumn: "1 / -1" }}>
           <span style={label}>Assignee ({form.assignee_ids.length} dipilih)</span>
@@ -135,8 +156,9 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
             t={t}
             members={members}
             value={form.assignee_ids}
+            currentUserId={currentUserId}
             disabled={!canInteract}
-            onChange={(ids) => ubah("assignee_ids", ids)}
+            onChange={(ids) => ubahLangsung("assignee_ids", ids)}
             placeholder="Pilih Assignee…"
           />
         </div>
@@ -145,7 +167,7 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
             <span style={label}>
               Masuk ke List ({okrWorkspace?.workspace?.name || "Workspace OKR"})
             </span>
-            <TSelect t={t} value={form.pm_list_id} disabled={!canInteract} onChange={(e) => ubah("pm_list_id", e.target.value)}>
+            <TSelect t={t} value={form.pm_list_id} disabled={!canInteract} onChange={(e) => ubahLangsung("pm_list_id", e.target.value)}>
               <option value="">— Tidak masuk Workspace —</option>
               {(okrWorkspace?.categories || []).map((cat) => {
                 const katLists = (okrWorkspace?.lists || []).filter((l) => l.category_id === cat.id);
@@ -168,23 +190,44 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
         )}
         <div>
           <span style={label}>Mulai</span>
-          <DatePicker value={form.start_date} disabled={!canInteract} onChange={(v) => ubah("start_date", v)} />
+          <DatePicker value={form.start_date} disabled={!canInteract} onChange={(v) => ubahLangsung("start_date", v)} />
         </div>
         <div>
           <span style={label}>Tenggat</span>
-          <DatePicker value={form.due_date} disabled={!canInteract} onChange={(v) => ubah("due_date", v)} />
+          <DatePicker value={form.due_date} disabled={!canInteract} onChange={(v) => ubahLangsung("due_date", v)} />
         </div>
         <div>
           <span style={label}>Target</span>
-          <TInput t={t} type="number" value={form.qty_target} disabled={!canInteract} onChange={(e) => ubah("qty_target", e.target.value)} />
+          <TInput
+            t={t}
+            type="number"
+            value={form.qty_target}
+            disabled={!canInteract}
+            onChange={(e) => ubah("qty_target", e.target.value)}
+            onBlur={() => simpanOtomatis(form)}
+          />
         </div>
         <div>
           <span style={label}>Realisasi</span>
-          <TInput t={t} type="number" value={form.qty_result} disabled={!canInteract} onChange={(e) => ubah("qty_result", e.target.value)} />
+          <TInput
+            t={t}
+            type="number"
+            value={form.qty_result}
+            disabled={!canInteract}
+            onChange={(e) => ubah("qty_result", e.target.value)}
+            onBlur={() => simpanOtomatis(form)}
+          />
         </div>
         <div>
           <span style={label}>Satuan</span>
-          <TInput t={t} value={form.unit} disabled={!canInteract} placeholder="mis. peserta" onChange={(e) => ubah("unit", e.target.value)} />
+          <TInput
+            t={t}
+            value={form.unit}
+            disabled={!canInteract}
+            placeholder="mis. peserta"
+            onChange={(e) => ubah("unit", e.target.value)}
+            onBlur={() => simpanOtomatis(form)}
+          />
         </div>
       </div>
 
@@ -196,19 +239,6 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
           <div style={{ fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
             {hasil} / {target} {form.unit || ""} · {persen}%
           </div>
-        </div>
-      )}
-
-      {canInteract && (
-        <div>
-          <button
-            type="button"
-            onClick={simpan}
-            disabled={kirim}
-            style={{ height: 30, padding: "0 12px", borderRadius: 8, border: 0, background: t.accent, color: "#fff", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}
-          >
-            {kirim ? "Menyimpan…" : "Simpan rincian"}
-          </button>
         </div>
       )}
 

@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, CalendarCheck, Users, Megaphone } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, CalendarCheck, Users, Megaphone, Building2 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
@@ -12,34 +12,56 @@ import { uraiTautan, judulNotif, simpanTujuan } from "../lib/notif.js";
 import { showError } from "../utils/alert.js";
 import { kelompokHalaman } from "../lib/pageGroups.js";
 
-const MENU = [
-  { id: "tugas-saya", label: "Tugas Saya", icon: CheckSquare },
-  { id: "pengumuman", label: "Pengumuman", icon: Megaphone },
-  { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
-  { id: "okr", label: "OKR Monitoring", icon: Target },
-  { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
-  { id: "workspaces", label: "Workspaces", icon: Box },
-  { id: "agenda", label: "Agenda", icon: CalendarCheck },
-  { id: "kalender", label: "Kalender", icon: Calendar },
-  { id: "karyawan", label: "Karyawan", icon: Users },
-  { id: "dm", label: "Direct Messages", icon: MessageSquare },
+const GRUP_MENU = [
   {
-    id: "perdin",
-    label: "Perjalanan Dinas",
-    icon: Plane,
-    // Submenu konfigurasi: izin perdin.config (atau HR/admin/helpdesk).
-    submenu: [
-      { id: "perdin", label: "Pengajuan" },
-      { id: "perdin-konfigurasi", label: "Konfigurasi" },
+    key: "kerja-harian",
+    label: "Kerja Harian",
+    items: [
+      { id: "tugas-saya", label: "Tugas Saya", icon: CheckSquare },
+      { id: "pengumuman", label: "Pengumuman", icon: Megaphone },
+      { id: "agenda", label: "Agenda", icon: CalendarCheck },
+      { id: "kalender", label: "Kalender", icon: Calendar },
+      { id: "dm", label: "Direct Messages", icon: MessageSquare },
     ],
   },
-  { id: "settings", label: "Pengaturan", icon: Settings },
-];
-
-const MENU_ADMIN = [
-  { id: "activity", label: "Activity Log", icon: History },
-  { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
-  { id: "pages", label: "Page Control", icon: FileText },
+  {
+    key: "okr-performa",
+    label: "OKR & Performa",
+    items: [
+      { id: "dashboard", label: "Dashboard", icon: LayoutGrid },
+      { id: "divisi-saya", label: "Divisi Saya", icon: Building2 },
+      { id: "okr", label: "OKR Monitoring", icon: Target },
+      { id: "raport-okr", label: "Raport OKR", icon: BarChart3 },
+      { id: "karyawan", label: "Karyawan", icon: Users },
+    ],
+  },
+  {
+    key: "operasional",
+    label: "Operasional",
+    items: [
+      { id: "workspaces", label: "Semua Workspaces", icon: Box },
+      {
+        id: "perdin",
+        label: "Perjalanan Dinas",
+        icon: Plane,
+        // Submenu konfigurasi: izin perdin.config (atau HR/admin/helpdesk).
+        submenu: [
+          { id: "perdin", label: "Pengajuan" },
+          { id: "perdin-konfigurasi", label: "Konfigurasi" },
+        ],
+      },
+      { id: "settings", label: "Pengaturan", icon: Settings },
+    ],
+  },
+  {
+    key: "administrasi",
+    label: "Administrasi",
+    items: [
+      { id: "activity", label: "Activity Log", icon: History },
+      { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
+      { id: "pages", label: "Page Control", icon: FileText },
+    ],
+  },
 ];
 
 /** Menu & submenu mengikuti peta izin halaman (lib/izin.js → Level & Hak Akses). */
@@ -174,13 +196,25 @@ export default function Shell({
   const [notifBuka, setNotifBuka] = React.useState(false);
   const [notifs, setNotifs] = React.useState([]);
   const [unread, setUnread] = React.useState(0);
+  const [sidebarCounts, setSidebarCounts] = React.useState({ pengumuman: 0, agenda: 0, dm: 0, tugas_saya: 0 });
   const [notifLoading, setNotifLoading] = React.useState(false);
   const notifRef = React.useRef(null);
 
   const muatUnread = React.useCallback(async () => {
     try {
-      const d = await api.getUnreadCount();
-      setUnread(Number(d?.count) || 0);
+      const [d, sc] = await Promise.all([
+        api.getUnreadCount().catch(() => null),
+        api.getSidebarCounts().catch(() => null),
+      ]);
+      if (d) setUnread(Number(d?.count) || 0);
+      if (sc) {
+        setSidebarCounts({
+          pengumuman: Number(sc.pengumuman) || 0,
+          agenda: Number(sc.agenda) || 0,
+          dm: Number(sc.dm) || 0,
+          tugas_saya: Number(sc.tugas_saya) || 0,
+        });
+      }
     } catch {
       /* diamkan bila gagal */
     }
@@ -189,6 +223,11 @@ export default function Shell({
   // Polling berhenti saat tab tersembunyi (lihat lib/usePolling.js).
   React.useEffect(() => {
     muatUnread();
+  }, [muatUnread, page]);
+  React.useEffect(() => {
+    const onRefresh = () => muatUnread();
+    window.addEventListener("nyala:refresh-counts", onRefresh);
+    return () => window.removeEventListener("nyala:refresh-counts", onRefresh);
   }, [muatUnread]);
   usePolling(muatUnread, 60000);
 
@@ -787,121 +826,149 @@ export default function Shell({
             : {}),
         }}>
           <div style={{ flex: 1, overflowY: "auto", minHeight: 0 }}>
-          <button
-            type="button"
-            onClick={() => toggleBagian("menu-utama")}
-            aria-expanded={!bagianTutup["menu-utama"]}
-            title={bagianTutup["menu-utama"] ? "Tampilkan Menu utama" : "Sembunyikan Menu utama"}
-            style={{
-              width: "100%", display: "flex", alignItems: "center", gap: 6,
-              padding: "14px 12px 6px", background: "transparent", border: 0,
-              cursor: "pointer", fontFamily: t.font, textAlign: "left",
-              fontSize: 12, fontWeight: 700, letterSpacing: ".04em",
-              textTransform: "uppercase", color: t.textMuted,
-            }}>
-            Menu utama
-            <ChevronDown
-              size={14}
-              style={{
-                marginLeft: "auto",
-                transform: bagianTutup["menu-utama"] ? "rotate(-90deg)" : "rotate(0deg)",
-                transition: "transform .18s ease",
-              }}
-            />
-          </button>
-
-          {!bagianTutup["menu-utama"] && [...MENU, ...MENU_ADMIN].filter((m) => menuBoleh(m, user)).map((item) => {
-            const Icon = item.icon;
-            const active = page === item.id;
-
-            // Menu dengan submenu: induk membuka/menutup daftar anak, dan tetap
-            // bisa diklik untuk masuk ke halaman pertama. Bila pengguna hanya
-            // berhak atas satu anak (mis. bukan HR/helpdesk), menu ditampilkan
-            // sebagai tombol biasa — tidak ada panah atau daftar anak.
-            const anakMenu = (item.submenu || []).filter((a) => menuBoleh(a, user));
-            if (item.submenu?.length && anakMenu.length > 1) {
-              const anak = anakMenu;
-              const terbuka = bukaSubmenu;
-              const aktifAnak =
-                anak.find((a) => (a.id === "perdin" ? hashKini === "" || hashKini === "#perdin" : hashKini === `#${a.id}`))?.id ||
-                (page === item.id ? anak[0]?.id : null);
-
-              return (
-                <div key={item.id}>
-                  <button
-                    onClick={() => {
-                      const jadi = !terbuka;
-                      setBukaSubmenu(jadi);
-                      // Menutup tidak memindahkan halaman; membuka langsung ke submenu pertama.
-                      if (jadi) {
-                        onNavigate?.(item.id);
-                        setMenuMobil(false);
-                      }
-                    }}
-                    style={itemStyle(active)}>
-                    <Icon size={18} style={{ color: active ? t.accent : t.gray500 }} />
-                    <span style={{ flex: 1, textAlign: "left" }}>{item.label}</span>
-                    <ChevronDown
-                      size={14}
-                      style={{
-                        color: t.gray500,
-                        transition: "transform .15s",
-                        transform: terbuka ? "rotate(180deg)" : "none",
-                      }}
-                    />
-                  </button>
-
-                  {terbuka && (
-                    <div style={{ marginLeft: 30, marginTop: 2, display: "grid", gap: 2 }}>
-                      {anak.map((a) => {
-                        const aktifAnakIni = aktifAnak === a.id;
-                        return (
-                          <button
-                            key={a.id}
-                            onClick={() => {
-                              onNavigate?.("perdin");
-                              window.location.hash = a.id === "perdin" ? "perdin" : a.id;
-                              setMenuMobil(false);
-                            }}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 8,
-                              padding: "7px 10px",
-                              borderRadius: t.radius.sm,
-                              border: 0,
-                              cursor: "pointer",
-                              fontFamily: t.font,
-                              fontSize: 12.5,
-                              textAlign: "left",
-                              background: aktifAnakIni ? t.subtle : "transparent",
-                              color: aktifAnakIni ? t.text : t.textSecondary,
-                              fontWeight: aktifAnakIni ? 600 : 500,
-                            }}>
-                            <span
-                              style={{
-                                width: 5,
-                                height: 5,
-                                borderRadius: 999,
-                                background: aktifAnakIni ? t.accent : t.border,
-                                flex: "none",
-                              }}
-                            />
-                            {a.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              );
-            }
-
+          {GRUP_MENU.map((grup) => {
+            const visibleItems = grup.items.filter((m) => menuBoleh(m, user));
+            if (visibleItems.length === 0) return null;
+            const terbukaGrup = !bagianTutup[grup.key];
             return (
-              <button key={item.id} onClick={() => { onNavigate?.(item.id); setMenuMobil(false); }} style={itemStyle(active)}>
-                <Icon size={18} style={{ color: active ? t.accent : t.gray500 }} />
-                {item.label}
-              </button>
+              <div key={grup.key}>
+                <button
+                  type="button"
+                  onClick={() => toggleBagian(grup.key)}
+                  aria-expanded={terbukaGrup}
+                  title={terbukaGrup ? `Sembunyikan ${grup.label}` : `Tampilkan ${grup.label}`}
+                  style={{
+                    width: "100%", display: "flex", alignItems: "center", gap: 6,
+                    padding: "12px 12px 5px", background: "transparent", border: 0,
+                    cursor: "pointer", fontFamily: t.font, textAlign: "left",
+                    fontSize: 11.5, fontWeight: 700, letterSpacing: ".04em",
+                    textTransform: "uppercase", color: t.textMuted,
+                  }}>
+                  {grup.label}
+                  <ChevronDown
+                    size={13}
+                    style={{
+                      marginLeft: "auto",
+                      transform: terbukaGrup ? "rotate(0deg)" : "rotate(-90deg)",
+                      transition: "transform .18s ease",
+                    }}
+                  />
+                </button>
+
+                {terbukaGrup && visibleItems.map((item) => {
+                  const Icon = item.icon;
+                  const active = page === item.id;
+
+                  const anakMenu = (item.submenu || []).filter((a) => menuBoleh(a, user));
+                  if (item.submenu?.length && anakMenu.length > 1) {
+                    const anak = anakMenu;
+                    const terbuka = bukaSubmenu;
+                    const aktifAnak =
+                      anak.find((a) => (a.id === "perdin" ? hashKini === "" || hashKini === "#perdin" : hashKini === `#${a.id}`))?.id ||
+                      (page === item.id ? anak[0]?.id : null);
+
+                    return (
+                      <div key={item.id}>
+                        <button
+                          onClick={() => {
+                            const jadi = !terbuka;
+                            setBukaSubmenu(jadi);
+                            if (jadi) {
+                              onNavigate?.(item.id);
+                              setMenuMobil(false);
+                            }
+                          }}
+                          style={itemStyle(active)}>
+                          <Icon size={17} style={{ color: active ? t.accent : t.gray500 }} />
+                          <span style={{ flex: 1, textAlign: "left" }}>{item.label}</span>
+                          <ChevronDown
+                            size={14}
+                            style={{
+                              color: t.gray500,
+                              transition: "transform .15s",
+                              transform: terbuka ? "rotate(180deg)" : "none",
+                            }}
+                          />
+                        </button>
+
+                        {terbuka && (
+                          <div style={{ marginLeft: 30, marginTop: 2, display: "grid", gap: 2 }}>
+                            {anak.map((a) => {
+                              const aktifAnakIni = aktifAnak === a.id;
+                              return (
+                                <button
+                                  key={a.id}
+                                  onClick={() => {
+                                    onNavigate?.("perdin");
+                                    window.location.hash = a.id === "perdin" ? "perdin" : a.id;
+                                    setMenuMobil(false);
+                                  }}
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    padding: "7px 10px",
+                                    borderRadius: t.radius.sm,
+                                    border: 0,
+                                    cursor: "pointer",
+                                    fontFamily: t.font,
+                                    fontSize: 12.5,
+                                    textAlign: "left",
+                                    background: aktifAnakIni ? t.subtle : "transparent",
+                                    color: aktifAnakIni ? t.text : t.textSecondary,
+                                    fontWeight: aktifAnakIni ? 600 : 500,
+                                  }}>
+                                  <span
+                                    style={{
+                                      width: 5,
+                                      height: 5,
+                                      borderRadius: 999,
+                                      background: aktifAnakIni ? t.accent : t.border,
+                                      flex: "none",
+                                    }}
+                                  />
+                                  {a.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+
+                  const badgeMap = {
+                    pengumuman: { count: sidebarCounts.pengumuman, urgent: true },
+                    agenda: { count: sidebarCounts.agenda, urgent: true },
+                    dm: { count: sidebarCounts.dm, urgent: true },
+                    "tugas-saya": { count: sidebarCounts.tugas_saya, urgent: false },
+                  };
+                  const badge = badgeMap[item.id];
+                  const showBadge = badge && badge.count > 0;
+
+                  return (
+                    <button key={item.id} onClick={() => { onNavigate?.(item.id); setMenuMobil(false); }} style={itemStyle(active)}>
+                      <Icon size={17} style={{ color: active ? t.accent : t.gray500, flex: "none" }} />
+                      <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {item.label}
+                      </span>
+                      {showBadge && (
+                        <span style={{
+                          minWidth: 19, height: 19, padding: "0 6px", borderRadius: 999,
+                          background: badge.urgent ? t.danger : t.subtle,
+                          color: badge.urgent ? "#fff" : t.textSecondary,
+                          border: badge.urgent ? "none" : `1px solid ${t.border}`,
+                          fontSize: 10.5, fontWeight: 700,
+                          display: "inline-flex", alignItems: "center", justifyContent: "center",
+                          flex: "none",
+                        }}>
+                          {badge.count > 99 ? "99+" : badge.count}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
 
@@ -998,22 +1065,43 @@ export default function Shell({
             </span>
           </button>
 
-          {bukaWs && workspaces.map((w) => {
-            const active = w.id === activeId;
-            return (
-              <button
-                key={w.id}
-                onClick={() => onSelect?.(w)}
-                style={{
-                  ...itemStyle(active),
-                  height: 38,
-                  fontSize: 13,
-                }}>
-                <span style={{ width: 8, height: 8, borderRadius: 3, flex: "none", background: w.color || t.primary400 }} />
-                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.name}</span>
-              </button>
-            );
-          })}
+          {bukaWs && [...workspaces]
+            .sort((a, b) => (b.okr_period_id ? 1 : 0) - (a.okr_period_id ? 1 : 0))
+            .map((w) => {
+              const active = w.id === activeId;
+              return (
+                <button
+                  key={w.id}
+                  onClick={() => { onSelect?.(w); setMenuMobil(false); }}
+                  style={{
+                    ...itemStyle(active),
+                    height: 36,
+                    fontSize: 12.5,
+                  }}>
+                  <span style={{ width: 8, height: 8, borderRadius: 3, flex: "none", background: w.color || t.primary400 }} />
+                  <span style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{w.name}</span>
+                  {w.okr_period_id && (
+                    <span style={{
+                      fontSize: 9.5, fontWeight: 700, padding: "1px 5px", borderRadius: 99,
+                      background: t.accentSoft, color: t.accent, flex: "none",
+                    }}>
+                      OKR
+                    </span>
+                  )}
+                  {Number(w.unread_count) > 0 && (
+                    <span style={{
+                      minWidth: 18, height: 18, padding: "0 5px", borderRadius: 999,
+                      background: t.danger, color: "#fff",
+                      fontSize: 10, fontWeight: 700,
+                      display: "inline-flex", alignItems: "center", justifyContent: "center",
+                      flex: "none",
+                    }}>
+                      {w.unread_count > 99 ? "99+" : w.unread_count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
 
           </div>
 

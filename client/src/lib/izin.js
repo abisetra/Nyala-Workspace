@@ -46,6 +46,7 @@ export const IZIN_HALAMAN = {
   "tugas-saya": null,
   pengumuman: { pengumuman: true },
   dashboard: { izin: "dashboard.view" },
+  "divisi-saya": null,
   okr: { izin: "monitoring.view" },
   "raport-okr": { izin: "raport_okr.view", hr: true },
   workspaces: { izin: "pm_workspace.view" },

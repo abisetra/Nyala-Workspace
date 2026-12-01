@@ -3,7 +3,7 @@
  * (drawer), seragam dengan halaman workspace.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronRight, Circle, CheckCircle2, Pencil, Trash2, Target, Plus, LayoutGrid, Table2, Search, RotateCcw } from "lucide-react";
+import { ChevronRight, ChevronDown, ListChecks, Circle, CheckCircle2, Pencil, Trash2, Target, Plus, LayoutGrid, Table2, Search, RotateCcw } from "lucide-react";
 import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput, TInput, TTextarea, TSelect } from "./kit.jsx";
 import { api } from "../api.js";
 import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
@@ -162,6 +162,7 @@ export function OkrMonitoring({
     ? { update: api.updateYearlyKeyResult, hapus: api.deleteYearlyKeyResult, updateObjective: api.updateYearlyObjective }
     : { update: api.updateKeyResult, hapus: api.deleteKeyResult, updateObjective: api.updateObjective };
   const [buka, setBuka] = useState({});
+  const [bukaIniKr, setBukaIniKr] = useState({});
   const [members, setMembers] = useState([]);
 
   const [lingkup, setLingkup] = useState("semua"); // "semua" | "saya"
@@ -791,6 +792,9 @@ export function OkrMonitoring({
                   <th style={{ padding: "10px 8px", fontSize: 11, fontWeight: 700, color: t.textMuted, textAlign: "right" }}>HASIL</th>
                   <th style={{ padding: "10px 10px", fontSize: 11, fontWeight: 700, color: t.textMuted, minWidth: 165 }}>% FINAL</th>
                   <th style={{ padding: "10px 10px", fontSize: 11, fontWeight: 700, color: t.textMuted }}>MONITORING</th>
+                  {!tahunan && (
+                    <th style={{ padding: "10px 8px", fontSize: 11, fontWeight: 700, color: t.textMuted, textAlign: "center", whiteSpace: "nowrap" }}>INITIATIVES</th>
+                  )}
                   <th style={{ padding: "10px 10px", fontSize: 11, fontWeight: 700, color: t.textMuted, textAlign: "right" }}>SKOR</th>
                   <th style={{ padding: "10px 8px", width: 52 }}></th>
                 </tr>
@@ -803,7 +807,7 @@ export function OkrMonitoring({
                   return (
                     <React.Fragment key={o.id}>
                       <tr style={{ background: t.subtle, borderTop: `1px solid ${t.border}`, borderBottom: `1px solid ${t.border}` }}>
-                        <td colSpan={tahunan ? 10 : 11} style={{ padding: "9px 12px" }}>
+                        <td colSpan={tahunan ? 10 : 12} style={{ padding: "9px 12px" }}>
                           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
                             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                               <Target size={14} color={t.accent} />
@@ -825,8 +829,8 @@ export function OkrMonitoring({
                         const n = ringkasNilai(kr);
                         const skor = Math.round(p * (Number(kr.bobot) || 1) * 100) / 100;
                         return (
+                          <React.Fragment key={kr.id}>
                           <tr
-                            key={kr.id}
                             id={"kr-" + kr.id}
                             onClick={() => { if (bolehAksesKr(kr)) bukaKR(kr); }}
                             style={{
@@ -892,6 +896,33 @@ export function OkrMonitoring({
                                 {monMeta.label}
                               </span>
                             </td>
+                            {!tahunan && (
+                              <td style={{ padding: "9px 8px", textAlign: "center" }} onClick={(e) => e.stopPropagation()}>
+                                <button
+                                  type="button"
+                                  onClick={() => setBukaIniKr((prev) => ({ ...prev, [kr.id]: !prev[kr.id] }))}
+                                  title="Buka / tutup daftar Initiatives & Subtugas"
+                                  style={{
+                                    display: "inline-flex", alignItems: "center", gap: 4,
+                                    padding: "3px 8px", borderRadius: 999, cursor: "pointer",
+                                    border: `1px solid ${bukaIniKr[kr.id] ? t.accent : t.border}`,
+                                    background: bukaIniKr[kr.id] ? t.accentSoft : t.card,
+                                    color: bukaIniKr[kr.id] ? t.accent : t.textSecondary,
+                                    fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
+                                  }}
+                                >
+                                  <ListChecks size={11} />
+                                  {Number(kr.initiatives_done || 0)}/{Number(kr.initiatives_total || 0)}
+                                  <ChevronDown
+                                    size={11}
+                                    style={{
+                                      transform: bukaIniKr[kr.id] ? "rotate(180deg)" : "none",
+                                      transition: "transform .15s",
+                                    }}
+                                  />
+                                </button>
+                              </td>
+                            )}
                             <td style={{ padding: "9px 10px", textAlign: "right", fontWeight: 700, color: t.text }}>
                               {formatPersen(skor)}
                             </td>
@@ -910,6 +941,21 @@ export function OkrMonitoring({
                               </div>
                             </td>
                           </tr>
+                          {!tahunan && bukaIniKr[kr.id] && (
+                            <tr style={{ background: t.subtle + "66", borderBottom: `1px solid ${t.border}` }}>
+                              <td colSpan={12} style={{ padding: "12px 18px 14px 36px" }}>
+                                <KrExtrasSection
+                                  t={t}
+                                  kr={kr}
+                                  currentUser={currentUser}
+                                  canInteract={bolehAksesKr(kr)}
+                                  initiativesOnly
+                                  onUpdated={() => onReload?.()}
+                                />
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
                         );
                       })}
                     </React.Fragment>
@@ -980,8 +1026,8 @@ export function OkrMonitoring({
                     const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                     const w2 = infoTargetW2(kr, tahunan);
                     return (
+                      <React.Fragment key={kr.id}>
                       <div
-                        key={kr.id}
                         id={"kr-" + kr.id}
                         style={{
                           display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
@@ -1053,6 +1099,31 @@ export function OkrMonitoring({
                             di bawah W2
                           </span>
                         )}
+                        {!tahunan && (
+                          <button
+                            type="button"
+                            onClick={() => setBukaIniKr((prev) => ({ ...prev, [kr.id]: !prev[kr.id] }))}
+                            title="Klik untuk buka / tutup Initiatives & Subtugas"
+                            style={{
+                              display: "inline-flex", alignItems: "center", gap: 4,
+                              padding: "3px 8px", borderRadius: 999, cursor: "pointer",
+                              border: `1px solid ${bukaIniKr[kr.id] ? t.accent : t.border}`,
+                              background: bukaIniKr[kr.id] ? t.accentSoft : t.subtle,
+                              color: bukaIniKr[kr.id] ? t.accent : t.textSecondary,
+                              fontSize: 11, fontWeight: 700, whiteSpace: "nowrap",
+                            }}
+                          >
+                            <ListChecks size={11} />
+                            {Number(kr.initiatives_done || 0)}/{Number(kr.initiatives_total || 0)}
+                            <ChevronDown
+                              size={11}
+                              style={{
+                                transform: bukaIniKr[kr.id] ? "rotate(180deg)" : "none",
+                                transition: "transform .15s",
+                              }}
+                            />
+                          </button>
+                        )}
                         <span className="hidden sm:block" style={{ width: 92 }}>
                           <ProgressDenganW2 t={t} value={p} w2Info={w2} width={92} height={6} />
                         </span>
@@ -1068,6 +1139,19 @@ export function OkrMonitoring({
                           </TIconButton>
                         )}
                       </div>
+                      {!tahunan && bukaIniKr[kr.id] && (
+                        <div style={{ padding: "10px 18px 14px 44px", background: t.subtle + "66", borderTop: `1px dashed ${t.border}` }}>
+                          <KrExtrasSection
+                            t={t}
+                            kr={kr}
+                            currentUser={currentUser}
+                            canInteract={bolehAksesKr(kr)}
+                            initiativesOnly
+                            onUpdated={() => onReload?.()}
+                          />
+                        </div>
+                      )}
+                      </React.Fragment>
                     );
                   })}
                 </div>
@@ -1288,6 +1372,7 @@ export function OkrMonitoring({
                 kr={drawer.data}
                 currentUser={currentUser}
                 canInteract={bolehAksesKr(drawer.data)}
+                canCheckin={krMilikSaya(drawer.data)}
                 onUpdated={() => onReload?.()}
               />
             )}

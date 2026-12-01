@@ -2,6 +2,8 @@
 import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth } from "../middleware/auth.js";
+import { ambilPengumumanUntukUser } from "./announcements.js";
+import { hariIniWIB } from "./saya.js";
 
 const router = Router();
 
@@ -38,6 +40,91 @@ router.get("/api/notifications/unread-count", requireAuth, (req, res) => {
   `).get(req.user.id);
 
   res.json({ count: count.count });
+});
+
+// Get sidebar unread & pending counts (Pengumuman, Agenda, DM, Tugas Saya)
+router.get("/api/sidebar-counts", requireAuth, (req, res) => {
+  const uid = req.user.id;
+  const today = hariIniWIB();
+
+  let pengumuman = 0;
+  try {
+    pengumuman = ambilPengumumanUntukUser(req.user, today).length;
+  } catch {
+    pengumuman = 0;
+  }
+
+  let agenda = 0;
+  try {
+    const row = db
+      .prepare(`
+        SELECT COUNT(DISTINCT a.id) AS c
+        FROM calendar_agendas a
+        LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id AND p.member_id = ?
+        WHERE a.start_date >= ?
+          AND (a.scope = 'all' OR p.member_id IS NOT NULL)
+          AND COALESCE(p.rsvp_status, 'pending') = 'pending'
+      `)
+      .get(uid, today);
+    agenda = Number(row?.c || 0);
+  } catch {
+    agenda = 0;
+  }
+
+  let dm = 0;
+  try {
+    const row = db
+      .prepare(`
+        SELECT COUNT(*) AS c
+        FROM dm_messages m
+        JOIN dm_conversations c ON c.id = m.conversation_id
+        WHERE (c.user1_id = ? OR c.user2_id = ?)
+          AND m.sender_id != ?
+          AND m.is_read = 0
+      `)
+      .get(uid, uid, uid);
+    dm = Number(row?.c || 0);
+  } catch {
+    dm = 0;
+  }
+
+  let tugasSaya = 0;
+  try {
+    const pmActive = db
+      .prepare(`
+        SELECT COUNT(DISTINCT t.id) AS c
+        FROM pm_tasks t
+        JOIN pm_workspaces w ON t.workspace_id = w.id
+        LEFT JOIN task_assignees ta ON ta.task_id = t.id
+        WHERE (w.status = 'active' OR w.status IS NULL)
+          AND t.status != 'done'
+          AND (t.leader_id = ? OR t.assignee_id = ? OR ta.member_id = ?)
+      `)
+      .get(uid, uid, uid);
+    const iniActive = db
+      .prepare(`
+        SELECT COUNT(DISTINCT i.id) AS c
+        FROM okr_kr_initiatives i
+        WHERE i.status != 'done'
+          AND i.pm_task_id IS NULL
+          AND (
+            i.assignee_id = ?
+            OR (i.assignee_id IS NULL AND i.created_by = ?)
+            OR EXISTS (SELECT 1 FROM okr_initiative_collaborators ic WHERE ic.initiative_id = i.id AND ic.member_id = ?)
+          )
+      `)
+      .get(uid, uid, uid);
+    tugasSaya = Number(pmActive?.c || 0) + Number(iniActive?.c || 0);
+  } catch {
+    tugasSaya = 0;
+  }
+
+  res.json({
+    pengumuman,
+    agenda,
+    dm,
+    tugas_saya: tugasSaya,
+  });
 });
 
 // Mark notification as read

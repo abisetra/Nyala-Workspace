@@ -97,9 +97,10 @@ function formatAchievements(rows, currentUser) {
   }));
 }
 
-// GET /api/achievements?member_id=&limit=
+// GET /api/achievements?member_id=&division_id=&limit=
 router.get("/api/achievements", requireAuth, (req, res) => {
   const memberId = String(req.query.member_id || "").trim();
+  const divisionId = String(req.query.division_id || "").trim();
   const limit = Math.min(100, Math.max(1, parseInt(req.query.limit, 10) || 30));
 
   let rows;
@@ -116,6 +117,20 @@ router.get("/api/achievements", requireAuth, (req, res) => {
          LIMIT ?`
       )
       .all(memberId, limit);
+  } else if (divisionId) {
+    rows = db
+      .prepare(
+        `SELECT DISTINCT a.*,
+           m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
+         FROM achievements a
+         JOIN achievement_recipients ar ON ar.achievement_id = a.id
+         JOIN members rm ON rm.id = ar.member_id
+         LEFT JOIN members m ON a.created_by = m.id
+         WHERE rm.division_id = ?
+         ORDER BY a.achieved_date DESC, a.created_at DESC
+         LIMIT ?`
+      )
+      .all(divisionId, limit);
   } else {
     rows = db
       .prepare(

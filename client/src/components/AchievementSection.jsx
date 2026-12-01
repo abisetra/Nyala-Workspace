@@ -4,7 +4,7 @@
  * Dari rekan, Apresiasi diri), tombol "+ Achievement", dan utas komentar "Balas" inline.
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Award, Star, Check, Sparkles, Plus, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Trophy, Star, Check, Sparkles, Plus, MessageCircle, Send, Trash2 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TAvatar } from "../ui/kit.jsx";
 import { AchievementModal } from "./AchievementModal.jsx";
@@ -15,7 +15,7 @@ function tierMeta(tier, isDark) {
     case "ceo":
       return {
         label: "Dari Direksi",
-        Icon: Award,
+        Icon: Trophy,
         badgeBg: "linear-gradient(135deg, #F5C542, #C99A0E)",
         cardBg: isDark ? "rgba(245,197,66,0.12)" : "#FFF8E1",
         cardBorder: isDark ? "rgba(245,197,66,0.4)" : "#F5DE8A",
@@ -24,7 +24,7 @@ function tierMeta(tier, isDark) {
       };
     case "boss":
       return {
-        label: "Dari atasan",
+        label: "Dari Atasan",
         Icon: Star,
         badgeBg: "#007AFF",
         cardBg: isDark ? "rgba(0,122,255,0.12)" : "#EEF5FF",
@@ -34,7 +34,7 @@ function tierMeta(tier, isDark) {
       };
     case "peer":
       return {
-        label: "Dari rekan",
+        label: "Dari Rekan",
         Icon: Sparkles,
         badgeBg: "#EC4899",
         cardBg: isDark ? "rgba(236,72,153,0.12)" : "#FDF2F8",
@@ -44,7 +44,7 @@ function tierMeta(tier, isDark) {
       };
     default:
       return {
-        label: "Apresiasi diri",
+        label: "Apresiasi Diri",
         Icon: Check,
         badgeBg: "#8E8E93",
         cardBg: isDark ? "rgba(142,142,147,0.14)" : "#F2F2F7",
@@ -78,6 +78,7 @@ function formatWaktu(ms) {
 export function AchievementSection({
   t,
   memberId = null, // null = feed Dashboard, string = Profil Karyawan
+  divisionId = null, // string = Divisi Saya
   limit = 10,
   onSelectMember = null,
 }) {
@@ -94,6 +95,7 @@ export function AchievementSection({
     try {
       const params = { limit };
       if (memberId) params.member_id = memberId;
+      if (divisionId) params.division_id = divisionId;
       const res = await api.getAchievements(params);
       setData(res);
     } catch {
@@ -101,7 +103,7 @@ export function AchievementSection({
     } finally {
       setLoading(false);
     }
-  }, [memberId, limit]);
+  }, [memberId, divisionId, limit]);
 
   useEffect(() => {
     muat();

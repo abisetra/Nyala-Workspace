@@ -7,7 +7,7 @@
  * Dipakai saat URL memuat `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X } from "lucide-react";
+import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
@@ -822,57 +822,112 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                           <div style={{ padding: "0 14px 10px", fontSize: 11.5, color: t.textMuted }}>
                             {tab === "completed" ? "Belum ada task selesai" : "Belum ada task"}
                           </div>
-                        ) : (
-                          shown.map((task) => {
+                        ) : (() => {
+                          const shownIds = new Set(shown.map((x) => x.id));
+                          const subsByParent = {};
+                          for (const x of shown) {
+                            if (x.parent_id && shownIds.has(x.parent_id)) {
+                              (subsByParent[x.parent_id] ||= []).push(x);
+                            }
+                          }
+                          const topTasks = shown.filter((x) => !x.parent_id || !shownIds.has(x.parent_id));
+
+                          const renderBarisTask = (task, isSub = false) => {
                             const names = task.assignee_names ? task.assignee_names.split(",").filter(Boolean) : [];
                             const st = STATUS[task.status] || STATUS.todo;
                             const lateTask = isLate(task);
+                            const childSubs = isSub ? [] : (subsByParent[task.id] || []);
+                            const subDone = childSubs.filter((s) => s.status === "done").length;
+                            const subTerbuka = expanded[`sub:${task.id}`] !== false;
+
                             return (
-                              <div key={task.id} className="ui-row" style={{ display: "flex", alignItems: "center", gap: 10, padding: "9px 14px", borderTop: `1px solid ${t.border}` }}>
-                                <button
-                                  onClick={() => toggleDone(task)}
-                                  title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
-                                  style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex" }}>
-                                  {task.status === "done" ? <CheckCircle2 size={17} color={t.success} /> : <Circle size={17} color={t.gray400} />}
-                                </button>
+                              <React.Fragment key={task.id}>
+                                <div
+                                  className="ui-row"
+                                  style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: isSub ? 8 : 10,
+                                    padding: isSub ? "7px 14px 7px 40px" : "9px 14px",
+                                    borderTop: `1px solid ${t.border}`,
+                                    background: isSub ? t.subtle + "66" : "transparent",
+                                  }}
+                                >
+                                  {isSub ? (
+                                    <CornerDownRight size={13} color={t.textMuted} style={{ flex: "none" }} />
+                                  ) : childSubs.length > 0 ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => setExpanded((p) => ({ ...p, [`sub:${task.id}`]: !subTerbuka }))}
+                                      title={subTerbuka ? "Tutup subtugas" : "Buka subtugas"}
+                                      style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex", color: t.textMuted, flex: "none" }}
+                                    >
+                                      {subTerbuka ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                                    </button>
+                                  ) : null}
 
-                                <button
-                                  onClick={() => openDetail(task)}
-                                  style={{ flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: t.font }}>
-                                  <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0 }}>
-                                    <span style={{
-                                      fontSize: 13, fontWeight: 600,
-                                      color: task.status === "done" ? t.textMuted : t.text,
-                                      textDecoration: task.status === "done" ? "line-through" : "none",
-                                      overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
-                                    }}>
-                                      {task.name}
-                                    </span>
-                                    <TTag t={t} tone={st.tone}>{st.label}</TTag>
-                                    {lateTask && <TTag t={t} tone="danger">Terlambat</TTag>}
-                                  </div>
-                                  {task.description && (
-                                    <div style={{ marginTop: 2, fontSize: 11.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                                      {task.description}
+                                  <button
+                                    onClick={() => toggleDone(task)}
+                                    title={task.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
+                                    style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex", flex: "none" }}>
+                                    {task.status === "done"
+                                      ? <CheckCircle2 size={isSub ? 15 : 17} color={t.success} />
+                                      : <Circle size={isSub ? 15 : 17} color={t.gray400} />}
+                                  </button>
+
+                                  <button
+                                    onClick={() => openDetail(task)}
+                                    style={{ flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0, cursor: "pointer", padding: 0, fontFamily: t.font }}>
+                                    <div style={{ display: "flex", alignItems: "center", gap: 7, minWidth: 0, flexWrap: "wrap" }}>
+                                      <span style={{
+                                        fontSize: isSub ? 12.5 : 13,
+                                        fontWeight: isSub ? 500 : 600,
+                                        color: task.status === "done" ? t.textMuted : t.text,
+                                        textDecoration: task.status === "done" ? "line-through" : "none",
+                                        overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                                      }}>
+                                        {task.name}
+                                      </span>
+                                      <TTag t={t} tone={st.tone}>{st.label}</TTag>
+                                      {childSubs.length > 0 && (
+                                        <span style={{
+                                          display: "inline-flex", alignItems: "center", gap: 3,
+                                          padding: "1px 6px", borderRadius: 99,
+                                          background: t.subtle, border: `1px solid ${t.border}`,
+                                          fontSize: 10.5, fontWeight: 600, color: t.textSecondary,
+                                        }}>
+                                          <ListChecks size={10} /> {subDone}/{childSubs.length}
+                                        </span>
+                                      )}
+                                      {lateTask && <TTag t={t} tone="danger">Terlambat</TTag>}
                                     </div>
+                                    {task.description && (
+                                      <div style={{ marginTop: 2, fontSize: 11.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                        {task.description}
+                                      </div>
+                                    )}
+                                  </button>
+
+                                  {names.length > 0 && <TAvatarStack t={t} names={names} size={isSub ? 20 : 22} />}
+
+                                  {task.due_date && (
+                                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: lateTask ? t.danger : t.textMuted }}>
+                                      <Calendar size={11} />{fmtDate(task.due_date)}
+                                    </span>
                                   )}
-                                </button>
 
-                                {names.length > 0 && <TAvatarStack t={t} names={names} size={22} />}
+                                  <TIconButton t={t} title="Hapus task" onClick={() => hapusTask(task)} style={{ width: 26, height: 26, color: t.danger }}>
+                                    <Trash2 size={13} />
+                                  </TIconButton>
+                                </div>
 
-                                {task.due_date && (
-                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 11, color: lateTask ? t.danger : t.textMuted }}>
-                                    <Calendar size={11} />{fmtDate(task.due_date)}
-                                  </span>
-                                )}
-
-                                <TIconButton t={t} title="Hapus task" onClick={() => hapusTask(task)} style={{ width: 26, height: 26, color: t.danger }}>
-                                  <Trash2 size={13} />
-                                </TIconButton>
-                              </div>
+                                {subTerbuka && childSubs.map((sub) => renderBarisTask(sub, true))}
+                              </React.Fragment>
                             );
-                          })
-                        )}
+                          };
+
+                          return topTasks.map((task) => renderBarisTask(task, false));
+                        })()}
                       </div>
                     );
                   })}

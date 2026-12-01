@@ -1376,15 +1376,14 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const kr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id);
     if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
 
-    // Boleh check-in: admin/helpdesk/HR, leader KR, atau assignee KR tersebut
-    const isAdminOrHr = !!(req.user.is_admin || req.user.role === "helpdesk" || Number(req.user.is_hr) === 1);
+    // Check-in HANYA boleh dilakukan oleh leader atau assignee Key Result tersebut
     const isLeader = String(kr.leader_id || "") === String(req.user.id);
     const isPrimaryAssignee = String(kr.assignee_id || "") === String(req.user.id);
     const isExtraAssignee = Boolean(
       db.prepare("SELECT 1 FROM okr_kr_assignees WHERE kr_id = ? AND member_id = ?").get(kr.id, req.user.id)
     );
-    if (!isAdminOrHr && !isLeader && !isPrimaryAssignee && !isExtraAssignee) {
-      return res.status(403).json({ error: "Hanya leader atau assignee Key Result ini yang dapat melakukan check-in" });
+    if (!isLeader && !isPrimaryAssignee && !isExtraAssignee) {
+      return res.status(403).json({ error: "Check-in hanya dapat dilakukan pada OKR yang di-assignee kepada Anda" });
     }
 
     const week = parseInt(req.body?.week, 10);

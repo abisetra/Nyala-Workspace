@@ -4,7 +4,7 @@
  * dengan daftar task, jadi tidak ada logika baru yang menduplikasi penyimpanan.
  */
 import React, { useState } from "react";
-import { LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2 } from "lucide-react";
+import { LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2, ListChecks } from "lucide-react";
 import { TCard, TTag, TAvatarStack, TEmpty, TIconButton } from "./kit.jsx";
 
 export const MODE_TAMPILAN = [
@@ -46,7 +46,7 @@ export function ViewSwitcher({ t, value, onChange }) {
 }
 
 /** Satu kartu task yang dipakai di Board dan Kotak. */
-function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategori }) {
+function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategori, subCount = null }) {
   const st = STATUS[task.status] || STATUS.todo;
   const names = task.assignee_names ? task.assignee_names.split(",").filter(Boolean) : [];
   const late = isLate(task);
@@ -90,6 +90,16 @@ function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategor
           menimpa tag status. */}
       <div style={{ marginTop: 8, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, rowGap: 6 }}>
         <TTag t={t} tone={st.tone}>{st.label}</TTag>
+        {subCount && subCount.total > 0 && (
+          <span style={{
+            display: "inline-flex", alignItems: "center", gap: 3,
+            padding: "1px 6px", borderRadius: 99,
+            background: t.subtle, border: `1px solid ${t.border}`,
+            fontSize: 10, fontWeight: 600, color: t.textSecondary,
+          }}>
+            <ListChecks size={10} /> {subCount.done}/{subCount.total}
+          </span>
+        )}
         {late && <TTag t={t} tone="danger">Terlambat</TTag>}
         <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 6, flex: "none" }}>
           {task.due_date && (
@@ -152,6 +162,17 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
     setSeret({ task, x: e.clientX, y: e.clientY });
   };
 
+  const allIds = new Set(tasks.map((x) => x.id));
+  const subCountByParent = {};
+  for (const x of tasks) {
+    if (x.parent_id && allIds.has(x.parent_id)) {
+      const cur = (subCountByParent[x.parent_id] ||= { done: 0, total: 0 });
+      cur.total += 1;
+      if (x.status === "done") cur.done += 1;
+    }
+  }
+  const topTasks = tasks.filter((x) => !x.parent_id || !allIds.has(x.parent_id));
+
   return (
     <div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 8, fontSize: 10.5, color: t.textMuted }}>
@@ -160,7 +181,7 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
 
       <div data-board style={{ display: "grid", gridAutoFlow: "column", gridAutoColumns: "minmax(232px, 1fr)", gap: 12, alignItems: "start", overflowX: "auto", paddingBottom: 6, minWidth: 0 }}>
         {kolom.map((k) => {
-          const list = tasks.filter((x) => (x.status || "todo") === k.id);
+          const list = topTasks.filter((x) => (x.status || "todo") === k.id);
           const aktif = hover === k.id;
           return (
             <div
@@ -198,6 +219,7 @@ export function TaskBoard({ t, tasks, STATUS, fmtDate, isLate, onOpen, onToggle,
                     <KartuTask
                       t={t}
                       task={task}
+                      subCount={subCountByParent[task.id] || null}
                       STATUS={STATUS}
                       fmtDate={fmtDate}
                       isLate={isLate}

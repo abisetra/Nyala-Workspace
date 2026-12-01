@@ -6,11 +6,11 @@
  * 3. Riwayat Perubahan (activity_log untuk KR & initiative-nya)
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban } from "lucide-react";
+import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban, Plus } from "lucide-react";
 import { api } from "../api.js";
 import { InisiatifDetail } from "./InisiatifDetail.jsx";
 import { AssigneePicker } from "./AssigneePicker.jsx";
-import { TButton, TInput, TTextarea, TSelect } from "../ui/kit.jsx";
+import { TButton, TInput, TTextarea, TSelect, TDrawer } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { monitoringMeta } from "../ui/monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
@@ -35,7 +35,7 @@ function formatWaktuWIB(ms) {
   return `${tgl} ${bln}, ${hh}:${mm}`;
 }
 
-export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpdated }) {
+export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canCheckin = null, initiativesOnly = false, onUpdated }) {
   const [detail, setDetail] = useState(null);
   const [bukaIni, setBukaIni] = useState(null);
   const [bukaSub, setBukaSub] = useState(null);
@@ -50,16 +50,60 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   });
   const [savingCheckin, setSavingCheckin] = useState(false);
 
-  const [initForm, setInitForm] = useState({
+  // Slide-over drawer kanan untuk + Tambah Initiative / + Tambah Subtugas
+  // { mode: "initiative" | "subtugas", parentIni?: object } | null
+  const [slideTambah, setSlideTambah] = useState(null);
+  const [slideForm, setSlideForm] = useState({
     title: "",
-    due_date: "",
+    description: "",
+    status: "todo",
+    priority: "medium",
+    leader_id: "",
     assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
     pm_list_id: "",
+    start_date: "",
+    due_date: "",
+    qty_target: "",
+    qty_result: "",
+    unit: "",
   });
-  const [addingInit, setAddingInit] = useState(false);
-  const [subInitDrafts, setSubInitDrafts] = useState({});
-  const [subInitAssignees, setSubInitAssignees] = useState({});
-  const [subInitLists, setSubInitLists] = useState({});
+  const [savingSlide, setSavingSlide] = useState(false);
+
+  function bukaSlideInitiative() {
+    setSlideForm({
+      title: "",
+      description: "",
+      status: "todo",
+      priority: "medium",
+      leader_id: "",
+      assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
+      pm_list_id: detail?.okr_workspace?.default_list_id || "",
+      start_date: "",
+      due_date: "",
+      qty_target: "",
+      qty_result: "",
+      unit: "",
+    });
+    setSlideTambah({ mode: "initiative", parentIni: null });
+  }
+
+  function bukaSlideSubtugas(parentIni) {
+    setSlideForm({
+      title: "",
+      description: "",
+      status: "todo",
+      priority: "medium",
+      leader_id: parentIni?.leader_id ? String(parentIni.leader_id) : "",
+      assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
+      pm_list_id: parentIni?.pm_list_id || detail?.okr_workspace?.default_list_id || "",
+      start_date: "",
+      due_date: parentIni?.due_date || "",
+      qty_target: "",
+      qty_result: "",
+      unit: "",
+    });
+    setSlideTambah({ mode: "subtugas", parentIni });
+  }
 
   const muat = useCallback(async () => {
     if (!kr?.id) return;
@@ -67,9 +111,6 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
       setLoading(true);
       const det = await api.getKrDetail(kr.id);
       setDetail(det);
-      if (det?.okr_workspace?.default_list_id) {
-        setInitForm((prev) => (prev.pm_list_id ? prev : { ...prev, pm_list_id: det.okr_workspace.default_list_id }));
-      }
       const cks = det?.checkins || [];
       const locks = det?.week_locks || {};
       const existingWeeks = new Set(cks.map((c) => Number(c.week)));
@@ -142,60 +183,47 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
     }
   }
 
-  async function tambahInitiative(e) {
-    e.preventDefault();
-    if (!kr?.id || !initForm.title.trim()) return;
-    const chosenIds = Array.isArray(initForm.assignee_ids) ? initForm.assignee_ids : [];
+  async function simpanSlideTambah(e) {
+    e?.preventDefault?.();
+    if (!kr?.id || !slideTambah || !slideForm.title.trim()) return;
+    const isSub = slideTambah.mode === "subtugas" && slideTambah.parentIni?.id;
+    const chosenIds = Array.isArray(slideForm.assignee_ids) ? slideForm.assignee_ids : [];
     try {
-      setAddingInit(true);
+      setSavingSlide(true);
       await api.createKrInitiative(kr.id, {
-        title: initForm.title.trim(),
-        due_date: initForm.due_date || null,
+        title: slideForm.title.trim(),
+        description: slideForm.description.trim() || null,
+        parent_id: isSub ? slideTambah.parentIni.id : null,
+        status: slideForm.status || "todo",
+        priority: slideForm.priority || "medium",
+        leader_id: slideForm.leader_id || null,
         assignee_id: chosenIds[0] || null,
         assignee_ids: chosenIds,
-        pm_list_id: initForm.pm_list_id || null,
+        pm_list_id: slideForm.pm_list_id || null,
+        start_date: slideForm.start_date || null,
+        due_date: slideForm.due_date || null,
+        qty_target: slideForm.qty_target === "" ? null : Number(slideForm.qty_target),
+        qty_result: slideForm.qty_result === "" ? null : Number(slideForm.qty_result),
+        unit: slideForm.unit.trim() || null,
       });
-      setInitForm((prev) => ({
-        title: "",
-        due_date: "",
-        assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
-        pm_list_id: prev.pm_list_id || detail?.okr_workspace?.default_list_id || "",
-      }));
-      showSuccess("Initiative ditambahkan");
+      showSuccess(isSub ? "Subtugas ditambahkan" : "Initiative ditambahkan");
+      setSlideTambah(null);
       await muat();
       onUpdated?.();
     } catch (err) {
-      showError("Gagal menambah initiative: " + err.message);
+      showError(`Gagal menambah ${isSub ? "subtugas" : "initiative"}: ` + err.message);
     } finally {
-      setAddingInit(false);
+      setSavingSlide(false);
     }
   }
 
-  async function tambahSubInitiative(parentIni) {
-    const parentInitId = parentIni.id;
-    const judul = String(subInitDrafts[parentInitId] || "").trim();
-    if (!kr?.id || !judul) return;
-    const chosenListId =
-      subInitLists[parentInitId] !== undefined
-        ? subInitLists[parentInitId]
-        : parentIni.pm_list_id || detail?.okr_workspace?.default_list_id || "";
-    const chosenAssignees =
-      subInitAssignees[parentInitId] !== undefined
-        ? subInitAssignees[parentInitId]
-        : currentUser?.id ? [String(currentUser.id)] : [];
+  async function ubahOrangCepat(item, patch) {
     try {
-      await api.createKrInitiative(kr.id, {
-        title: judul,
-        parent_id: parentInitId,
-        assignee_id: chosenAssignees[0] || null,
-        assignee_ids: chosenAssignees,
-        pm_list_id: chosenListId || null,
-      });
-      setSubInitDrafts((p) => ({ ...p, [parentInitId]: "" }));
+      await api.updateKrInitiative(item.id, patch);
       await muat();
       onUpdated?.();
     } catch (err) {
-      showError("Gagal menambah subtugas: " + err.message);
+      showError("Gagal memperbarui: " + err.message);
     }
   }
 
@@ -229,6 +257,32 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   const okrWorkspace = detail?.okr_workspace || null;
   const selectedLocked = Boolean(weekLocks[checkinForm.week]);
 
+  // Check-in hanya boleh dilakukan pada OKR yang di-assignee (atau leader) kepada user login
+  const bolehCheckin = (() => {
+    if (typeof canCheckin === "boolean") return canCheckin;
+    const uid = String(currentUser?.id || "");
+    const k = detail?.kr || kr;
+    if (!uid || !k) return false;
+    if (String(k.leader_id || "") === uid || String(k.assignee_id || "") === uid) return true;
+    const rawIds = Array.isArray(k.assignee_ids)
+      ? k.assignee_ids
+      : String(k.assignee_ids || "").split(",");
+    return rawIds.map((x) => String(x || "").trim()).includes(uid);
+  })();
+
+  // Pengguna boleh mencentang & mengedit Initiative/Subtugas bila ia punya akses KR
+  // ATAU ia sendiri adalah Leader / Assignee / Pembuat item tersebut.
+  const bolehKelolaItem = (item) => {
+    if (canInteract) return true;
+    const uid = String(currentUser?.id || "");
+    if (!uid || !item) return false;
+    if (String(item.leader_id || "") === uid) return true;
+    if (String(item.assignee_id || "") === uid) return true;
+    if (String(item.created_by || "") === uid) return true;
+    if (Array.isArray(item.assignee_ids) && item.assignee_ids.map(String).includes(uid)) return true;
+    return false;
+  };
+
   const renderWorkspaceListOptions = () => {
     const cats = okrWorkspace?.categories || [];
     const lists = okrWorkspace?.lists || [];
@@ -256,8 +310,9 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: initiativesOnly ? 10 : 18 }}>
       {/* 1. CHECK-IN MINGGUAN M1–M4 */}
+      {!initiativesOnly && (
       <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 14 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: t.text, display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -336,7 +391,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
           })}
         </div>
 
-        {canInteract && selectedLocked && (
+        {bolehCheckin && selectedLocked && (
           <div
             style={{
               display: "flex",
@@ -362,7 +417,13 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
           </div>
         )}
 
-        {canInteract && !selectedLocked && (
+        {!bolehCheckin && (
+          <div style={{ fontSize: 11.5, color: t.textMuted, padding: "6px 10px", borderRadius: t.radius.sm, background: t.subtle, border: `1px solid ${t.border}` }}>
+            Check-in hanya dapat dilakukan pada OKR yang di-assignee kepada Anda.
+          </div>
+        )}
+
+        {bolehCheckin && !selectedLocked && (
           <form onSubmit={simpanCheckin} style={{ display: "flex", flexDirection: "column", gap: 10, padding: 12, borderRadius: t.radius.md, border: `1px solid ${t.border}`, background: t.card }}>
             <div style={{ display: "grid", gridTemplateColumns: "82px 1fr 1fr", gap: 8 }}>
               <div>
@@ -426,26 +487,40 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
           </div>
         )}
       </div>
+      )}
 
       {/* 2. INITIATIVES & SUBTUGAS */}
-      <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+      <div style={initiativesOnly ? {} : { borderTop: `1px solid ${t.border}`, paddingTop: 14 }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
           <span style={{ fontSize: 13, fontWeight: 700, color: t.text, display: "inline-flex", alignItems: "center", gap: 6 }}>
             <ListChecks size={14} color={t.accent} /> Initiatives ({initiatives.filter((i) => i.status === "done").length}/{initiatives.length})
           </span>
+          {canInteract && (
+            <TButton
+              t={t}
+              size="sm"
+              type="button"
+              variant="primary"
+              onClick={bukaSlideInitiative}
+              style={{ boxShadow: "none" }}
+            >
+              <Plus size={13} /> Tambah Initiative
+            </TButton>
+          )}
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
           {initiatives.map((ini) => {
             const done = ini.status === "done";
             const subs = ini.subtasks || [];
+            const bisaIni = bolehKelolaItem(ini);
             return (
               <div key={ini.id} style={{ padding: "8px 10px", borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}` }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <button
                     type="button"
-                    onClick={() => canInteract && toggleInitDone(ini)}
-                    disabled={!canInteract}
+                    onClick={() => bisaIni && toggleInitDone(ini)}
+                    disabled={!bisaIni}
                     style={{
                       width: 17,
                       height: 17,
@@ -456,7 +531,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
-                      cursor: canInteract ? "pointer" : "default",
+                      cursor: bisaIni ? "pointer" : "default",
                       flexShrink: 0,
                     }}
                   >
@@ -473,14 +548,51 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         style={{ transform: bukaIni === ini.id ? "rotate(90deg)" : "none", transition: "transform .15s", opacity: 0.6 }}
                       />
                     </div>
-                    <div style={{ fontSize: 10.5, color: t.textMuted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
+                    <div style={{ fontSize: 10.5, color: t.textMuted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 6, marginTop: 3 }}>
+                      {bisaIni ? (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}
+                        >
+                          <AssigneePicker
+                            t={t}
+                            members={anggota}
+                            value={ini.leader_id ? [String(ini.leader_id)] : []}
+                            currentUserId={currentUser?.id}
+                            single
+                            compact
+                            prefix="Leader"
+                            placeholder="Leader"
+                            onChange={(id) => ubahOrangCepat(ini, { leader_id: id || null })}
+                          />
+                          <AssigneePicker
+                            t={t}
+                            members={anggota}
+                            value={
+                              Array.isArray(ini.assignee_ids) && ini.assignee_ids.length
+                                ? ini.assignee_ids
+                                : ini.assignee_id ? [String(ini.assignee_id)] : []
+                            }
+                            currentUserId={currentUser?.id}
+                            compact
+                            prefix="Assignee"
+                            placeholder="Assignee"
+                            onChange={(ids) => ubahOrangCepat(ini, { assignee_id: ids[0] || null, assignee_ids: ids })}
+                          />
+                        </div>
+                      ) : (
+                        <span>
+                          {ini.leader_name ? `Leader ${ini.leader_short || ini.leader_name}` : ""}
+                          {ini.leader_name && (ini.assignees?.length || ini.assignee_short || ini.assignee_name) ? " · " : ""}
+                          {Array.isArray(ini.assignees) && ini.assignees.length
+                            ? ini.assignees.map((a) => a.short || a.name).join(", ")
+                            : (ini.assignee_short || ini.assignee_name || "")}
+                        </span>
+                      )}
                       <span>
-                        {Array.isArray(ini.assignees) && ini.assignees.length
-                          ? ini.assignees.map((a) => a.short || a.name).join(", ")
-                          : (ini.assignee_short || ini.assignee_name || "")}
-                        {ini.due_date ? `${(ini.assignees?.length || ini.assignee_short) ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
-                        {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
-                        {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
+                        {ini.due_date ? `Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
+                        {ini.qty_target ? `${ini.due_date ? " · " : ""}${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
+                        {initiativesOnly && subs.length > 0 ? ` · ${subs.filter((s) => s.status === "done").length}/${subs.length} subtugas` : ""}
                         {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
                       </span>
                       {ini.pm_list_name && (
@@ -507,7 +619,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                       )}
                     </div>
                   </div>
-                  {canInteract && (
+                  {bisaIni && (
                     <button
                       type="button"
                       onClick={() => hapusInit(ini)}
@@ -525,21 +637,27 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                     inisiatif={ini}
                     members={anggota}
                     okrWorkspace={okrWorkspace}
-                    canInteract={canInteract}
+                    currentUserId={currentUser?.id}
+                    canInteract={bisaIni}
                     onBerubah={muat}
                   />
                 )}
 
-                {/* Subtugas 1 level */}
+                {/* Subtugas 1 level — hanya ditampilkan di drawer detail KR, tidak di card KR */}
+                {!initiativesOnly && (
                 <div style={{ marginTop: 7, paddingLeft: 24, display: "flex", flexDirection: "column", gap: 5 }}>
                   {subs.map((sub) => {
                     const sDone = sub.status === "done";
+                    const bisaSub = bisaIni || bolehKelolaItem(sub);
+                    const subAssigneeTeks = Array.isArray(sub.assignees) && sub.assignees.length
+                      ? sub.assignees.map((a) => a.short || a.name).join(", ")
+                      : (sub.assignee_short || sub.assignee_name || "");
                     return (
                       <div key={sub.id} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
                         <button
                           type="button"
-                          onClick={() => canInteract && toggleInitDone(sub)}
-                          disabled={!canInteract}
+                          onClick={() => bisaSub && toggleInitDone(sub)}
+                          disabled={!bisaSub}
                           style={{
                             width: 15,
                             height: 15,
@@ -550,14 +668,14 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                             display: "flex",
                             alignItems: "center",
                             justifyContent: "center",
-                            cursor: canInteract ? "pointer" : "default",
+                            cursor: bisaSub ? "pointer" : "default",
                             flexShrink: 0,
                           }}
                         >
                           {sDone && <Check size={10} strokeWidth={3} />}
                         </button>
                         <span
-                          style={{ flex: 1, fontSize: 12, color: sDone ? t.textMuted : t.text, textDecoration: sDone ? "line-through" : "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5 }}
+                          style={{ flex: 1, fontSize: 12, color: sDone ? t.textMuted : t.text, textDecoration: sDone ? "line-through" : "none", cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}
                           onClick={() => setBukaSub((prev) => (prev === sub.id ? null : sub.id))}
                         >
                           {sub.title}
@@ -570,14 +688,13 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                               · {Number(sub.qty_result) || 0}/{Number(sub.qty_target)} {sub.unit || ""}
                             </span>
                           ) : null}
-                          <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>
-                            {Array.isArray(sub.assignees) && sub.assignees.length
-                              ? `· ${sub.assignees.map((a) => a.short || a.name).join(", ")}`
-                              : sub.assignee_short || sub.assignee_name
-                              ? `· ${sub.assignee_short || sub.assignee_name}`
-                              : "· tanpa assignee"}
-                            {sub.leader_short || sub.leader_name ? ` · Leader ${sub.leader_short || sub.leader_name}` : ""}
-                          </span>
+                          {!bisaSub && (
+                            <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>
+                              {sub.leader_short || sub.leader_name ? `Leader ${sub.leader_short || sub.leader_name}` : ""}
+                              {(sub.leader_short || sub.leader_name) && subAssigneeTeks ? " · " : ""}
+                              {subAssigneeTeks || (!(sub.leader_short || sub.leader_name) ? "tanpa assignee" : "")}
+                            </span>
+                          )}
                           {sub.pm_list_name && (
                             <a
                               href={`#workspaces:${sub.pm_workspace_id || okrWorkspace?.workspace?.id || ""}`}
@@ -601,7 +718,39 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                             </a>
                           )}
                         </span>
-                        {canInteract && (
+                        {bisaSub && (
+                          <div
+                            onClick={(e) => e.stopPropagation()}
+                            style={{ display: "inline-flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}
+                          >
+                            <AssigneePicker
+                              t={t}
+                              members={anggota}
+                              value={sub.leader_id ? [String(sub.leader_id)] : []}
+                              currentUserId={currentUser?.id}
+                              single
+                              compact
+                              prefix="Leader"
+                              placeholder="Leader"
+                              onChange={(id) => ubahOrangCepat(sub, { leader_id: id || null })}
+                            />
+                            <AssigneePicker
+                              t={t}
+                              members={anggota}
+                              value={
+                                Array.isArray(sub.assignee_ids) && sub.assignee_ids.length
+                                  ? sub.assignee_ids
+                                  : sub.assignee_id ? [String(sub.assignee_id)] : []
+                              }
+                              currentUserId={currentUser?.id}
+                              compact
+                              prefix="Assignee"
+                              placeholder="Assignee"
+                              onChange={(ids) => ubahOrangCepat(sub, { assignee_id: ids[0] || null, assignee_ids: ids })}
+                            />
+                          </div>
+                        )}
+                        {bisaSub && (
                           <button
                             type="button"
                             onClick={() => hapusInit(sub)}
@@ -612,70 +761,39 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                         )}
                         {bukaSub === sub.id && (
                           <div style={{ paddingLeft: 21, flexBasis: "100%" }}>
-                            <InisiatifDetail t={t} inisiatif={sub} members={anggota} okrWorkspace={okrWorkspace} canInteract={canInteract} onBerubah={muat} />
+                            <InisiatifDetail t={t} inisiatif={sub} members={anggota} okrWorkspace={okrWorkspace} currentUserId={currentUser?.id} canInteract={bisaSub} onBerubah={muat} />
                           </div>
                         )}
                       </div>
                     );
                   })}
 
-                  {canInteract && (
-                    <div style={{ display: "flex", gap: 6, marginTop: 2, flexWrap: "wrap", alignItems: "center" }}>
-                      <TInput
-                        t={t}
-                        value={subInitDrafts[ini.id] || ""}
-                        onChange={(e) => setSubInitDrafts((p) => ({ ...p, [ini.id]: e.target.value }))}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter") {
-                            e.preventDefault();
-                            tambahSubInitiative(ini);
-                          }
-                        }}
-                        placeholder="+ Subtugas (tekan Enter)…"
-                        style={{ height: 28, fontSize: 11.5, padding: "0 8px", flex: "1 1 140px" }}
-                      />
-                      {(okrWorkspace?.lists || []).length > 0 && (
-                        <select
-                          value={subInitLists[ini.id] ?? (ini.pm_list_id || okrWorkspace?.default_list_id || "")}
-                          onChange={(e) => setSubInitLists((p) => ({ ...p, [ini.id]: e.target.value }))}
-                          title={`Masuk ke List (${okrWorkspace?.workspace?.name || "Workspace OKR"})`}
-                          style={{
-                            height: 28,
-                            maxWidth: 155,
-                            padding: "0 6px",
-                            borderRadius: t.radius.sm,
-                            border: `1px solid ${t.border}`,
-                            background: t.card,
-                            color: t.text,
-                            fontSize: 11,
-                            outline: "none",
-                          }}
-                        >
-                          {renderWorkspaceListOptions()}
-                        </select>
-                      )}
-                      <AssigneePicker
-                        t={t}
-                        members={anggota}
-                        value={subInitAssignees[ini.id] ?? (currentUser?.id ? [String(currentUser.id)] : [])}
-                        onChange={(ids) => setSubInitAssignees((p) => ({ ...p, [ini.id]: ids }))}
-                        placeholder="Assignee"
-                        compact
-                      />
-                      <TButton
-                        t={t}
-                        size="sm"
+                  {bisaIni && (
+                    <div style={{ marginTop: 2 }}>
+                      <button
                         type="button"
-                        variant="default"
-                        onClick={() => tambahSubInitiative(ini)}
-                        disabled={!String(subInitDrafts[ini.id] || "").trim()}
-                        style={{ height: 28, padding: "0 8px", fontSize: 11 }}
+                        onClick={() => bukaSlideSubtugas(ini)}
+                        style={{
+                          display: "inline-flex",
+                          alignItems: "center",
+                          gap: 4,
+                          padding: "4px 9px",
+                          borderRadius: t.radius.sm,
+                          border: `1px dashed ${t.borderStrong || t.border}`,
+                          background: "transparent",
+                          color: t.accent,
+                          fontSize: 11.5,
+                          fontWeight: 600,
+                          cursor: "pointer",
+                          fontFamily: t.font,
+                        }}
                       >
-                        +
-                      </TButton>
+                        <Plus size={12} /> Tambah Subtugas
+                      </button>
                     </div>
                   )}
                 </div>
+                )}
               </div>
             );
           })}
@@ -684,61 +802,201 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
             <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada initiative pada KR ini.</div>
           )}
         </div>
-
-        {canInteract && (
-          <form onSubmit={tambahInitiative} style={{ display: "flex", flexDirection: "column", gap: 8, padding: 10, borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}` }}>
-            <TInput
-              t={t}
-              value={initForm.title}
-              onChange={(e) => setInitForm((p) => ({ ...p, title: e.target.value }))}
-              placeholder="+ Tambah initiative baru pada KR ini…"
-            />
-            {(okrWorkspace?.lists || []).length > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <FolderKanban size={13} color={t.accent} style={{ flexShrink: 0 }} />
-                <select
-                  value={initForm.pm_list_id}
-                  onChange={(e) => setInitForm((p) => ({ ...p, pm_list_id: e.target.value }))}
-                  aria-label="Masuk ke List"
-                  title={`Masuk ke List di ${okrWorkspace?.workspace?.name || "Workspace OKR"}`}
-                  style={{
-                    height: 32,
-                    flex: 1,
-                    padding: "0 8px",
-                    borderRadius: t.radius.sm,
-                    border: `1px solid ${t.border}`,
-                    background: t.card,
-                    color: t.text,
-                    fontSize: 12,
-                    outline: "none",
-                  }}
-                >
-                  {renderWorkspaceListOptions()}
-                </select>
-              </div>
-            )}
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <div style={{ flex: "0 1 140px" }}>
-                <DatePicker value={initForm.due_date} onChange={(v) => setInitForm((p) => ({ ...p, due_date: v }))} />
-              </div>
-              <div style={{ flex: "1 1 180px", minWidth: 160 }}>
-                <AssigneePicker
-                  t={t}
-                  members={anggota}
-                  value={initForm.assignee_ids}
-                  onChange={(ids) => setInitForm((p) => ({ ...p, assignee_ids: ids }))}
-                  placeholder="Pilih Assignee…"
-                />
-              </div>
-              <TButton t={t} size="sm" type="submit" variant="primary" disabled={addingInit || !initForm.title.trim()} style={{ boxShadow: "none" }}>
-                {addingInit ? "Menambah…" : "+ Tambah"}
-              </TButton>
-            </div>
-          </form>
-        )}
       </div>
 
+      {/* SLIDE-OVER KANAN: TAMBAH INITIATIVE / SUBTUGAS */}
+      <TDrawer
+        t={t}
+        open={Boolean(slideTambah)}
+        onClose={() => !savingSlide && setSlideTambah(null)}
+        zIndex={95}
+        width={460}
+        title={slideTambah?.mode === "subtugas" ? "Tambah Subtugas" : "Tambah Initiative"}
+        subtitle={
+          slideTambah?.mode === "subtugas"
+            ? `Subtugas dari "${slideTambah?.parentIni?.title || ""}"`
+            : `KR · ${kr?.name || ""}`
+        }
+        footer={
+          <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+            <TButton
+              t={t}
+              size="sm"
+              type="button"
+              variant="default"
+              disabled={savingSlide}
+              onClick={() => setSlideTambah(null)}
+            >
+              Batal
+            </TButton>
+            <TButton
+              t={t}
+              size="sm"
+              type="button"
+              variant="primary"
+              disabled={savingSlide || !slideForm.title.trim()}
+              onClick={simpanSlideTambah}
+              style={{ boxShadow: "none" }}
+            >
+              {savingSlide
+                ? "Menyimpan…"
+                : slideTambah?.mode === "subtugas"
+                ? "Simpan Subtugas"
+                : "Simpan Initiative"}
+            </TButton>
+          </div>
+        }
+      >
+        <form onSubmit={simpanSlideTambah} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+              Judul {slideTambah?.mode === "subtugas" ? "Subtugas" : "Initiative"} *
+            </label>
+            <TInput
+              t={t}
+              autoFocus
+              value={slideForm.title}
+              onChange={(e) => setSlideForm((p) => ({ ...p, title: e.target.value }))}
+              placeholder={
+                slideTambah?.mode === "subtugas"
+                  ? "Tulis rincian subtugas…"
+                  : "Tulis nama initiative…"
+              }
+            />
+          </div>
+
+          {(okrWorkspace?.lists || []).length > 0 && (
+            <div>
+              <label style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                <FolderKanban size={13} color={t.accent} />
+                Masuk ke List ({okrWorkspace?.workspace?.name || "Workspace OKR"})
+              </label>
+              <TSelect
+                t={t}
+                value={slideForm.pm_list_id}
+                onChange={(e) => setSlideForm((p) => ({ ...p, pm_list_id: e.target.value }))}
+              >
+                {renderWorkspaceListOptions()}
+              </TSelect>
+            </div>
+          )}
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Leader
+              </label>
+              <AssigneePicker
+                t={t}
+                members={anggota}
+                value={slideForm.leader_id ? [slideForm.leader_id] : []}
+                currentUserId={currentUser?.id}
+                single
+                onChange={(id) => setSlideForm((p) => ({ ...p, leader_id: id }))}
+                placeholder="Pilih Leader…"
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Prioritas
+              </label>
+              <TSelect
+                t={t}
+                value={slideForm.priority}
+                onChange={(e) => setSlideForm((p) => ({ ...p, priority: e.target.value }))}
+              >
+                <option value="low">Rendah</option>
+                <option value="medium">Sedang</option>
+                <option value="high">Tinggi</option>
+                <option value="urgent">Mendesak</option>
+              </TSelect>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+              Assignee ({slideForm.assignee_ids.length} dipilih)
+            </label>
+            <AssigneePicker
+              t={t}
+              members={anggota}
+              value={slideForm.assignee_ids}
+              currentUserId={currentUser?.id}
+              onChange={(ids) => setSlideForm((p) => ({ ...p, assignee_ids: ids }))}
+              placeholder="Pilih Assignee…"
+            />
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Tanggal Mulai
+              </label>
+              <DatePicker value={slideForm.start_date} onChange={(v) => setSlideForm((p) => ({ ...p, start_date: v }))} />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Tenggat
+              </label>
+              <DatePicker value={slideForm.due_date} onChange={(v) => setSlideForm((p) => ({ ...p, due_date: v }))} />
+            </div>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+            <div>
+              <label style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Target
+              </label>
+              <TInput
+                t={t}
+                type="number"
+                value={slideForm.qty_target}
+                onChange={(e) => setSlideForm((p) => ({ ...p, qty_target: e.target.value }))}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Realisasi
+              </label>
+              <TInput
+                t={t}
+                type="number"
+                value={slideForm.qty_result}
+                onChange={(e) => setSlideForm((p) => ({ ...p, qty_result: e.target.value }))}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <label style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                Satuan
+              </label>
+              <TInput
+                t={t}
+                value={slideForm.unit}
+                onChange={(e) => setSlideForm((p) => ({ ...p, unit: e.target.value }))}
+                placeholder="mis. peserta"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+              Deskripsi (opsional)
+            </label>
+            <TTextarea
+              t={t}
+              rows={3}
+              value={slideForm.description}
+              onChange={(e) => setSlideForm((p) => ({ ...p, description: e.target.value }))}
+              placeholder="Catatan tambahan atau langkah kerja…"
+            />
+          </div>
+        </form>
+      </TDrawer>
+
       {/* 3. RIWAYAT PERUBAHAN */}
+      {!initiativesOnly && (
       <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 14 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, color: t.text, marginBottom: 8 }}>
           <History size={14} color={t.accent} /> Riwayat Perubahan
@@ -760,6 +1018,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

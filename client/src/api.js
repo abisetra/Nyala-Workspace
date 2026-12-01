@@ -15,6 +15,13 @@ async function fetchJson(url, opts = {}) {
   return res.json();
 }
 
+const segarkanHitungan = (res) => {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("nyala:refresh-counts"));
+  }
+  return res;
+};
+
 export const api = {
   // Auth
   login: (email, password) =>
@@ -127,6 +134,12 @@ export const api = {
   activityLogExportUrl: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return `/api/activity-log/export.csv${query ? "?" + query : ""}`;
+  },
+
+  // Divisi Saya
+  getDivisiSaya: (params = {}) => {
+    const query = new URLSearchParams(params).toString();
+    return fetchJson(`/api/divisi-saya${query ? "?" + query : ""}`);
   },
 
   // Divisions
@@ -351,7 +364,8 @@ export const api = {
 
   search: (q) => fetchJson(`/api/search?q=${encodeURIComponent(q)}`),
 
-  // Notifications
+  // Notifications & Sidebar Unread Counts
+  getSidebarCounts: () => fetchJson("/api/sidebar-counts"),
   getNotifications: (params = {}) => {
     const query = new URLSearchParams(params).toString();
     return fetchJson(`/api/notifications${query ? '?' + query : ''}`);
@@ -520,7 +534,7 @@ export const api = {
   updateAgenda: (id, data) =>
     fetchJson(`/api/kalender/agendas/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   rsvpAgenda: (id, data) =>
-    fetchJson(`/api/kalender/agendas/${id}/rsvp`, { method: "POST", body: JSON.stringify(data) }),
+    fetchJson(`/api/kalender/agendas/${id}/rsvp`, { method: "POST", body: JSON.stringify(data) }).then(segarkanHitungan),
   deleteAgenda: (id) =>
     fetchJson(`/api/kalender/agendas/${id}`, { method: "DELETE" }),
 
@@ -545,13 +559,13 @@ export const api = {
   // Pengumuman (VP, Direksi, & HR)
   getAnnouncements: () => fetchJson("/api/announcements"),
   createAnnouncement: (data) =>
-    fetchJson("/api/announcements", { method: "POST", body: JSON.stringify(data) }),
+    fetchJson("/api/announcements", { method: "POST", body: JSON.stringify(data) }).then(segarkanHitungan),
   updateAnnouncement: (id, data) =>
     fetchJson(`/api/announcements/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   deleteAnnouncement: (id) =>
-    fetchJson(`/api/announcements/${id}`, { method: "DELETE" }),
+    fetchJson(`/api/announcements/${id}`, { method: "DELETE" }).then(segarkanHitungan),
   markAnnouncementRead: (id) =>
-    fetchJson(`/api/announcements/${id}/read`, { method: "POST", body: "{}" }),
+    fetchJson(`/api/announcements/${id}/read`, { method: "POST", body: "{}" }).then(segarkanHitungan),
   getAnnouncementReaders: (id) =>
     fetchJson(`/api/announcements/${id}/readers`),
 
@@ -561,7 +575,7 @@ export const api = {
     return fetchJson(`/api/achievements${query ? "?" + query : ""}`);
   },
   createAchievement: (data) =>
-    fetchJson("/api/achievements", { method: "POST", body: JSON.stringify(data) }),
+    fetchJson("/api/achievements", { method: "POST", body: JSON.stringify(data) }).then(segarkanHitungan),
   addAchievementComment: (id, content) =>
     fetchJson(`/api/achievements/${id}/comments`, { method: "POST", body: JSON.stringify({ content }) }),
   deleteAchievement: (id) =>

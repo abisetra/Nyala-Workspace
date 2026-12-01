@@ -29,6 +29,7 @@ import karyawanRoutes from "./routes/karyawan.js";
 import kalenderRoutes from "./routes/kalender.js";
 import announcementRoutes from "./routes/announcements.js";
 import achievementRoutes from "./routes/achievements.js";
+import divisiRoutes from "./routes/divisi.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
 initDb();
@@ -110,6 +111,7 @@ app.use(karyawanRoutes);
 app.use(kalenderRoutes);
 app.use(announcementRoutes);
 app.use(achievementRoutes);
+app.use(divisiRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 // ---------------------------------------------------------------------------

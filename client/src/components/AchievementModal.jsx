@@ -4,7 +4,7 @@
  * ke semua karyawan di Tugas Saya sampai masing-masing menekan "Dibaca".
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { X, Award, Search, Users } from "lucide-react";
+import { X, Trophy, Users, Building2, Globe } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TInput, TTextarea, TAvatar } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
@@ -28,6 +28,8 @@ export function AchievementModal({
     Array.isArray(defaultRecipientIds) ? defaultRecipientIds.filter(Boolean).map(String) : []
   );
 
+  const [targetMode, setTargetMode] = useState("members"); // "members" | "division" | "all"
+  const [selectedDivIds, setSelectedDivIds] = useState([]);
   const [members, setMembers] = useState([]);
   const [divisions, setDivisions] = useState([]);
   const [cari, setCari] = useState("");
@@ -58,10 +60,20 @@ export function AchievementModal({
     setRecipientIds((prev) => (prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid]));
   };
 
-  const pilihDivisi = (divId) => {
-    const ids = members.filter((m) => String(m.division_id) === String(divId)).map((m) => String(m.id));
-    setRecipientIds((prev) => [...new Set([...prev, ...ids])]);
+  const toggleDivisi = (divId) => {
+    const sid = String(divId);
+    setSelectedDivIds((prev) => (prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid]));
   };
+
+  const resolvedRecipientIds = useMemo(() => {
+    if (targetMode === "all") return members.map((m) => String(m.id));
+    if (targetMode === "division") {
+      return members
+        .filter((m) => selectedDivIds.includes(String(m.division_id)))
+        .map((m) => String(m.id));
+    }
+    return recipientIds;
+  }, [targetMode, members, selectedDivIds, recipientIds]);
 
   const tersaring = useMemo(() => {
     const q = cari.trim().toLowerCase();
@@ -78,14 +90,14 @@ export function AchievementModal({
     e.preventDefault();
     if (!title.trim()) return showError("Judul capaian wajib diisi");
     if (!description.trim()) return showError("Deskripsi capaian wajib diisi");
-    if (recipientIds.length === 0) return showError("Pilih minimal satu penerima achievement");
+    if (resolvedRecipientIds.length === 0) return showError("Pilih minimal satu penerima achievement");
     try {
       setBusy(true);
       await api.createAchievement({
         title: title.trim(),
         description: description.trim(),
         achieved_date: achievedDate || hariIniIso(),
-        recipient_ids: recipientIds,
+        recipient_ids: resolvedRecipientIds,
       });
       showSuccess("Achievement berhasil diposting");
       onSaved?.();
@@ -136,7 +148,7 @@ export function AchievementModal({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Award size={17} color="#D97706" />
+            <Trophy size={17} color="#D97706" />
             <span style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Achievement baru</span>
           </div>
           <button
@@ -192,26 +204,19 @@ export function AchievementModal({
             <DatePicker value={achievedDate} onChange={(v) => setAchievedDate(v)} />
           </div>
 
-          {/* Untuk siapa */}
-          <div
-            style={{
-              padding: 12,
-              borderRadius: t.radius.md,
-              background: t.subtle,
-              border: `1px solid ${t.border}`,
-              display: "flex",
-              flexDirection: "column",
-              gap: 10,
-            }}
-          >
+          {/* Untuk siapa — seragam dengan AgendaModal & PengumumanModal (Cari Nama | Per Divisi | Semua) */}
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: t.text }}>
-                <Users size={13} /> Untuk siapa ({recipientIds.length} orang dipilih)
-              </span>
-              {recipientIds.length > 0 && (
+              <label style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+                Untuk siapa ({resolvedRecipientIds.length} orang)
+              </label>
+              {targetMode !== "all" && resolvedRecipientIds.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setRecipientIds([])}
+                  onClick={() => {
+                    setSelectedDivIds([]);
+                    setRecipientIds([]);
+                  }}
                   style={{ border: 0, background: "transparent", color: t.danger, fontSize: 11.5, fontWeight: 600, cursor: "pointer" }}
                 >
                   Kosongkan
@@ -219,86 +224,148 @@ export function AchievementModal({
               )}
             </div>
 
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 6,
-                  height: 30,
-                  padding: "0 8px",
-                  borderRadius: t.radius.sm,
-                  border: `1px solid ${t.border}`,
-                  background: t.card,
-                  flex: "1 1 160px",
-                }}
-              >
-                <Search size={12} color={t.textMuted} />
-                <input
-                  value={cari}
-                  onChange={(e) => setCari(e.target.value)}
-                  placeholder="Cari nama..."
-                  style={{ border: 0, background: "transparent", color: t.text, fontSize: 12, outline: "none", width: "100%" }}
-                />
-              </div>
-              {divisions.map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => pilihDivisi(d.id)}
-                  style={{
-                    height: 28,
-                    padding: "0 9px",
-                    borderRadius: 99,
-                    border: `1px solid ${t.border}`,
-                    background: t.card,
-                    color: t.textSecondary,
-                    fontSize: 11.5,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                  }}
-                >
-                  + {d.name}
-                </button>
-              ))}
-            </div>
-
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))",
-                gap: 6,
-                maxHeight: 170,
-                overflowY: "auto",
-              }}
-            >
-              {tersaring.map((m) => {
-                const checked = recipientIds.includes(String(m.id));
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
+              {[
+                { id: "members", label: "Cari Nama", icon: Users },
+                { id: "division", label: "Per Divisi", icon: Building2 },
+                { id: "all", label: "Semua", icon: Globe },
+              ].map((opt) => {
+                const Icon = opt.icon;
+                const active = targetMode === opt.id;
                 return (
-                  <label
-                    key={m.id}
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setTargetMode(opt.id)}
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 8,
-                      padding: "6px 8px",
-                      borderRadius: t.radius.sm,
-                      border: `1px solid ${checked ? t.accent : t.border}`,
-                      background: checked ? t.accentSoft : t.card,
-                      cursor: "pointer",
+                      justifyContent: "center",
+                      gap: 6,
+                      padding: "8px 10px",
+                      borderRadius: t.radius.md,
+                      border: `1px solid ${active ? t.accent : t.border}`,
+                      background: active ? t.accentSoft : t.subtle,
+                      color: active ? t.accent : t.textSecondary,
                       fontSize: 12,
-                      color: t.text,
+                      fontWeight: 700,
+                      cursor: "pointer",
                     }}
                   >
-                    <input type="checkbox" checked={checked} onChange={() => toggle(m.id)} />
-                    <TAvatar t={t} name={m.name} size={20} />
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                      {m.name}
-                    </span>
-                  </label>
+                    <Icon size={13} /> {opt.label}
+                  </button>
                 );
               })}
             </div>
+
+            {targetMode === "all" && (
+              <div
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: t.radius.md,
+                  border: `1px solid ${t.border}`,
+                  background: t.subtle,
+                  fontSize: 12,
+                  color: t.textSecondary,
+                }}
+              >
+                Memberikan apresiasi kepada seluruh <strong>{members.length} anggota aktif</strong>.
+              </div>
+            )}
+
+            {targetMode === "division" && (
+              <div>
+                <div style={{ fontSize: 11.5, color: t.textMuted, marginBottom: 6 }}>
+                  Pilih divisi ({selectedDivIds.length} divisi · {resolvedRecipientIds.length} orang):
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 6,
+                    padding: 10,
+                    borderRadius: t.radius.md,
+                    border: `1px solid ${t.border}`,
+                    background: t.subtle,
+                  }}
+                >
+                  {divisions.map((d) => {
+                    const chosen = selectedDivIds.includes(String(d.id));
+                    return (
+                      <button
+                        key={d.id}
+                        type="button"
+                        onClick={() => toggleDivisi(d.id)}
+                        style={{
+                          padding: "5px 11px",
+                          borderRadius: 99,
+                          fontSize: 12,
+                          fontWeight: chosen ? 700 : 500,
+                          border: `1px solid ${chosen ? t.accent : t.border}`,
+                          background: chosen ? t.accentSoft : t.card,
+                          color: chosen ? t.accent : t.text,
+                          cursor: "pointer",
+                        }}
+                      >
+                        {d.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {targetMode === "members" && (
+              <div>
+                <TInput
+                  t={t}
+                  value={cari}
+                  onChange={(e) => setCari(e.target.value)}
+                  placeholder="Cari nama karyawan..."
+                  style={{ marginBottom: 8 }}
+                />
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
+                    gap: 6,
+                    maxHeight: 170,
+                    overflowY: "auto",
+                    padding: 8,
+                    borderRadius: t.radius.md,
+                    border: `1px solid ${t.border}`,
+                    background: t.subtle,
+                  }}
+                >
+                  {tersaring.map((m) => {
+                    const checked = recipientIds.includes(String(m.id));
+                    return (
+                      <label
+                        key={m.id}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          padding: "6px 8px",
+                          borderRadius: t.radius.sm,
+                          border: `1px solid ${checked ? t.accent : t.border}`,
+                          background: checked ? t.accentSoft : t.card,
+                          cursor: "pointer",
+                          fontSize: 12,
+                          color: t.text,
+                        }}
+                      >
+                        <input type="checkbox" checked={checked} onChange={() => toggle(m.id)} />
+                        <TAvatar t={t} name={m.name} size={20} />
+                        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {m.name}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div
