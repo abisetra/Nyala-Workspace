@@ -54,10 +54,21 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   const prevPeriod = window12[1] || null;
 
   // Hitung ranking untuk setiap periode dalam jendela 12 bulan
+  // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
+  // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
+  const dilihatDireksi = Boolean(
+    db
+      .prepare(
+        `SELECT 1 FROM members
+          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
+      )
+      .get(memberId)
+  );
+
   const perfByPeriod = {};
   for (const p of window12) {
     // Profil pribadi: direksi tetap dihitung walau tidak ikut klasemen.
-    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: true });
+    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: dilihatDireksi });
     const map = {};
     (resP.rankings || []).forEach((r, idx) => {
       map[r.user_id] = { ...r, rank: idx + 1 };
@@ -356,17 +367,6 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   const my12 = rank12Idx >= 0 ? sorted12m[rank12Idx] : null;
   const avg12 = my12 ? Math.round(my12.avg * 100) / 100 : null;
   const st12 = avg12 !== null ? statusUntukPersen(avg12) : { label: "Belum dinilai", color: "#94A3B8", consequence: null };
-
-  // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
-  // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
-  const dilihatDireksi = Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM members
-          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
-      )
-      .get(memberId)
-  );
 
   const currBucket = perfByPeriod[selectedPeriod.id] || { map: {}, total: 0 };
   const myCurr = currBucket.map[memberId] || null;
