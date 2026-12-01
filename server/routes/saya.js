@@ -235,14 +235,16 @@ router.get("/api/saya", requireAuth, (req, res) => {
        JOIN okr_objectives obj ON kr.objective_id = obj.id
        LEFT JOIN okr_kr_initiatives pi ON i.parent_id = pi.id
        LEFT JOIN members m ON i.assignee_id = m.id
-       WHERE i.assignee_id = ? OR (i.assignee_id IS NULL AND i.created_by = ?)
+       WHERE i.assignee_id = ?
+          OR (i.assignee_id IS NULL AND i.created_by = ?)
+          OR EXISTS (SELECT 1 FROM okr_initiative_collaborators ic WHERE ic.initiative_id = i.id AND ic.member_id = ?)
        ORDER BY
          CASE WHEN i.status = 'done' THEN 1 ELSE 0 END ASC,
          CASE WHEN i.due_date IS NULL OR i.due_date = '' THEN 1 ELSE 0 END ASC,
          i.due_date ASC,
          i.updated_at DESC`
     )
-    .all(userId, userId)
+    .all(userId, userId, userId)
     .filter((r) => !r.pm_task_id || !syncedPmIds.has(r.pm_task_id))
     .map((r) => ({
       ...r,

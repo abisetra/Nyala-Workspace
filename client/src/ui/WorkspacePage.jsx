@@ -16,6 +16,7 @@ import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
 import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty } from "../ui/kit.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
+import { AssigneePicker } from "../components/AssigneePicker.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 import { formatPersen } from "../lib/rupiah.js";
@@ -1067,29 +1068,18 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
 
             <div>
               <div style={{ fontSize: 11, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: ".04em", marginBottom: 8 }}>
-                Penanggung jawab
+                Assignee ({editTask.assignee_ids.length} dipilih)
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {members.map((m) => {
-                  const on = editTask.assignee_ids.includes(String(m.id));
-                  return (
-                    <button
-                      key={m.id}
-                      onClick={() => toggleAssignee(m.id)}
-                      style={{
-                        display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 9px 4px 4px",
-                        borderRadius: t.radius.pill, cursor: "pointer",
-                        border: `1px solid ${on ? t.accent : t.border}`,
-                        background: on ? t.accentSoft : t.card,
-                        color: on ? t.accent : t.textSecondary, fontSize: 11.5, fontWeight: 600, fontFamily: t.font,
-                      }}>
-                      <TAvatar t={t} name={m.name} size={20} />
-                      {m.name}
-                      {on && <Check size={12} />}
-                    </button>
-                  );
-                })}
-              </div>
+              <AssigneePicker
+                t={t}
+                members={members}
+                value={editTask.assignee_ids}
+                onChange={(ids) => {
+                  setEditTask((p) => ({ ...p, assignee_ids: ids }));
+                  simpanField({ assignee_ids: ids });
+                }}
+                placeholder="Pilih Assignee…"
+              />
             </div>
 
             <div>
@@ -1313,33 +1303,14 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               onChange={(e) => setForm({ ...form, description: e.target.value })}
             />
             <div>
-              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Penanggung jawab</div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-                {members.map((m) => {
-                  const on = (form.assignee_ids || []).includes(String(m.id));
-                  return (
-                    <button
-                      key={m.id}
-                      onClick={() => {
-                        const cur = form.assignee_ids || [];
-                        setForm({
-                          ...form,
-                          assignee_ids: on ? cur.filter((x) => x !== String(m.id)) : [...cur, String(m.id)],
-                        });
-                      }}
-                      style={{
-                        display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 9px 4px 4px",
-                        borderRadius: t.radius.pill, cursor: "pointer",
-                        border: `1px solid ${on ? t.accent : t.border}`,
-                        background: on ? t.accentSoft : t.card,
-                        color: on ? t.accent : t.textSecondary, fontSize: 11.5, fontWeight: 600, fontFamily: t.font,
-                      }}>
-                      <TAvatar t={t} name={m.name} size={20} />
-                      {m.name}
-                    </button>
-                  );
-                })}
-              </div>
+              <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>Assignee</div>
+              <AssigneePicker
+                t={t}
+                members={members}
+                value={form.assignee_ids || []}
+                onChange={(ids) => setForm({ ...form, assignee_ids: ids })}
+                placeholder="Pilih Assignee…"
+              />
             </div>
           </>
         )}

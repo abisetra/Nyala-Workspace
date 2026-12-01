@@ -444,9 +444,11 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
        FROM okr_kr_initiatives i
        JOIN okr_key_results kr ON i.kr_id = kr.id
        LEFT JOIN okr_kr_initiatives pi ON i.parent_id = pi.id
-       WHERE i.assignee_id = ? OR (i.assignee_id IS NULL AND i.created_by = ?)`
+       WHERE i.assignee_id = ?
+          OR (i.assignee_id IS NULL AND i.created_by = ?)
+          OR EXISTS (SELECT 1 FROM okr_initiative_collaborators ic WHERE ic.initiative_id = i.id AND ic.member_id = ?)`
     )
-    .all(memberId, memberId)
+    .all(memberId, memberId, memberId)
     .filter((r) => !r.pm_task_id || !syncedPmIds.has(r.pm_task_id))
     .map((r) => ({ ...r, source: "kr_initiative" }));
 

@@ -1068,11 +1068,39 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     kolaborator.forEach((k) => { (kolabPer[k.initiative_id] ||= []).push(k); });
     const komentarPer = {};
     komentar.forEach((k) => { (komentarPer[k.initiative_id] ||= []).push(k); });
-    const rapikan = (r) => ({
-      ...r,
-      collaborators: kolabPer[r.id] || [],
-      comments: komentarPer[r.id] || [],
-    });
+    const rapikan = (r) => {
+      const semuaAssignee = [];
+      const seen = new Set();
+      if (r.assignee_id) {
+        seen.add(String(r.assignee_id));
+        semuaAssignee.push({
+          id: r.assignee_id,
+          member_id: r.assignee_id,
+          name: r.assignee_name || "",
+          short: r.assignee_short || "",
+          color: r.assignee_color || "#11267d",
+        });
+      }
+      for (const k of kolabPer[r.id] || []) {
+        if (!seen.has(String(k.member_id))) {
+          seen.add(String(k.member_id));
+          semuaAssignee.push({
+            id: k.member_id,
+            member_id: k.member_id,
+            name: k.name || "",
+            short: k.short || "",
+            color: k.color || "#11267d",
+          });
+        }
+      }
+      return {
+        ...r,
+        assignees: semuaAssignee,
+        assignee_ids: semuaAssignee.map((a) => String(a.id)),
+        collaborators: kolabPer[r.id] || [],
+        comments: komentarPer[r.id] || [],
+      };
+    };
 
     const initiatives = rawInits
       .filter((r) => !r.parent_id)
@@ -1138,7 +1166,17 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       .prepare("SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM okr_kr_initiatives WHERE kr_id = ? AND COALESCE(parent_id, '') = COALESCE(?, '')")
       .get(kr.id, parentId);
 
-    const assigneeId = req.body?.assignee_id || req.user.id;
+    const rawAssigneeIds = Array.isArray(req.body?.assignee_ids)
+      ? [...new Set(req.body.assignee_ids.map((v) => String(v || "").trim()).filter(Boolean))]
+      : null;
+    const assigneeId = rawAssigneeIds !== null
+      ? (rawAssigneeIds[0] || null)
+      : (req.body?.assignee_id !== undefined ? (req.body.assignee_id || null) : req.user.id);
+    const extraAssigneeIds = rawAssigneeIds !== null
+      ? rawAssigneeIds.slice(1)
+      : Array.isArray(req.body?.collaborator_ids)
+      ? [...new Set(req.body.collaborator_ids.map((v) => String(v || "").trim()).filter((v) => v && v !== String(assigneeId || "")))]
+      : [];
     const priority = ["low", "medium", "high", "urgent"].includes(req.body?.priority) ? req.body.priority : "medium";
     const status = ["todo", "in_progress", "review", "blocked", "done"].includes(req.body?.status) ? req.body.status : "todo";
     const completedAt = status === "done" ? now : null;
@@ -1172,14 +1210,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       now
     );
 
-    if (Array.isArray(req.body?.collaborator_ids)) {
+    if (extraAssigneeIds.length > 0) {
       const tambahKolab = db.prepare(
         "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
       );
-      req.body.collaborator_ids
-        .map((v) => String(v || "").trim())
-        .filter(Boolean)
-        .forEach((m) => tambahKolab.run(id, m, now));
+      extraAssigneeIds.forEach((m) => tambahKolab.run(id, m, now));
     }
 
     if (pmListId) {
@@ -1225,7 +1260,12 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       ? body.priority
       : existing.priority;
     const description = body.description !== undefined ? (String(body.description || "").trim() || null) : existing.description;
-    const assigneeId = body.assignee_id !== undefined ? (body.assignee_id || null) : existing.assignee_id;
+    const rawAssigneeIds = Array.isArray(body.assignee_ids)
+      ? [...new Set(body.assignee_ids.map((v) => String(v || "").trim()).filter(Boolean))]
+      : null;
+    const assigneeId = rawAssigneeIds !== null
+      ? (rawAssigneeIds[0] || null)
+      : (body.assignee_id !== undefined ? (body.assignee_id || null) : existing.assignee_id);
     const startDate = body.start_date !== undefined ? (body.start_date || null) : existing.start_date;
     const dueDate = body.due_date !== undefined ? (body.due_date || null) : existing.due_date;
     const leaderId = body.leader_id !== undefined ? (body.leader_id || null) : existing.leader_id;
@@ -1249,15 +1289,15 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     `).run(title, description, status, priority, assigneeId, leaderId, startDate, dueDate,
       qtyTarget, qtyResult, unit, pmListId, completedAt, Date.now(), existing.id);
 
-    if (Array.isArray(body.collaborator_ids)) {
+    if (rawAssigneeIds !== null || Array.isArray(body.collaborator_ids)) {
       db.prepare("DELETE FROM okr_initiative_collaborators WHERE initiative_id = ?").run(existing.id);
+      const extras = rawAssigneeIds !== null
+        ? rawAssigneeIds.slice(1)
+        : body.collaborator_ids.map((v) => String(v || "").trim()).filter((v) => v && v !== String(assigneeId || ""));
       const tambahKolab = db.prepare(
         "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
       );
-      body.collaborator_ids
-        .map((v) => String(v || "").trim())
-        .filter(Boolean)
-        .forEach((m) => tambahKolab.run(existing.id, m, Date.now()));
+      extras.forEach((m) => tambahKolab.run(existing.id, m, Date.now()));
     }
 
     try {

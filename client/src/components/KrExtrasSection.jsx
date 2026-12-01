@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban } from "lucide-react";
 import { api } from "../api.js";
 import { InisiatifDetail } from "./InisiatifDetail.jsx";
+import { AssigneePicker } from "./AssigneePicker.jsx";
 import { TButton, TInput, TTextarea, TSelect } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { monitoringMeta } from "../ui/monitoring.js";
@@ -49,7 +50,12 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   });
   const [savingCheckin, setSavingCheckin] = useState(false);
 
-  const [initForm, setInitForm] = useState({ title: "", due_date: "", assignee_id: currentUser?.id || "", pm_list_id: "" });
+  const [initForm, setInitForm] = useState({
+    title: "",
+    due_date: "",
+    assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
+    pm_list_id: "",
+  });
   const [addingInit, setAddingInit] = useState(false);
   const [subInitDrafts, setSubInitDrafts] = useState({});
   const [subInitAssignees, setSubInitAssignees] = useState({});
@@ -139,18 +145,20 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
   async function tambahInitiative(e) {
     e.preventDefault();
     if (!kr?.id || !initForm.title.trim()) return;
+    const chosenIds = Array.isArray(initForm.assignee_ids) ? initForm.assignee_ids : [];
     try {
       setAddingInit(true);
       await api.createKrInitiative(kr.id, {
         title: initForm.title.trim(),
         due_date: initForm.due_date || null,
-        assignee_id: initForm.assignee_id || currentUser?.id || null,
+        assignee_id: chosenIds[0] || null,
+        assignee_ids: chosenIds,
         pm_list_id: initForm.pm_list_id || null,
       });
       setInitForm((prev) => ({
         title: "",
         due_date: "",
-        assignee_id: currentUser?.id || "",
+        assignee_ids: currentUser?.id ? [String(currentUser.id)] : [],
         pm_list_id: prev.pm_list_id || detail?.okr_workspace?.default_list_id || "",
       }));
       showSuccess("Initiative ditambahkan");
@@ -171,11 +179,16 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
       subInitLists[parentInitId] !== undefined
         ? subInitLists[parentInitId]
         : parentIni.pm_list_id || detail?.okr_workspace?.default_list_id || "";
+    const chosenAssignees =
+      subInitAssignees[parentInitId] !== undefined
+        ? subInitAssignees[parentInitId]
+        : currentUser?.id ? [String(currentUser.id)] : [];
     try {
       await api.createKrInitiative(kr.id, {
         title: judul,
         parent_id: parentInitId,
-        assignee_id: subInitAssignees[parentInitId] || currentUser?.id || null,
+        assignee_id: chosenAssignees[0] || null,
+        assignee_ids: chosenAssignees,
         pm_list_id: chosenListId || null,
       });
       setSubInitDrafts((p) => ({ ...p, [parentInitId]: "" }));
@@ -437,8 +450,8 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                       width: 17,
                       height: 17,
                       borderRadius: 4,
-                      border: `1.5px solid ${done ? "#16A34A" : t.borderStrong}`,
-                      background: done ? "#16A34A" : "transparent",
+                      border: `1.5px solid ${done ? "#16A34A" : t.borderStrong || "#94A3B8"}`,
+                      background: done ? "#16A34A" : t.card,
                       color: "#fff",
                       display: "flex",
                       alignItems: "center",
@@ -462,8 +475,10 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                     </div>
                     <div style={{ fontSize: 10.5, color: t.textMuted, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4 }}>
                       <span>
-                        {ini.assignee_short || ini.assignee_name || ""}
-                        {ini.due_date ? `${ini.assignee_short ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
+                        {Array.isArray(ini.assignees) && ini.assignees.length
+                          ? ini.assignees.map((a) => a.short || a.name).join(", ")
+                          : (ini.assignee_short || ini.assignee_name || "")}
+                        {ini.due_date ? `${(ini.assignees?.length || ini.assignee_short) ? " · " : ""}Tenggat ${formatTanggalSingkat(ini.due_date)}` : ""}
                         {ini.qty_target ? ` · ${Number(ini.qty_result) || 0}/${Number(ini.qty_target)} ${ini.unit || ""}` : ""}
                         {ini.leader_name ? ` · Leader ${ini.leader_short || ini.leader_name}` : ""}
                         {(ini.comments || []).length ? ` · ${ini.comments.length} komentar` : ""}
@@ -529,8 +544,8 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                             width: 15,
                             height: 15,
                             borderRadius: 4,
-                            border: `1.5px solid ${sDone ? "#16A34A" : t.borderStrong}`,
-                            background: sDone ? "#16A34A" : "transparent",
+                            border: `1.5px solid ${sDone ? "#16A34A" : t.borderStrong || "#94A3B8"}`,
+                            background: sDone ? "#16A34A" : t.card,
                             color: "#fff",
                             display: "flex",
                             alignItems: "center",
@@ -556,7 +571,11 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                             </span>
                           ) : null}
                           <span style={{ fontSize: 10.5, color: t.textMuted, whiteSpace: "nowrap" }}>
-                            {sub.assignee_short || sub.assignee_name ? `· ${sub.assignee_short || sub.assignee_name}` : "· tanpa assignee"}
+                            {Array.isArray(sub.assignees) && sub.assignees.length
+                              ? `· ${sub.assignees.map((a) => a.short || a.name).join(", ")}`
+                              : sub.assignee_short || sub.assignee_name
+                              ? `· ${sub.assignee_short || sub.assignee_name}`
+                              : "· tanpa assignee"}
                             {sub.leader_short || sub.leader_name ? ` · Leader ${sub.leader_short || sub.leader_name}` : ""}
                           </span>
                           {sub.pm_list_name && (
@@ -635,27 +654,14 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
                           {renderWorkspaceListOptions()}
                         </select>
                       )}
-                      <select
-                        value={subInitAssignees[ini.id] ?? (currentUser?.id || "")}
-                        onChange={(e) => setSubInitAssignees((p) => ({ ...p, [ini.id]: e.target.value }))}
-                        title="Assignee subtugas"
-                        style={{
-                          height: 28,
-                          maxWidth: 125,
-                          padding: "0 6px",
-                          borderRadius: t.radius.sm,
-                          border: `1px solid ${t.border}`,
-                          background: t.card,
-                          color: t.text,
-                          fontSize: 11,
-                          outline: "none",
-                        }}
-                      >
-                        <option value="">Tanpa assignee</option>
-                        {anggota.map((m) => (
-                          <option key={m.id} value={m.id}>{m.short || m.name}</option>
-                        ))}
-                      </select>
+                      <AssigneePicker
+                        t={t}
+                        members={anggota}
+                        value={subInitAssignees[ini.id] ?? (currentUser?.id ? [String(currentUser.id)] : [])}
+                        onChange={(ids) => setSubInitAssignees((p) => ({ ...p, [ini.id]: ids }))}
+                        placeholder="Assignee"
+                        compact
+                      />
                       <TButton
                         t={t}
                         size="sm"
@@ -712,30 +718,18 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, onUpda
               </div>
             )}
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-              <div style={{ flex: "1 1 130px" }}>
+              <div style={{ flex: "0 1 140px" }}>
                 <DatePicker value={initForm.due_date} onChange={(v) => setInitForm((p) => ({ ...p, due_date: v }))} />
               </div>
-              <select
-                value={initForm.assignee_id ?? (currentUser?.id || "")}
-                onChange={(e) => setInitForm((p) => ({ ...p, assignee_id: e.target.value }))}
-                title="Assignee initiative"
-                style={{
-                  height: 32,
-                  flex: "1 1 140px",
-                  padding: "0 8px",
-                  borderRadius: t.radius.sm,
-                  border: `1px solid ${t.border}`,
-                  background: t.card,
-                  color: t.text,
-                  fontSize: 12,
-                  outline: "none",
-                }}
-              >
-                <option value="">Tanpa assignee</option>
-                {anggota.map((m) => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
+              <div style={{ flex: "1 1 180px", minWidth: 160 }}>
+                <AssigneePicker
+                  t={t}
+                  members={anggota}
+                  value={initForm.assignee_ids}
+                  onChange={(ids) => setInitForm((p) => ({ ...p, assignee_ids: ids }))}
+                  placeholder="Pilih Assignee…"
+                />
+              </div>
               <TButton t={t} size="sm" type="submit" variant="primary" disabled={addingInit || !initForm.title.trim()} style={{ boxShadow: "none" }}>
                 {addingInit ? "Menambah…" : "+ Tambah"}
               </TButton>

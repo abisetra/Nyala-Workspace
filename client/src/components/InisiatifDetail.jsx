@@ -1,53 +1,69 @@
 /**
- * Panel rincian initiative/subtugas: status, prioritas, leader, assignee,
- * kolaborator (boleh di luar assignee OKR), tanggal, target & realisasi,
- * serta komentar. Ditampilkan saat kartu initiative diklik.
+ * Panel rincian initiative/subtugas: status, prioritas, leader, assignee
+ * (multi-pilih, menggabungkan kolaborator menjadi assignee), list Workspace OKR,
+ * tanggal, target & realisasi, serta komentar.
  */
 import React, { useState } from "react";
 import { api } from "../api.js";
 import { TInput, TSelect } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
+import { AssigneePicker } from "./AssigneePicker.jsx";
 import { showError, showSuccess } from "../utils/alert.js";
 
-const STATUS = ["todo", "in_progress", "review", "blocked", "done"];
-const PRIORITAS = ["low", "medium", "high", "urgent"];
+const STATUS = [
+  { value: "todo", label: "Belum Mulai" },
+  { value: "in_progress", label: "Dikerjakan" },
+  { value: "review", label: "Ditinjau" },
+  { value: "blocked", label: "Tertahan" },
+  { value: "done", label: "Selesai" },
+];
+const PRIORITAS = [
+  { value: "low", label: "Rendah" },
+  { value: "medium", label: "Sedang" },
+  { value: "high", label: "Tinggi" },
+  { value: "urgent", label: "Mendesak" },
+];
+
+function kumpulkanAssigneeIds(ini) {
+  if (Array.isArray(ini?.assignee_ids) && ini.assignee_ids.length) {
+    return [...new Set(ini.assignee_ids.map(String).filter(Boolean))];
+  }
+  const ids = [];
+  if (ini?.assignee_id) ids.push(String(ini.assignee_id));
+  if (Array.isArray(ini?.collaborators)) {
+    for (const c of ini.collaborators) {
+      const cid = String(c?.member_id || c?.id || "");
+      if (cid) ids.push(cid);
+    }
+  }
+  return [...new Set(ids)];
+}
 
 export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = null, canInteract = true, onBerubah }) {
   const [form, setForm] = useState({
     status: inisiatif.status || "todo",
     priority: inisiatif.priority || "medium",
     leader_id: inisiatif.leader_id || "",
-    assignee_id: inisiatif.assignee_id || "",
+    assignee_ids: kumpulkanAssigneeIds(inisiatif),
     pm_list_id: inisiatif.pm_list_id || "",
     start_date: inisiatif.start_date || "",
     due_date: inisiatif.due_date || "",
     qty_target: inisiatif.qty_target ?? "",
     qty_result: inisiatif.qty_result ?? "",
     unit: inisiatif.unit || "",
-    collaborator_ids: Array.isArray(inisiatif.collaborators)
-      ? inisiatif.collaborators.map((c) => String(c.id))
-      : [],
   });
   const [komentar, setKomentar] = useState("");
   const [kirim, setKirim] = useState(false);
 
   const ubah = (kunci, nilai) => setForm((prev) => ({ ...prev, [kunci]: nilai }));
 
-  const toggleKolab = (mid) => {
-    const sid = String(mid);
-    setForm((prev) => ({
-      ...prev,
-      collaborator_ids: prev.collaborator_ids.includes(sid)
-        ? prev.collaborator_ids.filter((x) => x !== sid)
-        : [...prev.collaborator_ids, sid],
-    }));
-  };
-
   async function simpan() {
     setKirim(true);
     try {
       await api.updateInitiative(inisiatif.id, {
         ...form,
+        assignee_id: form.assignee_ids[0] || null,
+        assignee_ids: form.assignee_ids,
         qty_target: form.qty_target === "" ? null : Number(form.qty_target),
         qty_result: form.qty_result === "" ? null : Number(form.qty_result),
       });
@@ -97,13 +113,13 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
         <div>
           <span style={label}>Status</span>
           <TSelect t={t} value={form.status} disabled={!canInteract} onChange={(e) => ubah("status", e.target.value)}>
-            {STATUS.map((v) => <option key={v} value={v}>{v}</option>)}
+            {STATUS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </TSelect>
         </div>
         <div>
           <span style={label}>Prioritas</span>
           <TSelect t={t} value={form.priority} disabled={!canInteract} onChange={(e) => ubah("priority", e.target.value)}>
-            {PRIORITAS.map((v) => <option key={v} value={v}>{v}</option>)}
+            {PRIORITAS.map((v) => <option key={v.value} value={v.value}>{v.label}</option>)}
           </TSelect>
         </div>
         <div>
@@ -113,12 +129,16 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
             {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </TSelect>
         </div>
-        <div>
-          <span style={label}>Assignee</span>
-          <TSelect t={t} value={form.assignee_id} disabled={!canInteract} onChange={(e) => ubah("assignee_id", e.target.value)}>
-            <option value="">—</option>
-            {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-          </TSelect>
+        <div style={{ gridColumn: "1 / -1" }}>
+          <span style={label}>Assignee ({form.assignee_ids.length} dipilih)</span>
+          <AssigneePicker
+            t={t}
+            members={members}
+            value={form.assignee_ids}
+            disabled={!canInteract}
+            onChange={(ids) => ubah("assignee_ids", ids)}
+            placeholder="Pilih Assignee…"
+          />
         </div>
         {(okrWorkspace?.lists || []).length > 0 && (
           <div style={{ gridColumn: "1 / -1" }}>
@@ -167,37 +187,6 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
           <TInput t={t} value={form.unit} disabled={!canInteract} placeholder="mis. peserta" onChange={(e) => ubah("unit", e.target.value)} />
         </div>
       </div>
-
-      {members.length > 0 && (
-        <div>
-          <span style={label}>Kolaborator ({form.collaborator_ids.length} dipilih)</span>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: 4, maxHeight: 84, overflowY: "auto" }}>
-            {members.map((m) => {
-              const aktif = form.collaborator_ids.includes(String(m.id));
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={!canInteract}
-                  onClick={() => canInteract && toggleKolab(m.id)}
-                  style={{
-                    fontSize: 11,
-                    padding: "2px 8px",
-                    borderRadius: 99,
-                    border: `1px solid ${aktif ? t.accent : t.border}`,
-                    background: aktif ? t.accentSoft : t.card,
-                    color: aktif ? t.accent : t.textSecondary,
-                    fontWeight: aktif ? 600 : 400,
-                    cursor: canInteract ? "pointer" : "default",
-                  }}
-                >
-                  {m.short || m.name}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {persen !== null && (
         <div>

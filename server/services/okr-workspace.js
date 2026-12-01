@@ -310,8 +310,10 @@ export function sinkronkanPmTaskKeInitiative(db, pmTaskId) {
   const task = db.prepare("SELECT * FROM pm_tasks WHERE id = ?").get(pmTaskId);
   if (!task) return;
 
-  const firstTa = db.prepare("SELECT member_id FROM task_assignees WHERE task_id = ? LIMIT 1").get(pmTaskId);
-  const nextAssignee = task.assignee_id || firstTa?.member_id || ini.assignee_id || null;
+  const taRows = db.prepare("SELECT member_id FROM task_assignees WHERE task_id = ?").all(pmTaskId).map((r) => r.member_id);
+  const allTa = [...new Set([task.assignee_id, ...taRows].filter(Boolean))];
+  const nextAssignee = allTa[0] || ini.assignee_id || null;
+  const extraAssignees = allTa.slice(1);
 
   db.prepare(`
     UPDATE okr_kr_initiatives
@@ -333,4 +335,12 @@ export function sinkronkanPmTaskKeInitiative(db, pmTaskId) {
     Date.now(),
     ini.id
   );
+
+  if (allTa.length > 0) {
+    db.prepare("DELETE FROM okr_initiative_collaborators WHERE initiative_id = ?").run(ini.id);
+    const insKolab = db.prepare(
+      "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
+    );
+    extraAssignees.forEach((mid) => insKolab.run(ini.id, mid, Date.now()));
+  }
 }
