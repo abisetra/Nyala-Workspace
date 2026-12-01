@@ -9,6 +9,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
 import { URUT_PERIODE } from "../lib/periode-urut.js";
+import { adalahDireksi, SYARAT_BUKAN_DIREKSI } from "../lib/direksi.js";
 
 const router = Router();
 
@@ -74,9 +75,8 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
        WHERE m.is_bot = 0
          AND COALESCE(m.is_external, 0) = 0
          AND COALESCE(m.is_active, 1) = 1
-         -- direksi tidak ikut klasemen
-         AND lower(COALESCE(m.role, '')) <> 'bod'
-         AND lower(COALESCE(m.level, '')) <> 'direksi'
+         -- direksi tidak ikut klasemen (flag level Direksi, bukan divisi)
+         AND ${SYARAT_BUKAN_DIREKSI}
        ORDER BY m.name ASC`
     )
     .all();
@@ -333,14 +333,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
 
   // Direksi tidak ikut klasemen: nilainya tetap dihitung untuk profilnya
   // sendiri, tetapi peringkat tidak ditampilkan (tidak punya posisi).
-  const dilihatDireksi = Boolean(
-    db
-      .prepare(
-        `SELECT 1 FROM members
-          WHERE id = ? AND (lower(COALESCE(role, '')) = 'bod' OR lower(COALESCE(level, '')) = 'direksi')`
-      )
-      .get(memberId)
-  );
+  const dilihatDireksi = adalahDireksi(db, memberId);
 
   // Hitung ranking untuk seluruh jendela 12 bulan
   const perfByPeriod = {};
