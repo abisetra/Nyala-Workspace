@@ -56,7 +56,8 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   // Hitung ranking untuk setiap periode dalam jendela 12 bulan
   const perfByPeriod = {};
   for (const p of window12) {
-    const resP = buildPerformanceRankings(p.id);
+    // Profil pribadi: direksi tetap dihitung walau tidak ikut klasemen.
+    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: true });
     const map = {};
     (resP.rankings || []).forEach((r, idx) => {
       map[r.user_id] = { ...r, rank: idx + 1 };
@@ -332,7 +333,8 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   const perfByPeriod = {};
   const member12mTotals = {}; // memberId -> { sum, count }
   for (const p of window12) {
-    const resP = buildPerformanceRankings(p.id);
+    // Profil pribadi: direksi tetap dihitung walau tidak ikut klasemen.
+    const resP = buildPerformanceRankings(p.id, { sertakanDireksi: true });
     const assessed = (resP.rankings || [])
       .filter((r) => Array.isArray(r.key_results) && r.key_results.length > 0)
       .sort((a, b) => Number(b.performance_percent || 0) - Number(a.performance_percent || 0));
