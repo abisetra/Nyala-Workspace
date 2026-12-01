@@ -23,7 +23,7 @@ function simpanAssigneeObjective(objectiveId, assigneeIds) {
 import { normalisasiKR, persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { recordLog } from "../db/activity.js";
-import { URUT_PERIODE } from "../lib/periode-urut.js";
+import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
 
 const MONTHS_ID = ["Januari","Februari","Maret","April","Mei","Juni","Juli",
   "Agustus","September","Oktober","November","Desember"];
@@ -920,12 +920,16 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   // ============================================================
 
   /** Hitung minggu mana saja (M1–M4) yang periodenya sudah terlewat berdasarkan WIB hari ini. */
-  function hitungKunciMinggu(periodMonth, periodYear) {
+  function hitungKunciMinggu(periodMonth, periodYear, periodTerbuka = false) {
     const todayIso = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
     const [curY, curM, curD] = todayIso.split("-").map(Number);
-    const m = Number(periodMonth);
+    // Kolom okr_periods.month berisi NAMA bulan ("November"), bukan angka.
+    // Tanpa nomorBulan() hasilnya NaN sehingga tidak ada minggu yang terkunci.
+    const m = Number(periodMonth) || nomorBulan(periodMonth);
     const y = Number(periodYear);
     if (!m || !y) return { today: todayIso, locks: { 1: false, 2: false, 3: false, 4: false } };
+    // Superadmin bisa membuka kunci periode; minggu ikut terbuka.
+    if (periodTerbuka) return { today: todayIso, locks: { 1: false, 2: false, 3: false, 4: false } };
     if (y < curY || (y === curY && m < curM)) {
       return { today: todayIso, locks: { 1: true, 2: true, 3: true, 4: true } };
     }
@@ -1009,7 +1013,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       LIMIT 30
     `).all(kr.id, kr.id);
 
-    const { today: todayIso, locks: weekLocks } = hitungKunciMinggu(kr.period_month, kr.period_year);
+    const { today: todayIso, locks: weekLocks } = hitungKunciMinggu(kr.period_month, kr.period_year, Boolean(kr.period_unlocked));
 
     res.json({
       kr: {
@@ -1177,11 +1181,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
     // Kunci minggu yang sudah terlewat (berlaku untuk semua user agar disiplin check-in mingguan)
     const krPeriod = db.prepare(`
-      SELECT p.month, p.year FROM okr_objectives o
+      SELECT p.month, p.year, COALESCE(p.is_unlocked, 0) AS is_unlocked FROM okr_objectives o
       LEFT JOIN okr_periods p ON o.period_id = p.id
       WHERE o.id = ?
     `).get(kr.objective_id);
-    const { locks: weekLocks } = hitungKunciMinggu(krPeriod?.month, krPeriod?.year);
+    const { locks: weekLocks } = hitungKunciMinggu(krPeriod?.month, krPeriod?.year, Boolean(krPeriod?.is_unlocked));
     if (weekLocks[week]) {
       return res.status(403).json({ error: `Periode check-in minggu M${week} sudah terlewat dan terkunci.` });
     }
