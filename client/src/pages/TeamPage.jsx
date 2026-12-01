@@ -109,6 +109,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       jabatan: "",
       employee_id: "",
       is_hr: 0,
+      is_direksi: 0,
       is_finance: 0,
       is_final_approver: 0,
       is_external: 0,
@@ -130,6 +131,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
       jabatan: m.jabatan || "",
       employee_id: m.employee_id || "",
       is_hr: Number(m.is_hr || 0),
+      is_direksi: Number(m.is_direksi || 0),
       is_finance: Number(m.is_finance || 0),
       is_final_approver: Number(m.is_final_approver || 0),
       is_external: Number(m.is_external || 0),
@@ -159,6 +161,7 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
           await api.updateMember(dibuat.id, {
             employee_id: memberForm.employee_id || "",
             is_hr: Number(memberForm.is_hr) || 0,
+            is_direksi: Number(memberForm.is_direksi) || 0,
             is_finance: Number(memberForm.is_finance) || 0,
             is_final_approver: Number(memberForm.is_final_approver) || 0,
           });
@@ -813,6 +816,29 @@ export function TeamPage({ currentUser, onMemberUpdate }) {
                   </label>
 
                   <label
+                    className="flex items-start gap-2 rounded-lg p-2.5 text-sm transition-colors"
+                    style={{
+                      color: C.text,
+                      background: Number(memberForm.is_direksi) === 1 ? "#FFF7ED" : "transparent",
+                      border: `1px solid ${Number(memberForm.is_direksi) === 1 ? "#FDBA74" : "transparent"}`,
+                      cursor: "pointer",
+                    }}>
+                    <input
+                      type="checkbox"
+                      className="mt-1"
+                      checked={Number(memberForm.is_direksi) === 1}
+                      onChange={(e) => setMemberForm((prev) => ({ ...prev, is_direksi: e.target.checked ? 1 : 0 }))}
+                      style={{ accentColor: "#EA580C" }}
+                    />
+                    <span>
+                      Flag Direksi
+                      <span className="block text-xs" style={{ color: C.mute }}>
+                        Tidak ikut klasemen performa. Berada di divisi Board of Directors saja tidak cukup.
+                      </span>
+                    </span>
+                  </label>
+
+<label
                     className="flex items-start gap-2 rounded-lg p-2.5 text-sm transition-colors"
                     style={{
                       color: C.text,

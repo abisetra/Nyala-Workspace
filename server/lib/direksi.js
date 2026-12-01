@@ -1,16 +1,13 @@
 /**
  * Satu-satunya definisi "flag direksi" di aplikasi.
  *
- * Flag direksi = level anggota "Direksi" (kunci role 'bod'; data lama memakai
- * 'direksi'). DIVISI TIDAK DIPAKAI: anggota yang masuk divisi
- * "Board of Directors" tetapi tidak berlevel Direksi tetap ikut klasemen.
- * Syarat SQL ditulis dengan alias `m` (tabel members).
+ * Flag direksi = kolom `members.is_direksi` (dicentang manual di halaman Tim).
+ * Divisi maupun level TIDAK dipakai: anggota divisi "Board of Directors" yang
+ * tidak dicentang tetap ikut klasemen. Syarat SQL memakai alias `m`.
  */
-export const SYARAT_DIREKSI =
-  "lower(COALESCE(m.level, '')) = 'direksi' OR lower(COALESCE(m.role, '')) IN ('bod', 'direksi')";
+export const SYARAT_DIREKSI = "COALESCE(m.is_direksi, 0) = 1";
 
-export const SYARAT_BUKAN_DIREKSI =
-  "lower(COALESCE(m.level, '')) <> 'direksi' AND lower(COALESCE(m.role, '')) NOT IN ('bod', 'direksi')";
+export const SYARAT_BUKAN_DIREKSI = "COALESCE(m.is_direksi, 0) = 0";
 
 export function adalahDireksi(db, memberId) {
   if (!memberId) return false;
