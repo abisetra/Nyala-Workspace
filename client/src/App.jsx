@@ -13,8 +13,14 @@
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import { api } from "./api.js";
 import { ErrorBoundary } from "./ui/kit.jsx";
+import { imporDenganUlang } from "./lib/pulihkan-chunk.js";
 
-const lazyPage = (loader, name) => lazy(() => loader().then((m) => ({ default: m[name] })));
+// `imporDenganUlang` menunggu (await) impor selesai: bila chunk gagal karena
+  // jaringan, dicoba lagi dengan jeda; bila chunk memang sudah dihapus setelah
+  // deploy, halaman dimuat ulang supaya memakai build terbaru. Baru setelah itu
+  // error dilempar ke ErrorBoundary.
+  const lazyPage = (loader, name) =>
+    lazy(() => imporDenganUlang(loader).then((m) => ({ default: m[name] })));
 
 const AppShell = lazyPage(() => import("./ui/AppShell.jsx"), "default");
 const PublicDashboard = lazyPage(() => import("./ui/PublicDashboard.jsx"), "default");
