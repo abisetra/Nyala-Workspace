@@ -975,9 +975,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const rawInits = db.prepare(`
       SELECT i.*,
         m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color,
+          ld.name AS leader_name, ld.short AS leader_short,
         cb.name AS creator_name, cb.short AS creator_short
       FROM okr_kr_initiatives i
       LEFT JOIN members m ON i.assignee_id = m.id
+      LEFT JOIN members ld ON i.leader_id = ld.id
       LEFT JOIN members cb ON i.created_by = cb.id
       WHERE i.kr_id = ?
       ORDER BY
@@ -993,12 +995,37 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         (subsByParent[row.parent_id] = subsByParent[row.parent_id] || []).push(row);
       }
     }
+    const idInisiatif = rawInits.map((r) => r.id);
+    const kolaborator = idInisiatif.length
+      ? db.prepare(`
+          SELECT c.initiative_id, c.member_id, m.name, m.short, m.color
+          FROM okr_initiative_collaborators c
+          JOIN members m ON m.id = c.member_id
+          WHERE c.initiative_id IN (${idInisiatif.map(() => "?").join(",")})
+          ORDER BY m.name`).all(...idInisiatif)
+      : [];
+    const komentar = idInisiatif.length
+      ? db.prepare(`
+          SELECT k.id, k.initiative_id, k.body, k.created_at,
+                 m.name AS author_name, m.short AS author_short, m.color AS author_color
+          FROM okr_initiative_comments k
+          LEFT JOIN members m ON m.id = k.author_id
+          WHERE k.initiative_id IN (${idInisiatif.map(() => "?").join(",")})
+          ORDER BY k.created_at ASC`).all(...idInisiatif)
+      : [];
+    const kolabPer = {};
+    kolaborator.forEach((k) => { (kolabPer[k.initiative_id] ||= []).push(k); });
+    const komentarPer = {};
+    komentar.forEach((k) => { (komentarPer[k.initiative_id] ||= []).push(k); });
+    const rapikan = (r) => ({
+      ...r,
+      collaborators: kolabPer[r.id] || [],
+      comments: komentarPer[r.id] || [],
+    });
+
     const initiatives = rawInits
       .filter((r) => !r.parent_id)
-      .map((r) => ({
-        ...r,
-        subtasks: subsByParent[r.id] || [],
-      }));
+      .map((r) => ({ ...rapikan(r), subtasks: (subsByParent[r.id] || []).map(rapikan) }));
 
     const history = db.prepare(`
       SELECT l.id, l.action, l.entity_type, l.entity_name, l.summary, l.created_at,
@@ -1060,9 +1087,9 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     db.prepare(`
       INSERT INTO okr_kr_initiatives (
         id, kr_id, parent_id, title, description, status, priority,
-        assignee_id, start_date, due_date, completed_at, position,
-        created_by, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        assignee_id, leader_id, start_date, due_date, qty_target, qty_result, unit,
+        completed_at, position, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       kr.id,
@@ -1072,14 +1099,28 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       status,
       priority,
       assigneeId,
+      req.body?.leader_id || null,
       req.body?.start_date || null,
       req.body?.due_date || null,
+      req.body?.qty_target === undefined || req.body?.qty_target === "" ? null : Number(req.body.qty_target),
+      req.body?.qty_result === undefined || req.body?.qty_result === "" ? null : Number(req.body.qty_result),
+      req.body?.unit ? String(req.body.unit).trim() : null,
       completedAt,
       maxPos?.pos || 0,
       req.user.id,
       now,
       now
     );
+
+    if (Array.isArray(req.body?.collaborator_ids)) {
+      const tambahKolab = db.prepare(
+        "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
+      );
+      req.body.collaborator_ids
+        .map((v) => String(v || "").trim())
+        .filter(Boolean)
+        .forEach((m) => tambahKolab.run(id, m, now));
+    }
 
     recordLog({
       actorId: req.user.id,
@@ -1119,6 +1160,11 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const assigneeId = body.assignee_id !== undefined ? (body.assignee_id || null) : existing.assignee_id;
     const startDate = body.start_date !== undefined ? (body.start_date || null) : existing.start_date;
     const dueDate = body.due_date !== undefined ? (body.due_date || null) : existing.due_date;
+    const leaderId = body.leader_id !== undefined ? (body.leader_id || null) : existing.leader_id;
+    const angka = (v, lama) => (v === undefined ? lama : v === null || v === "" ? null : Number(v));
+    const qtyTarget = angka(body.qty_target, existing.qty_target);
+    const qtyResult = angka(body.qty_result, existing.qty_result);
+    const unit = body.unit !== undefined ? (String(body.unit || "").trim() || null) : existing.unit;
 
     let completedAt = existing.completed_at;
     if (body.status !== undefined) {
@@ -1127,10 +1173,23 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
 
     db.prepare(`
       UPDATE okr_kr_initiatives
-      SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?,
-          start_date = ?, due_date = ?, completed_at = ?, updated_at = ?
+      SET title = ?, description = ?, status = ?, priority = ?, assignee_id = ?, leader_id = ?,
+          start_date = ?, due_date = ?, qty_target = ?, qty_result = ?, unit = ?,
+          completed_at = ?, updated_at = ?
       WHERE id = ?
-    `).run(title, description, status, priority, assigneeId, startDate, dueDate, completedAt, Date.now(), existing.id);
+    `).run(title, description, status, priority, assigneeId, leaderId, startDate, dueDate,
+      qtyTarget, qtyResult, unit, completedAt, Date.now(), existing.id);
+
+    if (Array.isArray(body.collaborator_ids)) {
+      db.prepare("DELETE FROM okr_initiative_collaborators WHERE initiative_id = ?").run(existing.id);
+      const tambahKolab = db.prepare(
+        "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
+      );
+      body.collaborator_ids
+        .map((v) => String(v || "").trim())
+        .filter(Boolean)
+        .forEach((m) => tambahKolab.run(existing.id, m, Date.now()));
+    }
 
     const updated = db.prepare(`
       SELECT i.*, m.name AS assignee_name, m.short AS assignee_short, m.color AS assignee_color
@@ -1143,6 +1202,30 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
   });
 
   // Hapus Initiative atau Subtugas KR
+  // Komentar pada initiative/subtugas
+  router.post("/api/okr/initiatives/:id/comments", requireAuth, (req, res) => {
+    const init = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ?").get(req.params.id);
+    if (!init) return res.status(404).json({ error: "Initiative tidak ditemukan" });
+    const body = String(req.body?.body || "").trim();
+    if (!body) return res.status(400).json({ error: "Komentar tidak boleh kosong" });
+    const id = `kom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    db.prepare("INSERT INTO okr_initiative_comments (id, initiative_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
+      .run(id, init.id, req.user.id, body, Date.now());
+    const baru = db.prepare(`
+      SELECT k.id, k.initiative_id, k.body, k.created_at,
+             m.name AS author_name, m.short AS author_short, m.color AS author_color
+      FROM okr_initiative_comments k LEFT JOIN members m ON m.id = k.author_id
+      WHERE k.id = ?`).get(id);
+    res.status(201).json(baru);
+  });
+
+  router.delete("/api/okr/initiative-comments/:id", requireAuth, (req, res) => {
+    const kom = db.prepare("SELECT * FROM okr_initiative_comments WHERE id = ?").get(req.params.id);
+    if (!kom) return res.status(404).json({ error: "Komentar tidak ditemukan" });
+    db.prepare("DELETE FROM okr_initiative_comments WHERE id = ?").run(kom.id);
+    res.json({ ok: true });
+  });
+
   router.delete("/api/okr/initiatives/:id", requireAuth, (req, res) => {
     const existing = db.prepare("SELECT * FROM okr_kr_initiatives WHERE id = ?").get(req.params.id);
     if (!existing) return res.status(404).json({ error: "Initiative tidak ditemukan" });

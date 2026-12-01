@@ -253,6 +253,10 @@ export const api = {
   // Tren progres dari service yang sama dengan landing publik.
   getOKRTrend: (batas = 6) => fetchJson(`/api/okr/trend?batas=${batas}`),
 
+  updateInitiative: (id, data) =>
+    fetchJson(`/api/okr/initiatives/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
+  addInitiativeComment: (id, body) =>
+    fetchJson(`/api/okr/initiatives/${id}/comments`, { method: "POST", body: JSON.stringify({ body }) }),
   getThresholds: () => fetchJson("/api/okr/thresholds"),
 
   updateThreshold: (id, data) =>
