@@ -9,27 +9,19 @@ import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { ambilPengumumanUntukUser, bolehKelolaPengumuman } from "./announcements.js";
 import { URUT_PERIODE } from "../lib/periode-urut.js";
+import { DateTimeWib } from "../lib/waktu-wib.js";
+import { agendaService } from "../services/agenda-service.js";
 
 const router = Router();
 
 /** Tanggal hari ini di zona WIB (UTC+7) dalam format YYYY-MM-DD. */
-export function hariIniWIB() {
-  const now = new Date(Date.now() + 7 * 3600 * 1000);
-  return now.toISOString().slice(0, 10);
-}
+export const hariIniWIB = () => DateTimeWib.todayIso();
 
 /** Konversi epoch ms ke YYYY-MM-DD WIB. */
-function epochKeTanggalWIB(ms) {
-  if (!ms) return null;
-  return new Date(Number(ms) + 7 * 3600 * 1000).toISOString().slice(0, 10);
-}
+const epochKeTanggalWIB = (ms) => DateTimeWib.epochToDateIso(ms);
 
 /** Tambah hari ke tanggal YYYY-MM-DD. */
-function tambahHari(isoDate, delta) {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
+const tambahHari = (isoDate, delta) => DateTimeWib.addDays(isoDate, delta);
 
 /** Ambil daftar workspace aktif + list yang dapat diakses user (untuk modal + Tugas baru). */
 export function ambilWorkspaceDanList(user) {
@@ -272,49 +264,8 @@ router.get("/api/saya", requireAuth, (req, res) => {
     : today.slice(0, 7);
   const taskMetrics = hitungMetrikTugasBulan(tasks, ym, today);
 
-  // 4. Agenda kalender hari ini & 14 hari ke depan (termasuk agenda multi-hari yang sedang berlangsung)
-  const rawAgendas = db
-    .prepare(
-      `SELECT DISTINCT a.*,
-         m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-       FROM calendar_agendas a
-       LEFT JOIN members m ON a.created_by = m.id
-       LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
-       WHERE COALESCE(a.end_date, a.start_date) >= ?
-         AND a.start_date <= ?
-         AND (a.created_by = ? OR a.scope = 'all' OR p.member_id = ?)
-       ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at ASC`
-    )
-    .all(today, batasAgenda, userId, userId);
-
-  const agendaIds = rawAgendas.map((a) => a.id);
-  const partMap = {};
-  if (agendaIds.length) {
-    const ph = agendaIds.map(() => "?").join(",");
-    const parts = db
-      .prepare(
-        `SELECT p.agenda_id, m.id, m.name, m.short, m.init, m.color
-         FROM calendar_agenda_participants p
-         JOIN members m ON p.member_id = m.id
-         WHERE p.agenda_id IN (${ph})`
-      )
-      .all(...agendaIds);
-    for (const r of parts) {
-      (partMap[r.agenda_id] = partMap[r.agenda_id] || []).push({
-        id: r.id,
-        name: r.name,
-        short: r.short,
-        init: r.init,
-        color: r.color,
-      });
-    }
-  }
-  const isAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
-  const agendas = rawAgendas.map((a) => ({
-    ...a,
-    participants: partMap[a.id] || [],
-    can_edit: isAdmin || a.created_by === userId,
-  }));
+  // 4. Agenda kalender mendatang (14 hari ke depan) — lewat AgendaService (Single Source of Truth)
+  const agendas = agendaService.getUpcomingForUser(req.user, 14);
 
   // 5. Performa OKR & Key Result pribadi pada periode aktif
   let performance = null;

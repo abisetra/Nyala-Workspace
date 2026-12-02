@@ -5,8 +5,9 @@
 import React, { useEffect, useState } from "react";
 import { X, Megaphone, Globe, Building2, Users, Trash2 } from "lucide-react";
 import { api } from "../api.js";
-import { TButton, TInput, TTextarea, TAvatar } from "../ui/kit.jsx";
+import { TButton, TInput, TTextarea } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
+import { RecipientPicker } from "./RecipientPicker.jsx";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 export function PengumumanModal({ t, announcement = null, onClose, onSaved }) {
@@ -195,144 +196,24 @@ export function PengumumanModal({ t, announcement = null, onClose, onSaved }) {
             />
           </div>
 
-          <div>
-            <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>
-              Target Penerima *
-            </label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-              {[
-                { id: "all", label: "Semua", icon: Globe },
-                { id: "division", label: "Per Divisi", icon: Building2 },
-                { id: "members", label: "Per Orang", icon: Users },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const active = targetType === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setTargetType(opt.id);
-                      setTargetIds([]);
-                    }}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 6,
-                      padding: "8px 10px",
-                      borderRadius: t.radius.md,
-                      border: `1px solid ${active ? "#CA8A04" : t.border}`,
-                      background: active ? (t.mode === "dark" ? "rgba(234,179,8,0.18)" : "#FEF9C3") : t.subtle,
-                      color: active ? (t.mode === "dark" ? "#FDE047" : "#854D0E") : t.textSecondary,
-                      fontSize: 12,
-                      fontWeight: 700,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Icon size={13} /> {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {targetType === "division" && (
-            <div>
-              <div style={{ fontSize: 11.5, color: t.textMuted, marginBottom: 6 }}>
-                Pilih divisi ({targetIds.length} dipilih):
-              </div>
-              <div
-                style={{
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 6,
-                  padding: 8,
-                  borderRadius: t.radius.md,
-                  border: `1px solid ${t.border}`,
-                  background: t.subtle,
-                }}
-              >
-                {divisions.map((d) => {
-                  const chosen = targetIds.includes(String(d.id));
-                  return (
-                    <button
-                      key={d.id}
-                      type="button"
-                      onClick={() => toggleId(d.id)}
-                      style={{
-                        padding: "5px 10px",
-                        borderRadius: 99,
-                        fontSize: 12,
-                        fontWeight: chosen ? 700 : 500,
-                        border: `1px solid ${chosen ? "#CA8A04" : t.border}`,
-                        background: chosen ? (t.mode === "dark" ? "rgba(234,179,8,0.22)" : "#FEF08A") : t.card,
-                        color: chosen ? (t.mode === "dark" ? "#FEF08A" : "#713F12") : t.text,
-                        cursor: "pointer",
-                      }}
-                    >
-                      {d.name}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {targetType === "members" && (
-            <div>
-              <div style={{ fontSize: 11.5, color: t.textMuted, marginBottom: 6 }}>
-                Pilih karyawan ({targetIds.length} dipilih):
-              </div>
-              <TInput
-                t={t}
-                value={cariOrang}
-                onChange={(e) => setCariOrang(e.target.value)}
-                placeholder="Cari nama karyawan…"
-                style={{ marginBottom: 6 }}
-              />
-              <div
-                style={{
-                  maxHeight: 150,
-                  overflowY: "auto",
-                  display: "flex",
-                  flexWrap: "wrap",
-                  gap: 6,
-                  padding: 8,
-                  borderRadius: t.radius.md,
-                  border: `1px solid ${t.border}`,
-                  background: t.subtle,
-                }}
-              >
-                {orangTersaring.map((m) => {
-                  const chosen = targetIds.includes(String(m.id));
-                  return (
-                    <button
-                      key={m.id}
-                      type="button"
-                      onClick={() => toggleId(m.id)}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 6,
-                        padding: "4px 8px",
-                        borderRadius: 99,
-                        fontSize: 11.5,
-                        fontWeight: chosen ? 700 : 500,
-                        border: `1px solid ${chosen ? "#CA8A04" : t.border}`,
-                        background: chosen ? (t.mode === "dark" ? "rgba(234,179,8,0.22)" : "#FEF08A") : t.card,
-                        color: chosen ? (t.mode === "dark" ? "#FEF08A" : "#713F12") : t.text,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <TAvatar t={t} name={m.name} size={18} />
-                      <span>{m.short || m.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
+          <RecipientPicker
+            t={t}
+            label="Target Penerima *"
+            members={members}
+            divisions={divisions}
+            mode={targetType}
+            onModeChange={(nextMode) => {
+              setTargetType(nextMode);
+              setTargetIds([]);
+            }}
+            selectedMemberIds={targetType === "members" ? targetIds : []}
+            onMemberIdsChange={(ids) => setTargetIds(ids)}
+            selectedDivisionIds={targetType === "division" ? targetIds : []}
+            onDivisionIdsChange={(ids) => setTargetIds(ids)}
+            divisionMode="ids"
+            tabOrder={["all", "division", "members"]}
+            allDescription={`Pengumuman akan dikirim ke seluruh ${members.length} anggota aktif.`}
+          />
 
           <div>
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>

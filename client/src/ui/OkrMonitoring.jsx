@@ -10,6 +10,7 @@ import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { formatPersen } from "../lib/rupiah.js";
+import { isAssignedKr, canInteractKr } from "../lib/okrRules.js";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 
@@ -219,17 +220,8 @@ export function OkrMonitoring({
     [objectives, krsByObjective]
   );
 
-  /** KR yang melibatkan pengguna: sebagai leader atau assignee. */
-  const krMilikSaya = (kr) => {
-    const uid = String(currentUser?.id || "");
-    if (!uid) return false;
-    if (String(kr.leader_id || "") === uid) return true;
-    const ids = String(kr.assignee_ids || kr.assignee_id || "")
-      .split(",")
-      .map((x) => x.trim())
-      .filter(Boolean);
-    return ids.includes(uid);
-  };
+  /** KR yang melibatkan pengguna: sebagai leader atau assignee (via okrRules). */
+  const krMilikSaya = (kr) => isAssignedKr(kr, currentUser);
 
   const lajuWaktu = useMemo(() => hitungLajuWaktu(period), [period]);
 
@@ -382,7 +374,7 @@ export function OkrMonitoring({
   };
   // User biasa yang di-assign ke KR (atau leader / HR) boleh membuka drawer KR
   // untuk melihat detail, check-in mingguan, menambah initiative/subtugas, dan riwayat.
-  const bolehAksesKr = (kr) => isHr || krMilikSaya(kr);
+  const bolehAksesKr = (kr) => canInteractKr(kr, currentUser);
 
   /* ------------------------------------------------------------------ aksi */
   // Assignee hanya untuk ditampilkan (tidak bisa diubah dari halaman ini).

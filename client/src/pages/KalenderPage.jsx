@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Calendar as CalendarIcon,
+  Lock,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard } from "../ui/kit.jsx";
@@ -376,25 +377,32 @@ export function KalenderPage({ t, currentUser }) {
                       e.stopPropagation();
                       setModalAgenda({ agenda: ag, defaultDate: ag.start_date });
                     }}
-                    title={`${ag.title}${ag.start_time ? " (" + ag.start_time + ")" : ""}`}
+                    title={`${ag.title}${ag.start_time ? " (" + ag.start_time + ")" : ""}${ag.is_locked ? " · Terkunci (sudah terlewat)" : ""}`}
                     style={{
                       fontSize: 11,
                       fontWeight: 600,
                       padding: "3px 6px",
                       borderRadius: 5,
-                      background: `${ag.color || "#2F5BEA"}22`,
-                      borderLeft: `3px solid ${ag.color || "#2F5BEA"}`,
-                      color: t.text,
+                      background: ag.is_locked ? t.subtle : `${ag.color || "#2F5BEA"}22`,
+                      borderLeft: `3px solid ${ag.is_locked ? t.textMuted : ag.color || "#2F5BEA"}`,
+                      color: ag.is_locked ? t.textMuted : t.text,
+                      opacity: ag.is_locked ? 0.8 : 1,
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
                       cursor: ag.can_edit ? "grab" : "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 4,
                     }}
                   >
-                    {ag.start_time ? (
-                      <span style={{ opacity: 0.75, marginRight: 4 }}>{ag.start_time}</span>
-                    ) : null}
-                    {ag.title}
+                    {ag.is_locked && <Lock size={10} style={{ flexShrink: 0 }} />}
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>
+                      {ag.start_time ? (
+                        <span style={{ opacity: 0.75, marginRight: 4 }}>{ag.start_time}</span>
+                      ) : null}
+                      {ag.title}
+                    </span>
                   </div>
                 ))}
               </div>

@@ -7,14 +7,15 @@ import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
-import { ambilWorkspaceDanList, hariIniWIB } from "./saya.js";
+import { ambilWorkspaceDanList } from "./saya.js";
+import { DateTimeWib } from "../lib/waktu-wib.js";
+import { agendaService, AGENDA_CATEGORIES } from "../services/agenda-service.js";
 import { uid } from "../utils.js";
 
 const router = Router();
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^\d{2}:\d{2}$/;
-const KATEGORI_VALID = ["Meeting", "Kegiatan kantor", "Event", "Pelatihan", "Lainnya"];
 
 function validTanggal(v) {
   return typeof v === "string" && ISO_DATE_RE.test(v);
@@ -22,86 +23,6 @@ function validTanggal(v) {
 
 function validJam(v) {
   return !v || (typeof v === "string" && TIME_RE.test(v));
-}
-
-function ambilAnggotaAktifIds() {
-  return db
-    .prepare("SELECT id FROM members WHERE is_bot = 0 AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1")
-    .all()
-    .map((m) => m.id);
-}
-
-function formatAgendaDenganPeserta(agendaRows, currentUser) {
-  if (!agendaRows.length) return [];
-  const ids = agendaRows.map((a) => a.id);
-  const ph = ids.map(() => "?").join(",");
-  const parts = db
-    .prepare(
-      `SELECT p.agenda_id, p.rsvp_status, p.rsvp_reason, p.rsvp_at,
-              m.id, m.name, m.short, m.init, m.color,
-              d.name AS division_name
-       FROM calendar_agenda_participants p
-       JOIN members m ON p.member_id = m.id
-       LEFT JOIN divisions d ON m.division_id = d.id
-       WHERE p.agenda_id IN (${ph})
-       ORDER BY
-         CASE p.rsvp_status WHEN 'attending' THEN 0 WHEN 'declined' THEN 1 ELSE 2 END,
-         m.name ASC`
-    )
-    .all(...ids);
-
-  const map = {};
-  for (const r of parts) {
-    (map[r.agenda_id] = map[r.agenda_id] || []).push({
-      id: r.id,
-      name: r.name,
-      short: r.short,
-      init: r.init,
-      color: r.color,
-      division_name: r.division_name || null,
-      rsvp_status: r.rsvp_status || "pending",
-      rsvp_reason: r.rsvp_reason || "",
-      rsvp_at: r.rsvp_at || null,
-    });
-  }
-
-  const isAdmin = !!(currentUser?.is_admin || currentUser?.role === "helpdesk");
-  const myId = String(currentUser?.id || "");
-
-  return agendaRows.map((a) => {
-    const participants = map[a.id] || [];
-    let attending = 0;
-    let declined = 0;
-    let pending = 0;
-    let myPart = null;
-    for (const p of participants) {
-      if (p.rsvp_status === "attending") attending += 1;
-      else if (p.rsvp_status === "declined") declined += 1;
-      else pending += 1;
-      if (String(p.id) === myId) myPart = p;
-    }
-
-    const canRsvp = Boolean(myPart || a.scope === "all");
-    return {
-      ...a,
-      category: a.category || "Meeting",
-      attendance_type: a.attendance_type || "optional",
-      participants,
-      rsvp_summary: {
-        attending,
-        declined,
-        pending,
-        total: participants.length,
-      },
-      my_rsvp: myPart
-        ? { status: myPart.rsvp_status, reason: myPart.rsvp_reason, at: myPart.rsvp_at, invited: true }
-        : a.scope === "all"
-          ? { status: "pending", reason: "", at: null, invited: true }
-          : null,
-      can_rsvp: canRsvp,
-      can_edit: isAdmin || String(a.created_by) === myId,
-    };
-  });
 }
 
 // ============================================================
@@ -157,21 +78,7 @@ router.get("/api/kalender", requireAuth, (req, res) => {
     .all(...taskParams);
 
   // 2. Agenda pada bulan ini
-  const agendaRows = db
-    .prepare(
-      `SELECT DISTINCT a.*,
-         m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-       FROM calendar_agendas a
-       LEFT JOIN members m ON a.created_by = m.id
-       LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
-       WHERE a.start_date <= ?
-         AND COALESCE(a.end_date, a.start_date) >= ?
-         AND (a.scope = 'all' OR a.created_by = ? OR p.member_id = ?)
-       ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at ASC`
-    )
-    .all(monthEnd, monthStart, userId, userId);
-
-  const agendas = formatAgendaDenganPeserta(agendaRows, req.user);
+  const agendas = agendaService.getForMonth(monthStart, monthEnd, req.user);
   const workspacesLists = ambilWorkspaceDanList(req.user);
 
   res.json({
@@ -191,47 +98,8 @@ router.get("/api/kalender", requireAuth, (req, res) => {
 // ============================================================
 router.get("/api/kalender/agendas", requireAuth, (req, res) => {
   const scope = req.query.scope === "all" ? "all" : "mine";
-  const userId = req.user.id;
-  const today = hariIniWIB();
-
-  let agendaRows;
-  if (scope === "all") {
-    agendaRows = db
-      .prepare(
-        `SELECT DISTINCT a.*,
-           m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-         FROM calendar_agendas a
-         LEFT JOIN members m ON a.created_by = m.id
-         LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
-         WHERE a.scope = 'all' OR a.created_by = ? OR p.member_id = ?
-         ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at DESC`
-      )
-      .all(userId, userId);
-  } else {
-    agendaRows = db
-      .prepare(
-        `SELECT DISTINCT a.*,
-           m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-         FROM calendar_agendas a
-         LEFT JOIN members m ON a.created_by = m.id
-         LEFT JOIN calendar_agenda_participants p ON p.agenda_id = a.id
-         WHERE a.created_by = ? OR p.member_id = ? OR a.scope = 'all'
-         ORDER BY a.start_date ASC, COALESCE(a.start_time, '99:99') ASC, a.created_at DESC`
-      )
-      .all(userId, userId);
-  }
-
-  const formatted = formatAgendaDenganPeserta(agendaRows, req.user);
-  const agendas =
-    scope === "mine"
-      ? formatted.filter(
-          (ag) =>
-            String(ag.created_by) === String(userId) ||
-            ag.participants.some((p) => String(p.id) === String(userId)) ||
-            ag.scope === "all"
-        )
-      : formatted;
-
+  const today = DateTimeWib.todayIso();
+  const agendas = agendaService.getListForUser(scope, req.user);
   res.json({ today, scope, agendas });
 });
 
@@ -265,7 +133,7 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
     return res.status(400).json({ error: "Format jam tidak valid (HH:MM)" });
   }
   const rsvpDeadlineVal = rsvp_deadline && validTanggal(rsvp_deadline) ? rsvp_deadline : null;
-  const kategoriVal = KATEGORI_VALID.includes(category) ? category : "Meeting";
+  const kategoriVal = AGENDA_CATEGORIES.includes(category) ? category : "Meeting";
   const attendanceVal = attendance_type === "required" ? "required" : "optional";
   const scopeVal = scope === "all" ? "all" : "personal";
   const id = `ag_${uid()}_${Date.now().toString(36)}`;
@@ -273,7 +141,7 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
 
   let pesertaUnik = [...new Set((Array.isArray(participant_ids) ? participant_ids : []).filter(Boolean).map(String))];
   if (scopeVal === "all" && pesertaUnik.length === 0) {
-    pesertaUnik = ambilAnggotaAktifIds();
+    pesertaUnik = agendaService.getActiveInternalMemberIds();
   }
 
   const tx = db.transaction(() => {
@@ -338,16 +206,7 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
     summary: `Membuat agenda "${judul}" (${start_date})`,
   });
 
-  const row = db
-    .prepare(
-      `SELECT a.*, m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-       FROM calendar_agendas a
-       LEFT JOIN members m ON a.created_by = m.id
-       WHERE a.id = ?`
-    )
-    .get(id);
-
-  res.status(201).json(formatAgendaDenganPeserta([row], req.user)[0]);
+  res.status(201).json(agendaService.getByIdFormatted(id, req.user));
 });
 
 // ============================================================
@@ -356,6 +215,10 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
 router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   const existing = db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(req.params.id);
   if (!existing) return res.status(404).json({ error: "Agenda tidak ditemukan" });
+
+  if (agendaService.isLocked(existing)) {
+    return res.status(403).json({ error: "Agenda yang sudah terlewat terkunci dan tidak dapat diubah" });
+  }
 
   const isAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
   if (!isAdmin && existing.created_by !== req.user.id) {
@@ -383,7 +246,7 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   const color = body.color !== undefined ? String(body.color || "#2F5BEA").slice(0, 24) : existing.color;
   const scopeVal = body.scope !== undefined ? (body.scope === "all" ? "all" : "personal") : existing.scope;
   const kategoriVal = body.category !== undefined
-    ? (KATEGORI_VALID.includes(body.category) ? body.category : "Meeting")
+    ? (AGENDA_CATEGORIES.includes(body.category) ? body.category : "Meeting")
     : (existing.category || "Meeting");
   const onlineLink = body.online_link !== undefined ? (String(body.online_link || "").trim() || null) : existing.online_link;
   const attendanceVal = body.attendance_type !== undefined
@@ -439,16 +302,7 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
     summary: `Memperbarui agenda "${title}" (${startDate})`,
   });
 
-  const row = db
-    .prepare(
-      `SELECT a.*, m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-       FROM calendar_agendas a
-       LEFT JOIN members m ON a.created_by = m.id
-       WHERE a.id = ?`
-    )
-    .get(existing.id);
-
-  res.json(formatAgendaDenganPeserta([row], req.user)[0]);
+  res.json(agendaService.getByIdFormatted(existing.id, req.user));
 });
 
 // ============================================================
@@ -457,6 +311,10 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
 router.post("/api/kalender/agendas/:id/rsvp", requireAuth, (req, res) => {
   const existing = db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(req.params.id);
   if (!existing) return res.status(404).json({ error: "Agenda tidak ditemukan" });
+
+  if (agendaService.isLocked(existing)) {
+    return res.status(403).json({ error: "Agenda yang sudah terlewat terkunci dan konfirmasi kehadiran tidak dapat diubah" });
+  }
 
   const status = String(req.body?.status || "").trim();
   if (!["attending", "declined"].includes(status)) {
@@ -490,16 +348,7 @@ router.post("/api/kalender/agendas/:id/rsvp", requireAuth, (req, res) => {
     summary: `Konfirmasi ${status === "attending" ? "hadir" : "tidak hadir"} pada agenda "${existing.title}"`,
   });
 
-  const row = db
-    .prepare(
-      `SELECT a.*, m.name AS creator_name, m.short AS creator_short, m.color AS creator_color
-       FROM calendar_agendas a
-       LEFT JOIN members m ON a.created_by = m.id
-       WHERE a.id = ?`
-    )
-    .get(existing.id);
-
-  res.json(formatAgendaDenganPeserta([row], req.user)[0]);
+  res.json(agendaService.getByIdFormatted(existing.id, req.user));
 });
 
 // ============================================================
@@ -508,6 +357,10 @@ router.post("/api/kalender/agendas/:id/rsvp", requireAuth, (req, res) => {
 router.delete("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   const existing = db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(req.params.id);
   if (!existing) return res.status(404).json({ error: "Agenda tidak ditemukan" });
+
+  if (agendaService.isLocked(existing)) {
+    return res.status(403).json({ error: "Agenda yang sudah terlewat terkunci dan tidak dapat dihapus" });
+  }
 
   const isAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
   if (!isAdmin && existing.created_by !== req.user.id) {

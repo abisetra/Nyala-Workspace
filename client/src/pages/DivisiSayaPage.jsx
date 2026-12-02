@@ -14,6 +14,7 @@ import { AchievementSection } from "../components/AchievementSection.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 import { monitoringMeta } from "../ui/monitoring.js";
 import { formatPersen } from "../lib/rupiah.js";
+import { isAssignedKr as cekAssignedKr, canInteractKr, formatLeaderAssignee } from "../lib/okrRules.js";
 import { showError } from "../utils/alert.js";
 
 function fmtDateShort(iso) {
@@ -31,22 +32,8 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
   const [periodId, setPeriodId] = useState("");
   const [drawerKr, setDrawerKr] = useState(null);
 
-  const isAssignedKr = (kr) => {
-    if (!kr || !currentUser) return false;
-    const uid = String(currentUser.id || "");
-    if (String(kr.leader_id || "") === uid) return true;
-    const ids = String(kr.assignee_ids || "").split(",").map((x) => x.trim()).filter(Boolean);
-    return ids.includes(uid);
-  };
-
-  const bolehInteraksiKr = (kr) => {
-    if (!kr || !currentUser) return false;
-    const role = String(currentUser.role || "").toLowerCase();
-    if (currentUser.is_admin || role === "helpdesk" || Number(currentUser.is_hr) === 1) {
-      return true;
-    }
-    return isAssignedKr(kr);
-  };
+  const isAssignedKr = (kr) => cekAssignedKr(kr, currentUser);
+  const bolehInteraksiKr = (kr) => canInteractKr(kr, currentUser);
 
   const muat = useCallback(async (divId, perId) => {
     try {
@@ -326,9 +313,7 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                             <div style={{ minWidth: 0, flex: 1 }}>
                               <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>{kr.name}</div>
                               <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>
-                                {kr.leader_name ? `Leader ${kr.leader_name}` : ""}
-                                {kr.leader_name && kr.assignee_names ? " · " : ""}
-                                {kr.assignee_names || ""}
+                                {formatLeaderAssignee(kr)}
                               </div>
                             </div>
                             <span style={{ fontSize: 12, fontWeight: 800, color: t.accent, flexShrink: 0 }}>

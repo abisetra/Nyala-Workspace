@@ -4,56 +4,14 @@
  * Dari rekan, Apresiasi diri), tombol "+ Achievement", dan utas komentar "Balas" inline.
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Trophy, Star, Check, Sparkles, Plus, MessageCircle, Send, Trash2 } from "lucide-react";
+import { Plus, MessageCircle, Send, Trash2 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TAvatar } from "../ui/kit.jsx";
 import { AchievementModal } from "./AchievementModal.jsx";
+import { getAchievementTierMeta } from "../lib/achievementTier.js";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 
-function tierMeta(tier, isDark) {
-  switch (tier) {
-    case "ceo":
-      return {
-        label: "Dari Direksi",
-        Icon: Trophy,
-        badgeBg: "linear-gradient(135deg, #F5C542, #C99A0E)",
-        cardBg: isDark ? "rgba(245,197,66,0.12)" : "#FFF8E1",
-        cardBorder: isDark ? "rgba(245,197,66,0.4)" : "#F5DE8A",
-        chipBg: isDark ? "rgba(245,197,66,0.22)" : "#FEF08A",
-        chipText: isDark ? "#FDE047" : "#7A5A00",
-      };
-    case "boss":
-      return {
-        label: "Dari Atasan",
-        Icon: Star,
-        badgeBg: "#007AFF",
-        cardBg: isDark ? "rgba(0,122,255,0.12)" : "#EEF5FF",
-        cardBorder: isDark ? "rgba(0,122,255,0.38)" : "#CFE3FF",
-        chipBg: isDark ? "rgba(0,122,255,0.24)" : "#DBEAFE",
-        chipText: isDark ? "#93C5FD" : "#0055B3",
-      };
-    case "peer":
-      return {
-        label: "Dari Rekan",
-        Icon: Sparkles,
-        badgeBg: "#EC4899",
-        cardBg: isDark ? "rgba(236,72,153,0.12)" : "#FDF2F8",
-        cardBorder: isDark ? "rgba(236,72,153,0.38)" : "#FBCFE8",
-        chipBg: isDark ? "rgba(236,72,153,0.24)" : "#FCE7F3",
-        chipText: isDark ? "#F9A8D4" : "#9D174D",
-      };
-    default:
-      return {
-        label: "Apresiasi Diri",
-        Icon: Check,
-        badgeBg: "#8E8E93",
-        cardBg: isDark ? "rgba(142,142,147,0.14)" : "#F2F2F7",
-        cardBorder: isDark ? "rgba(142,142,147,0.35)" : "#E5E5EA",
-        chipBg: isDark ? "rgba(142,142,147,0.24)" : "#E5E5EA",
-        chipText: isDark ? "#D1D5DB" : "#3A3A3C",
-      };
-  }
-}
+const tierMeta = getAchievementTierMeta;
 
 function formatTgl(iso) {
   if (!iso) return "";

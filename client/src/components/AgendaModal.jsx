@@ -16,10 +16,12 @@ import {
   Trash2,
   Check,
   XCircle,
+  Lock,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TInput, TTextarea, TAvatar } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
+import { RecipientPicker } from "./RecipientPicker.jsx";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 const KATEGORI_AGENDA = ["Meeting", "Kegiatan kantor", "Event", "Pelatihan", "Lainnya"];
@@ -34,7 +36,8 @@ export function AgendaModal({
   onSaved,
 }) {
   const isEdit = Boolean(agenda?.id);
-  const canEdit = !isEdit || Boolean(agenda?.can_edit);
+  const isLocked = Boolean(isEdit && agenda?.is_locked);
+  const canEdit = !isEdit || (!isLocked && Boolean(agenda?.can_edit));
 
   const [title, setTitle] = useState(agenda?.title || "");
   const [category, setCategory] = useState(agenda?.category || "Meeting");
@@ -96,24 +99,40 @@ export function AgendaModal({
   const toggleDivisi = (divId) => {
     if (!canEdit) return;
     const sid = String(divId);
-    setSelectedDivIds((prev) => (prev.includes(sid) ? prev.filter((x) => x !== sid) : [...prev, sid]));
+    const divMemberIds = members
+      .filter((m) => m.division_id && String(m.division_id) === sid)
+      .map((m) => String(m.id));
+    if (divMemberIds.length === 0) return;
+
+    setParticipantIds((prev) => {
+      const set = new Set(prev);
+      const allSelected = divMemberIds.every((id) => set.has(id));
+      if (allSelected) {
+        divMemberIds.forEach((id) => set.delete(id));
+      } else {
+        divMemberIds.forEach((id) => set.add(id));
+      }
+      return [...set];
+    });
+  };
+
+  const ubahModePenerima = (nextMode) => {
+    if (targetMode === "all" && nextMode !== "all" && participantIds.length === 0 && members.length > 0) {
+      setParticipantIds(members.map((m) => String(m.id)));
+    }
+    setTargetMode(nextMode);
   };
 
   const resolvedParticipantIds = useMemo(() => {
     if (targetMode === "all") return members.map((m) => String(m.id));
-    if (targetMode === "division") {
-      return members
-        .filter((m) => m.division_id && selectedDivIds.includes(String(m.division_id)))
-        .map((m) => String(m.id));
-    }
     return participantIds;
-  }, [targetMode, members, selectedDivIds, participantIds]);
+  }, [targetMode, members, participantIds]);
 
   async function simpan(e) {
     e.preventDefault();
     if (!title.trim()) return showError("Judul agenda wajib diisi");
     if (!startDate) return showError("Tanggal mulai wajib diisi");
-    if (targetMode === "division" && selectedDivIds.length === 0) {
+    if (targetMode === "division" && resolvedParticipantIds.length === 0) {
       return showError("Pilih minimal 1 divisi");
     }
     try {
@@ -245,10 +264,28 @@ export function AgendaModal({
           }}
         >
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <Calendar size={16} color={t.accent} />
+            {isLocked ? <Lock size={15} color={t.textMuted} /> : <Calendar size={16} color={t.accent} />}
             <span style={{ fontSize: 15, fontWeight: 700, color: t.text }}>
               {isEdit ? (canEdit ? "Edit Agenda" : "Detail Agenda") : "Agenda baru"}
             </span>
+            {isLocked && (
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 4,
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: "2px 8px",
+                  borderRadius: 99,
+                  background: t.subtle,
+                  border: `1px solid ${t.border}`,
+                  color: t.textMuted,
+                }}
+              >
+                <Lock size={10} /> Terkunci
+              </span>
+            )}
           </div>
           <button
             type="button"
@@ -277,8 +314,28 @@ export function AgendaModal({
             gap: 14,
           }}
         >
+          {/* Banner terkunci bila agenda sudah terlewat */}
+          {isLocked && (
+            <div
+              style={{
+                padding: "10px 13px",
+                borderRadius: t.radius.md,
+                background: t.subtle,
+                border: `1px dashed ${t.borderStrong || t.border}`,
+                display: "flex",
+                alignItems: "center",
+                gap: 8,
+                fontSize: 12.5,
+                color: t.textSecondary,
+              }}
+            >
+              <Lock size={14} style={{ flexShrink: 0, color: t.textMuted }} />
+              <span>Agenda ini sudah terlewat dan terkunci. Detail maupun konfirmasi kehadiran tidak dapat diubah.</span>
+            </div>
+          )}
+
           {/* Banner Konfirmasi Kehadiran bila membuka agenda yang sudah ada */}
-          {isEdit && agenda?.can_rsvp && (
+          {isEdit && !isLocked && agenda?.can_rsvp && (
             <div
               style={{
                 padding: "12px 14px",
@@ -546,184 +603,21 @@ export function AgendaModal({
             </div>
           )}
 
-          {/* Panel Penerima / Undangan — seragam dengan PengumumanModal (Semua | Per Divisi | Per Orang) */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-              <label style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-                Penerima Undangan ({resolvedParticipantIds.length} orang)
-              </label>
-              {canEdit && targetMode !== "all" && resolvedParticipantIds.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedDivIds([]);
-                    setParticipantIds([]);
-                  }}
-                  style={{
-                    border: 0,
-                    background: "transparent",
-                    color: t.danger,
-                    fontSize: 11.5,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  Kosongkan
-                </button>
-              )}
-            </div>
-
-            {canEdit && (
-              <>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                  {[
-                    { id: "all", label: "Semua", icon: Globe },
-                    { id: "division", label: "Per Divisi", icon: Building2 },
-                    { id: "members", label: "Cari Nama", icon: Users },
-                  ].map((opt) => {
-                    const Icon = opt.icon;
-                    const active = targetMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setTargetMode(opt.id)}
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          gap: 6,
-                          padding: "8px 10px",
-                          borderRadius: t.radius.md,
-                          border: `1px solid ${active ? t.accent : t.border}`,
-                          background: active ? t.accentSoft : t.subtle,
-                          color: active ? t.accent : t.textSecondary,
-                          fontSize: 12,
-                          fontWeight: 700,
-                          cursor: "pointer",
-                        }}
-                      >
-                        <Icon size={13} /> {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {targetMode === "all" && (
-                  <div
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: t.radius.md,
-                      border: `1px solid ${t.border}`,
-                      background: t.subtle,
-                      fontSize: 12,
-                      color: t.textSecondary,
-                    }}
-                  >
-                    Mengundang seluruh <strong>{members.length} anggota aktif</strong> ke agenda ini.
-                  </div>
-                )}
-
-                {targetMode === "division" && (
-                  <div>
-                    <div style={{ fontSize: 11.5, color: t.textMuted, marginBottom: 6 }}>
-                      Pilih divisi ({selectedDivIds.length} divisi · {resolvedParticipantIds.length} orang):
-                    </div>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        gap: 6,
-                        padding: 10,
-                        borderRadius: t.radius.md,
-                        border: `1px solid ${t.border}`,
-                        background: t.subtle,
-                      }}
-                    >
-                      {divisions.map((d) => {
-                        const chosen = selectedDivIds.includes(String(d.id));
-                        return (
-                          <button
-                            key={d.id}
-                            type="button"
-                            onClick={() => toggleDivisi(d.id)}
-                            style={{
-                              padding: "5px 11px",
-                              borderRadius: 99,
-                              fontSize: 12,
-                              fontWeight: chosen ? 700 : 500,
-                              border: `1px solid ${chosen ? t.accent : t.border}`,
-                              background: chosen ? t.accentSoft : t.card,
-                              color: chosen ? t.accent : t.text,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {d.name}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {targetMode === "members" && (
-                  <div>
-                    <TInput
-                      t={t}
-                      value={cariAnggota}
-                      onChange={(e) => setCariAnggota(e.target.value)}
-                      placeholder="Cari nama karyawan..."
-                      style={{ marginBottom: 8 }}
-                    />
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))",
-                        gap: 6,
-                        maxHeight: 170,
-                        overflowY: "auto",
-                        padding: 8,
-                        borderRadius: t.radius.md,
-                        border: `1px solid ${t.border}`,
-                        background: t.subtle,
-                      }}
-                    >
-                      {anggotaTersaring.map((m) => {
-                        const checked = participantIds.includes(String(m.id));
-                        return (
-                          <label
-                            key={m.id}
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 8,
-                              padding: "6px 8px",
-                              borderRadius: t.radius.sm,
-                              border: `1px solid ${checked ? t.accent : t.border}`,
-                              background: checked ? t.accentSoft : t.card,
-                              cursor: "pointer",
-                              fontSize: 12,
-                              color: t.text,
-                            }}
-                          >
-                            <input
-                              type="checkbox"
-                              checked={checked}
-                              onChange={() => togglePeserta(m.id)}
-                            />
-                            <TAvatar t={t} name={m.name} size={20} />
-                            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                              {m.name}
-                            </span>
-                          </label>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          {/* Panel Penerima / Undangan — komponen terpusat RecipientPicker */}
+          <RecipientPicker
+            t={t}
+            label="Penerima Undangan"
+            members={members}
+            divisions={divisions}
+            mode={targetMode}
+            onModeChange={setTargetMode}
+            selectedMemberIds={participantIds}
+            onMemberIdsChange={setParticipantIds}
+            divisionMode="members"
+            tabOrder={["all", "division", "members"]}
+            allDescription={`Mengundang seluruh ${members.length} anggota aktif ke agenda ini.`}
+            disabled={!canEdit}
+          />
 
           {/* Footer */}
           <div

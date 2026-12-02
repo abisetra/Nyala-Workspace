@@ -30,6 +30,7 @@ import {
   Trophy,
   Star,
   Sparkles,
+  XCircle,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TInput, TTextarea, TSelect, TDrawer } from "../ui/kit.jsx";
@@ -37,8 +38,10 @@ import { DatePicker } from "../components/DatePicker.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { AssigneePicker } from "../components/AssigneePicker.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
+import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 import { formatPersen } from "../lib/rupiah.js";
+import { getAchievementTierMeta } from "../lib/achievementTier.js";
 import { monitoringMeta } from "../ui/monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
@@ -277,6 +280,29 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
   const tugasPerluPerhatian = [...kelompokTugas.terlambat, ...kelompokTugas.hariIni];
   const adaPerhatian =
     tugasPerluPerhatian.length > 0 || krProblem.length > 0 || agendaHariIni.length > 0;
+
+  const [busyRsvpId, setBusyRsvpId] = useState(null);
+  const [declineAgendaId, setDeclineAgendaId] = useState(null);
+  const [declineAgendaReason, setDeclineAgendaReason] = useState("");
+
+  async function kirimRsvpAgenda(ag, status, reason = "") {
+    try {
+      setBusyRsvpId(ag.id);
+      const updated = await api.rsvpAgenda(ag.id, { status, reason });
+      setData((prev) =>
+        prev
+          ? { ...prev, agendas: (prev.agendas || []).map((x) => (x.id === ag.id ? { ...x, ...updated } : x)) }
+          : prev
+      );
+      setDeclineAgendaId(null);
+      setDeclineAgendaReason("");
+      showSuccess(status === "attending" ? "Tercatat: Hadir" : "Tercatat: Tidak hadir");
+    } catch (err) {
+      showError("Gagal mengirim konfirmasi: " + err.message);
+    } finally {
+      setBusyRsvpId(null);
+    }
+  }
 
   async function tandaiPengumumanDibaca(ann) {
     try {
@@ -959,51 +985,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
               {announcements.map((ann) => {
                 const tier = ann.achievement_tier || null;
                 const isDark = t.mode === "dark";
-                const achStyle = tier === "ceo"
-                  ? {
-                      label: "Dari Direksi",
-                      Icon: Trophy,
-                      accent: "#C99A0E",
-                      iconBg: "linear-gradient(135deg, #F5C542, #C99A0E)",
-                      cardBg: isDark ? "rgba(245,197,66,0.16)" : "#FFF8E1",
-                      border: isDark ? "rgba(245,197,66,0.45)" : "#F5DE8A",
-                      chipBg: isDark ? "rgba(245,197,66,0.24)" : "#FEF08A",
-                      chipText: isDark ? "#FDE047" : "#7A5A00",
-                    }
-                  : tier === "boss"
-                  ? {
-                      label: "Dari Atasan",
-                      Icon: Star,
-                      accent: "#007AFF",
-                      iconBg: "#007AFF",
-                      cardBg: isDark ? "rgba(0,122,255,0.16)" : "#EEF5FF",
-                      border: isDark ? "rgba(0,122,255,0.42)" : "#CFE3FF",
-                      chipBg: isDark ? "rgba(0,122,255,0.26)" : "#DBEAFE",
-                      chipText: isDark ? "#93C5FD" : "#0055B3",
-                    }
-                  : tier === "peer"
-                  ? {
-                      label: "Dari Rekan",
-                      Icon: Sparkles,
-                      accent: "#EC4899",
-                      iconBg: "#EC4899",
-                      cardBg: isDark ? "rgba(236,72,153,0.16)" : "#FDF2F8",
-                      border: isDark ? "rgba(236,72,153,0.42)" : "#FBCFE8",
-                      chipBg: isDark ? "rgba(236,72,153,0.26)" : "#FCE7F3",
-                      chipText: isDark ? "#F9A8D4" : "#9D174D",
-                    }
-                  : tier === "self"
-                  ? {
-                      label: "Apresiasi Diri",
-                      Icon: Check,
-                      accent: "#8E8E93",
-                      iconBg: "#8E8E93",
-                      cardBg: isDark ? "rgba(142,142,147,0.18)" : "#F2F2F7",
-                      border: isDark ? "rgba(142,142,147,0.4)" : "#D1D5DB",
-                      chipBg: isDark ? "rgba(142,142,147,0.28)" : "#E5E5EA",
-                      chipText: isDark ? "#E5E7EB" : "#3A3A3C",
-                    }
-                  : null;
+                const achMeta = tier ? getAchievementTierMeta(tier, isDark) : null;
+                const achStyle = achMeta ? { ...achMeta, border: achMeta.cardBorder } : null;
                 const AchIcon = achStyle?.Icon || null;
 
                 return (
@@ -1301,55 +1284,94 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                 <div>
                   {agendas.slice(0, 6).map((ag) => {
                     const isToday = ag.start_date <= today && (ag.end_date || ag.start_date) >= today;
+                    const myStatus = ag.my_rsvp?.status || null;
+                    const isDark = t.mode === "dark";
                     return (
                       <div
                         key={ag.id}
-                        onClick={() => setModalAgenda({ agenda: ag, defaultDate: ag.start_date })}
                         style={{
-                          display: "flex",
-                          alignItems: "flex-start",
-                          gap: 10,
-                          padding: "10px 14px",
                           borderTop: `1px solid ${t.border}`,
-                          cursor: "pointer",
                         }}
-                        onMouseEnter={(e) => (e.currentTarget.style.background = t.subtle)}
-                        onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                       >
-                        <span style={{ width: 4, alignSelf: "stretch", minHeight: 32, borderRadius: 99, background: ag.color || t.accent, flexShrink: 0 }} />
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, color: t.text }}>{ag.title}</div>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 3, fontSize: 11.5, color: t.textMuted }}>
-                            {ag.start_time && (
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                                <Clock size={11} /> {ag.start_time}{ag.end_time ? `–${ag.end_time}` : ""}
-                              </span>
-                            )}
-                            {ag.location && (
-                              <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
-                                <MapPin size={11} /> {ag.location}
-                              </span>
-                            )}
-                            {ag.scope === "all" && (
-                              <span style={{ padding: "1px 6px", borderRadius: 99, background: t.accentSoft, color: t.accent, fontSize: 10.5, fontWeight: 600 }}>
-                                Semua tim
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        <span
+                        <div
+                          onClick={() => setModalAgenda({ agenda: ag, defaultDate: ag.start_date })}
                           style={{
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            padding: "3px 8px",
-                            borderRadius: 99,
-                            whiteSpace: "nowrap",
-                            background: isToday ? t.accentSoft : t.subtle,
-                            color: isToday ? t.accent : t.textSecondary,
+                            display: "flex",
+                            alignItems: "flex-start",
+                            gap: 10,
+                            padding: "10px 14px",
+                            cursor: "pointer",
                           }}
+                          onMouseEnter={(e) => (e.currentTarget.style.background = t.subtle)}
+                          onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                         >
-                          {isToday ? "Hari ini" : formatTanggalSingkat(ag.start_date)}
-                        </span>
+                          <span style={{ width: 4, alignSelf: "stretch", minHeight: 32, borderRadius: 99, background: ag.color || t.accent, flexShrink: 0 }} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                              <span style={{ fontSize: 13.5, fontWeight: 600, color: t.text }}>{ag.title}</span>
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 600,
+                                  padding: "1px 7px",
+                                  borderRadius: 99,
+                                  whiteSpace: "nowrap",
+                                  background: isToday ? t.accentSoft : t.subtle,
+                                  color: isToday ? t.accent : t.textSecondary,
+                                }}
+                              >
+                                {isToday ? "Hari ini" : formatTanggalSingkat(ag.start_date)}
+                              </span>
+                            </div>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 3, fontSize: 11.5, color: t.textMuted }}>
+                              {ag.start_time && (
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                  <Clock size={11} /> {ag.start_time}{ag.end_time ? `–${ag.end_time}` : ""}
+                                </span>
+                              )}
+                              {ag.location && (
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                  <MapPin size={11} /> {ag.location}
+                                </span>
+                              )}
+                              {ag.scope === "all" && (
+                                <span style={{ padding: "1px 6px", borderRadius: 99, background: t.accentSoft, color: t.accent, fontSize: 10.5, fontWeight: 600 }}>
+                                  Semua tim
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Tombol RSVP cepat Hadir / Tidak — komponen terpusat AgendaRsvpControl */}
+                          <AgendaRsvpControl
+                            t={t}
+                            agenda={ag}
+                            isLocked={Boolean(ag.is_locked)}
+                            busy={busyRsvpId === ag.id}
+                            compact
+                            onAttend={() => kirimRsvpAgenda(ag, "attending")}
+                            onToggleDecline={() => {
+                              if (declineAgendaId === ag.id) {
+                                setDeclineAgendaId(null);
+                              } else {
+                                setDeclineAgendaId(ag.id);
+                                setDeclineAgendaReason(ag.my_rsvp?.reason || "");
+                              }
+                            }}
+                          />
+                        </div>
+
+                        {/* Input alasan tidak hadir (inline) */}
+                        {declineAgendaId === ag.id && (
+                          <AgendaDeclineInline
+                            t={t}
+                            value={declineAgendaReason}
+                            onChange={setDeclineAgendaReason}
+                            busy={busyRsvpId === ag.id}
+                            onSubmit={() => kirimRsvpAgenda(ag, "declined", declineAgendaReason)}
+                            style={{ margin: "0 14px 10px 28px" }}
+                          />
+                        )}
                       </div>
                     );
                   })}

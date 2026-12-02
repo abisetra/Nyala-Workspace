@@ -13,6 +13,7 @@ import { AssigneePicker } from "./AssigneePicker.jsx";
 import { TButton, TInput, TTextarea, TSelect, TDrawer } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { monitoringMeta } from "../ui/monitoring.js";
+import { isAssignedKr, canManageInitiativeItem } from "../lib/okrRules.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
 const BULAN_ID = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -257,31 +258,13 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
   const okrWorkspace = detail?.okr_workspace || null;
   const selectedLocked = Boolean(weekLocks[checkinForm.week]);
 
-  // Check-in hanya boleh dilakukan pada OKR yang di-assignee (atau leader) kepada user login
-  const bolehCheckin = (() => {
-    if (typeof canCheckin === "boolean") return canCheckin;
-    const uid = String(currentUser?.id || "");
-    const k = detail?.kr || kr;
-    if (!uid || !k) return false;
-    if (String(k.leader_id || "") === uid || String(k.assignee_id || "") === uid) return true;
-    const rawIds = Array.isArray(k.assignee_ids)
-      ? k.assignee_ids
-      : String(k.assignee_ids || "").split(",");
-    return rawIds.map((x) => String(x || "").trim()).includes(uid);
-  })();
+  // Check-in hanya boleh dilakukan pada OKR yang di-assignee (atau leader) kepada user login (via okrRules)
+  const bolehCheckin = typeof canCheckin === "boolean"
+    ? canCheckin
+    : isAssignedKr(detail?.kr || kr, currentUser);
 
-  // Pengguna boleh mencentang & mengedit Initiative/Subtugas bila ia punya akses KR
-  // ATAU ia sendiri adalah Leader / Assignee / Pembuat item tersebut.
-  const bolehKelolaItem = (item) => {
-    if (canInteract) return true;
-    const uid = String(currentUser?.id || "");
-    if (!uid || !item) return false;
-    if (String(item.leader_id || "") === uid) return true;
-    if (String(item.assignee_id || "") === uid) return true;
-    if (String(item.created_by || "") === uid) return true;
-    if (Array.isArray(item.assignee_ids) && item.assignee_ids.map(String).includes(uid)) return true;
-    return false;
-  };
+  // Pengguna boleh mencentang & mengedit Initiative/Subtugas bila punya akses KR atau pemilik item (via okrRules)
+  const bolehKelolaItem = (item) => canManageInitiativeItem(item, currentUser, canInteract);
 
   const renderWorkspaceListOptions = () => {
     const cats = okrWorkspace?.categories || [];

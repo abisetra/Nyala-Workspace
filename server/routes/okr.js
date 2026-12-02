@@ -6,6 +6,7 @@ import { kirimRaportPeriode } from "../services/okr-raport.js";
 import { mulaiUnduhSemua, statusUnduhSemua, hasilUnduhSemua } from "../jobs/antrean-cetak.js";
 import { resolveActivePeriod, buildActiveDashboard, buildTrend } from "../services/okr-dashboard.js";
 import { buildPerformanceRankings, punyaProgres } from "../services/okr-performance.js";
+import { okrAccessService } from "../services/okr-access-service.js";
 import {
   sinkronkanWorkspacePeriodeOkr,
   daftarListWorkspacePeriode,
@@ -1376,13 +1377,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const kr = db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id);
     if (!kr) return res.status(404).json({ error: "Key Result tidak ditemukan" });
 
-    // Check-in HANYA boleh dilakukan oleh leader atau assignee Key Result tersebut
-    const isLeader = String(kr.leader_id || "") === String(req.user.id);
-    const isPrimaryAssignee = String(kr.assignee_id || "") === String(req.user.id);
-    const isExtraAssignee = Boolean(
-      db.prepare("SELECT 1 FROM okr_kr_assignees WHERE kr_id = ? AND member_id = ?").get(kr.id, req.user.id)
-    );
-    if (!isLeader && !isPrimaryAssignee && !isExtraAssignee) {
+    // Check-in HANYA boleh dilakukan oleh leader atau assignee Key Result tersebut (via OkrAccessService)
+    if (!okrAccessService.canCheckinKr(kr, req.user)) {
       return res.status(403).json({ error: "Check-in hanya dapat dilakukan pada OKR yang di-assignee kepada Anda" });
     }
 

@@ -13,22 +13,14 @@ import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { persenKR } from "../services/okr-tipe.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
 import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
+import { memberService } from "../services/member-service.js";
 
 const router = Router();
 
 router.get("/api/divisi-saya", requireAuth, (req, res) => {
   const today = hariIniWIB();
 
-  const divisions = db
-    .prepare(
-      `SELECT d.id, d.name, d.color,
-         (SELECT COUNT(*) FROM members m
-           WHERE m.division_id = d.id AND m.is_bot = 0
-             AND COALESCE(m.is_external, 0) = 0 AND COALESCE(m.is_active, 1) = 1) AS member_count
-       FROM divisions d
-       ORDER BY d.name ASC`
-    )
-    .all();
+  const divisions = memberService.getDivisionsWithActiveCounts();
 
   const reqDivId = req.query.division_id ? String(req.query.division_id) : "";
   const selectedDivision =
@@ -62,18 +54,8 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     });
   }
 
-  // Anggota aktif internal pada divisi terpilih
-  const divMembers = db
-    .prepare(
-      `SELECT m.id, m.name, m.short, m.init, m.color, m.jabatan, m.level, m.role
-       FROM members m
-       WHERE m.division_id = ?
-         AND m.is_bot = 0
-         AND COALESCE(m.is_external, 0) = 0
-         AND COALESCE(m.is_active, 1) = 1
-       ORDER BY m.name ASC`
-    )
-    .all(selectedDivision.id);
+  // Anggota aktif internal pada divisi terpilih (via MemberService)
+  const divMembers = memberService.getActiveInternalForDivision(selectedDivision.id);
 
   const memberIds = divMembers.map((m) => String(m.id));
   const memberSet = new Set(memberIds);

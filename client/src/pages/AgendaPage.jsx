@@ -15,10 +15,12 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  Lock,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TTag, TAvatar, TEmpty, TIconButton } from "../ui/kit.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
+import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 
 const HARI_SINGKAT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
@@ -93,8 +95,9 @@ export function AgendaPage({ t, currentUser }) {
     const past = [];
     for (const ag of agendas) {
       const end = ag.end_date && ag.end_date >= ag.start_date ? ag.end_date : ag.start_date;
-      if (end >= today) up.push(ag);
-      else past.push(ag);
+      const lewat = Boolean(ag.is_locked) || end < today;
+      if (lewat) past.push(ag);
+      else up.push(ag);
     }
     past.sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
     return { akanDatang: up, sudahLewat: past };
@@ -137,15 +140,18 @@ export function AgendaPage({ t, currentUser }) {
     const sum = ag.rsvp_summary || { attending: 0, declined: 0, pending: 0, total: 0 };
     const myStatus = ag.my_rsvp?.status || null;
     const isRequired = ag.attendance_type === "required";
+    const endDate = ag.end_date && ag.end_date >= ag.start_date ? ag.end_date : ag.start_date;
+    const isLocked = Boolean(ag.is_locked) || Boolean(endDate && endDate < today);
 
     return (
       <div
         key={ag.id}
         style={{
-          border: `1px solid ${t.border}`,
+          border: isLocked ? `1px dashed ${t.borderStrong || t.border}` : `1px solid ${t.border}`,
           borderRadius: t.radius.md,
-          background: t.card,
+          background: isLocked ? t.subtle : t.card,
           padding: "14px 16px",
+          opacity: isLocked ? 0.85 : 1,
           transition: "border-color .15s",
         }}
       >
@@ -156,13 +162,34 @@ export function AgendaPage({ t, currentUser }) {
               width: 48,
               padding: "6px 4px",
               borderRadius: t.radius.sm,
-              background: t.accentSoft,
-              color: t.accent,
+              background: isLocked ? (isDark ? "rgba(148,163,184,0.14)" : "#E2E8F0") : t.accentSoft,
+              color: isLocked ? t.textMuted : t.accent,
               textAlign: "center",
               flexShrink: 0,
               lineHeight: 1.15,
+              position: "relative",
             }}
           >
+            {isLocked && (
+              <span
+                title="Agenda sudah terlewat dan terkunci"
+                style={{
+                  position: "absolute",
+                  top: -5,
+                  right: -5,
+                  width: 17,
+                  height: 17,
+                  borderRadius: 99,
+                  background: isDark ? "#334155" : "#64748B",
+                  color: "#fff",
+                  display: "grid",
+                  placeItems: "center",
+                  boxShadow: "0 1px 2px rgba(0,0,0,0.2)",
+                }}
+              >
+                <Lock size={9.5} />
+              </span>
+            )}
             <div style={{ fontSize: 10.5, fontWeight: 600, textTransform: "uppercase" }}>{tgl.hari}</div>
             <div style={{ fontSize: 18, fontWeight: 800, margin: "1px 0" }}>{tgl.tgl}</div>
             <div style={{ fontSize: 10.5, fontWeight: 600 }}>{tgl.bulan}</div>
@@ -182,7 +209,7 @@ export function AgendaPage({ t, currentUser }) {
                     cursor: "pointer",
                     fontSize: 14.5,
                     fontWeight: 700,
-                    color: t.text,
+                    color: isLocked ? t.textSecondary : t.text,
                     fontFamily: t.font,
                     textAlign: "left",
                     display: "inline-flex",
@@ -210,62 +237,42 @@ export function AgendaPage({ t, currentUser }) {
                 ) : (
                   <TTag t={t} tone="neutral">Opsional</TTag>
                 )}
+                {isLocked && (
+                  <span
+                    title="Agenda sudah terlewat — terkunci dan tidak dapat diubah"
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 4,
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: "2px 8px",
+                      borderRadius: 99,
+                      background: isDark ? "rgba(148,163,184,0.16)" : "#E2E8F0",
+                      color: isDark ? "#CBD5E1" : "#475569",
+                    }}
+                  >
+                    <Lock size={10.5} /> Terkunci
+                  </span>
+                )}
               </div>
 
-              {/* Tombol RSVP cepat */}
-              {ag.can_rsvp && (
-                <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                  <button
-                    type="button"
-                    disabled={busyRsvpId === ag.id}
-                    onClick={() => kirimRsvp(ag, "attending")}
-                    style={{
-                      height: 28,
-                      padding: "0 10px",
-                      borderRadius: t.radius.sm,
-                      border: `1px solid ${myStatus === "attending" ? "#15803D" : isDark ? "rgba(34,197,94,0.45)" : "#86EFAC"}`,
-                      background: myStatus === "attending" ? "#16A34A" : isDark ? "rgba(34,197,94,0.16)" : "#DCFCE7",
-                      color: myStatus === "attending" ? "#fff" : isDark ? "#86EFAC" : "#15803D",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <Check size={12} /> Hadir
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busyRsvpId === ag.id}
-                    onClick={() => {
-                      if (declineOpenId === ag.id) {
-                        setDeclineOpenId(null);
-                      } else {
-                        setDeclineOpenId(ag.id);
-                        setDeclineDraft(ag.my_rsvp?.reason || "");
-                      }
-                    }}
-                    style={{
-                      height: 28,
-                      padding: "0 10px",
-                      borderRadius: t.radius.sm,
-                      border: `1px solid ${myStatus === "declined" ? "#B91C1C" : isDark ? "rgba(239,68,68,0.45)" : "#FCA5A5"}`,
-                      background: myStatus === "declined" ? "#DC2626" : isDark ? "rgba(239,68,68,0.16)" : "#FEE2E2",
-                      color: myStatus === "declined" ? "#fff" : isDark ? "#FCA5A5" : "#B91C1C",
-                      fontSize: 12,
-                      fontWeight: 600,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 4,
-                      cursor: "pointer",
-                    }}
-                  >
-                    <XCircle size={12} /> Tidak
-                  </button>
-                </div>
-              )}
+              {/* Tombol RSVP cepat / status terkunci terpusat */}
+              <AgendaRsvpControl
+                t={t}
+                agenda={ag}
+                isLocked={isLocked}
+                busy={busyRsvpId === ag.id}
+                onAttend={() => kirimRsvp(ag, "attending")}
+                onToggleDecline={() => {
+                  if (declineOpenId === ag.id) {
+                    setDeclineOpenId(null);
+                  } else {
+                    setDeclineOpenId(ag.id);
+                    setDeclineDraft(ag.my_rsvp?.reason || "");
+                  }
+                }}
+              />
             </div>
 
             {/* Metadata */}
@@ -295,49 +302,21 @@ export function AgendaPage({ t, currentUser }) {
               <span style={{ color: t.textMuted }}>·</span>
               <span style={{ color: "#B91C1C", fontWeight: 600 }}>{sum.declined} tidak</span>
               <span style={{ color: t.textMuted }}>·</span>
-              <span style={{ color: t.textMuted }}>{sum.pending} belum menjawab</span>
+              <span style={{ color: t.textMuted }}>
+                {sum.pending} {isLocked ? "tidak merespon" : "belum menjawab"}
+              </span>
             </div>
 
             {/* Input alasan tidak hadir (inline) */}
             {declineOpenId === ag.id && (
-              <div
-                style={{
-                  marginTop: 10,
-                  padding: "8px 10px",
-                  borderRadius: t.radius.sm,
-                  background: t.subtle,
-                  border: `1px solid ${t.border}`,
-                  display: "flex",
-                  gap: 8,
-                  alignItems: "center",
-                }}
-              >
-                <input
-                  value={declineDraft}
-                  onChange={(e) => setDeclineDraft(e.target.value)}
-                  placeholder="Alasan tidak hadir (opsional)..."
-                  style={{
-                    flex: 1,
-                    height: 30,
-                    padding: "0 8px",
-                    borderRadius: 6,
-                    border: `1px solid ${t.border}`,
-                    background: t.card,
-                    color: t.text,
-                    fontSize: 12.5,
-                    outline: "none",
-                  }}
-                />
-                <TButton
-                  t={t}
-                  size="sm"
-                  variant="danger"
-                  disabled={busyRsvpId === ag.id}
-                  onClick={() => kirimRsvp(ag, "declined", declineDraft)}
-                >
-                  Konfirmasi Tidak Hadir
-                </TButton>
-              </div>
+              <AgendaDeclineInline
+                t={t}
+                value={declineDraft}
+                onChange={setDeclineDraft}
+                busy={busyRsvpId === ag.id}
+                onSubmit={() => kirimRsvp(ag, "declined", declineDraft)}
+                style={{ marginTop: 10 }}
+              />
             )}
 
             {/* Inline Accordion Detail + Tabel Kehadiran */}
@@ -443,43 +422,94 @@ export function AgendaPage({ t, currentUser }) {
                           </td>
                         </tr>
                       ) : (
-                        ag.participants.map((p) => (
-                          <tr key={p.id} style={{ borderBottom: `1px solid ${t.border}` }}>
-                            <td style={{ padding: "7px 10px" }}>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                <TAvatar t={t} name={p.name} size={22} />
-                                <div>
-                                  <div style={{ fontWeight: 600, color: t.text }}>{p.name}</div>
-                                  {p.division_name && (
-                                    <div style={{ fontSize: 11, color: t.textMuted }}>{p.division_name}</div>
-                                  )}
+                        ag.participants.map((p) => {
+                          const noRespLocked = isLocked && p.rsvp_status !== "attending" && p.rsvp_status !== "declined";
+                          return (
+                            <tr
+                              key={p.id}
+                              style={{
+                                borderBottom: `1px solid ${t.border}`,
+                                background: noRespLocked
+                                  ? isDark ? "rgba(148,163,184,0.06)" : "#F8FAFC"
+                                  : "transparent",
+                                opacity: noRespLocked ? 0.72 : 1,
+                              }}
+                            >
+                              <td style={{ padding: "7px 10px" }}>
+                                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                                  <span style={{ filter: noRespLocked ? "grayscale(1)" : "none", display: "inline-flex" }}>
+                                    <TAvatar t={t} name={p.name} size={22} />
+                                  </span>
+                                  <div>
+                                    <div style={{ fontWeight: 600, color: noRespLocked ? t.textMuted : t.text }}>{p.name}</div>
+                                    {p.division_name && (
+                                      <div style={{ fontSize: 11, color: t.textMuted }}>{p.division_name}</div>
+                                    )}
+                                  </div>
                                 </div>
-                              </div>
-                            </td>
-                            <td style={{ padding: "7px 10px" }}>
-                              {p.rsvp_status === "attending" ? (
-                                <TTag t={t} tone="success">Hadir</TTag>
-                              ) : p.rsvp_status === "declined" ? (
-                                <TTag t={t} tone="danger">Tidak hadir</TTag>
-                              ) : (
-                                <TTag t={t} tone="neutral">Belum menjawab</TTag>
-                              )}
-                            </td>
-                            <td style={{ padding: "7px 10px", color: t.textMuted, whiteSpace: "nowrap" }}>
-                              {p.rsvp_at ? formatWaktuMs(p.rsvp_at) : "—"}
-                            </td>
-                            <td style={{ padding: "7px 10px", color: t.textSecondary }}>
-                              {p.rsvp_reason || "—"}
-                            </td>
-                          </tr>
-                        ))
+                              </td>
+                              <td style={{ padding: "7px 10px" }}>
+                                {p.rsvp_status === "attending" ? (
+                                  <TTag t={t} tone="success">Hadir</TTag>
+                                ) : p.rsvp_status === "declined" ? (
+                                  <TTag t={t} tone="danger">Tidak hadir</TTag>
+                                ) : isLocked ? (
+                                  <span
+                                    style={{
+                                      display: "inline-flex",
+                                      alignItems: "center",
+                                      gap: 4,
+                                      padding: "2px 8px",
+                                      borderRadius: 99,
+                                      fontSize: 11,
+                                      fontWeight: 600,
+                                      background: isDark ? "rgba(148,163,184,0.16)" : "#E2E8F0",
+                                      color: isDark ? "#94A3B8" : "#64748B",
+                                    }}
+                                  >
+                                    Tidak merespon
+                                  </span>
+                                ) : (
+                                  <TTag t={t} tone="neutral">Belum menjawab</TTag>
+                                )}
+                              </td>
+                              <td style={{ padding: "7px 10px", color: t.textMuted, whiteSpace: "nowrap" }}>
+                                {p.rsvp_at ? formatWaktuMs(p.rsvp_at) : "—"}
+                              </td>
+                              <td style={{ padding: "7px 10px", color: noRespLocked ? t.textMuted : t.textSecondary }}>
+                                {p.rsvp_reason
+                                  ? p.rsvp_reason
+                                  : noRespLocked
+                                    ? <span style={{ fontStyle: "italic", fontSize: 11.5 }}>Tidak memberikan konfirmasi hingga agenda berakhir</span>
+                                    : "—"}
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
                 </div>
 
-                {/* Aksi pembuat/admin */}
-                {ag.can_edit && (
+                {/* Aksi pembuat/admin atau info terkunci */}
+                {isLocked ? (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 7,
+                      padding: "8px 11px",
+                      borderRadius: t.radius.sm,
+                      background: t.card,
+                      border: `1px solid ${t.border}`,
+                      color: t.textMuted,
+                      fontSize: 12,
+                    }}
+                  >
+                    <Lock size={13} style={{ flexShrink: 0 }} />
+                    <span>Agenda ini sudah terlewat dan terkunci — tidak dapat diubah atau dihapus.</span>
+                  </div>
+                ) : ag.can_edit && (
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                     <TButton
                       t={t}

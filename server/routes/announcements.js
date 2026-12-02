@@ -10,6 +10,7 @@ import { recordLog } from "../db/activity.js";
 import { requireAuth } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { hariIniWIB } from "./saya.js";
+import { memberService } from "../services/member-service.js";
 import { uid } from "../utils.js";
 
 const router = Router();
@@ -43,40 +44,13 @@ function parseIds(raw) {
 function ambilTargetAnggotaPengumuman(ann) {
   const targetIds = parseIds(ann.target_ids);
   if (ann.target_type === "all") {
-    return db
-      .prepare(
-        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
-         FROM members m
-         LEFT JOIN divisions d ON m.division_id = d.id
-         WHERE m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0 AND COALESCE(m.is_active, 1) = 1
-         ORDER BY m.name ASC`
-      )
-      .all();
+    return memberService.getActiveInternalWithDivision();
   }
   if (ann.target_type === "division" && targetIds.length) {
-    const ph = targetIds.map(() => "?").join(",");
-    return db
-      .prepare(
-        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
-         FROM members m
-         LEFT JOIN divisions d ON m.division_id = d.id
-         WHERE m.division_id IN (${ph})
-           AND m.is_bot = 0 AND COALESCE(m.is_external, 0) = 0 AND COALESCE(m.is_active, 1) = 1
-         ORDER BY m.name ASC`
-      )
-      .all(...targetIds);
+    return memberService.getActiveInternalWithDivision({ divisionIds: targetIds });
   }
   if (ann.target_type === "members" && targetIds.length) {
-    const ph = targetIds.map(() => "?").join(",");
-    return db
-      .prepare(
-        `SELECT m.id, m.name, m.short, m.color, d.name AS division_name
-         FROM members m
-         LEFT JOIN divisions d ON m.division_id = d.id
-         WHERE m.id IN (${ph}) AND COALESCE(m.is_active, 1) = 1
-         ORDER BY m.name ASC`
-      )
-      .all(...targetIds);
+    return memberService.getActiveInternalWithDivision({ memberIds: targetIds });
   }
   return [];
 }
@@ -207,19 +181,12 @@ router.post("/api/announcements", requireAuth, (req, res) => {
      VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`
   ).run(id, title, content, targetType, JSON.stringify(targetIds), expiresAt, req.user.id, now, now);
 
-  // Kirim notifikasi ke penerima yang ditargetkan
+  // Kirim notifikasi ke penerima yang ditargetkan (via MemberService)
   let recipients = [];
   if (targetType === "all") {
-    recipients = db
-      .prepare("SELECT id FROM members WHERE is_bot = 0 AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1")
-      .all()
-      .map((m) => m.id);
+    recipients = memberService.getActiveInternalIds();
   } else if (targetType === "division") {
-    const ph = targetIds.map(() => "?").join(",");
-    recipients = db
-      .prepare(`SELECT id FROM members WHERE division_id IN (${ph}) AND is_bot = 0 AND COALESCE(is_external, 0) = 0 AND COALESCE(is_active, 1) = 1`)
-      .all(...targetIds)
-      .map((m) => m.id);
+    recipients = memberService.getActiveInternalIdsByDivisions(targetIds);
   } else {
     recipients = targetIds;
   }
