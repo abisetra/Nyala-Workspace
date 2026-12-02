@@ -372,13 +372,12 @@ router.delete("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   const existing = db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(req.params.id);
   if (!existing) return res.status(404).json({ error: "Agenda tidak ditemukan" });
 
-  if (agendaService.isLocked(existing)) {
-    return res.status(403).json({ error: "Agenda yang sudah terlewat terkunci dan tidak dapat dihapus" });
-  }
-
   const isAdmin = !!(req.user.is_admin || req.user.role === "helpdesk");
   if (!isAdmin && existing.created_by !== req.user.id) {
     return res.status(403).json({ error: "Hanya pembuat agenda atau admin yang dapat menghapus agenda ini" });
+  }
+  if (!isAdmin && agendaService.isLocked(existing)) {
+    return res.status(403).json({ error: "Agenda yang sudah terlewat terkunci dan tidak dapat dihapus" });
   }
 
   db.prepare("DELETE FROM calendar_agendas WHERE id = ?").run(existing.id);

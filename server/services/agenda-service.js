@@ -110,6 +110,7 @@ export class AgendaService {
         is_locked: locked,
         can_rsvp: canRsvp,
         can_edit: !locked && (isAdmin || String(a.created_by) === myId),
+        can_delete: isAdmin || (!locked && String(a.created_by) === myId),
       };
     });
   }

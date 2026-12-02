@@ -38,6 +38,7 @@ export function AgendaModal({
   const isEdit = Boolean(agenda?.id);
   const isLocked = Boolean(isEdit && agenda?.is_locked);
   const canEdit = !isEdit || (!isLocked && Boolean(agenda?.can_edit));
+  const canDelete = isEdit && Boolean(agenda?.can_delete ?? canEdit);
 
   const [title, setTitle] = useState(agenda?.title || "");
   const [category, setCategory] = useState(agenda?.category || "Meeting");
@@ -631,7 +632,7 @@ export function AgendaModal({
             }}
           >
             <div>
-              {isEdit && canEdit && (
+              {canDelete && (
                 <TButton t={t} type="button" size="sm" variant="danger" onClick={hapus} disabled={busy} icon={<Trash2 size={13} />}>
                   Hapus
                 </TButton>

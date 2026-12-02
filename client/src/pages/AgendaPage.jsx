@@ -497,7 +497,8 @@ export function AgendaPage({ t, currentUser }) {
                     style={{
                       display: "flex",
                       alignItems: "center",
-                      gap: 7,
+                      justifyContent: "space-between",
+                      gap: 10,
                       padding: "8px 11px",
                       borderRadius: t.radius.sm,
                       background: t.card,
@@ -506,8 +507,21 @@ export function AgendaPage({ t, currentUser }) {
                       fontSize: 12,
                     }}
                   >
-                    <Lock size={13} style={{ flexShrink: 0 }} />
-                    <span>Agenda ini sudah terlewat dan terkunci — tidak dapat diubah atau dihapus.</span>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                      <Lock size={13} style={{ flexShrink: 0 }} />
+                      <span>Agenda ini sudah terlewat dan terkunci — tidak dapat diubah atau dikonfirmasi ulang.</span>
+                    </div>
+                    {ag.can_delete && (
+                      <TButton
+                        t={t}
+                        size="sm"
+                        variant="danger"
+                        icon={<Trash2 size={13} />}
+                        onClick={() => hapusAgenda(ag)}
+                      >
+                        Hapus
+                      </TButton>
+                    )}
                   </div>
                 ) : ag.can_edit && (
                   <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
