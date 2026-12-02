@@ -102,7 +102,7 @@ export default function PengumumanPage({ t }) {
       `Hapus pengumuman "${item.title}"? Pengumuman ini tidak lagi tampil di Tugas Saya karyawan.`,
       "Hapus Pengumuman"
     );
-    if (!ok) return;
+    if (!ok?.isConfirmed) return;
     try {
       await api.deleteAnnouncement(item.id);
       showSuccess("Pengumuman dihapus");
