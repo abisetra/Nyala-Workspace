@@ -24,7 +24,11 @@ const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 function tentukanTier(user, recipientIds) {
   const myId = String(user?.id || "");
-  if (recipientIds.some((id) => String(id) === myId)) return "self";
+  // "Apresiasi Diri" (self) HANYA jika penerimanya semata-mata diri sendiri.
+  // Jika mengirim ke orang lain atau tim/divisi/semua (meski diri sendiri ikut tercantum),
+  // tier mengikuti hubungan pengirim (Direksi / Atasan / Rekan).
+  const isOnlySelf = recipientIds.length > 0 && recipientIds.every((id) => String(id) === myId);
+  if (isOnlySelf) return "self";
   const role = String(user?.role || "").toLowerCase();
   const level = String(user?.level || "").toLowerCase();
   if (role === "bod" || role === "direksi" || level === "direksi") return "ceo";

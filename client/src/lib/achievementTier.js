@@ -2,11 +2,11 @@
  * achievementTier.js — Single Source of Truth untuk visual 4 tier Achievement:
  * - ceo  : Dari Direksi (Trophy emas)
  * - boss : Dari Atasan (Star biru)
- * - peer : Dari Rekan (Sparkles pink)
+ * - peer : Dari Rekan (ThumbsUp merah)
  * - self : Apresiasi Diri (Check abu-abu)
  * Dipakai bersama oleh AchievementSection dan notifikasi TugasSayaPage.
  */
-import { Trophy, Star, Check, Sparkles } from "lucide-react";
+import { Trophy, Star, Check, ThumbsUp } from "lucide-react";
 
 export function getAchievementTierMeta(tier, isDark = false) {
   switch (tier) {
@@ -37,14 +37,14 @@ export function getAchievementTierMeta(tier, isDark = false) {
     case "peer":
       return {
         label: "Dari Rekan",
-        Icon: Sparkles,
-        accent: "#EC4899",
-        badgeBg: "#EC4899",
-        iconBg: "#EC4899",
-        cardBg: isDark ? "rgba(236,72,153,0.14)" : "#FDF2F8",
-        cardBorder: isDark ? "rgba(236,72,153,0.4)" : "#FBCFE8",
-        chipBg: isDark ? "rgba(236,72,153,0.24)" : "#FCE7F3",
-        chipText: isDark ? "#F9A8D4" : "#9D174D",
+        Icon: ThumbsUp,
+        accent: "#DC2626",
+        badgeBg: "#DC2626",
+        iconBg: "#DC2626",
+        cardBg: isDark ? "rgba(220,38,38,0.14)" : "#FEF2F2",
+        cardBorder: isDark ? "rgba(220,38,38,0.4)" : "#FECACA",
+        chipBg: isDark ? "rgba(220,38,38,0.24)" : "#FEE2E2",
+        chipText: isDark ? "#FCA5A5" : "#991B1B",
       };
     default:
       return {
