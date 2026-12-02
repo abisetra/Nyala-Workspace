@@ -18,6 +18,7 @@ const GRUP_MENU = [
     label: "Kerja Harian",
     items: [
       { id: "tugas-saya", label: "Tugas Saya", icon: CheckSquare },
+      { id: "workspaces", label: "Workspace", icon: Box },
       { id: "pengumuman", label: "Pengumuman", icon: Megaphone },
       { id: "agenda", label: "Agenda", icon: CalendarCheck },
       { id: "kalender", label: "Kalender", icon: Calendar },
@@ -39,7 +40,6 @@ const GRUP_MENU = [
     key: "operasional",
     label: "Operasional",
     items: [
-      { id: "workspaces", label: "Semua Workspaces", icon: Box },
       {
         id: "perdin",
         label: "Perjalanan Dinas",
@@ -63,6 +63,15 @@ const GRUP_MENU = [
     ],
   },
 ];
+
+// Default collapse sidebar: hanya Kerja Harian & Workspace aktif yang terbuka.
+const DEFAULT_BAGIAN_TUTUP = {
+  "kerja-harian": false,
+  "okr-performa": true,
+  operasional: true,
+  administrasi: true,
+};
+const SIDEBAR_COLLAPSED_KEY = "nyala-sidebar-collapsed-v2";
 
 /** Menu & submenu mengikuti peta izin halaman (lib/izin.js → Level & Hak Akses). */
 const menuBoleh = (item, user) => bolehHalaman(user, item.id);
@@ -108,7 +117,7 @@ export default function Shell({
   });
   const [bagianTutup, setBagianTutup] = React.useState(() => {
     try {
-      const raw = localStorage.getItem("nyala-sidebar-collapsed");
+      const raw = localStorage.getItem(SIDEBAR_COLLAPSED_KEY);
       const parsed = raw ? JSON.parse(raw) : {};
       return parsed && typeof parsed === "object" ? parsed : {};
     } catch {
@@ -116,11 +125,17 @@ export default function Shell({
     }
   });
 
+  function isBagianTutup(kunci) {
+    if (bagianTutup[kunci] !== undefined) return Boolean(bagianTutup[kunci]);
+    return DEFAULT_BAGIAN_TUTUP[kunci] ?? true;
+  }
+
   function toggleBagian(kunci) {
     setBagianTutup((prev) => {
-      const next = { ...prev, [kunci]: !prev[kunci] };
+      const saatIniTutup = prev[kunci] !== undefined ? Boolean(prev[kunci]) : (DEFAULT_BAGIAN_TUTUP[kunci] ?? true);
+      const next = { ...prev, [kunci]: !saatIniTutup };
       try {
-        localStorage.setItem("nyala-sidebar-collapsed", JSON.stringify(next));
+        localStorage.setItem(SIDEBAR_COLLAPSED_KEY, JSON.stringify(next));
       } catch {
         /* localStorage tidak tersedia */
       }
@@ -829,7 +844,7 @@ export default function Shell({
           {GRUP_MENU.map((grup) => {
             const visibleItems = grup.items.filter((m) => menuBoleh(m, user));
             if (visibleItems.length === 0) return null;
-            const terbukaGrup = !bagianTutup[grup.key];
+            const terbukaGrup = !isBagianTutup(grup.key);
             return (
               <div key={grup.key}>
                 <button
@@ -976,7 +991,7 @@ export default function Shell({
             <>
               {kelompokHalaman(halaman).map(({ kategori, halaman: isiKategori }) => {
                 const keyKat = `kat:${kategori}`;
-                const terbuka = !bagianTutup[keyKat];
+                const terbuka = !isBagianTutup(keyKat);
                 return (
                   <div key={kategori}>
                     <button

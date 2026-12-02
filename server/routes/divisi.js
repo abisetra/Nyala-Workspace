@@ -125,56 +125,142 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     }
   }
 
-  // Tugas PM + Initiatives anggota divisi
-  const allPmTasks = db
-    .prepare(
-      `SELECT t.id, t.name, t.status, t.due_date, t.completed_at, t.created_at,
-              t.leader_id, t.assignee_id, t.workspace_id, t.list_id, t.parent_id,
-              w.name AS workspace_name, l.name AS list_name,
-              GROUP_CONCAT(DISTINCT ta.member_id) AS extra_assignees
-       FROM pm_tasks t
-       JOIN pm_workspaces w ON t.workspace_id = w.id
-       LEFT JOIN pm_lists l ON t.list_id = l.id
-       LEFT JOIN task_assignees ta ON ta.task_id = t.id
-       WHERE (w.status = 'active' OR w.status IS NULL)
-       GROUP BY t.id`
-    )
-    .all();
-
+  // Tugas yang terhubung langsung ke OKR (Initiative & Subtugas dari okr_kr_initiatives,
+  // ditambah pm_tasks yang memiliki kr_id pada periode terpilih — tidak termasuk tugas workspace biasa)
   const tasksByMember = {};
   const divActiveTasks = [];
   const divAllTasksUnique = [];
   const memberNameMap = Object.fromEntries(divMembers.map((m) => [String(m.id), m.short || m.name]));
+  const syncedPmIds = new Set();
 
-  for (const t of allPmTasks) {
-    const involved = new Set();
-    if (t.leader_id) involved.add(String(t.leader_id));
-    if (t.assignee_id) involved.add(String(t.assignee_id));
-    if (t.extra_assignees) {
-      String(t.extra_assignees)
-        .split(",")
-        .filter(Boolean)
-        .forEach((id) => involved.add(String(id)));
-    }
-    const matching = [...involved].filter((id) => memberSet.has(id));
-    if (matching.length === 0) continue;
+  if (memberIds.length > 0) {
+    const periodClause = selectedPeriod ? "WHERE obj.period_id = ?" : "";
+    const periodParams = selectedPeriod ? [selectedPeriod.id] : [];
 
-    divAllTasksUnique.push(t);
-    for (const mid of matching) {
-      (tasksByMember[mid] ||= []).push(t);
+    // 1. Initiatives & Subtugas langsung di okr_kr_initiatives
+    const krInits = db
+      .prepare(
+        `SELECT i.id, i.kr_id, i.parent_id, i.pm_task_id, i.title AS name,
+                i.status, i.due_date, i.completed_at, i.created_at,
+                i.assignee_id, i.created_by,
+                kr.name AS kr_name, obj.name AS objective_name,
+                pi.title AS parent_name,
+                pt.workspace_id, w.name AS workspace_name, l.name AS list_name,
+                GROUP_CONCAT(DISTINCT ic.member_id) AS collab_ids,
+                GROUP_CONCAT(DISTINCT ta.member_id) AS pm_extra_assignees
+         FROM okr_kr_initiatives i
+         JOIN okr_key_results kr ON i.kr_id = kr.id
+         JOIN okr_objectives obj ON kr.objective_id = obj.id
+         LEFT JOIN okr_kr_initiatives pi ON i.parent_id = pi.id
+         LEFT JOIN okr_initiative_collaborators ic ON ic.initiative_id = i.id
+         LEFT JOIN pm_tasks pt ON pt.id = i.pm_task_id
+         LEFT JOIN pm_workspaces w ON pt.workspace_id = w.id
+         LEFT JOIN pm_lists l ON pt.list_id = l.id
+         LEFT JOIN task_assignees ta ON ta.task_id = pt.id
+         ${periodClause}
+         GROUP BY i.id`
+      )
+      .all(...periodParams);
+
+    for (const row of krInits) {
+      if (row.pm_task_id) syncedPmIds.add(String(row.pm_task_id));
+
+      const involved = new Set();
+      if (row.assignee_id) involved.add(String(row.assignee_id));
+      if (row.collab_ids) {
+        String(row.collab_ids).split(",").filter(Boolean).forEach((id) => involved.add(String(id)));
+      }
+      if (row.pm_extra_assignees) {
+        String(row.pm_extra_assignees).split(",").filter(Boolean).forEach((id) => involved.add(String(id)));
+      }
+      if (involved.size === 0 && row.created_by) {
+        involved.add(String(row.created_by));
+      }
+
+      const matching = [...involved].filter((id) => memberSet.has(id));
+      if (matching.length === 0) continue;
+
+      divAllTasksUnique.push(row);
+      for (const mid of matching) {
+        (tasksByMember[mid] ||= []).push(row);
+      }
+      if (row.status !== "done") {
+        divActiveTasks.push({
+          id: `init:${row.id}`,
+          initiative_id: row.id,
+          kr_id: row.kr_id,
+          kr_name: row.kr_name,
+          objective_name: row.objective_name,
+          is_subtask: Boolean(row.parent_id),
+          parent_name: row.parent_name || null,
+          name: row.name,
+          status: row.status,
+          due_date: row.due_date,
+          workspace_id: row.workspace_id || null,
+          workspace_name: row.workspace_name || null,
+          list_name: row.list_name || null,
+          assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
+          overdue: Boolean(row.due_date && row.due_date < today),
+        });
+      }
     }
-    if (t.status !== "done") {
-      divActiveTasks.push({
-        id: t.id,
-        name: t.name,
-        status: t.status,
-        due_date: t.due_date,
-        workspace_id: t.workspace_id,
-        workspace_name: t.workspace_name,
-        list_name: t.list_name,
-        assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
-        overdue: Boolean(t.due_date && t.due_date < today),
-      });
+
+    // 2. pm_tasks yang terhubung langsung ke Key Result (kr_id IS NOT NULL) & belum disinkronkan dari okr_kr_initiatives
+    const krLinkedPmTasks = db
+      .prepare(
+        `SELECT t.id, t.name, t.status, t.due_date, t.completed_at, t.created_at,
+                t.leader_id, t.assignee_id, t.workspace_id, t.list_id, t.parent_id, t.kr_id,
+                kr.name AS kr_name, obj.name AS objective_name,
+                pt.name AS parent_name,
+                w.name AS workspace_name, l.name AS list_name,
+                GROUP_CONCAT(DISTINCT ta.member_id) AS extra_assignees
+         FROM pm_tasks t
+         JOIN pm_workspaces w ON t.workspace_id = w.id
+         JOIN okr_key_results kr ON t.kr_id = kr.id
+         JOIN okr_objectives obj ON kr.objective_id = obj.id
+         LEFT JOIN pm_tasks pt ON t.parent_id = pt.id
+         LEFT JOIN pm_lists l ON t.list_id = l.id
+         LEFT JOIN task_assignees ta ON ta.task_id = t.id
+         WHERE (w.status = 'active' OR w.status IS NULL)
+           ${selectedPeriod ? "AND obj.period_id = ?" : ""}
+         GROUP BY t.id`
+      )
+      .all(...periodParams);
+
+    for (const t of krLinkedPmTasks) {
+      if (syncedPmIds.has(String(t.id))) continue;
+
+      const involved = new Set();
+      if (t.leader_id) involved.add(String(t.leader_id));
+      if (t.assignee_id) involved.add(String(t.assignee_id));
+      if (t.extra_assignees) {
+        String(t.extra_assignees).split(",").filter(Boolean).forEach((id) => involved.add(String(id)));
+      }
+      const matching = [...involved].filter((id) => memberSet.has(id));
+      if (matching.length === 0) continue;
+
+      divAllTasksUnique.push(t);
+      for (const mid of matching) {
+        (tasksByMember[mid] ||= []).push(t);
+      }
+      if (t.status !== "done") {
+        divActiveTasks.push({
+          id: t.id,
+          kr_id: t.kr_id,
+          kr_name: t.kr_name,
+          objective_name: t.objective_name,
+          is_subtask: Boolean(t.parent_id),
+          parent_name: t.parent_name || null,
+          name: t.name,
+          status: t.status,
+          due_date: t.due_date,
+          workspace_id: t.workspace_id,
+          workspace_name: t.workspace_name,
+          list_name: t.list_name,
+          assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
+          overdue: Boolean(t.due_date && t.due_date < today),
+        });
+      }
     }
   }
 
@@ -313,7 +399,7 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     },
     members: memberRows,
     key_results: keyResults,
-    active_tasks: divActiveTasks.slice(0, 20),
+    active_tasks: divActiveTasks.slice(0, 50),
   });
 });
 

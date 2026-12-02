@@ -405,47 +405,65 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                 </div>
                 {activeTasks.length === 0 ? (
                   <div style={{ fontSize: 12.5, color: t.textMuted, padding: "12px 0" }}>
-                    Tidak ada tugas aktif di divisi ini.
+                    Tidak ada initiative atau subtugas OKR aktif di divisi ini.
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 7, maxHeight: 380, overflowY: "auto" }}>
-                    {activeTasks.map((task) => (
-                      <div
-                        key={task.id}
-                        onClick={() => task.workspace_id && onOpenWorkspace?.(task.workspace_id)}
-                        style={{
-                          padding: "8px 10px",
-                          borderRadius: t.radius.md,
-                          background: t.subtle,
-                          border: `1px solid ${task.overdue ? "rgba(220,38,38,0.35)" : t.border}`,
-                          cursor: task.workspace_id ? "pointer" : "default",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 8,
-                        }}
-                      >
-                        <div style={{ minWidth: 0, flex: 1 }}>
-                          <div style={{ fontSize: 12.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                            {task.name}
+                    {activeTasks.map((task) => {
+                      const matchedKr = task.kr_id ? keyResults.find((k) => k.id === task.kr_id) : null;
+                      const clickable = Boolean(matchedKr || task.workspace_id);
+                      return (
+                        <div
+                          key={task.id}
+                          onClick={() => {
+                            if (matchedKr) setDrawerKr(matchedKr);
+                            else if (task.workspace_id) onOpenWorkspace?.(task.workspace_id);
+                          }}
+                          style={{
+                            padding: "8px 10px",
+                            borderRadius: t.radius.md,
+                            background: t.subtle,
+                            border: `1px solid ${task.overdue ? "rgba(220,38,38,0.35)" : t.border}`,
+                            cursor: clickable ? "pointer" : "default",
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                            gap: 8,
+                          }}
+                        >
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                              <span style={{
+                                fontSize: 9.5, fontWeight: 700, padding: "1px 6px", borderRadius: 99,
+                                background: task.is_subtask ? "rgba(100,116,139,0.14)" : "rgba(59,130,246,0.14)",
+                                color: task.is_subtask ? t.textSecondary : "#2563EB",
+                                flexShrink: 0,
+                              }}>
+                                {task.is_subtask ? "↳ Subtugas" : "Initiative"}
+                              </span>
+                              <span style={{ fontSize: 12.5, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                {task.name}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {task.assignees.join(", ")}
+                              {task.is_subtask && task.parent_name ? ` · dari ${task.parent_name}` : ""}
+                              {task.kr_name ? ` · KR: ${task.kr_name}` : ""}
+                            </div>
                           </div>
-                          <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>
-                            {task.assignees.join(", ")}
-                            {task.list_name ? ` · ${task.list_name}` : ""}
-                          </div>
+                          {task.due_date && (
+                            <span style={{
+                              fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 99,
+                              background: task.overdue ? "rgba(220,38,38,0.14)" : t.card,
+                              color: task.overdue ? "#DC2626" : t.textSecondary,
+                              whiteSpace: "nowrap",
+                            }}>
+                              {fmtDateShort(task.due_date)}
+                            </span>
+                          )}
                         </div>
-                        {task.due_date && (
-                          <span style={{
-                            fontSize: 10.5, fontWeight: 700, padding: "2px 7px", borderRadius: 99,
-                            background: task.overdue ? "rgba(220,38,38,0.14)" : t.card,
-                            color: task.overdue ? "#DC2626" : t.textSecondary,
-                            whiteSpace: "nowrap",
-                          }}>
-                            {fmtDateShort(task.due_date)}
-                          </span>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </TCard>
