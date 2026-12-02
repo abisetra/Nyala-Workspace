@@ -29,6 +29,10 @@ services:
       # X-Forwarded-For = $remote_addr, jadi nilai 4 sebelumnya membuat
       # X-Forwarded-For kiriman klien dipercaya (rate limit bisa dipalsukan).
       TRUST_PROXY: "1"
+      # Fitur WhatsApp masih tahap dev (disembunyikan di produksi)
+      ENABLE_WHATSAPP_FEATURE: "0"
+      # Urgent: matikan sementara rate limit login di produksi
+      DISABLE_LOGIN_RATE_LIMIT: "1"
     ports:
       - "127.0.0.1:5373:5170"
     volumes:

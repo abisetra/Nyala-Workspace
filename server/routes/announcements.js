@@ -11,6 +11,7 @@ import { requireAuth } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
 import { hariIniWIB } from "./saya.js";
 import { memberService } from "../services/member-service.js";
+import { whatsappService } from "../services/whatsapp-service.js";
 import { uid } from "../utils.js";
 
 const router = Router();
@@ -199,6 +200,9 @@ router.post("/api/announcements", requireAuth, (req, res) => {
       // Abaikan jika member tidak ditemukan
     }
   }
+
+  // Notifikasi WhatsApp non-blocking ke penerima pengumuman
+  whatsappService.notifyAnnouncement(req.user, recipients, { id, title, content });
 
   recordLog({
     actorId: req.user.id,

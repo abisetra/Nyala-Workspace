@@ -30,6 +30,8 @@ services:
       TZ: Asia/Jakarta
       ALLOWED_ORIGINS: "http://localhost:5373,http://127.0.0.1:5373,http://localhost:5170,http://127.0.0.1:5170,https://workspace.nyalanesia.id"
       TRUST_PROXY: "4"
+      # Tampilkan fitur WhatsApp di lingkungan dev lokal
+      ENABLE_WHATSAPP_FEATURE: "1"
     ports:
       - "127.0.0.1:5373:5170"
     volumes:
@@ -43,3 +45,35 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  gowa:
+    image: aldinokemal2104/go-whatsapp-web-multidevice:latest
+    container_name: nyala-gowa-local
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Jakarta
+      WHATSAPP_WEBHOOK: "http://api:5170/api/whatsapp/webhook"
+      WHATSAPP_WEBHOOK_SECRET: "nyala-webhook-secret-dev"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - gowa_storages:/app/storages
+      - gowa_statics:/app/statics
+    command:
+      - rest
+      - --port=3000
+      - --basic-auth=nyala:nyala123
+      - --os=NyalaWorkspace
+      - --account-validation=false
+      - --webhook=http://api:5170/api/whatsapp/webhook
+      - --webhook-secret=nyala-webhook-secret-dev
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  gowa_storages:
+  gowa_statics:

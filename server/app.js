@@ -30,9 +30,15 @@ import kalenderRoutes from "./routes/kalender.js";
 import announcementRoutes from "./routes/announcements.js";
 import achievementRoutes from "./routes/achievements.js";
 import divisiRoutes from "./routes/divisi.js";
+import whatsappRoutes from "./routes/whatsapp.js";
+import { whatsappService } from "./services/whatsapp-service.js";
+import { isWhatsAppFeatureEnabled } from "./config.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
 initDb();
+if (isWhatsAppFeatureEnabled()) {
+  whatsappService.startScheduler();
+}
 
 const app = express();
 
@@ -68,7 +74,14 @@ app.use((req, res, next) => {
   res.set("Permissions-Policy", "geolocation=(), microphone=(), camera=()");
   next();
 });
-app.use(express.json({ limit: "5mb" }));
+app.use(
+  express.json({
+    limit: "5mb",
+    verify: (req, _res, buf) => {
+      if (buf && buf.length) req.rawBody = buf;
+    },
+  })
+);
 app.use(cookieParser());
 
 // Best-effort session resolution: attaches `req.user` if a valid session
@@ -112,6 +125,7 @@ app.use(kalenderRoutes);
 app.use(announcementRoutes);
 app.use(achievementRoutes);
 app.use(divisiRoutes);
+app.use(whatsappRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 // ---------------------------------------------------------------------------

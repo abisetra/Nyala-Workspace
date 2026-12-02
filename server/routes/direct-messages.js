@@ -5,6 +5,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { db } from "../db/connection.js";
 import { namaEksternal, namaNonaktif } from "../db/members.js";
+import { whatsappService } from "../services/whatsapp-service.js";
 
 /** Akun eksternal hanya bagian dari modul Workspace: tidak bisa di-DM. */
 const lawanEksternal = (conv, userId) =>
@@ -270,6 +271,8 @@ router.post("/api/dm-attachments", requireAuth, requirePermission("direct_messag
     );
 
     const row = db.prepare("SELECT * FROM dm_messages WHERE id = ?").get(id);
+    const recipientId = conversation.user1_id === req.user.id ? conversation.user2_id : conversation.user1_id;
+    whatsappService.notifyDm(req.user, recipientId, teks || `[Lampiran: ${req.file.originalname}]`);
     res.json(row);
   } catch (e) {
     if (req.file?.path) fs.unlink(req.file.path, () => {});
@@ -329,6 +332,9 @@ router.post("/api/dm-messages", requireAuth, requirePermission("direct_messages"
     INSERT INTO dm_messages (id, conversation_id, sender_id, message, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).run(id, conversation_id, req.user.id, message, now);
+
+  const recipientId = conversation.user1_id === req.user.id ? conversation.user2_id : conversation.user1_id;
+  whatsappService.notifyDm(req.user, recipientId, message);
 
   res.json({ id });
 });

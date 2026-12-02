@@ -1,584 +1,318 @@
-# Panduan Penggunaan Nyala Workspace
+# Panduan Pengguna — Nyala Workspace
+**PT Nyala Masadepan Indonesia**
 
-Nyala Workspace adalah aplikasi internal Nyalanesia untuk mengelola **OKR**
-(Objective & Key Result), **pekerjaan tim** (workspace dan task), **pesan
-langsung**, dan **perjalanan dinas**.
-
-Panduan ini mengikuti versi 2.7.0. Setiap langkah di dalamnya sudah dicoba lewat
-pengujian end-to-end pada 24 November 2026 (lihat
-[laporan pengujian](pengujian/LAPORAN-PENGUJIAN-E2E.md)). Tangkapan layar diambil
-dari server uji dengan data contoh.
-
-> Alamat aplikasi: **https://workspace.nyalanesia.id**
+> **Alamat Aplikasi:** [https://workspace.nyalanesia.id](https://workspace.nyalanesia.id)  
+> **Pembaruan Terakhir:** 2 Desember 2026  
+> **Cakupan:** Seluruh modul aktif Nyala Workspace (Kerja Harian, OKR & Performa, Operasional, dan Administrasi)
 
 ---
 
-## Daftar isi
+## Daftar Isi
 
-1. [Mengenal peran & menu](#1-mengenal-peran--menu)
-2. [Masuk, keluar, dan lupa password](#2-masuk-keluar-dan-lupa-password)
-3. [Tata letak layar](#3-tata-letak-layar)
-4. [Dashboard OKR](#4-dashboard-okr)
-5. [OKR Monitoring — mengisi capaian key result](#5-okr-monitoring--mengisi-capaian-key-result)
-6. [Workspaces — proyek & task](#6-workspaces--proyek--task)
-7. [Direct Messages](#7-direct-messages)
-8. [Perjalanan Dinas](#8-perjalanan-dinas)
-9. [Pengaturan pribadi](#9-pengaturan-pribadi)
-10. [Untuk HR, Helpdesk & Direksi: mengelola OKR](#10-untuk-hr-helpdesk--direksi-mengelola-okr)
-11. [Untuk HR & Helpdesk: Raport OKR](#11-untuk-hr--helpdesk-raport-okr)
-12. [Untuk Helpdesk: administrasi](#12-untuk-helpdesk-administrasi)
-13. [Pertanyaan umum](#13-pertanyaan-umum)
+1. [Tentang Nyala Workspace](#1-tentang-nyala-workspace)
+2. [Akses, Login, & Profil Akun](#2-akses-login--profil-akun)
+3. [Mengenal Tata Letak & Navigasi Sidebar](#3-mengenal-tata-letak--navigasi-sidebar)
+4. [Kerja Harian](#4-kerja-harian)
+   - [4.1 Tugas Saya](#41-tugas-saya)
+   - [4.2 Workspace & Proyek](#42-workspace--proyek)
+   - [4.3 Pengumuman](#43-pengumuman)
+   - [4.4 Agenda & Konfirmasi Kehadiran (RSVP)](#44-agenda--konfirmasi-kehadiran-rsvp)
+   - [4.5 Kalender](#45-kalender)
+   - [4.6 Direct Messages (DM)](#46-direct-messages-dm)
+5. [OKR & Performa](#5-okr--performa)
+   - [5.1 Dashboard OKR & Achievement](#51-dashboard-okr--achievement)
+   - [5.2 Divisi Saya](#52-divisi-saya)
+   - [5.3 OKR Monitoring, Check-in Mingguan, & Initiatives](#53-okr-monitoring-check-in-mingguan--initiatives)
+   - [5.4 Raport OKR](#54-raport-okr)
+   - [5.5 Karyawan & Profil Performa 12 Bulan](#55-karyawan--profil-performa-12-bulan)
+6. [Operasional](#6-operasional)
+   - [6.1 Perjalanan Dinas (Perdin)](#61-perjalanan-dinas-perdin)
+   - [6.2 Pengaturan](#62-pengaturan)
+7. [Administrasi (Khusus Helpdesk / Admin)](#7-administrasi-khusus-helpdesk--admin)
+8. [Matriks Hak Akses per Peran](#8-matriks-hak-akses-per-peran)
+9. [Ritme Kerja Disarankan (Harian, Mingguan, Bulanan)](#9-ritme-kerja-disarankan-harian-mingguan-bulanan)
+10. [Pertanyaan Umum (FAQ) & Pemecahan Masalah](#10-pertanyaan-umum-faq--pemecahan-masalah)
 
 ---
 
-## 1. Mengenal peran & menu
+## 1. Tentang Nyala Workspace
+
+**Nyala Workspace** adalah platform kerja internal terintegrasi milik **PT Nyala Masadepan Indonesia** yang menyatukan seluruh aktivitas operasional harian hingga evaluasi kinerja strategis dalam satu aplikasi:
 
-Setiap akun punya satu **level** (Helpdesk, Direksi, Vice President, Manager,
-Staff, atau Intern). Menu yang tampil di sidebar mengikuti hak akses level
-tersebut. Hak akses itu diatur Helpdesk di menu **Level & Hak Akses**.
+* **Kerja Harian:** Pusat tugas pribadi (`Tugas Saya`), ruang proyek (`Workspace`), pengumuman resmi, agenda & RSVP kehadiran, kalender tim, serta pesan langsung (`Direct Messages`).
+* **OKR & Performa:** Pemantauan Objective & Key Result (OKR) bulanan & tahunan, Check-in mingguan (`M1–M4`), pengelolaan Initiative & Subtugas yang tersinkronisasi otomatis ke Workspace OKR, pemantauan per divisi (`Divisi Saya`), apresiasi capaian (`Achievement`), klasemen 12 bulan (`Karyawan`), hingga cetak **Raport OKR** PDF.
+* **Operasional & Administrasi:** Pengajuan & persetujuan Perjalanan Dinas (`Perdin`), pengaturan akun & periode OKR, Activity Log, manajemen peran (`Level & Hak Akses`), serta `Page Control`.
 
-Selain level, akun bisa diberi tanda tambahan:
-
-- **HR**: mengelola OKR, raport, anggota, dan memverifikasi perjalanan dinas (HCGA).
-- **Finance**: mencatat pembayaran perjalanan dinas.
-- **Approver final**: persetujuan akhir perjalanan dinas (biasanya Direksi).
-- **Eksternal**: untuk mitra, vendor, atau freelancer. Akun ini hanya bisa memakai Workspace (lihat 1.1).
-
-Plotting yang berlaku saat ini:
-
-| Menu | Staff | Manager | VP | Direksi | HR | Helpdesk |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Dashboard | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| OKR Monitoring | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Raport OKR | | | | | ✓ | ✓ |
-| Workspaces | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Direct Messages | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Perjalanan Dinas | ✓ | ✓ | ✓ | ✓ | ✓ (+ Konfigurasi) | ✓ (+ Konfigurasi) |
-| Pengaturan | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| Page Control | | | | ✓ | ✓ | ✓ |
-| Activity Log | | | | | | ✓ |
-| Level & Hak Akses | | | | | | ✓ |
-
-Membuka halaman tanpa izin, misalnya lewat tautan yang dibagikan orang lain,
-akan menampilkan pesan **"Tidak punya akses"**.
-
-### 1.1 Akun eksternal (mitra, vendor, freelancer)
-
-Akun bertanda **Eksternal** sengaja dibatasi, apa pun level yang dipilih:
-
-| Bisa | Tidak bisa |
-|---|---|
-| Membuka **Workspaces**, tetapi hanya workspace tempat ia diundang sebagai anggota | Melihat workspace lain, termasuk workspace publik |
-| Melihat, membuat, dan mengerjakan task di workspace itu: status, komentar, lampiran, Timeline | Membuat workspace baru |
-| Menerima notifikasi workspace | Dashboard, OKR, Raport, Direct Messages, Perjalanan Dinas, halaman konten, Activity Log |
-| **Pengaturan**: Profil, Notifikasi, Keamanan (ganti password) | Melihat daftar karyawan. Di pemilih penanggung jawab, ia hanya melihat rekan satu workspace. |
-
-Setelah masuk, akun eksternal langsung dibawa ke halaman **Workspaces**. Tautan ke halaman lain otomatis dialihkan ke sana, dan server menolak akses ke data selain workspace.
-
-Akun eksternal juga **dikeluarkan dari sistem lain**. Aturan ini dijaga di server, bukan hanya di tampilan:
-
-| Modul | Aturan untuk akun eksternal |
-|---|---|
-| **OKR** | Tidak bisa dijadikan leader atau assignee Key Result (bulanan maupun tahunan). Tidak ikut Rangking Performa di dashboard, termasuk dashboard publik. |
-| **Raport OKR** | Tidak muncul di daftar karyawan dan tidak dikirimi raport. |
-| **Perjalanan Dinas** | Tidak bisa menjadi PIC, VP project, peserta, atau approver final. Tidak menerima notifikasi HCGA/Finance. |
-| **Direct Messages** | Tidak bisa dikirimi pesan. |
-| **Lainnya** | Tidak muncul di pencarian anggota, pilihan VP divisi, atau daftar Super Admin. |
-
-Supaya data tetap rapi, ada dua batasan saat memasang penanda Eksternal:
-
-- Anggota yang masih memegang **Key Result di periode aktif** atau masih terlibat di **perjalanan dinas yang sedang berjalan** tidak bisa langsung ditandai eksternal. Alihkan dulu tugasnya ke anggota lain. Data periode yang sudah ditutup tetap tersimpan sebagai riwayat.
-- Penanda Eksternal tidak bisa digabung dengan tanda **HR**, **Finance**, atau **Approver final**. Saat kotak Eksternal dicentang, ketiga tanda itu otomatis dilepas.
-
-Penanda Eksternal tidak berlaku untuk level **Helpdesk**.
-
-Cara membuat akun eksternal ada di bagian 12.1.
-
-## 2. Masuk, keluar, dan lupa password
-
-![Halaman masuk](panduan/gambar/02-login.png)
-
-**Masuk**
-
-1. Buka alamat aplikasi, lalu klik **Masuk** di kanan atas.
-2. Isi **Email** dan **Password** dari Helpdesk. Ikon mata menampilkan password yang diketik.
-3. Klik **Masuk**. Anda langsung dibawa ke Dashboard.
-
-Jika muncul "Email atau password salah.", periksa kembali isian Anda.
-
-Setelah beberapa kali gagal, aplikasi meminta Anda **menunggu beberapa menit**.
-Ini perlindungan terhadap tebakan password.
-
-**Lupa password.** Klik **Lupa password?**. Aplikasi tidak mengirim email reset.
-Hubungi **Helpdesk Nyalanesia**; Helpdesk akan mengatur password baru untuk Anda.
-
-**Keluar**
-
-1. Klik nama Anda di kanan atas.
-2. Pilih **Keluar**.
-
-Sesi langsung dicabut dan Anda kembali ke halaman publik.
-
-**Tanpa login**, halaman utama menampilkan **Dashboard OKR publik**: ringkasan
-objective, key result, rata-rata progres, dan rangking performa periode aktif.
-
-![Dashboard publik](panduan/gambar/01-dashboard-publik.png)
-
-## 3. Tata letak layar
-
-![Dashboard](panduan/gambar/03-dashboard.png)
-
-| Area | Fungsi |
-|---|---|
-| **Sidebar kiri** | Menu utama, halaman konten dari Page Control (mis. panduan internal), dan daftar **Workspace aktif** |
-| **Kotak pencarian** (atas) | Cari task, workspace, anggota, atau objective. Ketik minimal 2 huruf. Pintasan: **⌘K** / **Ctrl+K**. Memilih **anggota** dari hasil pencarian langsung membuka pesan dengannya. |
-| **Lonceng** | Notifikasi. Angka merah menunjukkan jumlah yang belum dibaca. Klik notifikasi untuk membuka item terkait; **Semua dibaca** menandai semuanya sudah dibaca. |
-| **Nama Anda** (kanan atas) | **Profil saya**, **Pengaturan**, **Mode gelap/terang**, **Keluar** |
-| **Ikon bulan** (bawah sidebar) | Beralih mode gelap/terang |
-
-Di ponsel, sidebar disembunyikan; buka lewat tombol **☰ Menu** di kiri atas.
-
-## 4. Dashboard OKR
-
-Dashboard merangkum OKR periode aktif:
-
-- Jumlah objective dan key result.
-- Rata-rata progres (berbobot) dan revenue periode.
-- Objective dan key result yang tercapai.
-- Grafik tren.
-- **Rangking Performa** per anggota.
-
-Tombol di atas kartu mengatur apa yang ditampilkan:
-
-- **OKR Bulanan / OKR Tahunan**: memilih jenis periode.
-- **Semua OKR / OKR Saya**: OKR Saya hanya menampilkan key result tempat Anda menjadi leader atau assignee.
-- **Semua divisi**: menyaring rangking per divisi.
-
-## 5. OKR Monitoring — mengisi capaian key result
-
-![OKR Monitoring](panduan/gambar/04-okr-monitoring.png)
-
-Halaman ini menampilkan semua objective periode aktif beserta key result-nya.
-Label di atas daftar menghitung status KR: **Kick off**, **On track**,
-**Problem**, dan **Tertinggal**.
-
-**Mengisi hasil (khusus leader key result)**
-
-1. Klik **OKR saya** untuk menampilkan KR Anda saja.
-2. Klik nama key result, atau ikon pensil di barisnya.
-3. Isi **Hasil**. Target ditampilkan di bawah kolom.
-   - Untuk tipe **1 Atau 0**, pilih **Belum (0)** atau **Sudah (1)**.
-   - Untuk tipe **Check**, centang item yang selesai.
-4. Tulis **Catatan**: kendala atau rencana tindak lanjut.
-5. Klik **Simpan** → muncul "Perubahan disimpan".
-
-![Mengisi hasil key result](panduan/gambar/05-okr-isi-hasil.png)
-
-> **Siapa yang boleh mengisi?** Hanya **leader** key result tersebut, HR, dan
-> Helpdesk. Assignee yang bukan leader bisa melihat KR, tetapi tidak bisa
-> mengubah hasilnya. Penolakan ini juga berlaku di server.
->
-> Tipe, bobot, target, tanggal, leader, assignee, dan status monitoring tidak
-> diubah di sini, melainkan di **Master OKR** (bagian 10).
-
-## 6. Workspaces — proyek & task
-
-Workspace adalah ruang kerja proyek. Isinya tersusun bertingkat:
-**Category → List → Task**.
-
-![Daftar workspace](panduan/gambar/06-workspaces.png)
-
-### 6.1 Membuat workspace
-
-1. Buka **Workspaces**, lalu klik **+ Workspace**.
-2. Isi **Nama workspace** (wajib) dan **Deskripsi** (opsional). Pilih **Ikon** dan **Warna**.
-3. Pilih **Visibilitas**:
-   - **Public**: terlihat seluruh tim.
-   - **Private**: hanya terlihat oleh anggota workspace.
-4. Pilih **Anggota**. Bisa juga ditambah belakangan. Setiap anggota mendapat notifikasi "Ditambahkan ke Workspace".
-5. Klik **Buat** → "Workspace dibuat". Workspace baru langsung muncul di daftar dan di sidebar **Workspace aktif**.
-
-### 6.2 Category, list, dan task
-
-![Isi workspace](panduan/gambar/07-workspace-list.png)
-
-1. Buka workspace, lalu klik **Category** (atau **Buat Category** bila masih kosong). Isi **Nama**, lalu **Simpan**.
-2. Di baris category, klik ikon **+ Tambah list**. Isi nama list, lalu **Simpan**.
-3. Di baris list, klik **+ Tambah task**. Isi:
-   - **Nama**
-   - **Deadline** (opsional)
-   - **Deskripsi** (opsional)
-   - **Penanggung jawab**: klik nama anggota untuk memilihnya.
-
-   Klik **Simpan**.
-
-Tab di atas daftar memilih task yang tampil:
-
-- **Aktif**: task yang belum selesai.
-- **My Tasks**: task yang ditugaskan kepada Anda.
-- **Selesai**: task yang sudah selesai.
-- **Semua**: seluruh task.
-
-Kartu angka menunjukkan total task, yang selesai, yang terlambat, dan jumlah anggota.
-
-### 6.3 Mengerjakan task
-
-![Detail task](panduan/gambar/09-task-detail.png)
-
-Klik nama task untuk membuka detailnya. Di sini Anda bisa:
-
-- Mengubah **status**: To Do, In Progress, Blocked, On Hold, Done. Perubahan langsung tersimpan.
-- Mengubah judul, deskripsi, **tanggal mulai**, **deadline**, dan penanggung jawab. Tanggal mulai dan deadline menentukan panjang bar di Timeline.
-- **Unggah** lampiran (maks. 10 MB), mengunduh lampiran, atau menghapusnya.
-- Menulis **komentar**: ketik lalu **Kirim** atau tekan Enter.
-- **Hapus task**.
-
-Untuk menandai task selesai dengan cepat, klik lingkaran di depan nama task.
-
-### 6.4 Empat tampilan
-
-Gunakan tombol **List**, **Board**, **Timeline**, dan **Kotak**.
-
-| Tampilan | Isi |
-|---|---|
-| **List** | Task per category dan list, lengkap dengan status, penanggung jawab, dan deadline |
-| **Board** | Kolom per status (To Do, In Progress, Blocked, On Hold, Done). Geser kartu ke kolom lain untuk mengubah statusnya. Bila kolom tidak muat di layar, gulir board ke samping. |
-| **Timeline** | Jadwal task dalam bentuk bar di atas kalender (Gantt), lihat 6.5 |
-| **Kotak** | Kartu task dikelompokkan per category |
-
-Di layar laptop (di bawah ± 1536 px), panel **Anggota tim**, **Tenggat terdekat**, dan **Aktivitas** pindah ke bawah saat Anda membuka Board atau Timeline. Dengan begitu kolom board dan kalender mendapat lebar penuh.
-
-![Tampilan board](panduan/gambar/08-workspace-board.png)
-
-### 6.5 Timeline
-
-![Tampilan timeline](panduan/gambar/08b-workspace-timeline.png)
-
-Setiap task tampil sebagai bar dari **tanggal mulai** sampai **deadline**. Task yang hanya punya deadline tampil sebagai bar satu hari. Warna bar mengikuti status (abu-abu To Do, biru In Progress, merah Blocked, oranye On Hold, hijau Done), dan task yang terlambat diberi garis tepi merah. Garis tegak biru menandai hari ini.
-
-**Mengatur tampilan**
-
-- **Category / Status / Tanpa grup**: mengelompokkan baris. Klik judul grup untuk melipat atau membukanya.
-- **Hari / Minggu / Bulan**: mengubah skala kalender.
-- **Hari ini**: menggulir kalender kembali ke hari ini.
-- Gulir ke samping untuk melihat tanggal lain. Kolom nama task dan baris tanggal tetap menempel di tempatnya.
-
-**Mengubah jadwal langsung di Timeline**
-
-| Yang ingin diubah | Caranya |
-|---|---|
-| Menggeser jadwal (mulai dan deadline sekaligus) | Seret bar ke kiri atau ke kanan |
-| Mengubah deadline | Arahkan kursor ke bar, lalu tarik **tepi kanan** bar |
-| Mengubah tanggal mulai | Tarik **tepi kiri** bar |
-| Menjadwalkan task yang belum punya tanggal | Klik tanggal yang diinginkan di baris task bertuliskan "Belum terjadwal" |
-| Membuka detail task | Klik bar (tanpa menggeser) atau klik nama task di kolom kiri |
-
-Selama menyeret, tanggal baru dan jumlah harinya tampil di atas bar. Perubahan langsung tersimpan begitu tombol mouse dilepas. Tekan **Esc** untuk membatalkan seretan.
-
-Jadwal hanya bisa diubah oleh anggota workspace. Bila Anda membuka workspace publik yang bukan milik Anda, Timeline hanya bisa dilihat.
-
-### 6.6 Mengelola workspace
-
-- **Atur** (di dalam workspace): mengubah nama, deskripsi, warna, dan visibilitas; menambah atau mengeluarkan anggota.
-- Di halaman **Workspaces**, pemilik workspace (atau Helpdesk) bisa memakai ikon:
-  - **Arsipkan**: workspace pindah ke tab **Arsip**.
-  - **Pulihkan**: mengembalikan workspace dari tab Arsip.
-  - **Hapus**: permanen, beserta seluruh category, list, dan task.
-
-## 7. Direct Messages
-
-![Direct Messages](panduan/gambar/10-direct-messages.png)
-
-**Memulai percakapan baru**
-
-1. Ketik nama rekan di **kotak pencarian atas**, minimal 2 huruf.
-2. Di kelompok **Anggota**, klik namanya. Aplikasi membuka percakapan dengannya.
-
-Cara ini berlaku dari halaman mana pun, termasuk saat Anda sedang berada di
-halaman Direct Messages.
-
-**Mengirim pesan**
-
-- Ketik di kolom **Tulis pesan…**, lalu klik **Kirim** atau tekan **Enter**.
-- Untuk melampirkan berkas, klik ikon **klip kertas**. Berkas yang mencurigakan ditolak.
-
-Tanda ✓ berarti pesan terkirim, ✓✓ berarti sudah dibaca.
-
-**Pesan masuk.** Saat Anda membuka halaman lain, pesan baru muncul sebagai
-popup **Pesan langsung** di pojok layar, dalam waktu ± 15 detik. Anda bisa
-membalas langsung dari popup itu.
-
-Kotak **Cari anggota…** di halaman Direct Messages hanya menyaring percakapan yang sudah ada.
-
-## 8. Perjalanan Dinas
-
-![Daftar perjalanan dinas](panduan/gambar/11-perdin-daftar.png)
-
-### 8.1 Alur persetujuan
-
-```
-Draft ──Ajukan──▶ (Konfirmasi PIC*) ──▶ Verifikasi HCGA ──▶ Menunggu VP ──▶ Menunggu Dirut ──▶ Disetujui ──▶ Diproses ──▶ Selesai
-                                            │                    │                │
-                                            └──── Kembalikan / Tolak (dengan alasan) ────┘
-```
-
-\* Tahap **Konfirmasi PIC** hanya muncul bila pengajuan dibuat atas nama orang
-lain. Bila Anda sendiri PIC-nya, pengajuan langsung masuk ke Verifikasi HCGA.
-
-Tahap VP bisa dilewati sesuai kebijakan di Konfigurasi.
-
-### 8.2 Membuat pengajuan (semua karyawan)
-
-![Form pengajuan](panduan/gambar/12-perdin-form.png)
-
-1. Buka **Perjalanan Dinas**, lalu klik **Buat Pengajuan**.
-2. **A. Identitas & Penugasan** — isi:
-
-   | Kolom | Keterangan |
-   |---|---|
-   | Program | opsional |
-   | **Nama kegiatan** | wajib |
-   | Lokasi | opsional |
-   | Klasifikasi area | pilih dari daftar |
-   | **Tanggal mulai** / **Tanggal selesai** | wajib |
-   | **PIC** | wajib; bawaannya Anda sendiri |
-   | **VP project** | wajib |
-   | Tujuan | opsional |
-
-3. **B. Peserta**: centang anggota yang ikut, minimal satu. Tanggal berangkat/kembali mengikuti tanggal kegiatan dan bisa diubah per peserta.
-4. **C. Rincian Biaya**: klik **Tambah baris** (minimal satu). Untuk setiap baris, isi:
-   - **Kategori**
-   - **Tanggal kebutuhan**
-   - **Metode**: *Kantor membayar langsung* atau *Transfer ke karyawan*. Untuk transfer, pilih juga penerimanya.
-   - **Nominal (Rp)**
-   - **Rincian**, mis. nomor penerbangan
-   - Peserta yang memakai biaya ini
-
-   Nominal **Uang saku** tidak diisi pengaju; nominalnya ditentukan HCGA.
-5. **D. Ringkasan** menghitung total yang diajukan, porsi kantor, dan porsi transfer.
-6. Pilih salah satu:
-   - **Simpan draf**: disimpan dulu tanpa diajukan.
-   - **Ajukan** → **Ya**: muncul "Pengajuan terkirim".
-
-Bila ada isian yang kurang, muncul kotak merah **"Pengajuan belum lengkap"** berisi daftar kekurangannya.
-
-### 8.3 Memberi keputusan (PIC, HCGA, VP, Direksi)
-
-Tab **Perlu tindakan saya** berisi pengajuan yang menunggu keputusan Anda. Klik
-**Detail** untuk membukanya.
-
-![Detail pengajuan](panduan/gambar/13-perdin-detail.png)
-
-1. **HCGA (HR)** memverifikasi setiap baris biaya:
-   - Isi nominal di kolom **Verifikasi** lalu klik ✓, atau klik **Verifikasi semua** bila semua sesuai pengajuan.
-   - Bila nominal dikoreksi, alasan wajib diisi minimal 5 karakter.
-   - Status **uang saku** tiap peserta juga diatur di sini.
-2. Di kartu **Keputusan Anda**, klik tombol yang sesuai: **Konfirmasi**, **Teruskan**, **Setujui**, **Tolak**, atau **Kembalikan**.
-3. Isi catatan. Untuk **Tolak** dan **Kembalikan**, alasan wajib diisi minimal 5 karakter.
-4. Klik **Simpan**, lalu **Ya**.
-
-Anda tidak bisa menyetujui pengajuan yang Anda buat sendiri.
-
-### 8.4 Setelah disetujui (HCGA & Finance)
-
-1. HCGA klik **Mulai proses** → status menjadi *Diproses*.
-2. Pemesanan bisa diperbarui lewat **Ubah pemesanan** di tiap baris biaya.
-3. Isi nominal **Realisasi** di setiap baris biaya, lalu klik ✓.
-   Pengajuan **tidak bisa diselesaikan** sebelum semua baris punya nominal realisasi.
-4. Klik **Selesaikan** → **Ya** → status menjadi *Selesai*.
-5. **Finance** mencatat transfer lewat **Catat bayar**: isi tanggal dan referensi transfer.
-
-Fitur lain di halaman detail:
-
-- **CSV** / **PDF**: mengunduh pengajuan.
-- **Lampiran**: unggah struk atau bukti persetujuan.
-- **Riwayat**: mencatat setiap tindakan.
-- **Revisi** dan **Batalkan**: tersedia untuk PIC sesuai status pengajuan.
-
-> **Tip:** klik **Segarkan** untuk memuat ulang daftar tanpa me-refresh halaman.
-
-## 9. Pengaturan pribadi
-
-Buka **Pengaturan** di sidebar, atau lewat menu nama Anda. Setiap orang punya tiga tab berikut:
-
-| Tab | Kegunaan |
-|---|---|
-| **Profil** | Mengubah **Nama lengkap** dan **Nama singkat**. Email hanya bisa diubah Helpdesk. → "Profil disimpan" |
-| **Notifikasi** | Memilih pengingat tenggat task (H-1, H-2, H-3, H-5, H-7, H-14) → **Simpan** |
-| **Keamanan** | Mengganti password |
-
-![Keamanan](panduan/gambar/18-keamanan.png)
-
-**Mengganti password**
-
-1. Buka tab **Keamanan**.
-2. Isi **Password lama**, **Password baru** (minimal 6 karakter), dan **Konfirmasi password baru**.
-3. Klik **Ubah password** → "Password berhasil diubah".
-
-Setelah itu, password lama tidak berlaku lagi.
-
-## 10. Untuk HR, Helpdesk & Direksi: mengelola OKR
-
-Tab tambahan di **Pengaturan**, tergantung hak akses Anda:
-
-- Periode OKR
-- Master OKR Bulanan / Tahunan
-- Anggota & Tim
-- Threshold Performa
-- Konfigurasi Sistem
-- Data & Privasi
-
-### 10.1 Periode OKR
-
-![Periode OKR](panduan/gambar/14-periode-okr.png)
-
-Urutan menyiapkan periode baru:
-
-1. **Periode tahunan.** Di kartu **Tambah Periode**, pilih **Tahunan**, isi tahun, lalu klik **Tambah Tahun ⟨tahun⟩**. Rentangnya otomatis 1 Januari – 31 Desember.
-2. **Periode bulanan.** Pilih **Bulanan**, pilih periode tahunan dan **Bulan**, lalu klik **Tambah Bulan**.
-3. **Aktifkan.** Di kartu **Periode OKR Aktif**, pilih bulan lalu klik **Jadikan Aktif**. Periode aktif inilah yang dipakai Dashboard dan Monitoring.
-4. **Periode Restrukturisasi** (opsional). Isi **Mulai** dan **Selesai**, lalu **Simpan**. Di luar rentang ini, hanya admin dan Direksi yang bisa menambah atau menghapus Objective. Mengisi hasil KR tidak dibatasi tanggal ini.
-
-Di **Riwayat Periode** Anda bisa:
-
-- mengisi target revenue dan realisasinya per bulan;
-- menutup atau mengaktifkan bulan;
-- menyembunyikan periode;
-- mengunci periode tahunan.
-
-### 10.2 Master OKR
-
-![Master OKR Bulanan](panduan/gambar/15-master-okr.png)
-
-1. Pilih periode di kanan atas, lalu klik **Tambah Objective**. Isi **Nama Objective** dan **Deskripsi**, lalu **Simpan**.
-2. Di kartu objective, klik **Tambah KR**, lalu isi:
-   - **Nama Key Result**
-   - **Leader**: pilih satu orang. Wajib; leader adalah orang yang mengisi hasil.
-   - **Assignees**: pilih satu atau lebih, lalu klik **Selesai**.
-   - **Tanggal Mulai** dan **Tanggal Selesai**: wajib.
-   - **Bobot**: 1–5.
-   - **Tipe OKR**: Kuantitas, % progress, 1 Atau 0, Check, atau Waktu.
-   - **Capping Point**
-   - **Target**
-3. Klik **Simpan**.
-
-Mengubah dan menghapus:
-
-- Ubah KR lewat ikon pensil.
-- Hapus KR atau objective lewat ikon tempat sampah, lalu konfirmasi **Ya**.
-- Nama objective diubah dari halaman **OKR Monitoring**.
-
-## 11. Untuk HR & Helpdesk: Raport OKR
-
-![Raport OKR](panduan/gambar/16-raport-okr.png)
-
-1. Buka **Raport OKR**, lalu pilih **Periode** dan **Karyawan**.
-2. Raport menampilkan:
-   - identitas karyawan;
-   - total bobot, total nilai, capaian (%), dan predikat;
-   - rincian per objective.
-3. Pilih tindakan:
-   - **Cetak / PDF**: mencetak atau menyimpan raport sebagai PDF lewat dialog cetak browser.
-   - **Kirim**: mengirim raport PDF ke karyawan terpilih lewat Direct Message.
-   - **Kirim Ke Semua Anggota**: mengirim raport ke seluruh anggota yang terdaftar di OKR periode itu.
-
-> Raport dihitung dari key result tempat karyawan tercatat sebagai
-> **assignee**. Leader yang tidak sekaligus assignee akan mendapat raport kosong.
-
-## 12. Untuk Helpdesk: administrasi
-
-### 12.1 Anggota & Tim (Pengaturan → Anggota & Tim)
-
-![Anggota & Tim](panduan/gambar/17-anggota-tim.png)
-
-**Menambah anggota**
-
-1. Klik **Tambah Anggota**.
-2. Isi:
-   - **Nama Lengkap** dan **Panggilan / Username** (wajib)
-   - **Email** dan **Password**: dipakai untuk login
-   - **Divisi**, **Level**, dan **Jabatan**
-   - **Akun eksternal (hanya Workspace)**: centang untuk mitra, vendor, atau freelancer. Lihat 1.1.
-   - Tanda **HR**, **Finance**, atau **Approver final**, bila perlu (hanya Helpdesk)
-3. Klik **Simpan**.
-
-**Mengubah data atau mereset password**
-
-1. Klik ikon pensil di kartu anggota.
-2. Ubah data yang perlu. Untuk mereset password, isi kolom **Password**; kosongkan bila password tidak diubah.
-3. Klik **Simpan**.
-
-Kartu anggota eksternal ditandai badge **EKSTERNAL**. Untuk memberinya akses ke sebuah proyek, pemilik workspace menambahkannya sebagai anggota, lewat **Atur → + Tambah anggota…** atau saat membuat workspace. Untuk mencabut status eksternal, buka **Edit Anggota**, hapus centang **Akun eksternal**, lalu simpan.
-
-**Impersonate (masuk sebagai anggota)** — untuk membantu memecahkan masalah:
-
-1. Klik **Impersonate** di kartu anggota, lalu **Ya**.
-2. Banner kuning **"Mode impersonasi"** muncul di atas layar.
-3. Selesai membantu, klik **Kembali ke akun saya**.
-
-Selama impersonasi, password dan data perjalanan dinas tidak bisa diubah.
-
-**Menghapus anggota:** klik ikon tempat sampah, lalu **Ya**. Penghapusan ini permanen.
-
-**Divisi:** ditambah lewat **Tambah Divisi**, berisi nama, warna, dan VP divisi.
-
-### 12.2 Level & Hak Akses
-
-![Level & Hak Akses](panduan/gambar/19-level-hak-akses.png)
-
-- **Kelola** di kartu level membuka daftar izin per modul (Lihat, Buat, Edit, Hapus, dan seterusnya). Centang izin yang diinginkan, lalu klik **Simpan Permissions**.
-- **Buat Level Baru** menambah level khusus. Level bawaan bertanda *System* tidak bisa dihapus.
-- **Super Admin** memberi akses penuh kepada anggota tertentu.
-
-### 12.3 Page Control — halaman konten internal
-
-![Page Control](panduan/gambar/20-page-control.png)
-
-**Membuat halaman** (mis. panduan cuti, SOP)
-
-1. Klik **Halaman baru** dan isi judulnya.
-2. Tulis isinya di tab **Tulis** (atau **HTML**). Cek hasilnya di **Pratinjau**.
-3. Ubah status dari **Draf** menjadi **Terbit**, lalu klik **Simpan**.
-
-Halaman yang terbit tampil di sidebar semua pengguna, dikelompokkan per **Kategori**.
-
-Halaman yang dihapus masuk ke **Sampah** dan masih bisa dipulihkan. **Riwayat versi** menyimpan versi-versi lama sebuah halaman.
-
-### 12.4 Activity Log
-
-![Activity Log](panduan/gambar/21-activity-log.png)
-
-Activity Log mencatat semua aktivitas: masuk/keluar, perubahan OKR, workspace,
-anggota, dan sebagainya.
-
-Catatan bisa disaring berdasarkan teks, pelaku, jenis aksi, dan rentang tanggal.
-Klik sebuah baris untuk melihat rincian perubahannya, atau klik **Unduh CSV**
-untuk mengekspor.
-
-### 12.5 Data & Privasi
-
-- **Backup database**: mengunduh salinan lengkap database.
-- **Export**: semua data, atau data satu anggota, dalam format JSON.
-- **Import**: **mengganti seluruh data**. Hanya lakukan bila benar-benar paham akibatnya, dan setelah membuat backup.
-
-## 13. Pertanyaan umum
-
-**Menu yang saya butuhkan tidak ada.**
-Hak akses level Anda belum mencakup menu itu. Minta Helpdesk mengaturnya di
-**Level & Hak Akses**.
-
-**Saya tidak bisa mengisi hasil key result.**
-Hanya **leader** KR (serta HR dan Helpdesk) yang boleh mengisi. Pastikan Anda
-dipilih sebagai leader di Master OKR.
-
-**Raport saya kosong padahal saya leader KR.**
-Raport menghitung KR tempat Anda tercatat sebagai **assignee**. Minta HR
-menambahkan Anda sebagai assignee.
-
-**Saya tidak menerima notifikasi saat ditugaskan task.**
-Notifikasi "Task Baru Ditugaskan" dikirim ke setiap penanggung jawab, kecuali
-pembuat task sendiri. Periksa lonceng notifikasi. Pengingat tenggat mengikuti
-pilihan di **Pengaturan → Notifikasi**.
-
-**Lupa password atau akun terkunci.**
-Hubungi Helpdesk. Batas percobaan masuk akan pulih sendiri setelah ± 15 menit.
+---
+
+## 2. Akses, Login, & Profil Akun
+
+### Cara Masuk (Login)
+1. Buka **[https://workspace.nyalanesia.id](https://workspace.nyalanesia.id)** melalui browser (Chrome, Edge, Safari, atau Firefox versi terbaru).
+2. Masukkan **Email perusahaan** dan **Password** Anda, lalu klik **Masuk**.
+3. Setelah masuk, Anda akan langsung diarahkan ke halaman utama **Tugas Saya**.
+
+### Ganti Password & Keluar
+* Klik **nama/avatar Anda** di pojok kanan atas topbar.
+* Pilih **Pengaturan** untuk mengganti password atau memperbarui profil.
+* Pilih **Mode Gelap / Mode Terang** untuk menyesuaikan tema tampilan.
+* Pilih **Keluar** untuk mengakhiri sesi di perangkat yang sedang dipakai.
+
+> **Lupa Password?** Hubungi tim **Helpdesk / HR** agar password akun Anda dapat direset.
+
+---
+
+## 3. Mengenal Tata Letak & Navigasi Sidebar
+
+Tampilan Nyala Workspace terdiri dari **Topbar** di bagian atas dan **Sidebar** di sebelah kiri:
+
+### Topbar (Bagian Atas)
+* **Pencarian Global (`⌘K` / `Ctrl+K`):** Cari tugas, workspace, atau nama rekan kerja secara cepat. Klik nama rekan kerja untuk langsung membuka ruang chat Direct Messages.
+* **Lonceng Notifikasi:** Menampilkan pemberitahuan terbaru (undangan agenda, penugasan task, pengumuman baru, DM). Klik notifikasi untuk langsung melompat ke item terkait.
+* **Menu Profil:** Akses cepat ke Profil, Pengaturan, ganti tema, dan Keluar.
+
+### Sidebar (Bagian Kiri)
+Menu dikelompokkan secara rapi dan dapat dilipat/dibuka (*collapsible*). Secara **default**, hanya **Kerja Harian** dan **Workspace aktif** yang terbuka agar navigasi harian tetap ringkas:
+
+| Grup Menu | Daftar Halaman | Keterangan |
+| :--- | :--- | :--- |
+| **Kerja Harian** *(terbuka default)* | Tugas Saya, Workspace, Pengumuman, Agenda, Kalender, Direct Messages | Aktivitas operasional harian |
+| **OKR & Performa** | Dashboard, Divisi Saya, OKR Monitoring, Raport OKR, Karyawan | Pemantauan target & performa |
+| **Operasional** | Perjalanan Dinas, Pengaturan | Pengajuan Perdin & pengaturan |
+| **Administrasi** | Activity Log, Level & Hak Akses, Page Control | Khusus Helpdesk / Admin |
+| **Workspace aktif** *(terbuka default)* | Daftar workspace yang Anda ikuti | Workspace OKR bulanan (berbadge `OKR`) selalu disematkan di paling atas |
+
+### Indikator Angka (Unread Counter)
+Sidebar menampilkan badge angka secara *real-time* untuk membantu Anda tidak melewatkan hal penting:
+* **Badge Merah** pada **Pengumuman** (belum dibaca), **Agenda** (undangan belum dijawab RSVP), **Direct Messages** (pesan belum dibaca), dan **Workspace aktif** (aktivitas belum dibaca).
+* **Badge Abu-abu** pada **Tugas Saya** (jumlah tugas aktif milik Anda).
+
+---
+
+## 4. Kerja Harian
+
+### 4.1 Tugas Saya
+Halaman utama tempat seluruh pekerjaan, komunikasi penting, dan ringkasan OKR pribadi berkumpul:
+
+1. **Banner Perlu Perhatian:** Peringatan otomatis jika ada tugas terlambat, tugas jatuh tempo hari ini, agenda hari ini, atau Key Result berstatus `Problem`.
+2. **Pengumuman & Notifikasi Achievement:**
+   * Menampilkan pengumuman resmi yang belum Anda baca serta notifikasi **Achievement** terbaru dengan warna kartu sesuai tier (**Emas** Dari Direksi, **Biru** Dari Atasan, **Merah** Dari Rekan, **Abu-abu** Apresiasi Diri).
+   * Klik **✓ Dibaca** untuk menandai sudah dibaca agar daftar tetap bersih.
+3. **Agenda Mendatang (14 Hari):**
+   * Menampilkan jadwal terdekat Anda.
+   * Anda dapat langsung klik tombol **Hadir** atau **Tidak** (beserta alasan opsional) langsung dari kartu tanpa harus pindah halaman.
+   * Klik baris agenda untuk membuka detail lengkap.
+4. **Daftar Tugas & Subtugas:**
+   * Dikelompokkan otomatis menjadi **Terlambat**, **Hari ini**, **Mendatang**, **Tanpa tenggat**, dan **Selesai**.
+   * Mencakup tugas dari **Workspace biasa** maupun **Initiative/Subtugas OKR** (bebas duplikat).
+   * Centang kotak di kiri untuk menandai selesai, klik panah untuk melihat/menambah subtugas inline, atau klik **+ Tugas baru** untuk menambah tugas cepat.
+5. **Ringkasan Performa & Key Result Saya:**
+   * Menampilkan nilai performa bulan aktif, tier, konsekuensi/apresiasi, serta daftar **Key Result** Anda lengkap dengan tombol cepat **Check-in M1–M4**.
+
+---
+
+### 4.2 Workspace & Proyek
+Digunakan untuk mengelola proyek harian maupun eksekusi OKR bulanan secara kolaboratif:
+
+* **Workspace Terintegrasi OKR (`[Bulan Tahun Workspace]`):**
+  * Dibuat otomatis untuk setiap periode OKR aktif dan disematkan di atas daftar **Workspace aktif** dengan badge **`OKR`**.
+  * Berisi 5 kategori standar (*Penjualan dan Pemasaran*, *Keuangan dan SDM*, *Program*, *Digital*, *Back End Program*) dan daftar List yang tersinkronisasi dengan Objective OKR.
+  * Initiative & Subtugas yang dibuat di OKR Monitoring akan otomatis muncul sebagai task & subtugas berhirarki di Workspace ini (dan status centangnya tersinkronisasi dua arah).
+* **Mode Tampilan Workspace:**
+  * **List:** Daftar tugas terstruktur; subtugas tampil menjorok ke dalam (`↳`) di bawah tugas induk dengan tombol lipat/buka dan indikator `selesai/total`.
+  * **Board (Kanban):** Kartu tugas per status (*To Do*, *In Progress*, *Review*, *Done*); kartu menampilkan tugas induk beserta chip jumlah subtugas.
+  * **Timeline:** Jadwal kerja berbasis rentang tanggal mulai–tenggat.
+  * **Kotak:** Ringkasan kartu proyek.
+* **Detail Tugas:** Klik tugas untuk membuka panel detail (deskripsi, **Leader** & **Assignee** via `AssigneePicker`, tanggal, prioritas, subtugas, komentar, lampiran file).
+
+---
+
+### 4.3 Pengumuman
+Digunakan oleh **Direksi, VP, HR, atau Admin/Helpdesk** untuk menyampaikan informasi resmi ke karyawan:
+
+* **Membuat Pengumuman (`+ Pengumuman`):** Isi judul, isi pengumuman, tanggal kedaluwarsa (opsional), dan pilih target penerima menggunakan **3 tab seragam**:
+  * **Semua:** Seluruh karyawan aktif internal.
+  * **Per Divisi:** Pilih satu atau lebih divisi.
+  * **Cari Nama:** Pilih karyawan tertentu dengan pencarian nama.
+* **Tanda Baca (*Read Receipts*):** Setiap karyawan yang menekan **✓ Dibaca** akan tercatat di daftar pembaca sehingga pengirim dapat memantau siapa saja yang sudah dan belum membaca.
+
+---
+
+### 4.4 Agenda & Konfirmasi Kehadiran (RSVP)
+Untuk mengelola meeting, kegiatan kantor, event, dan pelatihan beserta pencatatan kehadiran:
+
+* **Filter Tampilan:** Beralih antara **Agenda saya** (agenda yang Anda buat/diundang) dan **Semua agenda**.
+* **Membuat Agenda (`+ Agenda`):**
+  * Lengkapi Judul, Jenis (*Meeting*, *Kegiatan kantor*, *Event*, *Pelatihan*, *Lainnya*), Tanggal, Jam (atau centang **Seharian**), Tempat, Tautan online, Jenis Kehadiran (**Wajib hadir** / **Opsional**), Batas konfirmasi, Yang disiapkan, dan Keterangan.
+  * Pilih peserta undangan menggunakan picker **Semua | Per Divisi | Cari Nama** (pilihan antar tab otomatis tersinkronisasi).
+* **Konfirmasi Kehadiran (RSVP):**
+  * Klik **Hadir** atau **Tidak** (dapat menyertakan alasan tidak hadir).
+  * Klik judul agenda untuk membuka tabel daftar undangan beserta status jawaban, waktu jawab, dan alasan tiap peserta.
+* **Penguncian Otomatis Agenda Terlewat (`🔒 Terkunci`):**
+  * Agenda yang tanggal atau jam berakhirnya (WIB) sudah terlewat otomatis pindah ke bagian **Sudah lewat** dan berstatus **Terkunci**.
+  * Agenda terkunci **tidak dapat diubah, dihapus, digeser, maupun diubah RSVP-nya**.
+  * Peserta yang tidak memberikan respon Hadir/Tidak hadir hingga agenda berakhir akan tampil berwarna **abu-abu** dengan status **`Tidak merespon`** dan keterangan *"Tidak memberikan konfirmasi hingga agenda berakhir"*.
+
+---
+
+### 4.5 Kalender
+Menampilkan tampilan kalender bulanan untuk seluruh agenda:
+* Navigasi antar bulan (`‹`, **Hari ini**, `›`) serta filter **Semua agenda** vs **Agenda saya**.
+* Klik tanggal kosong untuk langsung membuat agenda baru pada tanggal tersebut.
+* **Drag & Drop:** Seret agenda yang masih aktif ke tanggal lain untuk memindahkan jadwal (khusus pembuat/admin). Agenda yang sudah terlewat ditandai ikon gembok (`🔒`) dan tidak dapat digeser.
+
+---
+
+### 4.6 Direct Messages (DM)
+Ruang obrolan langsung 1-on-1 antar anggota tim di dalam Nyala Workspace:
+* Pilih rekan kerja dari daftar percakapan atau cari melalui **Pencarian Global (`⌘K`)**.
+* Pesan yang belum dibaca akan memunculkan badge merah di sidebar **Direct Messages** dan otomatis berkurang saat percakapan dibuka.
+
+---
+
+## 5. OKR & Performa
+
+### 5.1 Dashboard OKR & Achievement
+Memberikan gambaran menyeluruh capaian perusahaan pada periode aktif:
+* **Ringkasan Perusahaan:** Total skor OKR, progres per Objective, rata-rata progres per Divisi, dan Ranking Performa.
+* **Feed Achievement (Apresiasi Capaian):**
+  * Siapa saja (karyawan aktif internal) dapat mengirim apresiasi lewat tombol **`+ Achievement`**.
+  * Pilih penerima melalui picker **Cari Nama | Per Divisi | Semua**.
+  * **4 Tier Visual Otomatis:**
+    | Tier | Label | Warna & Ikon | Kapan Muncul |
+    | :--- | :--- | :--- | :--- |
+    | **Direksi** | `Dari Direksi` | Emas — Ikon Trophy | Pengirim berstatus Direksi / BOD |
+    | **Atasan** | `Dari Atasan` | Biru — Ikon Bintang | Pengirim berstatus VP / Manager / HR / Admin |
+    | **Rekan** | `Dari Rekan` | Merah — Ikon Jempol | Pengirim rekan kerja sejawat (Staff, dll.) |
+    | **Diri Sendiri** | `Apresiasi Diri` | Abu-abu — Ikon Centang | Penerima **hanya diri sendiri** |
+  * Setiap Achievement mendukung komentar **Balas** inline dan otomatis tampil sebagai notifikasi di **Tugas Saya** karyawan.
+
+---
+
+### 5.2 Divisi Saya
+Halaman fokus per divisi (pecahan dari Dashboard OKR) untuk memantau kinerja tim secara spesifik:
+* **Filter Divisi & Periode** di kanan atas.
+* **4 Kartu Ringkasan:** Rata-rata Performa divisi, jumlah Key Result divisi, progres Tugas OKR bulan ini, dan jumlah Achievement divisi.
+* **Tabel Performa Anggota Divisi:** Menampilkan nilai bulan lalu, nilai bulan ini, status performa, peringkat perusahaan, jumlah tugas OKR selesai, jumlah terlambat, dan total achievement per anggota.
+* **OKR Divisi (Urut Capaian Terendah):** Memudahkan fokus pada KR yang butuh perhatian. Urutan penanggung jawab selalu konsisten (**Leader** di kiri, **Assignee** di kanan).
+  * Tombol **`Check-in X/4`** hanya aktif pada KR yang di-assignee/dipimpin oleh Anda.
+* **Tugas Aktif Divisi:** Menampilkan khusus tugas yang terhubung langsung ke OKR (**Initiative** & **Subtugas**). Klik item untuk langsung membuka drawer Key Result terkait. *(Tugas dari workspace biasa hanya tampil di Tugas Saya).*
+* **Achievement Divisi:** Feed apresiasi khusus anggota divisi terpilih.
+
+---
+
+### 5.3 OKR Monitoring, Check-in Mingguan, & Initiatives
+Pusat pemantauan dan pelaporan progres OKR bulanan (dan tahunan):
+* **Tampilan & Filter:** Beralih antara tampilan **Kartu** dan **Tabel**; saring berdasarkan pencarian, Leader, Assignee, status (*On track*, *Problem*, *Tertinggal dari laju*), serta tombol **Buka semua / Tutup semua**.
+* **Indikator Laju Waktu:** Menampilkan persentase waktu periode yang sudah berjalan untuk mendeteksi KR yang tertinggal dari jadwal.
+* **Inline Collapse Initiatives:** Klik badge `X/Y ▾` pada kartu/baris KR untuk langsung melihat dan mencentang daftar Initiative tanpa harus membuka drawer.
+* **Drawer Detail Key Result (Klik KR):**
+  1. **Check-in Mingguan (`M1–M4`):**
+     * **Aturan Ketat:** Check-in **hanya dapat dilakukan pada OKR yang di-assignee (atau dipimpin) oleh Anda**.
+     * Minggu yang sudah terlewat akan terkunci otomatis (`🔒`) agar disiplin pelaporan mingguan terjaga.
+     * Isi nilai realisasi (`qty_result`), status monitoring, dan catatan progres, lalu simpan.
+  2. **Initiatives & Subtugas:**
+     * Tambah **Initiative** baru (via panel samping slide-over) lengkap dengan PIC (`AssigneePicker`), tenggat, dan tautan List di Workspace OKR.
+     * Tambah **Subtugas** 1 level di bawah Initiative; status selesai otomatis tersinkronisasi ke Workspace OKR.
+  3. **Riwayat Perubahan:** Mencatat seluruh pembaruan nilai, check-in, dan initiative pada KR tersebut.
+
+---
+
+### 5.4 Raport OKR
+*(Khusus HR, Helpdesk, atau peran yang diberi izin)*
+* Memeriksa ringkasan skor akhir, klasifikasi performa (*Super*, *High*, *Middle*, *Low*, *Bad*), serta tindak lanjut/konsekuensi tiap karyawan per periode.
+* **Cetak PDF Individual** atau **Unduh ZIP Massal** seluruh raport karyawan dalam satu klik.
+* Mengirim notifikasi raport periode ke karyawan terkait.
+
+---
+
+### 5.5 Karyawan & Profil Performa 12 Bulan
+* **Klasemen Karyawan:** Urutkan performa berdasarkan **Bulan ini** atau **Rerata 12 bulan**, saring per divisi, lihat perubahan peringkat (`▲▼`), grafik mini (**Sparkline 5 bulan**), serta rasio penyelesaian & ketepatan waktu tugas.
+* **Profil Karyawan (Klik Nama):**
+  * Menampilkan **Grafik Performa 12 Bulan** dengan garis batas threshold (`60%`, `85%`, `95%`, `120%`).
+  * **Histori Performa** per bulan beserta keterangan **Tindak Lanjut**.
+  * Daftar **Achievement**, **OKR**, dan rincian **Tugas** milik karyawan tersebut.
+
+---
+
+## 6. Operasional
+
+### 6.1 Perjalanan Dinas (Perdin)
+Modul pengajuan hingga pertanggungjawaban perjalanan dinas:
+* **Pengajuan:** Buat pengajuan baru (tujuan, tanggal kegiatan, rincian komponen biaya/estimasi, lampiran pendukung).
+* **Persetujuan Berjenjang:** Alur approval sesuai konfigurasi (Atasan → HR/Finance → Direksi) lengkap dengan notifikasi status.
+* **Konfigurasi Perdin:** *(Khusus HR / Admin / izin `perdin.config`)* Mengatur standar biaya, kategori, dan alur persetujuan.
+
+### 6.2 Pengaturan
+* **Profil & Keamanan:** Ubah informasi akun dan ganti password.
+* **Pengaturan Periode OKR & Master OKR:** *(Khusus HR / Direksi / Helpdesk)* Mengelola periode bulanan/tahunan, membuka/mengunci periode restrukturisasi atau check-in, serta mengelola daftar anggota tim (termasuk mengaktifkan/menonaktifkan akun karyawan).
+
+---
+
+## 7. Administrasi (Khusus Helpdesk / Admin)
+
+* **Activity Log:** Audit trail lengkap seluruh aktivitas sistem (perubahan OKR, task, agenda, pengumuman, achievement, perdin) lengkap dengan filter waktu, modul, dan pelaku.
+* **Level & Hak Akses (`Role Management`):** Mengatur izin akses halaman dan aksi untuk setiap level/jabatan secara granular.
+* **Page Control:** Membuat dan mengatur halaman informasi/SOP internal yang dapat ditampilkan otomatis pada kategori di sidebar.
+* **Mode Impersonasi:** Helpdesk dapat melihat tampilan sebagai pengguna tertentu untuk membantu troubleshooting (ditandai banner kuning di bagian atas layar).
+
+---
+
+## 8. Matriks Hak Akses per Peran
+
+| Fitur / Aksi | Staff | Manager / VP | Direksi / BOD | HR | Helpdesk / Admin |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Tugas Saya, Workspace, Kalender, DM | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Buat Agenda & RSVP Kehadiran | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Kirim Achievement (+ Balas) | ✅ *(Dari Rekan / Diri)* | ✅ *(Dari Atasan)* | ✅ *(Dari Direksi)* | ✅ *(Dari Atasan)* | ✅ *(Dari Atasan)* |
+| Check-in Mingguan KR (`M1–M4`) | ✅ *(KR sendiri)* | ✅ *(KR sendiri)* | ✅ *(KR sendiri)* | ✅ *(KR sendiri)* | ✅ *(KR sendiri)* |
+| Kelola Initiative & Subtugas KR | ✅ *(KR/item sendiri)* | ✅ *(KR/item sendiri)* | ✅ | ✅ | ✅ |
+| Buat & Kelola Pengumuman | ❌ | ✅ *(VP)* | ✅ | ✅ | ✅ |
+| Kelola Master OKR & Periode | ❌ | Sesuai izin | ✅ | ✅ | ✅ |
+| Cetak & Kirim Raport OKR | ❌ | ❌ | Sesuai izin | ✅ | ✅ |
+| Activity Log, Role Management, Page Control | ❌ | ❌ | ❌ | ❌ | ✅ |
+
+> *Catatan: Akses halaman tertentu dapat disesuaikan sewaktu-waktu oleh Helpdesk melalui menu **Level & Hak Akses**.*
+
+---
+
+## 9. Ritme Kerja Disarankan (Harian, Mingguan, Bulanan)
+
+### Setiap Hari (5 Menit di Pagi Hari)
+1. Buka **Tugas Saya** → cek banner **Perlu Perhatian**.
+2. Baca **Pengumuman** & notifikasi **Achievement** baru, lalu klik **✓ Dibaca**.
+3. Konfirmasi kehadiran (**Hadir / Tidak**) pada **Agenda mendatang**.
+4. Perbarui progres & centang **Tugas / Initiative / Subtugas** yang selesai.
+
+### Setiap Minggu (Sebelum Batas Mingguan)
+1. Buka **OKR Monitoring** atau **Divisi Saya**.
+2. Lakukan **Check-in Mingguan (`M1–M4`)** pada seluruh Key Result yang di-assignee kepada Anda sebelum minggu berjalan terkunci.
+3. Berikan **Achievement** kepada rekan atau anggota tim yang menunjukkan capaian positif.
+
+### Setiap Akhir / Awal Bulan
+1. Evaluasi capaian akhir divisi di **Divisi Saya** dan **Karyawan**.
+2. HR & Manajemen memfinalisasi penilaian dan mendistribusikan **Raport OKR**.
+3. Pastikan periode OKR bulan baru telah aktif beserta **Workspace OKR** bulan berjalan.
+
+---
+
+## 10. Pertanyaan Umum (FAQ) & Pemecahan Masalah
+
+**1. Kenapa tombol Check-in pada sebuah Key Result tidak bisa diklik?**  
+Check-in hanya diizinkan pada Key Result di mana Anda terdaftar sebagai **Leader** atau **Assignee**, dan pada minggu (`M1–M4`) yang belum melewati batas waktu penguncian.
+
+**2. Kenapa agenda yang sudah lewat tidak bisa diedit atau diubah konfirmasi kehadirannya?**  
+Agenda yang tanggal atau jam berakhirnya (WIB) sudah terlewat otomatis **dikunci (`🔒 Terkunci`)** oleh sistem untuk menjaga keabsahan data kehadiran.
+
+**3. Kenapa tugas dari workspace biasa tidak muncul di "Tugas aktif" pada halaman Divisi Saya?**  
+Menu **Divisi Saya** berfokus khusus pada eksekusi OKR divisi, sehingga **Tugas aktif** hanya menampilkan **Initiative & Subtugas yang terhubung ke OKR**. Seluruh tugas dari workspace biasa tetap tampil lengkap di halaman **Tugas Saya**.
+
+**4. Kenapa saya tidak melihat halaman tertentu di sidebar?**  
+Cek apakah grup menu (*OKR & Performa*, *Operasional*, *Administrasi*) sedang dalam kondisi terlipat — klik nama grup untuk membukanya. Jika tetap tidak muncul, berarti level akun Anda belum memiliki izin akses halaman tersebut (hubungi Helpdesk).
+
+**5. Angka notifikasi (unread counter) di sidebar belum hilang setelah saya membuka item?**  
+Pastikan Anda sudah menekan tombol **✓ Dibaca** (untuk Pengumuman/Achievement) atau memilih **Hadir / Tidak** (untuk undangan Agenda). Jika masih tertahan, tekan *refresh* (`F5` / `⌘R`).
+
+---
+
+*Disusun untuk seluruh tim **PT Nyala Masadepan Indonesia**. Jika menemukan kendala teknis atau membutuhkan bantuan akses, hubungi **Helpdesk** melalui Direct Messages di Nyala Workspace.*

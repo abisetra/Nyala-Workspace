@@ -1,6 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
-import { SESSION_COOKIE, SESSION_TTL } from "../config.js";
+import { SESSION_COOKIE, SESSION_TTL, isWhatsAppFeatureEnabled, isLoginRateLimitDisabled } from "../config.js";
 import { db } from "../db/connection.js";
 import { createSession, getSession, deleteSession, cabutSesiLain } from "../db/sessions.js";
 import { requireAuth, requireAdminOrHelpdesk } from "../middleware/auth.js";
@@ -9,9 +9,11 @@ import { recordLog } from "../db/activity.js";
 const router = Router();
 
 // ---------- Sessions ----------
+const withFeatures = (u) => (u ? { ...u, features: { whatsapp: isWhatsAppFeatureEnabled() } } : u);
+
 router.get("/api/session", (req, res) => {
   if (!req.user) return res.status(401).json({ error: "no session" });
-  res.json(req.user);
+  res.json(withFeatures(req.user));
 });
 
 // ---------- Rate limit login (anti brute force) ----------
@@ -54,14 +56,16 @@ router.post("/api/session/login", async (req, res) => {
 
   const ipKey = "ip:" + (req.ip || "unknown");
   const mailKey = "email:" + String(email).toLowerCase();
-  const ipRes = hitLimit(ipKey, LOGIN_MAX_PER_IP);
-  const mailRes = hitLimit(mailKey, LOGIN_MAX_PER_EMAIL);
-  if (ipRes.blocked || mailRes.blocked) {
-    const retry = Math.max(ipRes.retryAfter, mailRes.retryAfter);
-    res.set("Retry-After", String(retry));
-    return res.status(429).json({
-      error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${Math.max(1, Math.ceil(retry / 60))} menit.`,
-    });
+  if (!isLoginRateLimitDisabled()) {
+    const ipRes = hitLimit(ipKey, LOGIN_MAX_PER_IP);
+    const mailRes = hitLimit(mailKey, LOGIN_MAX_PER_EMAIL);
+    if (ipRes.blocked || mailRes.blocked) {
+      const retry = Math.max(ipRes.retryAfter, mailRes.retryAfter);
+      res.set("Retry-After", String(retry));
+      return res.status(429).json({
+        error: `Terlalu banyak percobaan masuk. Coba lagi dalam ${Math.max(1, Math.ceil(retry / 60))} menit.`,
+      });
+    }
   }
 
   const member = db.prepare("SELECT * FROM members WHERE email = ? AND is_bot = 0").get(email);
@@ -94,7 +98,7 @@ router.post("/api/session/login", async (req, res) => {
     maxAge: SESSION_TTL,
     path: "/",
   });
-  res.json(getSession(sid));
+  res.json(withFeatures(getSession(sid)));
 });
 
 // CATATAN KEAMANAN: endpoint lama `POST /api/session` (login lewat memberId
@@ -117,7 +121,7 @@ router.delete("/api/session", (req, res) => {
       maxAge: SESSION_TTL,
       path: "/",
     });
-    return res.json(getSession(originalSid));
+    return res.json(withFeatures(getSession(originalSid)));
   }
 
   // Normal logout
@@ -161,7 +165,7 @@ router.post("/api/session/impersonate", requireAdminOrHelpdesk, (req, res) => {
     maxAge: SESSION_TTL,
     path: "/",
   });
-  res.json(getSession(sid));
+  res.json(withFeatures(getSession(sid)));
 });
 
 // Change Password: User can change their own password

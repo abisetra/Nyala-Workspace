@@ -21,3 +21,11 @@ export const OKR_SPACE_ID = "sp_okr";
 
 // Default UI color for newly-created spaces (terracotta flame).
 
+// Feature flag: WhatsApp hanya aktif di dev atau bila ENABLE_WHATSAPP_FEATURE=1
+export const isWhatsAppFeatureEnabled = () =>
+  process.env.ENABLE_WHATSAPP_FEATURE === "1" ||
+  (process.env.ENABLE_WHATSAPP_FEATURE !== "0" && process.env.NODE_ENV !== "production");
+
+// Urgent toggle: matikan rate limit login di produksi bila DISABLE_LOGIN_RATE_LIMIT=1
+export const isLoginRateLimitDisabled = () => process.env.DISABLE_LOGIN_RATE_LIMIT === "1";
+

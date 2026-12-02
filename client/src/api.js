@@ -580,4 +580,38 @@ export const api = {
     fetchJson(`/api/achievements/${id}/comments`, { method: "POST", body: JSON.stringify({ content }) }),
   deleteAchievement: (id) =>
     fetchJson(`/api/achievements/${id}`, { method: "DELETE" }),
+
+  // WhatsApp Gateway (GOWA / WAHA) & Template Notifikasi
+  getWhatsAppConfig: () => fetchJson("/api/whatsapp/config"),
+  saveWhatsAppConfig: (data) =>
+    fetchJson("/api/whatsapp/config", { method: "PUT", body: JSON.stringify(data) }),
+  saveWhatsAppTemplate: (key, data) =>
+    fetchJson(`/api/whatsapp/templates/${encodeURIComponent(key)}`, { method: "PUT", body: JSON.stringify(data) }),
+  resetWhatsAppTemplate: (key) =>
+    fetchJson(`/api/whatsapp/templates/${encodeURIComponent(key)}/reset`, { method: "POST", body: "{}" }),
+  testWhatsApp: (data) =>
+    fetchJson("/api/whatsapp/test", { method: "POST", body: JSON.stringify(data) }),
+  triggerWhatsAppDeadlines: (data = {}) =>
+    fetchJson("/api/whatsapp/trigger-deadlines", { method: "POST", body: JSON.stringify(data) }),
+  getWhatsAppOutbox: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))
+    ).toString();
+    return fetchJson(`/api/whatsapp/outbox${query ? "?" + query : ""}`);
+  },
+  retryWhatsAppOutbox: (id) =>
+    fetchJson(`/api/whatsapp/outbox/${encodeURIComponent(id)}/retry`, { method: "POST", body: "{}" }),
+  getWhatsAppMembers: () => fetchJson("/api/whatsapp/members"),
+  updateWhatsAppMemberPhone: (id, data) =>
+    fetchJson(`/api/whatsapp/members/${encodeURIComponent(id)}/phone`, { method: "PATCH", body: JSON.stringify(data) }),
+  getWhatsAppInbox: (params = {}) => {
+    const query = new URLSearchParams(
+      Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ""))
+    ).toString();
+    return fetchJson(`/api/whatsapp/inbox${query ? "?" + query : ""}`);
+  },
+  replyWhatsAppInbox: (id, data) =>
+    fetchJson(`/api/whatsapp/inbox/${encodeURIComponent(id)}/reply`, { method: "POST", body: JSON.stringify(data) }),
+  simulateWhatsAppWebhook: (data) =>
+    fetchJson("/api/whatsapp/webhook/simulate", { method: "POST", body: JSON.stringify(data) }),
 };

@@ -59,6 +59,7 @@ export const IZIN_HALAMAN = {
   activity: { izin: "activity_log.view" },
   "role-management": { izin: "role_management.view" },
   pages: { izin: "page_control.edit", hr: true },
+  whatsapp: { izin: "whatsapp.manage", hr: true },
   // Pengaturan (profil, notifikasi, keamanan) & halaman konten selalu terbuka;
   // tab admin di dalam Pengaturan diatur di SettingsView.
   settings: null,
@@ -74,9 +75,20 @@ export function akunEksternal(user) {
 }
 export const HALAMAN_EKSTERNAL = ["workspaces", "settings"];
 
+/** Fitur WhatsApp hanya aktif di dev (hidden di production kecuali diaktifkan server). */
+export function fiturWhatsAppAktif(user) {
+  if (user?.features?.whatsapp !== undefined) return Boolean(user.features.whatsapp);
+  if (typeof window !== "undefined") {
+    const h = window.location.hostname;
+    return h === "localhost" || h === "127.0.0.1";
+  }
+  return false;
+}
+
 /** Boleh membuka halaman `id`? Halaman tak terdaftar = boleh (mis. sub-halaman). */
 export function bolehHalaman(user, id) {
   if (!user) return false;
+  if (id === "whatsapp" && !fiturWhatsAppAktif(user)) return false;
   if (akunEksternal(user)) return HALAMAN_EKSTERNAL.includes(id);
   const aturan = IZIN_HALAMAN[id];
   if (!aturan) return true;

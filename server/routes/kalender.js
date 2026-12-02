@@ -10,6 +10,7 @@ import { createNotification } from "./notifications.js";
 import { ambilWorkspaceDanList } from "./saya.js";
 import { DateTimeWib } from "../lib/waktu-wib.js";
 import { agendaService, AGENDA_CATEGORIES } from "../services/agenda-service.js";
+import { whatsappService } from "../services/whatsapp-service.js";
 import { uid } from "../utils.js";
 
 const router = Router();
@@ -196,6 +197,19 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
       // Abaikan jika member tidak valid
     }
   }
+
+  // Notifikasi WhatsApp non-blocking ke peserta yang diundang
+  whatsappService.notifyAgendaInvited(req.user, pesertaUnik, {
+    id,
+    title: judul,
+    category: kategoriVal,
+    start_date,
+    start_time,
+    end_time,
+    location,
+    online_link,
+    attendance_type: attendanceVal,
+  });
 
   recordLog({
     actorId: req.user.id,

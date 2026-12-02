@@ -11,6 +11,7 @@ export function AreaChart({ t, data = [], height = 210, labelRataRata = "rata-ra
   // supaya grafik tidak membesar melebihi kartunya.
   const wadahRef = React.useRef(null);
   const [lebar, setLebar] = React.useState(640);
+  const [hover, setHover] = React.useState(null);
 
   React.useEffect(() => {
     const el = wadahRef.current;
@@ -55,7 +56,6 @@ export function AreaChart({ t, data = [], height = 210, labelRataRata = "rata-ra
   const gridY = [0, 25, 50, 75, 100];
   const rataRata = data.length ? data.reduce((n, d) => n + (Number(d.value) || 0), 0) / data.length : 0;
   const yRata = pad.top + h - (Math.max(0, Math.min(max, rataRata)) / max) * h;
-  const [hover, setHover] = React.useState(null);
 
   return (
     <div ref={wadahRef} style={{ width: "100%", height, overflow: "hidden" }}>

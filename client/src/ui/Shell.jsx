@@ -4,7 +4,7 @@
  */
 import React from "react";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
-import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, CalendarCheck, Users, Megaphone, Building2 } from "lucide-react";
+import { LayoutGrid, Target, Box, Settings, Search, Bell, ChevronDown, MessageSquare, MessageCircle, Moon, Sun, LogOut, User as UserIcon, Check, X, CheckCheck, FolderOpen, Menu, User as UserRound, Undo2, ShieldAlert, FileText, BarChart3, History, Plane, CheckSquare, Calendar, CalendarCheck, Users, Megaphone, Building2 } from "lucide-react";
 import { TAvatar } from "./kit.jsx";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
@@ -57,6 +57,7 @@ const GRUP_MENU = [
     key: "administrasi",
     label: "Administrasi",
     items: [
+      { id: "whatsapp", label: "WhatsApp", icon: MessageCircle },
       { id: "activity", label: "Activity Log", icon: History },
       { id: "role-management", label: "Level & Hak Akses", icon: ShieldAlert },
       { id: "pages", label: "Page Control", icon: FileText },
