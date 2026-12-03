@@ -54,6 +54,8 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
   // Slide-over drawer kanan untuk + Tambah Initiative / + Tambah Subtugas
   // { mode: "initiative" | "subtugas", parentIni?: object } | null
   const [slideTambah, setSlideTambah] = useState(null);
+  const [quickSubTitle, setQuickSubTitle] = useState("");
+  const [addingQuickSub, setAddingQuickSub] = useState(false);
   const [slideForm, setSlideForm] = useState({
     title: "",
     description: "",
@@ -184,35 +186,99 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
     }
   }
 
+  function bukaSlideEdit(item, parentIni = null) {
+    const isSub = Boolean(item?.parent_id);
+    const ids =
+      Array.isArray(item?.assignee_ids) && item.assignee_ids.length
+        ? [...new Set(item.assignee_ids.map(String).filter(Boolean))]
+        : item?.assignee_id
+          ? [String(item.assignee_id)]
+          : [];
+    setSlideForm({
+      title: item?.title || "",
+      description: item?.description || "",
+      status: item?.status || "todo",
+      priority: item?.priority || "medium",
+      leader_id: item?.leader_id ? String(item.leader_id) : "",
+      assignee_ids: ids,
+      pm_list_id: item?.pm_list_id ? String(item.pm_list_id) : "",
+      start_date: item?.start_date || "",
+      due_date: item?.due_date || "",
+      qty_target: item?.qty_target ?? "",
+      qty_result: item?.qty_result ?? "",
+      unit: item?.unit || "",
+    });
+    setSlideTambah({
+      mode: isSub ? "edit_subtugas" : "edit_initiative",
+      editingItem: item,
+      parentIni,
+    });
+    setQuickSubTitle("");
+  }
+
+  async function tambahSubtugasCepatDalamDrawer(parentItem) {
+    const judul = quickSubTitle.trim();
+    if (!judul || !kr?.id || !parentItem?.id) return;
+    try {
+      setAddingQuickSub(true);
+      await api.createKrInitiative(kr.id, {
+        title: judul,
+        parent_id: parentItem.id,
+        status: "todo",
+        priority: "medium",
+        pm_list_id: parentItem.pm_list_id || null,
+      });
+      setQuickSubTitle("");
+      await muat();
+      onUpdated?.();
+    } catch (err) {
+      showError("Gagal menambah subtugas: " + err.message);
+    } finally {
+      setAddingQuickSub(false);
+    }
+  }
+
   async function simpanSlideTambah(e) {
     e?.preventDefault?.();
     if (!kr?.id || !slideTambah || !slideForm.title.trim()) return;
-    const isSub = slideTambah.mode === "subtugas" && slideTambah.parentIni?.id;
+    const isEdit = Boolean(slideTambah.editingItem?.id);
+    const isSub =
+      slideTambah.mode === "subtugas" ||
+      slideTambah.mode === "edit_subtugas" ||
+      Boolean(slideTambah.editingItem?.parent_id);
     const chosenIds = Array.isArray(slideForm.assignee_ids) ? slideForm.assignee_ids : [];
+    const payload = {
+      title: slideForm.title.trim(),
+      description: slideForm.description.trim() || null,
+      status: slideForm.status || "todo",
+      priority: slideForm.priority || "medium",
+      leader_id: slideForm.leader_id || null,
+      assignee_id: chosenIds[0] || null,
+      assignee_ids: chosenIds,
+      pm_list_id: slideForm.pm_list_id || null,
+      start_date: slideForm.start_date || null,
+      due_date: slideForm.due_date || null,
+      qty_target: slideForm.qty_target === "" ? null : Number(slideForm.qty_target),
+      qty_result: slideForm.qty_result === "" ? null : Number(slideForm.qty_result),
+      unit: slideForm.unit.trim() || null,
+    };
     try {
       setSavingSlide(true);
-      await api.createKrInitiative(kr.id, {
-        title: slideForm.title.trim(),
-        description: slideForm.description.trim() || null,
-        parent_id: isSub ? slideTambah.parentIni.id : null,
-        status: slideForm.status || "todo",
-        priority: slideForm.priority || "medium",
-        leader_id: slideForm.leader_id || null,
-        assignee_id: chosenIds[0] || null,
-        assignee_ids: chosenIds,
-        pm_list_id: slideForm.pm_list_id || null,
-        start_date: slideForm.start_date || null,
-        due_date: slideForm.due_date || null,
-        qty_target: slideForm.qty_target === "" ? null : Number(slideForm.qty_target),
-        qty_result: slideForm.qty_result === "" ? null : Number(slideForm.qty_result),
-        unit: slideForm.unit.trim() || null,
-      });
-      showSuccess(isSub ? "Subtugas ditambahkan" : "Initiative ditambahkan");
+      if (isEdit) {
+        await api.updateKrInitiative(slideTambah.editingItem.id, payload);
+        showSuccess(isSub ? "Subtugas diperbarui" : "Initiative diperbarui");
+      } else {
+        await api.createKrInitiative(kr.id, {
+          ...payload,
+          parent_id: isSub && slideTambah.parentIni?.id ? slideTambah.parentIni.id : null,
+        });
+        showSuccess(isSub ? "Subtugas ditambahkan" : "Initiative ditambahkan");
+      }
       setSlideTambah(null);
       await muat();
       onUpdated?.();
     } catch (err) {
-      showError(`Gagal menambah ${isSub ? "subtugas" : "initiative"}: ` + err.message);
+      showError(`Gagal ${isEdit ? "menyimpan" : "menambah"} ${isSub ? "subtugas" : "initiative"}: ` + err.message);
     } finally {
       setSavingSlide(false);
     }
@@ -606,12 +672,12 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                     <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
                       <button
                         type="button"
-                        onClick={() => setBukaIni((prev) => (prev === ini.id ? null : ini.id))}
+                        onClick={() => bukaSlideEdit(ini)}
                         title="Edit initiative"
                         style={{
                           border: 0,
-                          background: bukaIni === ini.id ? t.accentSoft : "transparent",
-                          color: bukaIni === ini.id ? t.accent : t.textMuted,
+                          background: "transparent",
+                          color: t.textMuted,
                           cursor: "pointer",
                           padding: 4,
                           borderRadius: 6,
@@ -765,12 +831,12 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                           <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
                             <button
                               type="button"
-                              onClick={() => setBukaSub((prev) => (prev === sub.id ? null : sub.id))}
+                              onClick={() => bukaSlideEdit(sub, ini)}
                               title="Edit subtugas"
                               style={{
                                 border: 0,
-                                background: bukaSub === sub.id ? t.accentSoft : "transparent",
-                                color: bukaSub === sub.id ? t.accent : t.textMuted,
+                                background: "transparent",
+                                color: t.textMuted,
                                 cursor: "pointer",
                                 padding: 3,
                                 borderRadius: 5,
@@ -844,16 +910,24 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
         </div>
       </div>
 
-      {/* SLIDE-OVER KANAN: TAMBAH INITIATIVE / SUBTUGAS */}
+      {/* SLIDE-OVER KANAN: TAMBAH / EDIT INITIATIVE / SUBTUGAS */}
       <TDrawer
         t={t}
         open={Boolean(slideTambah)}
         onClose={() => !savingSlide && setSlideTambah(null)}
         zIndex={95}
         width={460}
-        title={slideTambah?.mode === "subtugas" ? "Tambah Subtugas" : "Tambah Initiative"}
+        title={
+          slideTambah?.mode === "edit_subtugas"
+            ? "Edit Subtugas"
+            : slideTambah?.mode === "edit_initiative"
+              ? "Edit Initiative"
+              : slideTambah?.mode === "subtugas"
+                ? "Tambah Subtugas"
+                : "Tambah Initiative"
+        }
         subtitle={
-          slideTambah?.mode === "subtugas"
+          slideTambah?.mode === "subtugas" || slideTambah?.mode === "edit_subtugas"
             ? `Subtugas dari "${slideTambah?.parentIni?.title || ""}"`
             : `KR · ${kr?.name || ""}`
         }
@@ -880,9 +954,11 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
             >
               {savingSlide
                 ? "Menyimpan…"
-                : slideTambah?.mode === "subtugas"
-                ? "Simpan Subtugas"
-                : "Simpan Initiative"}
+                : slideTambah?.editingItem
+                  ? "Simpan Perubahan"
+                  : slideTambah?.mode === "subtugas"
+                    ? "Simpan Subtugas"
+                    : "Simpan Initiative"}
             </TButton>
           </div>
         }
@@ -890,7 +966,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
         <form onSubmit={simpanSlideTambah} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div>
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
-              Judul {slideTambah?.mode === "subtugas" ? "Subtugas" : "Initiative"} *
+              Judul {slideTambah?.mode === "subtugas" || slideTambah?.mode === "edit_subtugas" ? "Subtugas" : "Initiative"} *
             </label>
             <TInput
               t={t}
@@ -898,7 +974,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
               value={slideForm.title}
               onChange={(e) => setSlideForm((p) => ({ ...p, title: e.target.value }))}
               placeholder={
-                slideTambah?.mode === "subtugas"
+                slideTambah?.mode === "subtugas" || slideTambah?.mode === "edit_subtugas"
                   ? "Tulis rincian subtugas…"
                   : "Tulis nama initiative…"
               }
@@ -1032,6 +1108,137 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
               placeholder="Catatan tambahan atau langkah kerja…"
             />
           </div>
+
+          {/* Seksi Subtugas saat mengedit Initiative */}
+          {slideTambah?.mode === "edit_initiative" && slideTambah.editingItem?.id && (() => {
+            const liveParent =
+              initiatives.find((x) => String(x.id) === String(slideTambah.editingItem.id)) ||
+              slideTambah.editingItem;
+            const drawerSubs = Array.isArray(liveParent?.subtasks) ? liveParent.subtasks : [];
+            return (
+              <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                  <span style={{ fontSize: 12, fontWeight: 700, color: t.text }}>
+                    Subtugas ({drawerSubs.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => bukaSlideSubtugas(liveParent)}
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      color: t.accent,
+                      fontSize: 11.5,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      padding: 0,
+                      fontFamily: t.font,
+                    }}
+                  >
+                    + Form lengkap
+                  </button>
+                </div>
+
+                {drawerSubs.length > 0 && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                    {drawerSubs.map((sub) => {
+                      const sDone = sub.status === "done";
+                      return (
+                        <div
+                          key={sub.id}
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 7,
+                            padding: "6px 8px",
+                            borderRadius: t.radius.sm,
+                            background: t.subtle,
+                            border: `1px solid ${t.border}`,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleInitDone(sub)}
+                            style={{
+                              width: 15,
+                              height: 15,
+                              borderRadius: 4,
+                              border: `1.5px solid ${sDone ? "#16A34A" : t.borderStrong || "#94A3B8"}`,
+                              background: sDone ? "#16A34A" : t.card,
+                              color: "#fff",
+                              display: "flex",
+                              alignItems: "center",
+                              justifyContent: "center",
+                              cursor: "pointer",
+                              flexShrink: 0,
+                            }}
+                          >
+                            {sDone && <Check size={10} strokeWidth={3} />}
+                          </button>
+                          <span
+                            style={{
+                              flex: 1,
+                              minWidth: 0,
+                              fontSize: 12,
+                              color: sDone ? t.textMuted : t.text,
+                              textDecoration: sDone ? "line-through" : "none",
+                              overflow: "hidden",
+                              textOverflow: "ellipsis",
+                              whiteSpace: "nowrap",
+                            }}
+                          >
+                            {sub.title}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => bukaSlideEdit(sub, liveParent)}
+                            title="Edit subtugas"
+                            style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 3, display: "inline-flex" }}
+                          >
+                            <Pencil size={12} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => hapusInit(sub)}
+                            title="Hapus subtugas"
+                            style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 3, display: "inline-flex" }}
+                          >
+                            <X size={12} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: 6 }}>
+                  <TInput
+                    t={t}
+                    value={quickSubTitle}
+                    onChange={(e) => setQuickSubTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        tambahSubtugasCepatDalamDrawer(liveParent);
+                      }
+                    }}
+                    placeholder="Tambah subtugas cepat…"
+                    style={{ height: 32, fontSize: 12 }}
+                  />
+                  <TButton
+                    t={t}
+                    type="button"
+                    size="sm"
+                    variant="default"
+                    disabled={addingQuickSub || !quickSubTitle.trim()}
+                    onClick={() => tambahSubtugasCepatDalamDrawer(liveParent)}
+                  >
+                    <Plus size={13} /> {addingQuickSub ? "…" : "Tambah"}
+                  </TButton>
+                </div>
+              </div>
+            );
+          })()}
         </form>
       </TDrawer>
 

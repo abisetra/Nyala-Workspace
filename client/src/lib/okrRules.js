@@ -29,10 +29,52 @@ export function isAssignedKr(kr, user) {
   return extractKrAssigneeIds(kr).includes(uid);
 }
 
-/** Cek apakah user boleh mengelola initiative/subtugas di dalam KR (assignee/leader atau admin/HR/helpdesk). */
-export function canInteractKr(kr, user) {
+/** Cek apakah user berstatus Vice President (VP). */
+export function isVpUser(user) {
+  if (!user) return false;
+  const role = String(user.role || "").toLowerCase();
+  const level = String(user.level || "").toLowerCase();
+  return role === "vp" || level === "vice president" || level === "vp";
+}
+
+/**
+ * Cek apakah KR berkaitan dengan VP & tim divisinya:
+ * - Objective induk berada di divisi VP, ATAU
+ * - Leader / Assignee KR adalah anggota di divisi VP (atau VP itu sendiri).
+ */
+export function isVpTeamKr(kr, user, objective = null, memberMap = null) {
+  if (!kr || !user?.id || !isVpUser(user)) return false;
+  if (isAssignedKr(kr, user)) return true;
+  const divId = user.division_id ? String(user.division_id) : "";
+  if (!divId) return false;
+  if (objective && (String(objective.division_id || "") === divId || String(objective.leader_id || "") === String(user.id))) {
+    return true;
+  }
+  if (kr.division_id && String(kr.division_id) === divId) return true;
+  if (memberMap) {
+    const ids = [kr.leader_id, ...extractKrAssigneeIds(kr)].filter(Boolean).map(String);
+    for (const id of ids) {
+      const m = memberMap[id];
+      if (m && String(m.division_id || "") === divId) return true;
+    }
+  }
+  return false;
+}
+
+/** Cek apakah Objective berkaitan dengan VP & tim divisinya. */
+export function isVpTeamObjective(objective, user, krs = [], memberMap = null) {
+  if (!objective || !user?.id || !isVpUser(user)) return false;
+  const divId = user.division_id ? String(user.division_id) : "";
+  if (String(objective.leader_id || "") === String(user.id)) return true;
+  if (divId && String(objective.division_id || "") === divId) return true;
+  return (krs || []).some((kr) => isVpTeamKr(kr, user, objective, memberMap));
+}
+
+/** Cek apakah user boleh mengelola initiative/subtugas di dalam KR (assignee/leader, VP tim, atau admin/HR/helpdesk). */
+export function canInteractKr(kr, user, objective = null, memberMap = null) {
   if (!kr || !user?.id) return false;
   if (isAssignedKr(kr, user)) return true;
+  if (isVpTeamKr(kr, user, objective, memberMap)) return true;
   const role = String(user.role || "").toLowerCase();
   return Boolean(user.is_admin || role === "helpdesk" || Number(user.is_hr) === 1);
 }

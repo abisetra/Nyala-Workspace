@@ -10,7 +10,7 @@ import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { formatPersen } from "../lib/rupiah.js";
-import { isAssignedKr, canInteractKr } from "../lib/okrRules.js";
+import { isAssignedKr, canInteractKr, isVpTeamKr, isVpTeamObjective } from "../lib/okrRules.js";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 
@@ -364,17 +364,28 @@ export function OkrMonitoring({
    * (okr_monthly.edit / master_okr.edit / monitoring.edit) boleh mengedit semua KR;
    * selain itu hanya leader KR.
    */
-  // Hanya admin/helpdesk/HR yang boleh mengedit seluruh KR di halaman ini;
+  const objById = useMemo(() => {
+    const map = {};
+    objectives.forEach((o) => { map[o.id] = o; });
+    return map;
+  }, [objectives]);
+
+  // Admin/helpdesk/HR boleh mengedit seluruh OKR;
+  // VP boleh mengedit semua KR/Objective yang berkaitan dengan dirinya dan tim divisinya;
   // pengguna lain hanya KR yang dia pimpin sebagai leader.
   const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
+  const bolehEditObjective = (o) => {
+    if (isHr) return true;
+    return isVpTeamObjective(o, currentUser, krsByObjective[o.id] || [], namaMember);
+  };
   const bolehEditKr = (kr) => {
     if (isHr) return true; // admin/helpdesk/HR
-    // Hanya leader KR yang boleh mengubah hasil/catatan langsung.
-    return String(kr.leader_id || "") === String(currentUser?.id || "");
+    if (String(kr.leader_id || "") === String(currentUser?.id || "")) return true;
+    return isVpTeamKr(kr, currentUser, objById[kr.objective_id], namaMember);
   };
-  // User biasa yang di-assign ke KR (atau leader / HR) boleh membuka drawer KR
+  // User biasa yang di-assign ke KR (atau leader / VP tim / HR) boleh membuka drawer KR
   // untuk melihat detail, check-in mingguan, menambah initiative/subtugas, dan riwayat.
-  const bolehAksesKr = (kr) => canInteractKr(kr, currentUser);
+  const bolehAksesKr = (kr) => canInteractKr(kr, currentUser, objById[kr.objective_id], namaMember);
 
   /* ------------------------------------------------------------------ aksi */
   // Assignee hanya untuk ditampilkan (tidak bisa diubah dari halaman ini).
@@ -1000,7 +1011,7 @@ export function OkrMonitoring({
                 <span className="hidden sm:block" style={{ fontSize: 10.5, color: t.textMuted, width: 104, textAlign: "right", whiteSpace: "nowrap" }}>
                   Berbobot {formatPersen(pctBerbobot)}
                 </span>
-                {isHr && (
+                {bolehEditObjective(o) && (
                   <TIconButton t={t} title="Edit objective" onClick={() => bukaObjective(o)} style={{ width: 28, height: 28 }}>
                     <Pencil size={13} />
                   </TIconButton>
@@ -1364,7 +1375,7 @@ export function OkrMonitoring({
                 kr={drawer.data}
                 currentUser={currentUser}
                 canInteract={bolehAksesKr(drawer.data)}
-                canCheckin={krMilikSaya(drawer.data)}
+                canCheckin={krMilikSaya(drawer.data) || isVpTeamKr(drawer.data, currentUser, objById[drawer.data.objective_id], namaMember)}
                 onUpdated={() => onReload?.()}
               />
             )}

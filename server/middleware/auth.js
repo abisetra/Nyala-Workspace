@@ -1,6 +1,7 @@
 import { SESSION_COOKIE, LEVEL_RANK } from "../config.js";
 import { getSession } from "../db/sessions.js";
 import { db } from "../db/connection.js";
+import { okrAccessService } from "../services/okr-access-service.js";
 import { getSetting } from "../db/settings.js";
 import { namaEksternal } from "../db/members.js";
 import { URUT_PERIODE } from "../lib/periode-urut.js";
@@ -233,6 +234,14 @@ export function requireOKRResultEdit(req, res, next) {
   const admin = req.user.is_admin || req.user.role === "helpdesk";
   const leader = isKRLeader(req.user.id, req.params.id);
   if (admin || isHr(req.user) || leader) return next();
+
+  // VP boleh mengedit semua KR yang berkaitan dengan dirinya dan tim divisinya
+  if (okrAccessService.isVp(req.user)) {
+    const krRow =
+      db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id) ||
+      db.prepare("SELECT * FROM okr_yearly_key_results WHERE id = ?").get(req.params.id);
+    if (krRow && okrAccessService.isVpTeamKr(krRow, req.user)) return next();
+  }
 
   const field = Object.keys(req.body || {});
   const hanyaNilai = field.length > 0 && field.every((f) => FIELD_NILAI_KR.includes(f));

@@ -18,6 +18,55 @@ export class OkrAccessService {
     return Boolean(user.is_admin || role === "helpdesk" || Number(user.is_hr) === 1);
   }
 
+  /** Cek apakah user berstatus Vice President (VP). */
+  isVp(user) {
+    if (!user) return false;
+    const role = String(user.role || "").toLowerCase();
+    const level = String(user.level || "").toLowerCase();
+    return role === "vp" || level === "vice president" || level === "vp";
+  }
+
+  /**
+   * Cek apakah KR berkaitan dengan VP & tim divisinya:
+   * - Objective induk berada pada divisi VP, ATAU
+   * - Leader / Assignee (utama atau tambahan) KR berasal dari divisi VP.
+   */
+  isVpTeamKr(kr, user) {
+    if (!kr || !user?.id || !this.isVp(user)) return false;
+    if (this.isAssignedToKr(kr, user)) return true;
+    const divId = user.division_id ? String(user.division_id) : "";
+    if (!divId || !this.db) return false;
+
+    if (kr.division_id && String(kr.division_id) === divId) return true;
+
+    if (kr.objective_id) {
+      const obj =
+        this.db.prepare("SELECT division_id, leader_id FROM okr_objectives WHERE id = ?").get(kr.objective_id) ||
+        this.db.prepare("SELECT division_id, leader_id FROM okr_yearly_objectives WHERE id = ?").get(kr.objective_id);
+      if (obj) {
+        if (String(obj.division_id || "") === divId) return true;
+        if (String(obj.leader_id || "") === String(user.id)) return true;
+      }
+    }
+
+    const memberIds = new Set();
+    if (kr.leader_id) memberIds.add(String(kr.leader_id));
+    if (kr.assignee_id) memberIds.add(String(kr.assignee_id));
+    const extras = this.db
+      .prepare("SELECT member_id FROM okr_kr_assignees WHERE kr_id = ?")
+      .all(kr.id);
+    for (const r of extras) {
+      if (r.member_id) memberIds.add(String(r.member_id));
+    }
+    if (memberIds.size === 0) return false;
+
+    const ph = [...memberIds].map(() => "?").join(",");
+    const inDiv = this.db
+      .prepare(`SELECT 1 FROM members WHERE id IN (${ph}) AND division_id = ? LIMIT 1`)
+      .get(...memberIds, divId);
+    return Boolean(inDiv);
+  }
+
   /** Cek apakah user adalah leader atau assignee (utama/tambahan) pada KR. */
   isAssignedToKr(kr, user) {
     if (!kr || !user?.id) return false;
@@ -31,16 +80,16 @@ export class OkrAccessService {
     return Boolean(extra);
   }
 
-  /** Aturan ketat: Check-in HANYA boleh dilakukan pada OKR yang di-assignee/dipimpin oleh user. */
+  /** Aturan Check-in: boleh untuk OKR yang di-assignee/dipimpin user, atau VP untuk timnya. */
   canCheckinKr(kr, user) {
-    return this.isAssignedToKr(kr, user);
+    return this.isAssignedToKr(kr, user) || this.isVpTeamKr(kr, user);
   }
 
-  /** Izin mengelola/centang initiative atau subtugas (admin/HR/akses KR/pemilik item). */
+  /** Izin mengelola/centang initiative atau subtugas (admin/HR/VP tim/akses KR/pemilik item). */
   canManageInitiative(initiative, kr, user) {
     if (!user?.id) return false;
     if (this.isPrivileged(user)) return true;
-    if (kr && this.isAssignedToKr(kr, user)) return true;
+    if (kr && (this.isAssignedToKr(kr, user) || this.isVpTeamKr(kr, user))) return true;
     if (!initiative) return false;
     const uid = String(user.id);
     if (String(initiative.leader_id || "") === uid) return true;
