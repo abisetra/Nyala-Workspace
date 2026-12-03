@@ -23,6 +23,7 @@ import * as m020 from "./020-okr-workspace-sync.js";
 import * as m021 from "./021-initiative-workspace-list.js";
 import * as m022 from "./022-whatsapp-notifications.js";
 import * as m023 from "./023-whatsapp-webhook.js";
+import * as m024 from "./024-google-calendar-sync.js";
 
 export const MIGRASI = [
   { nomor: 1, nama: "task-assignees-fk-pm", naik: m001.naik },
@@ -48,4 +49,5 @@ export const MIGRASI = [
   { nomor: 21, nama: "initiative-workspace-list", naik: m021.naik },
   { nomor: 22, nama: "whatsapp-notifications", naik: m022.naik },
   { nomor: 23, nama: "whatsapp-webhook", naik: m023.naik },
+  { nomor: 24, nama: "google-calendar-sync", naik: m024.naik },
 ];

@@ -3,7 +3,7 @@
  * Dua panel: daftar percakapan + thread pesan, dengan lampiran dan polling.
  */
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check, ArrowLeft } from "lucide-react";
+import { Send, Paperclip, FileText, Download, Search, X, CheckCheck, Check, ArrowLeft, MessageSquarePlus } from "lucide-react";
 import { api } from "../api.js";
 import { usePolling } from "../lib/usePolling.js";
 import { showError } from "../utils/alert.js";
@@ -30,6 +30,11 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [modalBaru, setModalBaru] = useState(false);
+  const [semuaAnggota, setSemuaAnggota] = useState([]);
+  const [loadingAnggota, setLoadingAnggota] = useState(false);
+  const [cariAnggota, setCariAnggota] = useState("");
+  const [creatingId, setCreatingId] = useState(null);
   const endRef = useRef(null);
 
   async function muatPercakapan() {
@@ -126,6 +131,76 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
     [convs, cari]
   );
 
+  async function bukaModalBaru() {
+    setModalBaru(true);
+    setCariAnggota("");
+    if (semuaAnggota.length > 0) return;
+    try {
+      setLoadingAnggota(true);
+      const list = await api.members();
+      const aktifInternal = (Array.isArray(list) ? list : []).filter(
+        (m) =>
+          String(m.id) !== String(currentUser?.id) &&
+          Number(m.is_active ?? 1) === 1 &&
+          Number(m.is_external ?? 0) === 0 &&
+          Number(m.is_bot ?? 0) === 0
+      );
+      aktifInternal.sort((a, b) => String(a.name || "").localeCompare(String(b.name || ""), "id"));
+      setSemuaAnggota(aktifInternal);
+    } catch (e) {
+      showError("Gagal memuat daftar anggota: " + e.message);
+    } finally {
+      setLoadingAnggota(false);
+    }
+  }
+
+  const sudahPernahChatIds = useMemo(
+    () => new Set(convs.map((c) => String(c.participant_id))),
+    [convs]
+  );
+
+  const kandidatBaru = useMemo(() => {
+    const q = cariAnggota.trim().toLowerCase();
+    return semuaAnggota.filter((m) => {
+      const belumChat = !sudahPernahChatIds.has(String(m.id));
+      // Secara default tampilkan anggota yang belum pernah di-chat;
+      // jika user mengetik pencarian, tampilkan semua yang cocok agar mudah ditemukan.
+      if (!q && !belumChat) return false;
+      if (!q) return true;
+      return (
+        String(m.name || "").toLowerCase().includes(q) ||
+        String(m.short || "").toLowerCase().includes(q) ||
+        String(m.division_name || m.division || "").toLowerCase().includes(q) ||
+        String(m.jabatan || "").toLowerCase().includes(q)
+      );
+    });
+  }, [semuaAnggota, sudahPernahChatIds, cariAnggota]);
+
+  async function mulaiChatDengan(member) {
+    try {
+      setCreatingId(member.id);
+      const res = await api.createDMConversation({ participant_id: member.id });
+      const data = await api.getDMConversations();
+      const list = data || [];
+      setConvs(list);
+      const target =
+        list.find((c) => String(c.id) === String(res?.id)) ||
+        list.find((c) => String(c.participant_id) === String(member.id)) || {
+          id: res?.id,
+          participant_id: member.id,
+          participant_name: member.name,
+          participant_short: member.short,
+          unread_count: 0,
+        };
+      setAktif(target);
+      setModalBaru(false);
+    } catch (e) {
+      showError("Gagal memulai chat: " + e.message);
+    } finally {
+      setCreatingId(null);
+    }
+  }
+
   if (loading) {
     return <div style={{ padding: 24, fontSize: 13, color: t.textMuted }}>Memuat pesan…</div>;
   }
@@ -138,7 +213,19 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
         display: kecil && aktif ? "none" : "flex", flexDirection: "column", minHeight: 0,
       }}>
         <div style={{ padding: 14, borderBottom: `1px solid ${t.border}` }}>
-          <div style={{ fontSize: 15, fontWeight: 700, color: t.text, marginBottom: 10 }}>Direct Messages</div>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 10 }}>
+            <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Direct Messages</div>
+            <TButton
+              t={t}
+              size="sm"
+              variant="primary"
+              icon={<MessageSquarePlus size={13} />}
+              onClick={bukaModalBaru}
+              title="Mulai chat dengan anggota baru"
+            >
+              Chat Baru
+            </TButton>
+          </div>
           <div style={{
             display: "flex", alignItems: "center", gap: 8, height: 36, padding: "0 10px",
             borderRadius: t.radius.sm, background: t.subtle, border: `1px solid ${t.border}`,
@@ -147,14 +234,23 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
             <input
               value={cari}
               onChange={(e) => setCari(e.target.value)}
-              placeholder="Cari anggota…"
+              placeholder="Cari percakapan…"
               style={{ border: 0, outline: "none", background: "transparent", color: t.text, fontSize: 12.5, width: "100%", fontFamily: t.font }}
             />
           </div>
         </div>
 
         <div style={{ flex: 1, overflowY: "auto", padding: 8 }}>
-          {terfilter.length === 0 && <TEmpty t={t} title="Belum ada percakapan" hint="Ketik nama rekan di kotak pencarian atas untuk memulai." />}
+          {terfilter.length === 0 && (
+            <div style={{ padding: 16, textAlign: "center" }}>
+              <TEmpty t={t} title="Belum ada percakapan" hint="Klik tombol Chat Baru untuk mulai mengobrol dengan rekan tim." />
+              <div style={{ marginTop: 10 }}>
+                <TButton t={t} size="sm" variant="primary" icon={<MessageSquarePlus size={13} />} onClick={bukaModalBaru}>
+                  Mulai Chat Baru
+                </TButton>
+              </div>
+            </div>
+          )}
           {terfilter.map((c) => {
             const on = c.id === aktif?.id;
             return (
@@ -361,6 +457,179 @@ export default function MessagesPage({ t, currentUser, openConversationId, onCon
           </>
         )}
       </div>
+
+      {/* Modal Tambah Chat (anggota baru yang belum pernah di-chat) */}
+      {modalBaru && (
+        <div
+          onClick={() => setModalBaru(false)}
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 9990,
+            background: "rgba(15, 23, 42, 0.48)",
+            display: "grid",
+            placeItems: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 420,
+              maxHeight: "80vh",
+              display: "flex",
+              flexDirection: "column",
+              borderRadius: t.radius.lg || 14,
+              background: t.card,
+              border: `1px solid ${t.border}`,
+              boxShadow: "0 20px 50px rgba(15,23,42,0.28)",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "14px 16px",
+                borderBottom: `1px solid ${t.border}`,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Mulai Chat Baru</div>
+                <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>
+                  Pilih anggota yang belum pernah diajak chat
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalBaru(false)}
+                aria-label="Tutup"
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  border: 0,
+                  background: t.subtle,
+                  color: t.textSecondary,
+                  display: "grid",
+                  placeItems: "center",
+                  cursor: "pointer",
+                }}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div style={{ padding: "10px 14px", borderBottom: `1px solid ${t.border}` }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  height: 36,
+                  padding: "0 10px",
+                  borderRadius: t.radius.sm,
+                  background: t.subtle,
+                  border: `1px solid ${t.border}`,
+                }}
+              >
+                <Search size={14} color={t.textMuted} />
+                <input
+                  autoFocus
+                  value={cariAnggota}
+                  onChange={(e) => setCariAnggota(e.target.value)}
+                  placeholder="Cari nama, jabatan, atau divisi…"
+                  style={{
+                    border: 0,
+                    outline: "none",
+                    background: "transparent",
+                    color: t.text,
+                    fontSize: 12.5,
+                    width: "100%",
+                    fontFamily: t.font,
+                  }}
+                />
+                {cariAnggota && (
+                  <button
+                    type="button"
+                    onClick={() => setCariAnggota("")}
+                    style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", display: "grid", placeItems: "center" }}
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div style={{ flex: 1, overflowY: "auto", padding: 8, display: "flex", flexDirection: "column", gap: 2 }}>
+              {loadingAnggota ? (
+                <div style={{ padding: 24, textAlign: "center", fontSize: 12.5, color: t.textMuted }}>
+                  Memuat daftar anggota…
+                </div>
+              ) : kandidatBaru.length === 0 ? (
+                <div style={{ padding: 24, textAlign: "center", fontSize: 12.5, color: t.textMuted }}>
+                  {cariAnggota.trim()
+                    ? "Tidak ada anggota yang cocok dengan pencarian."
+                    : "Semua anggota aktif sudah memiliki riwayat percakapan dengan Anda."}
+                </div>
+              ) : (
+                kandidatBaru.map((m) => {
+                  const belumPernah = !sudahPernahChatIds.has(String(m.id));
+                  const sedangBuka = creatingId === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      disabled={Boolean(creatingId)}
+                      onClick={() => mulaiChatDengan(m)}
+                      style={{
+                        width: "100%",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 10,
+                        padding: "9px 10px",
+                        borderRadius: t.radius.md,
+                        border: 0,
+                        background: "transparent",
+                        cursor: creatingId ? "wait" : "pointer",
+                        textAlign: "left",
+                        fontFamily: t.font,
+                      }}
+                      onMouseEnter={(e) => (e.currentTarget.style.background = t.subtle)}
+                      onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
+                    >
+                      <TAvatar t={t} name={m.name || "?"} size={34} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: 13, fontWeight: 600, color: t.text, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {m.name}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {[m.jabatan, m.division_name || m.division].filter(Boolean).join(" · ") || "Anggota Tim"}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          padding: "3px 8px",
+                          borderRadius: 99,
+                          background: belumPernah ? t.accentSoft : t.subtle,
+                          color: belumPernah ? t.accent : t.textMuted,
+                          flexShrink: 0,
+                        }}
+                      >
+                        {sedangBuka ? "Membuka…" : belumPernah ? "Baru" : "Buka"}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

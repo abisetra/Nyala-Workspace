@@ -21,6 +21,7 @@ import {
 import { api } from "../api.js";
 import { TButton, TInput, TTextarea, TAvatar } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
+import { TimePicker } from "./TimePicker.jsx";
 import { RecipientPicker } from "./RecipientPicker.jsx";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 
@@ -135,6 +136,15 @@ export function AgendaModal({
     if (!startDate) return showError("Tanggal mulai wajib diisi");
     if (targetMode === "division" && resolvedParticipantIds.length === 0) {
       return showError("Pilih minimal 1 divisi");
+    }
+    if (onlineLink.trim()) {
+      const s = onlineLink.trim();
+      const validUrl =
+        /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(s) ||
+        /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(s);
+      if (!validUrl) {
+        return showError("Tautan online harus berupa URL yang valid (mis. https://meet.google.com/...)");
+      }
     }
     try {
       setBusy(true);
@@ -336,7 +346,7 @@ export function AgendaModal({
           )}
 
           {/* Banner Konfirmasi Kehadiran bila membuka agenda yang sudah ada */}
-          {isEdit && !isLocked && agenda?.can_rsvp && (
+          {isEdit && !isLocked && (agenda?.can_rsvp || agenda?.my_rsvp?.status === "attending" || agenda?.my_rsvp?.status === "declined") && (
             <div
               style={{
                 padding: "12px 14px",
@@ -352,46 +362,68 @@ export function AgendaModal({
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>
                   Konfirmasi Kehadiran Anda
                   {agenda.my_rsvp?.status === "attending" && (
-                    <span style={{ marginLeft: 8, color: "#15803D", fontWeight: 600 }}>· Hadir</span>
+                    <span style={{ marginLeft: 8, color: "#15803D", fontWeight: 600 }}>· Hadir (Terkunci)</span>
                   )}
                   {agenda.my_rsvp?.status === "declined" && (
-                    <span style={{ marginLeft: 8, color: "#B91C1C", fontWeight: 600 }}>· Tidak hadir</span>
+                    <span style={{ marginLeft: 8, color: "#B91C1C", fontWeight: 600 }}>· Tidak hadir (Terkunci)</span>
                   )}
                 </div>
-                <div style={{ display: "flex", gap: 6 }}>
-                  <TButton
-                    t={t}
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    disabled={rsvpBusy}
-                    onClick={() => kirimRsvp("attending")}
-                    icon={<Check size={13} />}
-                    style={
-                      agenda.my_rsvp?.status === "attending"
-                        ? { background: "#16A34A", borderColor: "#15803D", color: "#fff", boxShadow: "none" }
-                        : { background: t.mode === "dark" ? "rgba(34,197,94,0.16)" : "#DCFCE7", borderColor: t.mode === "dark" ? "rgba(34,197,94,0.45)" : "#86EFAC", color: t.mode === "dark" ? "#86EFAC" : "#15803D", boxShadow: "none" }
-                    }
+                {agenda.my_rsvp?.status === "attending" || agenda.my_rsvp?.status === "declined" ? (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 5,
+                      height: 28,
+                      padding: "0 10px",
+                      borderRadius: t.radius.sm,
+                      background: agenda.my_rsvp.status === "attending" ? "#DCFCE7" : "#FEE2E2",
+                      border: `1px solid ${agenda.my_rsvp.status === "attending" ? "#86EFAC" : "#FCA5A5"}`,
+                      color: agenda.my_rsvp.status === "attending" ? "#15803D" : "#B91C1C",
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
                   >
-                    Hadir
-                  </TButton>
-                  <TButton
-                    t={t}
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    disabled={rsvpBusy}
-                    onClick={() => setShowDeclineInput(true)}
-                    icon={<XCircle size={13} />}
-                    style={
-                      agenda.my_rsvp?.status === "declined"
-                        ? { background: "#DC2626", borderColor: "#B91C1C", color: "#fff", boxShadow: "none" }
-                        : { background: t.mode === "dark" ? "rgba(239,68,68,0.16)" : "#FEE2E2", borderColor: t.mode === "dark" ? "rgba(239,68,68,0.45)" : "#FCA5A5", color: t.mode === "dark" ? "#FCA5A5" : "#B91C1C", boxShadow: "none" }
-                    }
-                  >
-                    Tidak hadir
-                  </TButton>
-                </div>
+                    <Lock size={12} /> {agenda.my_rsvp.status === "attending" ? "Hadir" : "Tidak hadir"}
+                  </span>
+                ) : (
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <TButton
+                      t={t}
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      disabled={rsvpBusy}
+                      onClick={() => kirimRsvp("attending")}
+                      icon={<Check size={13} />}
+                      style={{
+                        background: t.mode === "dark" ? "rgba(34,197,94,0.16)" : "#DCFCE7",
+                        borderColor: t.mode === "dark" ? "rgba(34,197,94,0.45)" : "#86EFAC",
+                        color: t.mode === "dark" ? "#86EFAC" : "#15803D",
+                        boxShadow: "none",
+                      }}
+                    >
+                      Hadir
+                    </TButton>
+                    <TButton
+                      t={t}
+                      type="button"
+                      size="sm"
+                      variant="default"
+                      disabled={rsvpBusy}
+                      onClick={() => setShowDeclineInput(true)}
+                      icon={<XCircle size={13} />}
+                      style={{
+                        background: t.mode === "dark" ? "rgba(239,68,68,0.16)" : "#FEE2E2",
+                        borderColor: t.mode === "dark" ? "rgba(239,68,68,0.45)" : "#FCA5A5",
+                        color: t.mode === "dark" ? "#FCA5A5" : "#B91C1C",
+                        boxShadow: "none",
+                      }}
+                    >
+                      Tidak hadir
+                    </TButton>
+                  </div>
+                )}
               </div>
               {showDeclineInput && (
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
@@ -480,20 +512,20 @@ export function AgendaModal({
             </div>
             {!allDay && (
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 8, alignItems: "center" }}>
-                <input
-                  type="time"
+                <TimePicker
+                  t={t}
                   value={startTime}
-                  onChange={(e) => setStartTime(e.target.value)}
+                  onChange={setStartTime}
                   disabled={!canEdit}
-                  style={inputStyle}
+                  placeholder="Jam mulai"
                 />
                 <span style={{ fontSize: 12, color: t.textMuted }}>sampai</span>
-                <input
-                  type="time"
+                <TimePicker
+                  t={t}
                   value={endTime}
-                  onChange={(e) => setEndTime(e.target.value)}
+                  onChange={setEndTime}
                   disabled={!canEdit}
-                  style={inputStyle}
+                  placeholder="Jam selesai"
                 />
               </div>
             )}

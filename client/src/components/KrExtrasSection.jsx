@@ -6,7 +6,7 @@
  * 3. Riwayat Perubahan (activity_log untuk KR & initiative-nya)
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Trash2, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban, Plus } from "lucide-react";
+import { Check, Trash2, Pencil, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban, Plus } from "lucide-react";
 import { api } from "../api.js";
 import { InisiatifDetail } from "./InisiatifDetail.jsx";
 import { AssigneePicker } from "./AssigneePicker.jsx";
@@ -603,14 +603,42 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                     </div>
                   </div>
                   {bisaIni && (
-                    <button
-                      type="button"
-                      onClick={() => hapusInit(ini)}
-                      title="Hapus initiative"
-                      style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 3 }}
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                    <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                      <button
+                        type="button"
+                        onClick={() => setBukaIni((prev) => (prev === ini.id ? null : ini.id))}
+                        title="Edit initiative"
+                        style={{
+                          border: 0,
+                          background: bukaIni === ini.id ? t.accentSoft : "transparent",
+                          color: bukaIni === ini.id ? t.accent : t.textMuted,
+                          cursor: "pointer",
+                          padding: 4,
+                          borderRadius: 6,
+                          display: "inline-flex",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Pencil size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => hapusInit(ini)}
+                        title="Hapus initiative"
+                        style={{
+                          border: 0,
+                          background: "transparent",
+                          color: t.textMuted,
+                          cursor: "pointer",
+                          padding: 4,
+                          borderRadius: 6,
+                          display: "inline-flex",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   )}
                 </div>
 
@@ -734,13 +762,42 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                           </div>
                         )}
                         {bisaSub && (
-                          <button
-                            type="button"
-                            onClick={() => hapusInit(sub)}
-                            style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 2 }}
-                          >
-                            <X size={12} />
-                          </button>
+                          <div style={{ display: "inline-flex", alignItems: "center", gap: 2, flexShrink: 0 }}>
+                            <button
+                              type="button"
+                              onClick={() => setBukaSub((prev) => (prev === sub.id ? null : sub.id))}
+                              title="Edit subtugas"
+                              style={{
+                                border: 0,
+                                background: bukaSub === sub.id ? t.accentSoft : "transparent",
+                                color: bukaSub === sub.id ? t.accent : t.textMuted,
+                                cursor: "pointer",
+                                padding: 3,
+                                borderRadius: 5,
+                                display: "inline-flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <Pencil size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => hapusInit(sub)}
+                              title="Hapus subtugas"
+                              style={{
+                                border: 0,
+                                background: "transparent",
+                                color: t.textMuted,
+                                cursor: "pointer",
+                                padding: 3,
+                                borderRadius: 5,
+                                display: "inline-flex",
+                                alignItems: "center",
+                              }}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
                         )}
                         {bukaSub === sub.id && (
                           <div style={{ paddingLeft: 21, flexBasis: "100%" }}>

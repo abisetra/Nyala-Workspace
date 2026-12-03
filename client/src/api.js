@@ -614,4 +614,13 @@ export const api = {
     fetchJson(`/api/whatsapp/inbox/${encodeURIComponent(id)}/reply`, { method: "POST", body: JSON.stringify(data) }),
   simulateWhatsAppWebhook: (data) =>
     fetchJson("/api/whatsapp/webhook/simulate", { method: "POST", body: JSON.stringify(data) }),
+
+  // Google Calendar 2-Way Sync (1 Akun Terpusat)
+  getGoogleCalendarConfig: () => fetchJson("/api/google-calendar/config"),
+  saveGoogleCalendarConfig: (data) =>
+    fetchJson("/api/google-calendar/config", { method: "PUT", body: JSON.stringify(data) }),
+  testGoogleCalendar: () =>
+    fetchJson("/api/google-calendar/test", { method: "POST", body: "{}" }),
+  syncGoogleCalendar: (data = {}) =>
+    fetchJson("/api/google-calendar/sync", { method: "POST", body: JSON.stringify(data) }),
 };

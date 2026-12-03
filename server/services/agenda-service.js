@@ -89,7 +89,10 @@ export class AgendaService {
       }
 
       const locked = this.isLocked(a, today, nowTime);
-      const canRsvp = !locked && Boolean(myPart || a.scope === "all");
+      const alreadyResponded = Boolean(
+        myPart && (myPart.rsvp_status === "attending" || myPart.rsvp_status === "declined")
+      );
+      const canRsvp = !locked && !alreadyResponded && Boolean(myPart || a.scope === "all");
 
       return {
         ...a,

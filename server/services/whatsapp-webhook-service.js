@@ -451,8 +451,17 @@ export class WhatsAppWebhookService {
 
     const now = Date.now();
     const existing = this.db
-      .prepare("SELECT 1 FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?")
+      .prepare("SELECT rsvp_status FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?")
       .get(agenda.id, member.id);
+
+    if (existing && (existing.rsvp_status === "attending" || existing.rsvp_status === "declined")) {
+      const prevLabel = existing.rsvp_status === "attending" ? "Hadir" : "Berhalangan";
+      return {
+        actionTaken: "rsvp_locked",
+        actionDetail: `RSVP "${agenda.title}" sudah tercatat (${prevLabel}) dan terkunci`,
+        replyText: `🔒 Konfirmasi kehadiran Anda untuk agenda *"${agenda.title}"* sudah tercatat sebagai *${prevLabel}* dan terkunci.`,
+      };
+    }
 
     if (existing) {
       this.db

@@ -17,6 +17,7 @@ import {
 import { api } from "../api.js";
 import { TButton, TCard } from "../ui/kit.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
+import { GoogleCalendarModal } from "../components/GoogleCalendarModal.jsx";
 import { showError, showSuccess } from "../utils/alert.js";
 
 const BULAN_PENUH = [
@@ -77,6 +78,10 @@ export function KalenderPage({ t, currentUser }) {
 
   const [dragHoverDate, setDragHoverDate] = useState(null);
   const [modalAgenda, setModalAgenda] = useState(null);
+  const [showGcalModal, setShowGcalModal] = useState(false);
+  const canManageGcal = Boolean(
+    currentUser?.is_admin || String(currentUser?.role || "").toLowerCase() === "helpdesk" || Number(currentUser?.is_hr) === 1
+  );
 
   const muat = useCallback(async () => {
     try {
@@ -216,6 +221,17 @@ export function KalenderPage({ t, currentUser }) {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+          {canManageGcal && (
+            <TButton
+              t={t}
+              size="sm"
+              variant="default"
+              onClick={() => setShowGcalModal(true)}
+              title="Sinkronisasi 2 arah Google Calendar"
+            >
+              Google Calendar
+            </TButton>
+          )}
           <TButton
             t={t}
             size="sm"
@@ -420,6 +436,14 @@ export function KalenderPage({ t, currentUser }) {
           currentUser={currentUser}
           onClose={() => setModalAgenda(null)}
           onSaved={muat}
+        />
+      )}
+
+      {showGcalModal && (
+        <GoogleCalendarModal
+          t={t}
+          onClose={() => setShowGcalModal(false)}
+          onSynced={muat}
         />
       )}
     </div>

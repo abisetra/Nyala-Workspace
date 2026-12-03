@@ -31,6 +31,7 @@ import {
   Star,
   Sparkles,
   XCircle,
+  Users,
 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TCard, TInput, TTextarea, TSelect, TDrawer } from "../ui/kit.jsx";
@@ -1252,7 +1253,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <Calendar size={15} color={t.accent} />
                   <span style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>Agenda mendatang</span>
-                  <span style={{ fontSize: 11.5, color: t.textMuted }}>{agendas.length} jadwal</span>
+                  <span style={{ fontSize: 11.5, color: t.textMuted }}>{agendas.length} jadwal · 3 hari ke depan</span>
                 </div>
                 <button
                   type="button"
@@ -1275,7 +1276,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
               {agendas.length === 0 ? (
                 <div style={{ padding: "14px 16px 18px", borderTop: `1px solid ${t.border}`, fontSize: 12.5, color: t.textMuted, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <span>Belum ada agenda dalam 14 hari ke depan.</span>
+                  <span>Belum ada agenda dalam 3 hari ke depan.</span>
                   <TButton t={t} size="sm" variant="default" onClick={() => setModalAgenda({ agenda: null, defaultDate: today })}>
                     + Buat Agenda
                   </TButton>
@@ -1294,7 +1295,15 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                         }}
                       >
                         <div
-                          onClick={() => setModalAgenda({ agenda: ag, defaultDate: ag.start_date })}
+                          onClick={() => {
+                            try {
+                              sessionStorage.setItem("nyala-open-agenda-id", ag.id);
+                            } catch {
+                              /* ignore storage error */
+                            }
+                            onNavigate?.("agenda");
+                          }}
+                          title="Klik untuk melihat detail di menu Agenda"
                           style={{
                             display: "flex",
                             alignItems: "flex-start",
@@ -1332,6 +1341,11 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                               {ag.location && (
                                 <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
                                   <MapPin size={11} /> {ag.location}
+                                </span>
+                              )}
+                              {(ag.creator_short || ag.creator_name) && (
+                                <span style={{ display: "inline-flex", alignItems: "center", gap: 3 }}>
+                                  <Users size={11} /> Oleh {ag.creator_short || ag.creator_name}
                                 </span>
                               )}
                               {ag.scope === "all" && (

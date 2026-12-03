@@ -31,7 +31,9 @@ import announcementRoutes from "./routes/announcements.js";
 import achievementRoutes from "./routes/achievements.js";
 import divisiRoutes from "./routes/divisi.js";
 import whatsappRoutes from "./routes/whatsapp.js";
+import googleCalendarRoutes from "./routes/google-calendar.js";
 import { whatsappService } from "./services/whatsapp-service.js";
+import { googleCalendarService } from "./services/google-calendar-service.js";
 import { isWhatsAppFeatureEnabled } from "./config.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
@@ -39,6 +41,7 @@ initDb();
 if (isWhatsAppFeatureEnabled()) {
   whatsappService.startScheduler();
 }
+googleCalendarService.startScheduler();
 
 const app = express();
 
@@ -126,6 +129,7 @@ app.use(announcementRoutes);
 app.use(achievementRoutes);
 app.use(divisiRoutes);
 app.use(whatsappRoutes);
+app.use(googleCalendarRoutes);
 
 // Global error handler — keeps malformed requests from leaking stack traces as HTML 500s
 // ---------------------------------------------------------------------------

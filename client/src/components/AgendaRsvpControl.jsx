@@ -18,19 +18,24 @@ export function AgendaRsvpControl({
 }) {
   const isDark = t.mode === "dark";
   const myStatus = agenda?.my_rsvp?.status || null;
+  const alreadyResponded = myStatus === "attending" || myStatus === "declined";
   const h = compact ? 26 : 28;
   const px = compact ? "0 9px" : "0 10px";
   const fs = compact ? 11.5 : 12;
   const iconSz = compact ? 11 : 12;
 
-  if (isLocked) {
+  if (isLocked || alreadyResponded) {
     return (
       <span
         title={
           myStatus === "attending"
-            ? "Tercatat hadir (agenda sudah berakhir)"
+            ? isLocked
+              ? "Tercatat hadir (agenda sudah berakhir)"
+              : "Konfirmasi hadir sudah tercatat dan terkunci"
             : myStatus === "declined"
-              ? "Tercatat tidak hadir (agenda sudah berakhir)"
+              ? isLocked
+                ? "Tercatat tidak hadir (agenda sudah berakhir)"
+                : "Konfirmasi tidak hadir sudah tercatat dan terkunci"
               : "Anda tidak memberikan konfirmasi hadir/tidak hadir sebelum agenda berakhir"
         }
         style={{

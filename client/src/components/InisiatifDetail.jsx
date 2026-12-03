@@ -3,7 +3,7 @@
  * (multi-pilih, menggabungkan kolaborator menjadi assignee), list Workspace OKR,
  * tanggal, target & realisasi, serta komentar.
  */
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { TInput, TSelect } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
@@ -41,6 +41,7 @@ function kumpulkanAssigneeIds(ini) {
 
 export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = null, currentUserId = null, canInteract = true, onBerubah }) {
   const [form, setForm] = useState({
+    title: inisiatif.title || "",
     status: inisiatif.status || "todo",
     priority: inisiatif.priority || "medium",
     leader_id: inisiatif.leader_id || "",
@@ -56,12 +57,22 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
   const [kirim, setKirim] = useState(false);
   const [statusSimpan, setStatusSimpan] = useState(""); // "" | "saving" | "saved"
 
+  useEffect(() => {
+    setForm((prev) => ({ ...prev, title: inisiatif.title || "" }));
+  }, [inisiatif.id, inisiatif.title]);
+
   async function simpanOtomatis(nextForm) {
     if (!canInteract) return;
+    const judulBersih = String(nextForm.title ?? inisiatif.title ?? "").trim();
+    if (!judulBersih) {
+      setForm((prev) => ({ ...prev, title: inisiatif.title || "" }));
+      return;
+    }
     setStatusSimpan("saving");
     try {
       await api.updateInitiative(inisiatif.id, {
         ...nextForm,
+        title: judulBersih,
         assignee_id: nextForm.assignee_ids[0] || null,
         assignee_ids: nextForm.assignee_ids,
         qty_target: nextForm.qty_target === "" ? null : Number(nextForm.qty_target),
@@ -124,6 +135,28 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
           {statusSimpan === "saving" ? "Menyimpan perubahan…" : "✓ Tersimpan otomatis"}
         </div>
       )}
+      <div>
+        <span style={label}>{inisiatif.parent_id ? "Judul Subtugas" : "Judul Initiative"}</span>
+        <TInput
+          t={t}
+          value={form.title}
+          disabled={!canInteract}
+          onChange={(e) => ubah("title", e.target.value)}
+          onBlur={() => {
+            if (form.title.trim() !== (inisiatif.title || "").trim()) {
+              simpanOtomatis(form);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          placeholder={inisiatif.parent_id ? "Nama subtugas…" : "Nama initiative…"}
+          style={{ height: 32, fontSize: 12.5, fontWeight: 600 }}
+        />
+      </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
         <div>
           <span style={label}>Status</span>

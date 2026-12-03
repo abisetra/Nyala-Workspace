@@ -264,8 +264,8 @@ router.get("/api/saya", requireAuth, (req, res) => {
     : today.slice(0, 7);
   const taskMetrics = hitungMetrikTugasBulan(tasks, ym, today);
 
-  // 4. Agenda kalender mendatang (14 hari ke depan) — lewat AgendaService (Single Source of Truth)
-  const agendas = agendaService.getUpcomingForUser(req.user, 14);
+  // 4. Agenda kalender mendatang (3 hari ke depan) — lewat AgendaService (Single Source of Truth)
+  const agendas = agendaService.getUpcomingForUser(req.user, 3);
 
   // 5. Performa OKR & Key Result pribadi pada periode aktif
   let performance = null;

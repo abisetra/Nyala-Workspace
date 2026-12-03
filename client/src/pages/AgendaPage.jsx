@@ -20,6 +20,7 @@ import {
 import { api } from "../api.js";
 import { TButton, TCard, TTag, TAvatar, TEmpty, TIconButton } from "../ui/kit.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
+import { GoogleCalendarModal } from "../components/GoogleCalendarModal.jsx";
 import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 
@@ -51,6 +52,14 @@ function formatWaktuMs(ms) {
   });
 }
 
+function safeExternalUrl(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return null;
+  if (/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(s)) return s;
+  if (/^[a-z0-9-]+(\.[a-z0-9-]+)+(\/[^\s]*)?$/i.test(s)) return `https://${s}`;
+  return null;
+}
+
 function formatJamRange(ag) {
   if (!ag.start_time && !ag.end_time) return "Seharian";
   const s = (ag.start_time || "").replace(":", ".");
@@ -68,6 +77,10 @@ export function AgendaPage({ t, currentUser }) {
   const [declineDraft, setDeclineDraft] = useState("");
   const [busyRsvpId, setBusyRsvpId] = useState(null);
   const [showPast, setShowPast] = useState(false);
+  const [showGcalModal, setShowGcalModal] = useState(false);
+  const canManageGcal = Boolean(
+    currentUser?.is_admin || String(currentUser?.role || "").toLowerCase() === "helpdesk" || Number(currentUser?.is_hr) === 1
+  );
 
   const isDark = t.mode === "dark";
 
@@ -101,6 +114,33 @@ export function AgendaPage({ t, currentUser }) {
     }
     past.sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
     return { akanDatang: up, sudahLewat: past };
+  }, [agendas, today]);
+
+  // Auto-buka detail agenda tertentu bila diklik dari halaman Tugas Saya
+  useEffect(() => {
+    if (!agendas.length) return;
+    let targetId = null;
+    try {
+      targetId = sessionStorage.getItem("nyala-open-agenda-id");
+    } catch {
+      /* ignore */
+    }
+    if (!targetId) return;
+    const found = agendas.find((a) => String(a.id) === String(targetId));
+    if (!found) return;
+    try {
+      sessionStorage.removeItem("nyala-open-agenda-id");
+    } catch {
+      /* ignore */
+    }
+    setExpandedId(found.id);
+    const end = found.end_date && found.end_date >= found.start_date ? found.end_date : found.start_date;
+    if (Boolean(found.is_locked) || (end && end < today)) {
+      setShowPast(true);
+    }
+    setTimeout(() => {
+      document.getElementById(`agenda-card-${found.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
   }, [agendas, today]);
 
   async function kirimRsvp(ag, status, reason = "") {
@@ -145,14 +185,20 @@ export function AgendaPage({ t, currentUser }) {
 
     return (
       <div
+        id={`agenda-card-${ag.id}`}
         key={ag.id}
         style={{
-          border: isLocked ? `1px dashed ${t.borderStrong || t.border}` : `1px solid ${t.border}`,
+          border: expanded
+            ? `1.5px solid ${t.accent}`
+            : isLocked
+              ? `1px dashed ${t.borderStrong || t.border}`
+              : `1px solid ${t.border}`,
           borderRadius: t.radius.md,
           background: isLocked ? t.subtle : t.card,
           padding: "14px 16px",
           opacity: isLocked ? 0.85 : 1,
-          transition: "border-color .15s",
+          transition: "border-color .15s, box-shadow .15s",
+          boxShadow: expanded ? `0 0 0 3px ${t.accentSoft}` : "none",
         }}
       >
         <div style={{ display: "flex", alignItems: "flex-start", gap: 14 }}>
@@ -350,9 +396,9 @@ export function AgendaPage({ t, currentUser }) {
                     <div style={{ fontSize: 11, color: t.textMuted, fontWeight: 600 }}>Tempat</div>
                     <div style={{ color: t.text, marginTop: 1 }}>
                       {ag.location || "—"}
-                      {ag.online_link && (
+                      {safeExternalUrl(ag.online_link) && (
                         <a
-                          href={ag.online_link}
+                          href={safeExternalUrl(ag.online_link)}
                           target="_blank"
                           rel="noreferrer"
                           style={{
@@ -616,6 +662,18 @@ export function AgendaPage({ t, currentUser }) {
               })}
             </div>
 
+            {canManageGcal && (
+              <TButton
+                t={t}
+                size="sm"
+                variant="default"
+                onClick={() => setShowGcalModal(true)}
+                title="Sinkronisasi 2 arah Google Calendar"
+              >
+                Google Calendar
+              </TButton>
+            )}
+
             <TButton
               t={t}
               size="sm"
@@ -698,6 +756,14 @@ export function AgendaPage({ t, currentUser }) {
           currentUser={currentUser}
           onClose={() => setModalAgenda(null)}
           onSaved={muat}
+        />
+      )}
+
+      {showGcalModal && (
+        <GoogleCalendarModal
+          t={t}
+          onClose={() => setShowGcalModal(false)}
+          onSynced={muat}
         />
       )}
     </div>

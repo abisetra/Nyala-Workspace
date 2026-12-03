@@ -11,6 +11,7 @@ import { ambilWorkspaceDanList } from "./saya.js";
 import { DateTimeWib } from "../lib/waktu-wib.js";
 import { agendaService, AGENDA_CATEGORIES } from "../services/agenda-service.js";
 import { whatsappService } from "../services/whatsapp-service.js";
+import { googleCalendarService } from "../services/google-calendar-service.js";
 import { uid } from "../utils.js";
 
 const router = Router();
@@ -220,7 +221,11 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
     summary: `Membuat agenda "${judul}" (${start_date})`,
   });
 
-  res.status(201).json(agendaService.getByIdFormatted(id, req.user));
+  const createdFormatted = agendaService.getByIdFormatted(id, req.user);
+  // Sinkronisasi non-blocking ke Google Calendar (jika aktif)
+  setImmediate(() => googleCalendarService.pushAgendaCreated(createdFormatted).catch(() => {}));
+
+  res.status(201).json(createdFormatted);
 });
 
 // ============================================================
@@ -316,7 +321,10 @@ router.patch("/api/kalender/agendas/:id", requireAuth, (req, res) => {
     summary: `Memperbarui agenda "${title}" (${startDate})`,
   });
 
-  res.json(agendaService.getByIdFormatted(existing.id, req.user));
+  const updatedFormatted = agendaService.getByIdFormatted(existing.id, req.user);
+  setImmediate(() => googleCalendarService.pushAgendaUpdated(updatedFormatted).catch(() => {}));
+
+  res.json(updatedFormatted);
 });
 
 // ============================================================
@@ -338,11 +346,14 @@ router.post("/api/kalender/agendas/:id/rsvp", requireAuth, (req, res) => {
 
   const myId = req.user.id;
   const sudahPeserta = db
-    .prepare("SELECT 1 FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?")
+    .prepare("SELECT rsvp_status FROM calendar_agenda_participants WHERE agenda_id = ? AND member_id = ?")
     .get(existing.id, myId);
 
   if (!sudahPeserta && existing.scope !== "all" && String(existing.created_by) !== String(myId)) {
     return res.status(403).json({ error: "Anda tidak terdaftar sebagai undangan pada agenda ini" });
+  }
+  if (sudahPeserta && (sudahPeserta.rsvp_status === "attending" || sudahPeserta.rsvp_status === "declined")) {
+    return res.status(403).json({ error: "Konfirmasi kehadiran Anda sudah tercatat dan terkunci" });
   }
 
   const now = Date.now();
@@ -381,6 +392,9 @@ router.delete("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   }
 
   db.prepare("DELETE FROM calendar_agendas WHERE id = ?").run(existing.id);
+  if (existing.google_event_id) {
+    setImmediate(() => googleCalendarService.pushAgendaDeleted(existing.google_event_id).catch(() => {}));
+  }
   recordLog({
     actorId: req.user.id,
     action: "delete",
