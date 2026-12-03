@@ -78,9 +78,7 @@ export function AgendaPage({ t, currentUser }) {
   const [busyRsvpId, setBusyRsvpId] = useState(null);
   const [showPast, setShowPast] = useState(false);
   const [showGcalModal, setShowGcalModal] = useState(false);
-  const canManageGcal = Boolean(
-    currentUser?.is_admin || String(currentUser?.role || "").toLowerCase() === "helpdesk" || Number(currentUser?.is_hr) === 1
-  );
+  const canManageGcal = String(currentUser?.role || "").toLowerCase() === "helpdesk";
 
   const isDark = t.mode === "dark";
 

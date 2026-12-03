@@ -13,13 +13,12 @@ import { googleCalendarService } from "../services/google-calendar-service.js";
 
 const router = Router();
 
-function requireGcalAdmin(req, res, next) {
+function requireGcalHelpdesk(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "Autentikasi diperlukan" });
-  const role = String(req.user.role || "").toLowerCase();
-  if (req.user.is_admin || role === "helpdesk" || Number(req.user.is_hr) === 1) {
+  if (String(req.user.role || "").toLowerCase() === "helpdesk") {
     return next();
   }
-  return res.status(403).json({ error: "Hanya Admin, Helpdesk, atau HR yang dapat mengelola integrasi Google Calendar" });
+  return res.status(403).json({ error: "Hanya akun Helpdesk yang dapat mengelola integrasi Google Calendar" });
 }
 
 function maskConfig(raw) {
@@ -30,7 +29,7 @@ function maskConfig(raw) {
   };
 }
 
-router.get("/api/google-calendar/config", requireAuth, requireGcalAdmin, (req, res) => {
+router.get("/api/google-calendar/config", requireAuth, requireGcalHelpdesk, (req, res) => {
   const cfg = googleCalendarService.getConfig();
   const syncedRow = db
     .prepare("SELECT COUNT(*) AS c FROM calendar_agendas WHERE google_event_id IS NOT NULL")
@@ -43,7 +42,7 @@ router.get("/api/google-calendar/config", requireAuth, requireGcalAdmin, (req, r
   });
 });
 
-router.put("/api/google-calendar/config", requireAuth, requireGcalAdmin, (req, res) => {
+router.put("/api/google-calendar/config", requireAuth, requireGcalHelpdesk, (req, res) => {
   try {
     const saved = googleCalendarService.saveConfig(req.body || {});
     recordLog({
@@ -60,7 +59,7 @@ router.put("/api/google-calendar/config", requireAuth, requireGcalAdmin, (req, r
   }
 });
 
-router.post("/api/google-calendar/test", requireAuth, requireGcalAdmin, async (req, res) => {
+router.post("/api/google-calendar/test", requireAuth, requireGcalHelpdesk, async (req, res) => {
   try {
     const result = await googleCalendarService.testConnection();
     res.json(result);
@@ -69,7 +68,7 @@ router.post("/api/google-calendar/test", requireAuth, requireGcalAdmin, async (r
   }
 });
 
-router.post("/api/google-calendar/sync", requireAuth, requireGcalAdmin, async (req, res) => {
+router.post("/api/google-calendar/sync", requireAuth, requireGcalHelpdesk, async (req, res) => {
   try {
     const full = Boolean(req.body?.full);
     const direction = req.body?.direction === "pull" ? "pull" : "both";

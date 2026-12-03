@@ -79,9 +79,7 @@ export function KalenderPage({ t, currentUser }) {
   const [dragHoverDate, setDragHoverDate] = useState(null);
   const [modalAgenda, setModalAgenda] = useState(null);
   const [showGcalModal, setShowGcalModal] = useState(false);
-  const canManageGcal = Boolean(
-    currentUser?.is_admin || String(currentUser?.role || "").toLowerCase() === "helpdesk" || Number(currentUser?.is_hr) === 1
-  );
+  const canManageGcal = String(currentUser?.role || "").toLowerCase() === "helpdesk";
 
   const muat = useCallback(async () => {
     try {
