@@ -12,6 +12,7 @@ import {
   daftarListWorkspacePeriode,
   sinkronkanInitiativeKeWorkspaceTask,
   hapusTaskWorkspaceUntukInitiative,
+  arsipkanWorkspaceOkrTerlewati,
 } from "../services/okr-workspace.js";
 
 /**
@@ -281,6 +282,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     );
 
     const ws = sinkronkanWorkspacePeriodeOkr(db, id, req.user?.id || null);
+    arsipkanWorkspaceOkrTerlewati(db);
 
     res.json({
       id,
@@ -365,6 +367,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     // Revenue tahunan induk selalu = jumlah revenue bulanan.
     if (revenue_target !== undefined) syncYearlyRevenue(periode.yearly_period_id);
 
+    arsipkanWorkspaceOkrTerlewati(db);
     res.json({ success: true });
   });
 

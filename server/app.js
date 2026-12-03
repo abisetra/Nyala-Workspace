@@ -34,6 +34,8 @@ import whatsappRoutes from "./routes/whatsapp.js";
 import googleCalendarRoutes from "./routes/google-calendar.js";
 import { whatsappService } from "./services/whatsapp-service.js";
 import { googleCalendarService } from "./services/google-calendar-service.js";
+import { mulaiSchedulerArsipWorkspaceOkr } from "./services/okr-workspace.js";
+import { db } from "./db/connection.js";
 import { isWhatsAppFeatureEnabled } from "./config.js";
 
 // Initialize the database (idempotent — seeds on first run, migrates on later runs).
@@ -42,6 +44,7 @@ if (isWhatsAppFeatureEnabled()) {
   whatsappService.startScheduler();
 }
 googleCalendarService.startScheduler();
+mulaiSchedulerArsipWorkspaceOkr(db);
 
 const app = express();
 

@@ -192,7 +192,7 @@ export class GoogleCalendarService {
     const c = cfg || this.getConfig();
     const token = await this.getAccessToken(c);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15000);
+    const timer = setTimeout(() => controller.abort(), 30000);
     try {
       const headers = { Authorization: `Bearer ${token}` };
       if (body !== null) headers["Content-Type"] = "application/json";
@@ -375,7 +375,42 @@ export class GoogleCalendarService {
     return any?.id || "u1";
   }
 
-  /** Arah 2: Tarik event baru/ubah/hapus dari Google Calendar -> Nyala Workspace (incremental syncToken). */
+  /** Cocokkan daftar attendees Google Calendar ke member internal (berdasarkan email). */
+  _syncAttendeesFromGoogle(agendaId, attendees) {
+    if (!Array.isArray(attendees) || attendees.length === 0) return;
+    const emails = [
+      ...new Set(
+        attendees
+          .map((a) => String(a?.email || "").trim().toLowerCase())
+          .filter(Boolean)
+      ),
+    ];
+    if (emails.length === 0) return;
+    const ph = emails.map(() => "?").join(",");
+    const matched = this.db
+      .prepare(
+        `SELECT id, LOWER(TRIM(COALESCE(email, ''))) AS em
+         FROM members
+         WHERE COALESCE(is_active, 1) = 1
+           AND COALESCE(is_bot, 0) = 0
+           AND LOWER(TRIM(COALESCE(email, ''))) IN (${ph})`
+      )
+      .all(...emails);
+    if (matched.length === 0) return;
+    const ins = this.db.prepare(
+      "INSERT OR IGNORE INTO calendar_agenda_participants (agenda_id, member_id, rsvp_status) VALUES (?, ?, 'pending')"
+    );
+    for (const m of matched) {
+      ins.run(agendaId, m.id);
+    }
+  }
+
+  /**
+   * Arah 2: Tarik event dari Google Calendar -> Nyala Workspace.
+   * Menggunakan window sync berbasis `singleEvents=true` + `timeMin` (-90 hari) + `timeMax` (+365 hari)
+   * agar event tunggal maupun berulang (recurring) tertarik lengkap tanpa bentrok `syncToken`
+   * dan tanpa infinite expansion.
+   */
   async syncFromGoogle({ full = false } = {}) {
     if (this._syncing) return { ok: true, skipped: true, reason: "already_syncing" };
     const cfg = this.getConfig();
@@ -384,50 +419,40 @@ export class GoogleCalendarService {
     }
 
     this._syncing = true;
-    const stats = { created: 0, updated: 0, deleted: 0, skipped: 0 };
+    const stats = { created: 0, updated: 0, deleted: 0, skipped: 0, fetched: 0 };
     try {
       const calEnc = encodeURIComponent(cfg.calendar_id);
-      let syncToken = full ? null : cfg.sync_token;
+      const todayIso = DateTimeWib.todayIso();
+      const minDate = DateTimeWib.addDays(todayIso, -90);
+      const maxDate = DateTimeWib.addDays(todayIso, 365);
+
       let nextPageToken = null;
-      let nextSyncToken = null;
       const allItems = [];
+      let pageGuard = 0;
 
-      const fetchPages = async (useSyncToken) => {
-        allItems.length = 0;
-        nextPageToken = null;
-        nextSyncToken = null;
-        do {
-          const qs = new URLSearchParams({ singleEvents: "true", maxResults: "250" });
-          if (useSyncToken) {
-            qs.set("syncToken", useSyncToken);
-          } else {
-            // Full sync: tarik mulai 30 hari lalu hingga masa depan
-            const minDate = DateTimeWib.addDays(DateTimeWib.todayIso(), -30);
-            qs.set("timeMin", `${minDate}T00:00:00+07:00`);
-            qs.set("showDeleted", "true");
-          }
-          if (nextPageToken) qs.set("pageToken", nextPageToken);
+      do {
+        pageGuard += 1;
+        if (pageGuard > 40) break; // pengaman maks 10.000 event
+        const qs = new URLSearchParams({
+          singleEvents: "true",
+          showDeleted: "true",
+          maxResults: "250",
+          timeMin: `${minDate}T00:00:00+07:00`,
+          timeMax: `${maxDate}T23:59:59+07:00`,
+        });
+        if (nextPageToken) qs.set("pageToken", nextPageToken);
 
-          const res = await this.gcalFetch(`/calendars/${calEnc}/events?${qs.toString()}`, { cfg });
-          if (res.status === 410 && useSyncToken) {
-            return "EXPIRED_SYNC_TOKEN";
-          }
-          if (!res.ok) {
-            throw new Error(res.data?.error?.message || `Google Calendar HTTP ${res.status}`);
-          }
-          if (Array.isArray(res.data?.items)) allItems.push(...res.data.items);
-          nextPageToken = res.data?.nextPageToken || null;
-          if (res.data?.nextSyncToken) nextSyncToken = res.data.nextSyncToken;
-        } while (nextPageToken);
-        return "OK";
-      };
+        const res = await this.gcalFetch(`/calendars/${calEnc}/events?${qs.toString()}`, { cfg });
+        if (!res.ok) {
+          throw new Error(res.data?.error?.message || `Google Calendar HTTP ${res.status}`);
+        }
+        if (Array.isArray(res.data?.items)) allItems.push(...res.data.items);
+        nextPageToken = res.data?.nextPageToken || null;
+      } while (nextPageToken);
 
-      const status = await fetchPages(syncToken);
-      if (status === "EXPIRED_SYNC_TOKEN") {
-        await fetchPages(null);
-      }
-
+      stats.fetched = allItems.length;
       const defaultCreator = this._getDefaultCreatorId();
+      const defaultScope = cfg.default_scope === "personal" ? "personal" : "all";
       const now = Date.now();
 
       for (const ev of allItems) {
@@ -445,8 +470,14 @@ export class GoogleCalendarService {
           continue;
         }
 
-        // Etag sama -> tidak ada perubahan, hindari loop
-        if (existing && ev.etag && existing.google_etag === ev.etag) {
+        // Etag sama & bukan full sync & scope sudah sesuai -> tidak ada perubahan, hindari loop
+        if (
+          !full &&
+          existing &&
+          ev.etag &&
+          existing.google_etag === ev.etag &&
+          (defaultScope !== "all" || existing.scope === "all")
+        ) {
           stats.skipped += 1;
           continue;
         }
@@ -480,11 +511,12 @@ export class GoogleCalendarService {
         const onlineLink = extractOnlineLink(ev);
 
         if (existing) {
+          const nextScope = defaultScope === "all" ? "all" : existing.scope;
           this.db
             .prepare(
               `UPDATE calendar_agendas
                SET title = ?, description = ?, start_date = ?, end_date = ?,
-                   start_time = ?, end_time = ?, location = ?,
+                   start_time = ?, end_time = ?, location = ?, scope = ?,
                    online_link = COALESCE(NULLIF(?, ''), online_link),
                    google_etag = ?, google_synced_at = ?, updated_at = ?
                WHERE id = ?`
@@ -497,12 +529,14 @@ export class GoogleCalendarService {
               startTime,
               endTime,
               location,
+              nextScope,
               onlineLink,
               ev.etag || null,
               now,
               now,
               existing.id
             );
+          this._syncAttendeesFromGoogle(existing.id, ev.attendees);
           stats.updated += 1;
         } else {
           // Cek apakah ini event yang sebenarnya dibuat oleh Nyala Workspace (via extendedProperties)
@@ -537,7 +571,7 @@ export class GoogleCalendarService {
               startTime,
               endTime,
               location,
-              cfg.default_scope || "all",
+              defaultScope,
               defaultCreator,
               now,
               now,
@@ -546,6 +580,7 @@ export class GoogleCalendarService {
               ev.etag || null,
               now
             );
+          this._syncAttendeesFromGoogle(newId, ev.attendees);
           stats.created += 1;
         }
       }
@@ -553,12 +588,15 @@ export class GoogleCalendarService {
       this.db
         .prepare(
           `UPDATE gcal_config
-           SET sync_token = COALESCE(?, sync_token),
+           SET sync_token = NULL,
                last_sync_at = ?, last_sync_status = 'ok', last_sync_error = NULL
            WHERE id = 'default'`
         )
-        .run(nextSyncToken, now);
+        .run(now);
 
+      console.log(
+        `[gcal] syncFromGoogle selesai (${cfg.calendar_id}): fetched=${stats.fetched}, created=${stats.created}, updated=${stats.updated}, deleted=${stats.deleted}, skipped=${stats.skipped}`
+      );
       return { ok: true, ...stats };
     } catch (err) {
       const msg = String(err.message || err).slice(0, 300);
@@ -582,7 +620,7 @@ export class GoogleCalendarService {
         .prepare(
           `SELECT * FROM calendar_agendas
            WHERE google_event_id IS NULL AND COALESCE(end_date, start_date) >= ?
-           ORDER BY start_date ASC LIMIT 50`
+           ORDER BY start_date ASC LIMIT 500`
         )
         .all(today);
       for (const ag of unsynced) {

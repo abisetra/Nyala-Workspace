@@ -4,7 +4,11 @@ import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, requirePermission, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
-import { sinkronkanPmTaskKeInitiative } from "../services/okr-workspace.js";
+import {
+  sinkronkanPmTaskKeInitiative,
+  sinkronkanSubtaskPmKeInitiative,
+  hapusInitiativeUntukPmTask,
+} from "../services/okr-workspace.js";
 import {
   requireWorkspaceAccess,
   requireWorkspaceOwner,
@@ -405,13 +409,22 @@ router.get("/api/pm/workspaces/:id/tasks", requireAuth, requireWorkspaceAccess, 
       GROUP_CONCAT(DISTINCT assignee.name) as assignee_names,
       GROUP_CONCAT(DISTINCT assignee.short) as assignee_shorts,
       GROUP_CONCAT(DISTINCT assignee.color) as assignee_colors,
-      creator.name as created_by_name
+      creator.name as created_by_name,
+      ini.id as okr_initiative_id,
+      COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id) as resolved_kr_id,
+      kr.name as kr_name,
+      obj.name as objective_name
     FROM pm_tasks t
     LEFT JOIN pm_lists l ON t.list_id = l.id
     LEFT JOIN members leader ON t.leader_id = leader.id
     LEFT JOIN task_assignees ta ON t.id = ta.task_id
     LEFT JOIN members assignee ON ta.member_id = assignee.id
     LEFT JOIN members creator ON t.created_by = creator.id
+    LEFT JOIN okr_kr_initiatives ini ON ini.pm_task_id = t.id
+    LEFT JOIN pm_tasks pt ON pt.id = t.parent_id
+    LEFT JOIN okr_kr_initiatives pini ON pini.pm_task_id = pt.id
+    LEFT JOIN okr_key_results kr ON kr.id = COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id)
+    LEFT JOIN okr_objectives obj ON obj.id = kr.objective_id
     WHERE t.workspace_id = ?
   `;
 
@@ -526,12 +539,21 @@ router.get("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => {
       GROUP_CONCAT(DISTINCT assignee.name) as assignee_names,
       GROUP_CONCAT(DISTINCT assignee.short) as assignee_shorts,
       GROUP_CONCAT(DISTINCT assignee.color) as assignee_colors,
-      w.name as workspace_name
+      w.name as workspace_name,
+      ini.id as okr_initiative_id,
+      COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id) as resolved_kr_id,
+      kr.name as kr_name,
+      obj.name as objective_name
     FROM pm_tasks t
     LEFT JOIN members l ON t.leader_id = l.id
     LEFT JOIN task_assignees ta ON t.id = ta.task_id
     LEFT JOIN members assignee ON ta.member_id = assignee.id
     LEFT JOIN pm_workspaces w ON t.workspace_id = w.id
+    LEFT JOIN okr_kr_initiatives ini ON ini.pm_task_id = t.id
+    LEFT JOIN pm_tasks pt ON pt.id = t.parent_id
+    LEFT JOIN okr_kr_initiatives pini ON pini.pm_task_id = pt.id
+    LEFT JOIN okr_key_results kr ON kr.id = COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id)
+    LEFT JOIN okr_objectives obj ON obj.id = kr.objective_id
     WHERE t.id = ?
     GROUP BY t.id
   `).get(req.params.id);
@@ -547,9 +569,18 @@ router.get("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => {
 router.get("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, res) => {
   const rows = db.prepare(`
     SELECT t.*,
-      GROUP_CONCAT(DISTINCT ta.member_id) as assignee_ids
+      GROUP_CONCAT(DISTINCT ta.member_id) as assignee_ids,
+      GROUP_CONCAT(DISTINCT assignee.name) as assignee_names,
+      ini.id as okr_initiative_id,
+      COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id) as resolved_kr_id,
+      kr.name as kr_name
     FROM pm_tasks t
     LEFT JOIN task_assignees ta ON t.id = ta.task_id
+    LEFT JOIN members assignee ON ta.member_id = assignee.id
+    LEFT JOIN okr_kr_initiatives ini ON ini.pm_task_id = t.id
+    LEFT JOIN pm_tasks pt ON pt.id = t.parent_id
+    LEFT JOIN okr_kr_initiatives pini ON pini.pm_task_id = pt.id
+    LEFT JOIN okr_key_results kr ON kr.id = COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id)
     WHERE t.parent_id = ?
     GROUP BY t.id
     ORDER BY
@@ -578,6 +609,9 @@ router.post("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, 
     ? [...new Set(req.body.assignee_ids.filter(Boolean))]
     : [req.user.id];
 
+  const parentIni = db.prepare("SELECT kr_id FROM okr_kr_initiatives WHERE pm_task_id = ?").get(parent.id);
+  const inheritedKrId = parent.kr_id || parentIni?.kr_id || null;
+
   db.transaction(() => {
     db.prepare(`
       INSERT INTO pm_tasks (
@@ -594,9 +628,9 @@ router.post("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, 
       assigneeIds[0] || null,
       "todo",
       req.body?.priority || parent.priority || "medium",
-      null,
+      req.body?.start_date || null,
       req.body?.due_date || null,
-      parent.kr_id || null,
+      inheritedKrId,
       parent.id,
       maxPos.pos,
       now,
@@ -607,7 +641,29 @@ router.post("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, 
     for (const mid of assigneeIds) insA.run(id, mid);
   })();
 
-  const created = db.prepare("SELECT * FROM pm_tasks WHERE id = ?").get(id);
+  try {
+    sinkronkanSubtaskPmKeInitiative(db, id, req.user.id);
+  } catch (syncErr) {
+    console.error("[okr-workspace] sync balik subtugas ke initiative gagal:", syncErr.message);
+  }
+
+  const created = db.prepare(`
+    SELECT t.*,
+      GROUP_CONCAT(DISTINCT ta.member_id) as assignee_ids,
+      GROUP_CONCAT(DISTINCT assignee.name) as assignee_names,
+      ini.id as okr_initiative_id,
+      COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id) as resolved_kr_id,
+      kr.name as kr_name
+    FROM pm_tasks t
+    LEFT JOIN task_assignees ta ON t.id = ta.task_id
+    LEFT JOIN members assignee ON ta.member_id = assignee.id
+    LEFT JOIN okr_kr_initiatives ini ON ini.pm_task_id = t.id
+    LEFT JOIN pm_tasks pt ON pt.id = t.parent_id
+    LEFT JOIN okr_kr_initiatives pini ON pini.pm_task_id = pt.id
+    LEFT JOIN okr_key_results kr ON kr.id = COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id)
+    WHERE t.id = ?
+    GROUP BY t.id
+  `).get(id);
   res.status(201).json(created);
 });
 
@@ -693,6 +749,12 @@ router.patch("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => 
 
 // Delete task
 router.delete("/api/pm/tasks/:id", requireAuth, requireTaskAccess, (req, res) => {
+  try {
+    hapusInitiativeUntukPmTask(db, req.params.id);
+  } catch (syncErr) {
+    console.error("[okr-workspace] sync hapus initiative dari task gagal:", syncErr.message);
+  }
+  db.prepare("DELETE FROM pm_tasks WHERE parent_id = ?").run(req.params.id);
   db.prepare("DELETE FROM pm_tasks WHERE id = ?").run(req.params.id);
   res.json({ success: true });
 });

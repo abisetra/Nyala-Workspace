@@ -11,6 +11,9 @@
  *   di bawah kategori yang sesuai.
  */
 
+import { DateTimeWib } from "../lib/waktu-wib.js";
+import { recordLog } from "../db/activity.js";
+
 export const KATEGORI_OKR_STANDAR = [
   { name: "Penjualan dan Pemasaran", color: "#2563EB" },
   { name: "Keuangan dan SDM", color: "#059669" },
@@ -30,6 +33,130 @@ function pilihKategoriUntukObjective(namaObjective = "") {
 
 function uidPendek(prefix) {
   return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+const BULAN_MAP = {
+  januari: 1, january: 1, jan: 1,
+  februari: 2, february: 2, feb: 2,
+  maret: 3, march: 3, mar: 3,
+  april: 4, apr: 4,
+  mei: 5, may: 5,
+  juni: 6, june: 6, jun: 6,
+  juli: 7, july: 7, jul: 7,
+  agustus: 8, august: 8, agu: 8, aug: 8,
+  september: 9, sep: 9, sept: 9,
+  oktober: 10, october: 10, okt: 10, oct: 10,
+  november: 11, nov: 11,
+  desember: 12, december: 12, des: 12, dec: 12,
+};
+
+function parseBulanAngka(rawMonth, fallbackName = "") {
+  const n = Number(rawMonth);
+  if (Number.isInteger(n) && n >= 1 && n <= 12) return n;
+  const s = String(rawMonth || "").trim().toLowerCase();
+  if (BULAN_MAP[s]) return BULAN_MAP[s];
+  const nm = String(fallbackName || "").toLowerCase();
+  for (const [k, v] of Object.entries(BULAN_MAP)) {
+    if (nm.includes(k)) return v;
+  }
+  return null;
+}
+
+/** Cek apakah periode OKR sudah terlewati berdasarkan status closed, due_date, atau bulan/tahun WIB. */
+export function isPeriodeOkrTerlewati(period, todayIso = DateTimeWib.todayIso()) {
+  if (!period) return false;
+  if (String(period.status || "").toLowerCase() === "closed") return true;
+  if (period.due_date && /^\d{4}-\d{2}-\d{2}$/.test(String(period.due_date)) && String(period.due_date) < todayIso) {
+    return true;
+  }
+  const [curY, curM] = todayIso.split("-").map(Number);
+  const pYear = Number(period.year);
+  const pMonth = parseBulanAngka(period.month, period.name);
+  if (pYear && pMonth) {
+    if (pYear < curY) return true;
+    if (pYear === curY && pMonth < curM) return true;
+  }
+  return false;
+}
+
+/**
+ * Arsipkan otomatis seluruh Workspace OKR (`okr_period_id IS NOT NULL`) yang masih 'active'
+ * tetapi periode OKR-nya sudah terlewati atau ditutup.
+ */
+export function arsipkanWorkspaceOkrTerlewati(db) {
+  try {
+    const todayIso = DateTimeWib.todayIso();
+    const candidates = db
+      .prepare(
+        `SELECT w.id, w.name, w.owner_id, w.okr_period_id,
+                p.name AS period_name, p.month, p.year, p.due_date, p.status AS period_status
+         FROM pm_workspaces w
+         JOIN okr_periods p ON p.id = w.okr_period_id
+         WHERE w.okr_period_id IS NOT NULL
+           AND COALESCE(w.status, 'active') = 'active'`
+      )
+      .all();
+
+    const archived = [];
+    const now = Date.now();
+    const upd = db.prepare("UPDATE pm_workspaces SET status = 'archived', updated_at = ? WHERE id = ?");
+    let fallbackActorId = null;
+
+    for (const row of candidates) {
+      const periodLike = {
+        name: row.period_name,
+        month: row.month,
+        year: row.year,
+        due_date: row.due_date,
+        status: row.period_status,
+      };
+      if (!isPeriodeOkrTerlewati(periodLike, todayIso)) continue;
+      upd.run(now, row.id);
+      archived.push({ id: row.id, name: row.name, period_name: row.period_name });
+      try {
+        let actorId = row.owner_id;
+        if (!actorId) {
+          if (fallbackActorId === null) {
+            const botOrAdmin = db
+              .prepare("SELECT id FROM members WHERE is_bot = 1 OR is_admin = 1 OR role = 'helpdesk' ORDER BY is_bot DESC, created_at ASC LIMIT 1")
+              .get();
+            fallbackActorId = botOrAdmin?.id || "";
+          }
+          actorId = fallbackActorId || null;
+        }
+        if (actorId) {
+          recordLog({
+            actorId,
+            action: "archive",
+            entityType: "workspace",
+            entityId: row.id,
+            entityName: row.name,
+            summary: `Mengarsipkan otomatis workspace OKR "${row.name}" karena periode OKR (${row.period_name || row.okr_period_id}) telah terlewati`,
+          });
+        }
+      } catch {
+        /* non-blocking */
+      }
+    }
+    if (archived.length > 0) {
+      console.log(`[okr-workspace] auto-arsip ${archived.length} workspace OKR:`, archived.map((a) => a.name).join(", "));
+    }
+    return archived;
+  } catch (err) {
+    console.error("[okr-workspace] auto-archive gagal:", err.message || err);
+    return [];
+  }
+}
+
+let _arsipTimer = null;
+/** Jalankan pengecekan auto-arsip workspace OKR setiap 1 jam. */
+export function mulaiSchedulerArsipWorkspaceOkr(db) {
+  arsipkanWorkspaceOkrTerlewati(db);
+  if (_arsipTimer) return;
+  _arsipTimer = setInterval(() => {
+    arsipkanWorkspaceOkrTerlewati(db);
+  }, 60 * 60 * 1000);
+  _arsipTimer.unref?.();
 }
 
 export function sinkronkanWorkspacePeriodeOkr(db, periodId, actorId = null) {
@@ -61,15 +188,17 @@ export function sinkronkanWorkspacePeriodeOkr(db, periodId, actorId = null) {
 
   if (!ws) {
     const wsId = uidPendek("ws_okr");
+    const statusAwal = isPeriodeOkrTerlewati(period) ? "archived" : "active";
     db.prepare(
       `INSERT INTO pm_workspaces
          (id, name, description, color, icon, owner_id, status, is_private, okr_period_id, created_at, updated_at)
-       VALUES (?, ?, ?, '#11267d', '🎯', ?, 'active', 0, ?, ?, ?)`
+       VALUES (?, ?, ?, '#11267d', '🎯', ?, ?, 0, ?, ?, ?)`
     ).run(
       wsId,
       wsName,
       `Workspace terintegrasi OKR periode ${namaPeriode}`,
       ownerId,
+      statusAwal,
       periodId,
       now,
       now
@@ -343,4 +472,89 @@ export function sinkronkanPmTaskKeInitiative(db, pmTaskId) {
     );
     extraAssignees.forEach((mid) => insKolab.run(ini.id, mid, Date.now()));
   }
+}
+
+/**
+ * Sinkronisasi balik saat subtugas dibuat di Workspace (`pm_tasks` dengan `parent_id`):
+ * jika task induknya terhubung ke Initiative OKR, otomatis buat subtugas yang sama
+ * di `okr_kr_initiatives` agar langsung muncul di OKR Monitoring.
+ */
+export function sinkronkanSubtaskPmKeInitiative(db, pmSubtaskId, actorId = null) {
+  const sub = db.prepare("SELECT * FROM pm_tasks WHERE id = ?").get(pmSubtaskId);
+  if (!sub || !sub.parent_id) return null;
+
+  const existing = db.prepare("SELECT id FROM okr_kr_initiatives WHERE pm_task_id = ?").get(sub.id);
+  if (existing) return existing.id;
+
+  const parentIni = db.prepare("SELECT * FROM okr_kr_initiatives WHERE pm_task_id = ?").get(sub.parent_id);
+  if (!parentIni) return null;
+
+  const taRows = db
+    .prepare("SELECT member_id FROM task_assignees WHERE task_id = ?")
+    .all(sub.id)
+    .map((r) => r.member_id);
+  const allTa = [...new Set([sub.assignee_id, ...taRows].filter(Boolean))];
+  const primaryAssignee = allTa[0] || actorId || parentIni.assignee_id || null;
+  const extraAssignees = allTa.slice(1);
+
+  const maxPos = db
+    .prepare("SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM okr_kr_initiatives WHERE kr_id = ? AND parent_id = ?")
+    .get(parentIni.kr_id, parentIni.id);
+
+  const iniId = uidPendek("ini");
+  const now = Date.now();
+  db.prepare(`
+    INSERT INTO okr_kr_initiatives (
+      id, kr_id, parent_id, title, description, status, priority,
+      leader_id, assignee_id, start_date, due_date, completed_at,
+      position, pm_list_id, pm_task_id, created_by, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    iniId,
+    parentIni.kr_id,
+    parentIni.id,
+    sub.name,
+    sub.description || null,
+    sub.status || "todo",
+    sub.priority || parentIni.priority || "medium",
+    sub.leader_id || null,
+    primaryAssignee,
+    sub.start_date || null,
+    sub.due_date || null,
+    sub.completed_at || null,
+    maxPos?.pos || 0,
+    sub.list_id || parentIni.pm_list_id || null,
+    sub.id,
+    actorId || sub.created_by || null,
+    now,
+    now
+  );
+
+  if (extraAssignees.length > 0) {
+    const insKolab = db.prepare(
+      "INSERT OR IGNORE INTO okr_initiative_collaborators (initiative_id, member_id, created_at) VALUES (?, ?, ?)"
+    );
+    extraAssignees.forEach((mid) => insKolab.run(iniId, mid, now));
+  }
+
+  return iniId;
+}
+
+/**
+ * Sinkronisasi balik saat task/subtugas dihapus dari Workspace:
+ * hapus juga baris `okr_kr_initiatives` (beserta subtugasnya) yang terhubung.
+ */
+export function hapusInitiativeUntukPmTask(db, pmTaskId) {
+  const ini = db.prepare("SELECT id FROM okr_kr_initiatives WHERE pm_task_id = ?").get(pmTaskId);
+  if (!ini) return;
+  // Hapus dulu pm_tasks anak-anaknya yang terhubung ke subtugas initiative ini
+  const childRows = db
+    .prepare("SELECT id, pm_task_id FROM okr_kr_initiatives WHERE parent_id = ?")
+    .all(ini.id);
+  const delPm = db.prepare("DELETE FROM pm_tasks WHERE id = ?");
+  for (const ch of childRows) {
+    if (ch.pm_task_id) delPm.run(ch.pm_task_id);
+  }
+  db.prepare("DELETE FROM okr_kr_initiatives WHERE parent_id = ?").run(ini.id);
+  db.prepare("DELETE FROM okr_kr_initiatives WHERE id = ?").run(ini.id);
 }

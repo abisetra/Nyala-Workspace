@@ -4,7 +4,7 @@
  * dengan daftar task, jadi tidak ada logika baru yang menduplikasi penyimpanan.
  */
 import React, { useState } from "react";
-import { LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2, ListChecks } from "lucide-react";
+import { LayoutGrid, KanbanSquare, CalendarRange, List, Circle, CheckCircle2, Calendar, Trash2, ListChecks, Target } from "lucide-react";
 import { TCard, TTag, TAvatarStack, TEmpty, TIconButton } from "./kit.jsx";
 
 export const MODE_TAMPILAN = [
@@ -83,6 +83,26 @@ function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategor
       {kategori && (
         <div style={{ marginTop: 5, marginLeft: 22, fontSize: 10, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
           {kategori}
+        </div>
+      )}
+
+      {task.kr_name && (
+        <div style={{ marginTop: 4, marginLeft: 22, display: "flex", alignItems: "center" }}>
+          <span
+            title={`Key Result: ${task.kr_name}`}
+            style={{
+              display: "inline-flex", alignItems: "center", gap: 4, maxWidth: "100%",
+              padding: "1px 6px", borderRadius: 99,
+              background: t.accentSoft, color: t.accent,
+              fontSize: 10, fontWeight: 600,
+              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+            }}
+          >
+            <Target size={9} style={{ flex: "none" }} />
+            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              KR: {task.kr_name}
+            </span>
+          </span>
         </div>
       )}
 

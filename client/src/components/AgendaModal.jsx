@@ -588,11 +588,15 @@ export function AgendaModal({
             <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
               Yang disiapkan (opsional)
             </label>
-            <TInput
+            <TTextarea
               t={t}
+              rows={3}
               value={preparation}
               onChange={(e) => setPreparation(e.target.value)}
-              placeholder="Laptop, laporan bulanan, seragam, dll."
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.stopPropagation();
+              }}
+              placeholder={"- Laptop & charger\n- Laporan bulanan\n- Seragam / atribut"}
               disabled={!canEdit}
             />
           </div>
@@ -604,10 +608,13 @@ export function AgendaModal({
             </label>
             <TTextarea
               t={t}
-              rows={2}
+              rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Agenda pembahasan atau keterangan lain"
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.stopPropagation();
+              }}
+              placeholder={"1. Evaluasi progres\n2. Pembahasan kendala\n3. Rencana tindak lanjut"}
               disabled={!canEdit}
             />
           </div>

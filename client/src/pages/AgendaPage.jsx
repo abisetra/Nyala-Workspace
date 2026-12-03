@@ -428,7 +428,7 @@ export function AgendaPage({ t, currentUser }) {
                   {ag.preparation && (
                     <div style={{ gridColumn: "1 / -1" }}>
                       <div style={{ fontSize: 11, color: t.textMuted, fontWeight: 600 }}>Yang disiapkan</div>
-                      <div style={{ color: t.text, marginTop: 1 }}>{ag.preparation}</div>
+                      <div style={{ color: t.text, marginTop: 1, whiteSpace: "pre-wrap" }}>{ag.preparation}</div>
                     </div>
                   )}
                   {ag.description && (

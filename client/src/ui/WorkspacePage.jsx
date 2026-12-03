@@ -7,7 +7,7 @@
  * Dipakai saat URL memuat `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks } from "lucide-react";
+import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks, Target } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
@@ -74,6 +74,12 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
   const [openTask, setOpenTask] = useState(null);
   const [comments, setComments] = useState([]);
   const [attachments, setAttachments] = useState([]);
+  const [subtasks, setSubtasks] = useState([]);
+  const [newSubTitle, setNewSubTitle] = useState("");
+  const [newSubDue, setNewSubDue] = useState("");
+  const [newSubAssignees, setNewSubAssignees] = useState([]);
+  const [subFormExtra, setSubFormExtra] = useState(false);
+  const [addingSub, setAddingSub] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [editTask, setEditTask] = useState({ name: "", description: "", due_date: "", assignee_ids: [] });
 
@@ -234,6 +240,11 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     setCommentText("");
     setComments([]);
     setAttachments([]);
+    setSubtasks([]);
+    setNewSubTitle("");
+    setNewSubDue("");
+    setNewSubAssignees([]);
+    setSubFormExtra(false);
     setEditTask({
       name: task.name || "",
       description: task.description || "",
@@ -242,15 +253,73 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
       assignee_ids: task.assignee_ids ? task.assignee_ids.split(",").filter(Boolean) : [],
     });
     try {
-      const [c, a] = await Promise.all([
+      const [c, a, subs] = await Promise.all([
         api.getPMTaskComments(task.id).catch(() => ({ comments: [] })),
         api.getPMTaskAttachments(task.id).catch(() => []),
+        !task.parent_id ? api.getTaskSubtasks(task.id).catch(() => []) : Promise.resolve([]),
       ]);
       setComments(Array.isArray(c) ? c : c?.comments || []);
       setAttachments(Array.isArray(a) ? a : []);
+      setSubtasks(Array.isArray(subs) ? subs : []);
     } catch {
       setComments([]);
       setAttachments([]);
+      setSubtasks([]);
+    }
+  }
+
+  async function tambahSubtugas() {
+    if (!openTask || !newSubTitle.trim()) return;
+    try {
+      setAddingSub(true);
+      await api.createTaskSubtask(openTask.id, {
+        name: newSubTitle.trim(),
+        due_date: newSubDue || null,
+        assignee_ids: newSubAssignees.length > 0 ? newSubAssignees : undefined,
+      });
+      setNewSubTitle("");
+      setNewSubDue("");
+      setNewSubAssignees([]);
+      const subs = await api.getTaskSubtasks(openTask.id).catch(() => []);
+      setSubtasks(Array.isArray(subs) ? subs : []);
+      await loadWorkspaceData();
+      showSuccess("Subtugas ditambahkan");
+    } catch (e) {
+      showError("Gagal menambah subtugas: " + e.message);
+    } finally {
+      setAddingSub(false);
+    }
+  }
+
+  async function toggleSubtugas(sub) {
+    try {
+      const nextStatus = sub.status === "done" ? "todo" : "done";
+      await api.updatePMTask(sub.id, {
+        status: nextStatus,
+        completed_at: nextStatus === "done" ? Date.now() : null,
+      });
+      if (openTask) {
+        const subs = await api.getTaskSubtasks(openTask.id).catch(() => []);
+        setSubtasks(Array.isArray(subs) ? subs : []);
+      }
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal mengubah status subtugas: " + e.message);
+    }
+  }
+
+  async function hapusSubtugas(sub) {
+    const ok = await showConfirm(`Hapus subtugas "${sub.name}"?`);
+    if (!ok?.isConfirmed) return;
+    try {
+      await api.deletePMTask(sub.id);
+      if (openTask) {
+        const subs = await api.getTaskSubtasks(openTask.id).catch(() => []);
+        setSubtasks(Array.isArray(subs) ? subs : []);
+      }
+      await loadWorkspaceData();
+    } catch (e) {
+      showError("Gagal menghapus subtugas: " + e.message);
     }
   }
 
@@ -901,6 +970,25 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                                       )}
                                       {lateTask && <TTag t={t} tone="danger">Terlambat</TTag>}
                                     </div>
+                                    {task.kr_name && (
+                                      <div style={{ marginTop: 3, display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+                                        <span
+                                          title={`Key Result: ${task.kr_name}`}
+                                          style={{
+                                            display: "inline-flex", alignItems: "center", gap: 4, maxWidth: "100%",
+                                            padding: "1px 7px", borderRadius: 99,
+                                            background: t.accentSoft, color: t.accent,
+                                            fontSize: 10.5, fontWeight: 600,
+                                            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                                          }}
+                                        >
+                                          <Target size={10} style={{ flex: "none" }} />
+                                          <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                            KR: {task.kr_name}
+                                          </span>
+                                        </span>
+                                      </div>
+                                    )}
                                     {task.description && (
                                       <div style={{ marginTop: 2, fontSize: 11.5, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                         {task.description}
@@ -1051,6 +1139,43 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
         subtitle={openTask ? `${STATUS[openTask.status]?.label || "To Do"}${openTask.due_date ? ` · jatuh tempo ${fmtDate(openTask.due_date)}` : ""}` : ""}>
         {openTask && (
           <div style={{ display: "grid", gap: 16 }}>
+            {openTask.parent_id && (() => {
+              const parentTask = tasks.find((x) => x.id === openTask.parent_id);
+              return parentTask ? (
+                <button
+                  type="button"
+                  onClick={() => openDetail(parentTask)}
+                  style={{
+                    display: "inline-flex", alignItems: "center", gap: 6, width: "fit-content",
+                    padding: "5px 10px", borderRadius: t.radius.sm,
+                    border: `1px solid ${t.border}`, background: t.subtle,
+                    color: t.textSecondary, fontSize: 11.5, fontWeight: 600,
+                    cursor: "pointer", fontFamily: t.font,
+                  }}
+                >
+                  <ArrowLeft size={12} /> Kembali ke induk: {parentTask.name}
+                </button>
+              ) : null;
+            })()}
+
+            {openTask.kr_name && (
+              <div style={{
+                display: "flex", alignItems: "flex-start", gap: 9,
+                padding: "10px 12px", borderRadius: t.radius.md,
+                background: t.accentSoft, border: `1px solid ${t.accent}33`,
+              }}>
+                <Target size={15} color={t.accent} style={{ flex: "none", marginTop: 2 }} />
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: t.accent, textTransform: "uppercase", letterSpacing: ".04em" }}>
+                    Key Result Terhubung{openTask.objective_name ? ` · ${openTask.objective_name}` : ""}
+                  </div>
+                  <div style={{ marginTop: 2, fontSize: 12.5, fontWeight: 600, color: t.text, lineHeight: 1.4 }}>
+                    {openTask.kr_name}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {Object.entries(STATUS).map(([id, s]) => (
                 <button
@@ -1136,6 +1261,162 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                 placeholder="Pilih Assignee…"
               />
             </div>
+
+            {!openTask.parent_id && (
+              <div style={{
+                padding: 12, borderRadius: t.radius.md,
+                background: t.subtle, border: `1px solid ${t.border}`,
+              }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                  <ListChecks size={14} color={t.accent} />
+                  <span style={{ fontSize: 11, fontWeight: 700, color: t.textMuted, textTransform: "uppercase", letterSpacing: ".04em" }}>
+                    Subtugas ({subtasks.filter((s) => s.status === "done").length}/{subtasks.length})
+                  </span>
+                  {openTask.okr_initiative_id && (
+                    <span style={{ marginLeft: "auto", fontSize: 10.5, fontWeight: 600, color: t.accent }}>
+                      Sinkron OKR
+                    </span>
+                  )}
+                </div>
+
+                {subtasks.length === 0 ? (
+                  <div style={{ fontSize: 11.5, color: t.textMuted, marginBottom: 10 }}>
+                    Belum ada subtugas. Tambahkan subtugas untuk memecah pekerjaan.
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gap: 6, marginBottom: 10 }}>
+                    {subtasks.map((sub) => {
+                      const subNames = sub.assignee_names ? sub.assignee_names.split(",").filter(Boolean) : [];
+                      const fullSub = tasks.find((x) => x.id === sub.id) || sub;
+                      return (
+                        <div
+                          key={sub.id}
+                          style={{
+                            display: "flex", alignItems: "center", gap: 8,
+                            padding: "7px 9px", borderRadius: t.radius.sm,
+                            background: t.card, border: `1px solid ${t.border}`,
+                          }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleSubtugas(sub)}
+                            title={sub.status === "done" ? "Tandai belum selesai" : "Tandai selesai"}
+                            style={{ background: "transparent", border: 0, padding: 0, cursor: "pointer", display: "flex", flex: "none" }}
+                          >
+                            {sub.status === "done"
+                              ? <CheckCircle2 size={15} color={t.success} />
+                              : <Circle size={15} color={t.gray400} />}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openDetail(fullSub)}
+                            style={{
+                              flex: 1, minWidth: 0, textAlign: "left", background: "transparent", border: 0,
+                              padding: 0, cursor: "pointer", fontFamily: t.font,
+                            }}
+                          >
+                            <div style={{
+                              fontSize: 12, fontWeight: 600,
+                              color: sub.status === "done" ? t.textMuted : t.text,
+                              textDecoration: sub.status === "done" ? "line-through" : "none",
+                              overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+                            }}>
+                              {sub.name}
+                            </div>
+                            {sub.due_date && (
+                              <div style={{ fontSize: 10.5, color: isLate(sub) ? t.danger : t.textMuted, display: "inline-flex", alignItems: "center", gap: 3, marginTop: 1 }}>
+                                <Calendar size={10} /> {fmtDate(sub.due_date)}
+                              </div>
+                            )}
+                          </button>
+                          {subNames.length > 0 && <TAvatarStack t={t} names={subNames} size={18} />}
+                          {!hanyaLihat && (
+                            <button
+                              type="button"
+                              onClick={() => hapusSubtugas(sub)}
+                              title="Hapus subtugas"
+                              style={{ background: "transparent", border: 0, padding: 2, color: t.danger, cursor: "pointer", display: "flex", flex: "none" }}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {!hanyaLihat && (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input
+                        value={newSubTitle}
+                        onChange={(e) => setNewSubTitle(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && !e.shiftKey) {
+                            e.preventDefault();
+                            tambahSubtugas();
+                          }
+                        }}
+                        placeholder="Tambah subtugas baru…"
+                        style={{
+                          flex: 1, height: 34, padding: "0 10px", borderRadius: t.radius.sm,
+                          border: `1px solid ${t.border}`, background: t.card, color: t.text,
+                          fontSize: 12, fontFamily: t.font, outline: "none",
+                        }}
+                      />
+                      <TIconButton
+                        t={t}
+                        title="Atur deadline & assignee subtugas"
+                        onClick={() => setSubFormExtra((v) => !v)}
+                        style={{
+                          width: 34, height: 34,
+                          background: subFormExtra ? t.accentSoft : t.card,
+                          color: subFormExtra ? t.accent : t.textSecondary,
+                          border: `1px solid ${subFormExtra ? t.accent : t.border}`,
+                        }}
+                      >
+                        <Calendar size={13} />
+                      </TIconButton>
+                      <TButton
+                        t={t}
+                        variant="primary"
+                        size="sm"
+                        disabled={addingSub || !newSubTitle.trim()}
+                        onClick={tambahSubtugas}
+                        icon={<Plus size={13} />}
+                      >
+                        Tambah
+                      </TButton>
+                    </div>
+
+                    {subFormExtra && (
+                      <div style={{ display: "grid", gap: 8, padding: 9, borderRadius: t.radius.sm, background: t.card, border: `1px solid ${t.border}` }}>
+                        <TInput
+                          t={t}
+                          label="Deadline subtugas (opsional)"
+                          type="date"
+                          value={newSubDue}
+                          onChange={(e) => setNewSubDue(e.target.value)}
+                        />
+                        <div>
+                          <div style={{ fontSize: 10.5, fontWeight: 700, color: t.textMuted, marginBottom: 4 }}>
+                            Assignee subtugas (opsional, default Anda)
+                          </div>
+                          <AssigneePicker
+                            t={t}
+                            members={members}
+                            value={newSubAssignees}
+                            onChange={setNewSubAssignees}
+                            placeholder="Pilih assignee subtugas…"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
