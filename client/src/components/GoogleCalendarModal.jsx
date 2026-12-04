@@ -5,10 +5,10 @@
  * - Uji Koneksi, Sinkronkan Sekarang (2 arah), dan panduan setup 3 langkah
  */
 import React, { useEffect, useState } from "react";
-import { X, RefreshCw, CheckCircle2, AlertCircle, Copy, Save, Plug, Calendar, Download } from "lucide-react";
+import { X, CheckCircle2, AlertCircle, Copy, Save, Plug, Calendar, Download, Trash2 } from "lucide-react";
 import { api } from "../api.js";
 import { TButton, TInput, TTextarea } from "../ui/kit.jsx";
-import { showError, showSuccess } from "../utils/alert.js";
+import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 
 function fmtTime(ms) {
   if (!ms) return "Belum pernah";
@@ -27,6 +27,7 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [syncing, setSyncing] = useState(false);
+  const [purging, setPurging] = useState(false);
   const [config, setConfig] = useState(null);
   const [stats, setStats] = useState({ synced_agendas: 0 });
   const [jsonPaste, setJsonPaste] = useState("");
@@ -112,6 +113,25 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
       showError(err.message || "Gagal menyinkronkan Google Calendar");
     } finally {
       setSyncing(false);
+    }
+  }
+
+  async function hapusAgendaSyncGoogle() {
+    const ok = await showConfirm(
+      `Hapus semua (${stats.synced_agendas}) agenda yang berasal dari sinkronisasi Google Calendar? Agenda yang dibuat manual di Nyala Workspace tidak akan terhapus.`,
+      "Hapus Agenda Hasil Sync Google"
+    );
+    if (!ok || ok.isConfirmed === false) return;
+    try {
+      setPurging(true);
+      const res = await api.deleteGoogleCalendarSyncedAgendas();
+      showSuccess(`Berhasil menghapus ${res?.deleted || 0} agenda hasil sync Google`);
+      await muat();
+      onSynced?.();
+    } catch (e) {
+      showError("Gagal menghapus agenda hasil sync: " + e.message);
+    } finally {
+      setPurging(false);
     }
   }
 
@@ -409,6 +429,19 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
                   >
                     <Download size={13} /> {syncing ? "Menarik…" : "Tarik dari Google"}
                   </TButton>
+                  {stats.synced_agendas > 0 && (
+                    <TButton
+                      t={t}
+                      type="button"
+                      size="sm"
+                      variant="danger"
+                      disabled={purging}
+                      onClick={hapusAgendaSyncGoogle}
+                      title="Hapus semua agenda yang ditarik dari Google Calendar"
+                    >
+                      <Trash2 size={13} /> {purging ? "Menghapus…" : `Hapus Sync (${stats.synced_agendas})`}
+                    </TButton>
+                  )}
                 </div>
                 <TButton t={t} type="submit" size="sm" variant="primary" disabled={saving}>
                   <Save size={13} /> {saving ? "Menyimpan…" : "Simpan"}

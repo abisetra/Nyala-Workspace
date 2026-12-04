@@ -631,4 +631,6 @@ export const api = {
     fetchJson("/api/google-calendar/test", { method: "POST", body: "{}" }),
   syncGoogleCalendar: (data = {}) =>
     fetchJson("/api/google-calendar/sync", { method: "POST", body: JSON.stringify(data) }),
+  deleteGoogleCalendarSyncedAgendas: () =>
+    fetchJson("/api/google-calendar/synced-agendas", { method: "DELETE" }),
 };
