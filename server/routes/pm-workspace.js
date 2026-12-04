@@ -4,6 +4,7 @@ import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, requirePermission, aksesEksternal } from "../middleware/auth.js";
 import { createNotification } from "./notifications.js";
+import { notifyMentions } from "../lib/mentions.js";
 import {
   sinkronkanPmTaskKeInitiative,
   sinkronkanSubtaskPmKeInitiative,
@@ -826,6 +827,15 @@ router.post("/api/pm/tasks/:id/comments", requireAuth, requireTaskAccess, (req, 
     INSERT INTO pm_task_comments (id, task_id, author_id, content, created_at)
     VALUES (?, ?, ?, ?, ?)
   `).run(id, req.params.id, req.user.id, content, now);
+
+  const taskRow = db.prepare("SELECT name FROM pm_tasks WHERE id = ?").get(req.params.id);
+  notifyMentions(db, {
+    text: content,
+    author: req.user,
+    contextTitle: taskRow?.name || "Tugas Workspace",
+    link: `task:${req.params.id}`,
+    createNotification,
+  });
 
   res.json({ id });
 });

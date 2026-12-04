@@ -8,6 +8,8 @@ import { api } from "../api.js";
 import { TInput, TSelect, TTextarea } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { AssigneePicker } from "./AssigneePicker.jsx";
+import { MentionInput } from "./MentionInput.jsx";
+import { RichText } from "./RichText.jsx";
 import { showError, showSuccess } from "../utils/alert.js";
 
 const STATUS = [
@@ -316,25 +318,28 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
               <span style={{ color: t.textMuted }}>
                 {new Date(k.created_at).toLocaleString("id-ID", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}
               </span>
-              <div style={{ fontSize: 12 }}>{k.body}</div>
+              <div style={{ fontSize: 12, whiteSpace: "pre-wrap", lineHeight: 1.45 }}>
+                <RichText text={k.body} members={members} t={t} />
+              </div>
             </div>
           ))}
           {(inisiatif.comments || []).length === 0 && <span style={{ fontSize: 11, color: t.textMuted }}>Belum ada komentar.</span>}
         </div>
         <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
-          <TInput
+          <MentionInput
             t={t}
             value={komentar}
-            onChange={(e) => setKomentar(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") kirimKomentar(); }}
-            placeholder="Tulis komentar…"
-            style={{ flex: 1 }}
+            onChange={setKomentar}
+            onSubmit={kirimKomentar}
+            members={members}
+            placeholder="Tulis komentar… ketik @ untuk mention"
+            inputHeight={32}
           />
           <button
             type="button"
             onClick={kirimKomentar}
             disabled={kirim || !komentar.trim()}
-            style={{ height: 30, padding: "0 10px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 11.5, cursor: "pointer" }}
+            style={{ height: 32, padding: "0 10px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.card, color: t.text, fontSize: 11.5, cursor: "pointer" }}
           >
             Kirim
           </button>

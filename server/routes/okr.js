@@ -30,6 +30,7 @@ function simpanAssigneeObjective(objectiveId, assigneeIds) {
 }
 import { normalisasiKR, persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
+import { notifyMentions } from "../lib/mentions.js";
 import { recordLog } from "../db/activity.js";
 import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
 
@@ -1366,6 +1367,13 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     const id = `kom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     db.prepare("INSERT INTO okr_initiative_comments (id, initiative_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)")
       .run(id, init.id, req.user.id, body, Date.now());
+    notifyMentions(db, {
+      text: body,
+      author: req.user,
+      contextTitle: init.title || "Initiative OKR",
+      link: init.kr_id ? `okr:${init.kr_id}` : null,
+      createNotification,
+    });
     const baru = db.prepare(`
       SELECT k.id, k.initiative_id, k.body, k.created_at,
              m.name AS author_name, m.short AS author_short, m.color AS author_color

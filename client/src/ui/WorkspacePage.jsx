@@ -17,6 +17,8 @@ import { themeTokens } from "../ui/tokens.js";
 import { TButton, TIconButton, TCard, TTag, TTabs, TAvatar, TAvatarStack, TProgress, TDrawer, TInput, TTextarea, TSelect, TEmpty } from "../ui/kit.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { AssigneePicker } from "../components/AssigneePicker.jsx";
+import { MentionInput } from "../components/MentionInput.jsx";
+import { RichText } from "../components/RichText.jsx";
 import Shell from "../ui/Shell.jsx";
 import { ViewSwitcher, TaskBoard, TaskTimeline, TaskKotak } from "../ui/TaskViews.jsx";
 import { formatPersen } from "../lib/rupiah.js";
@@ -1708,7 +1710,7 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
                         background: t.subtle, border: `1px solid ${t.border}`,
                         fontSize: 12, color: t.textSecondary, lineHeight: 1.55, whiteSpace: "pre-wrap",
                       }}>
-                        {c.content || c.comment}
+                        <RichText text={c.content || c.comment} members={members} t={t} />
                       </div>
                     </div>
                   </div>
@@ -1717,21 +1719,14 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
               </div>
 
               <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                <input
+                <MentionInput
+                  t={t}
                   value={commentText}
-                  onChange={(e) => setCommentText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !e.shiftKey) {
-                      e.preventDefault();
-                      kirimKomentar();
-                    }
-                  }}
-                  placeholder="Tulis komentar…"
-                  style={{
-                    flex: 1, height: 38, padding: "0 12px", borderRadius: t.radius.md,
-                    border: `1px solid ${t.border}`, background: t.subtle, color: t.text,
-                    fontSize: 12.5, fontFamily: t.font, outline: "none",
-                  }}
+                  onChange={setCommentText}
+                  onSubmit={kirimKomentar}
+                  members={members}
+                  placeholder="Tulis komentar… ketik @ untuk mention atau tempel link"
+                  inputHeight={38}
                 />
                 <TButton t={t} variant="primary" size="sm" disabled={busy || !commentText.trim()} onClick={kirimKomentar} icon={<Send size={13} />}>
                   Kirim
