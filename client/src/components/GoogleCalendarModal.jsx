@@ -191,9 +191,9 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
               <Calendar size={17} />
             </div>
             <div>
-              <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Integrasi Google Calendar (2 Arah)</div>
+              <div style={{ fontSize: 15, fontWeight: 700, color: t.text }}>Integrasi Google Calendar (1 Arah)</div>
               <div style={{ fontSize: 11.5, color: t.textMuted }}>
-                1 akun terpusat via Service Account · tanpa kirim invite email
+                Google → Workspace · masuk ke Helpdesk dulu (tidak langsung dibagikan ke semua orang)
               </div>
             </div>
           </div>
@@ -238,7 +238,7 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
               >
                 <div>
                   <div style={{ fontSize: 13, fontWeight: 700, color: t.text }}>
-                    Aktifkan Sinkronisasi 2 Arah
+                    Aktifkan Sinkronisasi 1 Arah (Google → Workspace)
                   </div>
                   <div style={{ fontSize: 11.5, color: t.textMuted }}>
                     Tersinkron: <strong>{stats.synced_agendas}</strong> agenda · Terakhir: {fmtTime(config.last_sync_at)}
@@ -405,20 +405,9 @@ export function GoogleCalendarModal({ t, onClose, onSynced }) {
                     variant="default"
                     disabled={syncing || !config.has_private_key}
                     onClick={() => sinkronSekarang({ direction: "pull", full: true })}
-                    title="Tarik seluruh acara dari Google Calendar (30 hari terakhir hingga mendatang)"
+                    title="Tarik acara dari Google Calendar ke daftar Helpdesk (1 arah, tidak otomatis dibagikan ke semua orang)"
                   >
                     <Download size={13} /> {syncing ? "Menarik…" : "Tarik dari Google"}
-                  </TButton>
-                  <TButton
-                    t={t}
-                    type="button"
-                    size="sm"
-                    variant="default"
-                    disabled={syncing || !config.has_private_key}
-                    onClick={() => sinkronSekarang({ direction: "both", full: false })}
-                    title="Sinkronkan 2 arah (tarik dari Google & kirim agenda Workspace ke Google)"
-                  >
-                    <RefreshCw size={13} /> Sinkron 2 Arah
                   </TButton>
                 </div>
                 <TButton t={t} type="submit" size="sm" variant="primary" disabled={saving}>

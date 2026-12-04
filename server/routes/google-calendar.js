@@ -71,14 +71,27 @@ router.post("/api/google-calendar/test", requireAuth, requireGcalHelpdesk, async
 router.post("/api/google-calendar/sync", requireAuth, requireGcalHelpdesk, async (req, res) => {
   try {
     const full = Boolean(req.body?.full);
-    const direction = req.body?.direction === "pull" ? "pull" : "both";
-    const result =
-      direction === "pull"
-        ? await googleCalendarService.syncFromGoogle({ full })
-        : await googleCalendarService.syncBidirectional({ full });
-    res.json({ direction, ...result });
+    const result = await googleCalendarService.syncFromGoogle({ full });
+    res.json({ direction: "pull", pushed: 0, ...result });
   } catch (err) {
     res.status(400).json({ error: err.message || "Gagal menyinkronkan Google Calendar" });
+  }
+});
+
+router.delete("/api/google-calendar/synced-agendas", requireAuth, requireGcalHelpdesk, (req, res) => {
+  try {
+    const info = db.prepare("DELETE FROM calendar_agendas WHERE google_event_id IS NOT NULL").run();
+    recordLog({
+      actorId: req.user.id,
+      action: "delete",
+      entityType: "google_calendar_config",
+      entityId: "default",
+      entityName: "synced_agendas",
+      summary: `Menghapus ${info.changes} agenda hasil sinkronisasi Google Calendar`,
+    });
+    res.json({ ok: true, deleted: info.changes });
+  } catch (err) {
+    res.status(500).json({ error: err.message || "Gagal menghapus agenda hasil sync Google" });
   }
 });
 

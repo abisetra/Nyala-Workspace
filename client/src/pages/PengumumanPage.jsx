@@ -18,6 +18,7 @@ import { api } from "../api.js";
 import { TButton, TCard, TIconButton, TTag, TEmpty, TAvatar } from "../ui/kit.jsx";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 import { PengumumanModal } from "../components/PengumumanModal.jsx";
+import { RichText } from "../components/RichText.jsx";
 
 function formatTanggal(iso) {
   if (!iso) return "";
@@ -371,7 +372,7 @@ export default function PengumumanPage({ t }) {
                           lineHeight: 1.55,
                         }}
                       >
-                        {ann.content}
+                        <RichText text={ann.content} t={t} />
                       </div>
 
                       <div

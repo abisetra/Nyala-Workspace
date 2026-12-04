@@ -44,6 +44,7 @@ import { AgendaModal } from "../components/AgendaModal.jsx";
 import { AchievementModal } from "../components/AchievementModal.jsx";
 import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
+import { RichText } from "../components/RichText.jsx";
 import { formatPersen } from "../lib/rupiah.js";
 import { getAchievementTierMeta } from "../lib/achievementTier.js";
 import { monitoringMeta } from "../ui/monitoring.js";
@@ -1141,7 +1142,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       )}
                       <div style={{ fontSize: 13.5, fontWeight: 700, color: t.text }}>{ann.title}</div>
                       <div style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 4, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>
-                        {ann.content}
+                        <RichText text={ann.content} members={members} t={t} />
                       </div>
                       <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6, fontSize: 11, color: t.textMuted }}>
                         <span>Oleh <strong style={{ color: t.textSecondary }}>{ann.creator_name || "Manajemen"}</strong></span>

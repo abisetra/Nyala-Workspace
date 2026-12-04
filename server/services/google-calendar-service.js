@@ -278,97 +278,33 @@ export class GoogleCalendarService {
     };
   }
 
-  /** Arah 1A: Push agenda baru dari Nyala Workspace ke Google Calendar. */
-  async pushAgendaCreated(agenda) {
-    try {
-      const cfg = this.getConfig();
-      if (!cfg.enabled || !cfg.service_account_email || !cfg.private_key) return null;
-      if (!agenda?.id || agenda.google_event_id) return null;
-
-      const calEnc = encodeURIComponent(cfg.calendar_id);
-      const body = this._agendaToGoogleEvent(agenda);
-      const res = await this.gcalFetch(`/calendars/${calEnc}/events?sendUpdates=none`, {
-        method: "POST",
-        body,
-        cfg,
-      });
-      if (!res.ok || !res.data?.id) return null;
-
-      this.db
-        .prepare("UPDATE calendar_agendas SET google_event_id = ?, google_etag = ?, google_synced_at = ? WHERE id = ?")
-        .run(res.data.id, res.data.etag || null, Date.now(), agenda.id);
-      return res.data;
-    } catch (err) {
-      console.error("[gcal] pushAgendaCreated gagal:", err.message || err);
-      return null;
-    }
+  /** Sinkronisasi 1 arah (Google -> Workspace): tidak mendorong agenda Workspace ke Google Calendar. */
+  async pushAgendaCreated() {
+    return null;
   }
 
-  /** Arah 1B: Push perubahan agenda dari Nyala Workspace ke Google Calendar. */
-  async pushAgendaUpdated(agenda) {
-    try {
-      const cfg = this.getConfig();
-      if (!cfg.enabled || !cfg.service_account_email || !cfg.private_key) return null;
-      if (!agenda?.id) return null;
-
-      const row = this.db.prepare("SELECT * FROM calendar_agendas WHERE id = ?").get(agenda.id);
-      if (!row) return null;
-      if (!row.google_event_id) return this.pushAgendaCreated(row);
-
-      const calEnc = encodeURIComponent(cfg.calendar_id);
-      const evEnc = encodeURIComponent(row.google_event_id);
-      const body = this._agendaToGoogleEvent(row);
-      const res = await this.gcalFetch(`/calendars/${calEnc}/events/${evEnc}?sendUpdates=none`, {
-        method: "PATCH",
-        body,
-        cfg,
-      });
-      if (res.status === 404 || res.status === 410) {
-        // Event sudah terhapus di Google -> buat ulang
-        this.db.prepare("UPDATE calendar_agendas SET google_event_id = NULL, google_etag = NULL WHERE id = ?").run(row.id);
-        return this.pushAgendaCreated({ ...row, google_event_id: null });
-      }
-      if (!res.ok) return null;
-
-      this.db
-        .prepare("UPDATE calendar_agendas SET google_etag = ?, google_synced_at = ? WHERE id = ?")
-        .run(res.data?.etag || null, Date.now(), row.id);
-      return res.data;
-    } catch (err) {
-      console.error("[gcal] pushAgendaUpdated gagal:", err.message || err);
-      return null;
-    }
+  /** Sinkronisasi 1 arah (Google -> Workspace): tidak mendorong perubahan Workspace ke Google Calendar. */
+  async pushAgendaUpdated() {
+    return null;
   }
 
-  /** Arah 1C: Hapus event di Google Calendar saat agenda dihapus di Nyala Workspace. */
-  async pushAgendaDeleted(googleEventId) {
-    try {
-      if (!googleEventId) return;
-      const cfg = this.getConfig();
-      if (!cfg.enabled || !cfg.service_account_email || !cfg.private_key) return;
-
-      const calEnc = encodeURIComponent(cfg.calendar_id);
-      const evEnc = encodeURIComponent(googleEventId);
-      await this.gcalFetch(`/calendars/${calEnc}/events/${evEnc}?sendUpdates=none`, {
-        method: "DELETE",
-        cfg,
-      });
-    } catch (err) {
-      console.error("[gcal] pushAgendaDeleted gagal:", err.message || err);
-    }
+  /** Sinkronisasi 1 arah (Google -> Workspace): tidak menghapus event di Google Calendar. */
+  async pushAgendaDeleted() {
+    return null;
   }
 
-  /** Cari default creator (Admin/Helpdesk aktif pertama) untuk agenda yang dibuat dari Google Calendar. */
+  /** Cari default creator (prioritas akun Helpdesk aktif) untuk agenda yang ditarik dari Google Calendar. */
   _getDefaultCreatorId() {
-    const admin = this.db
+    const helpdesk = this.db
       .prepare(
         `SELECT id FROM members
-         WHERE (is_admin = 1 OR LOWER(COALESCE(role, '')) = 'helpdesk')
+         WHERE (LOWER(COALESCE(role, '')) = 'helpdesk' OR is_admin = 1)
            AND COALESCE(is_active, 1) = 1 AND COALESCE(is_bot, 0) = 0
-         ORDER BY created_at ASC LIMIT 1`
+         ORDER BY CASE WHEN LOWER(COALESCE(role, '')) = 'helpdesk' THEN 0 ELSE 1 END, created_at ASC
+         LIMIT 1`
       )
       .get();
-    if (admin?.id) return admin.id;
+    if (helpdesk?.id) return helpdesk.id;
     const any = this.db
       .prepare("SELECT id FROM members WHERE COALESCE(is_active, 1) = 1 AND COALESCE(is_bot, 0) = 0 LIMIT 1")
       .get();
@@ -452,7 +388,9 @@ export class GoogleCalendarService {
 
       stats.fetched = allItems.length;
       const defaultCreator = this._getDefaultCreatorId();
-      const defaultScope = cfg.default_scope === "personal" ? "personal" : "all";
+      // Selalu masuk sebagai agenda pribadi Helpdesk (scope = 'personal', tanpa broadcast ke semua orang)
+      // agar Helpdesk dapat mengorganisir peserta & cakupan secara manual.
+      const defaultScope = "personal";
       const now = Date.now();
 
       for (const ev of allItems) {
@@ -470,14 +408,8 @@ export class GoogleCalendarService {
           continue;
         }
 
-        // Etag sama & bukan full sync & scope sudah sesuai -> tidak ada perubahan, hindari loop
-        if (
-          !full &&
-          existing &&
-          ev.etag &&
-          existing.google_etag === ev.etag &&
-          (defaultScope !== "all" || existing.scope === "all")
-        ) {
+        // Etag sama & bukan full sync -> tidak ada perubahan, hindari overwrite
+        if (!full && existing && ev.etag && existing.google_etag === ev.etag) {
           stats.skipped += 1;
           continue;
         }
@@ -511,12 +443,12 @@ export class GoogleCalendarService {
         const onlineLink = extractOnlineLink(ev);
 
         if (existing) {
-          const nextScope = defaultScope === "all" ? "all" : existing.scope;
+          // Pertahankan scope & peserta yang sudah diorganisir manual oleh Helpdesk
           this.db
             .prepare(
               `UPDATE calendar_agendas
                SET title = ?, description = ?, start_date = ?, end_date = ?,
-                   start_time = ?, end_time = ?, location = ?, scope = ?,
+                   start_time = ?, end_time = ?, location = ?,
                    online_link = COALESCE(NULLIF(?, ''), online_link),
                    google_etag = ?, google_synced_at = ?, updated_at = ?
                WHERE id = ?`
@@ -529,14 +461,12 @@ export class GoogleCalendarService {
               startTime,
               endTime,
               location,
-              nextScope,
               onlineLink,
               ev.etag || null,
               now,
               now,
               existing.id
             );
-          this._syncAttendeesFromGoogle(existing.id, ev.attendees);
           stats.updated += 1;
         } else {
           // Cek apakah ini event yang sebenarnya dibuat oleh Nyala Workspace (via extendedProperties)
@@ -580,7 +510,6 @@ export class GoogleCalendarService {
               ev.etag || null,
               now
             );
-          this._syncAttendeesFromGoogle(newId, ev.attendees);
           stats.created += 1;
         }
       }
@@ -609,26 +538,10 @@ export class GoogleCalendarService {
     }
   }
 
-  /** Sinkronisasi 2 arah penuh: tarik dari Google + dorong agenda mendatang Workspace yang belum punya google_event_id. */
+  /** Sinkronisasi 1 arah: hanya tarik dari Google Calendar -> Nyala Workspace (tidak push balik ke Google). */
   async syncBidirectional({ full = false } = {}) {
     const pullRes = await this.syncFromGoogle({ full });
-    const cfg = this.getConfig();
-    let pushed = 0;
-    if (cfg.enabled && cfg.service_account_email && cfg.private_key) {
-      const today = DateTimeWib.todayIso();
-      const unsynced = this.db
-        .prepare(
-          `SELECT * FROM calendar_agendas
-           WHERE google_event_id IS NULL AND COALESCE(end_date, start_date) >= ?
-           ORDER BY start_date ASC LIMIT 500`
-        )
-        .all(today);
-      for (const ag of unsynced) {
-        const res = await this.pushAgendaCreated(ag);
-        if (res?.id) pushed += 1;
-      }
-    }
-    return { ...pullRes, pushed };
+    return { ...pullRes, pushed: 0 };
   }
 
   /** Jalankan scheduler polling incremental Google Calendar (cek setiap menit, jalan sesuai interval). */
