@@ -27,6 +27,8 @@ import {
   Megaphone,
   Pencil,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Trophy,
   Star,
   Sparkles,
@@ -101,6 +103,8 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
   const [modalAgenda, setModalAgenda] = useState(null);
   const [modalAchievement, setModalAchievement] = useState(false);
   const [modalTugasBaru, setModalTugasBaru] = useState(false);
+  const [agendaPage, setAgendaPage] = useState(1);
+  const AGENDA_PER_PAGE = 3;
   const [drawerTask, setDrawerTask] = useState(null);
   const [drawerKr, setDrawerKr] = useState(null);
 
@@ -1375,8 +1379,14 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                   </TButton>
                 </div>
               ) : (
+                (() => {
+                  const totalAgendaPages = Math.max(1, Math.ceil(agendas.length / AGENDA_PER_PAGE));
+                  const safeAgendaPage = Math.min(agendaPage, totalAgendaPages);
+                  const agendaStart = (safeAgendaPage - 1) * AGENDA_PER_PAGE;
+                  const agendaSlice = agendas.slice(agendaStart, agendaStart + AGENDA_PER_PAGE);
+                  return (
                 <div>
-                  {agendas.slice(0, 6).map((ag) => {
+                  {agendaSlice.map((ag) => {
                     const isToday = ag.start_date <= today && (ag.end_date || ag.start_date) >= today;
                     const myStatus = ag.my_rsvp?.status || null;
                     const isDark = t.mode === "dark";
@@ -1482,7 +1492,79 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       </div>
                     );
                   })}
+                  {totalAgendaPages > 1 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        padding: "8px 14px",
+                        borderTop: `1px solid ${t.border}`,
+                        background: t.subtle,
+                        fontSize: 11.5,
+                        color: t.textMuted,
+                      }}
+                    >
+                      <span>
+                        {agendaStart + 1}–{Math.min(agendaStart + AGENDA_PER_PAGE, agendas.length)} dari {agendas.length} agenda
+                      </span>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+                        <button
+                          type="button"
+                          disabled={safeAgendaPage <= 1}
+                          onClick={() => setAgendaPage((p) => Math.max(1, p - 1))}
+                          style={{
+                            height: 26,
+                            padding: "0 8px",
+                            borderRadius: t.radius.sm,
+                            border: `1px solid ${t.border}`,
+                            background: t.card,
+                            color: safeAgendaPage <= 1 ? t.textMuted : t.text,
+                            opacity: safeAgendaPage <= 1 ? 0.5 : 1,
+                            cursor: safeAgendaPage <= 1 ? "default" : "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 2,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            fontFamily: t.font,
+                          }}
+                        >
+                          <ChevronLeft size={13} /> Prev
+                        </button>
+                        <span style={{ padding: "0 6px", fontWeight: 600, color: t.textSecondary }}>
+                          {safeAgendaPage} / {totalAgendaPages}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={safeAgendaPage >= totalAgendaPages}
+                          onClick={() => setAgendaPage((p) => Math.min(totalAgendaPages, p + 1))}
+                          style={{
+                            height: 26,
+                            padding: "0 8px",
+                            borderRadius: t.radius.sm,
+                            border: `1px solid ${t.border}`,
+                            background: t.card,
+                            color: safeAgendaPage >= totalAgendaPages ? t.textMuted : t.text,
+                            opacity: safeAgendaPage >= totalAgendaPages ? 0.5 : 1,
+                            cursor: safeAgendaPage >= totalAgendaPages ? "default" : "pointer",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: 2,
+                            fontSize: 11.5,
+                            fontWeight: 600,
+                            fontFamily: t.font,
+                          }}
+                        >
+                          Next <ChevronRight size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
+                  );
+                })()
               )}
             </TCard>
 

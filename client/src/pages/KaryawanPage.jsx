@@ -675,7 +675,33 @@ function ProfilKaryawanView({ t, memberId, initialPeriodId, onBack }) {
 }
 
 export function KaryawanPage({ t, currentUser }) {
-  const [selectedMemberId, setSelectedMemberId] = useState(null);
+  const [selectedMemberId, setSelectedMemberId] = useState(() => {
+    try {
+      const target = sessionStorage.getItem("nyala-open-karyawan-id");
+      if (target) {
+        sessionStorage.removeItem("nyala-open-karyawan-id");
+        return target;
+      }
+    } catch {
+      /* ignore */
+    }
+    return null;
+  });
+
+  useEffect(() => {
+    const onOpenKaryawan = (e) => {
+      const mid = e?.detail?.memberId;
+      if (!mid) return;
+      try {
+        sessionStorage.removeItem("nyala-open-karyawan-id");
+      } catch {
+        /* ignore */
+      }
+      setSelectedMemberId(String(mid));
+    };
+    window.addEventListener("nyala:open-karyawan", onOpenKaryawan);
+    return () => window.removeEventListener("nyala:open-karyawan", onOpenKaryawan);
+  }, []);
   const [mode, setMode] = useState("month"); // "month" | "12m"
   const [periodId, setPeriodId] = useState("");
   const [divisionId, setDivisionId] = useState("all");

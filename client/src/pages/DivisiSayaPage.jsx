@@ -31,6 +31,7 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
   const [divisionId, setDivisionId] = useState(currentUser?.division_id || "");
   const [periodId, setPeriodId] = useState("");
   const [drawerKr, setDrawerKr] = useState(null);
+  const [drawerTasks, setDrawerTasks] = useState(null); // { title, subtitle, tasks, tab }
 
   const isAssignedKr = (kr) => cekAssignedKr(kr, currentUser);
   const bolehInteraksiKr = (kr) => canInteractKr(kr, currentUser);
@@ -64,6 +65,16 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
   const members = data?.members || [];
   const keyResults = data?.key_results || [];
   const activeTasks = data?.active_tasks || [];
+  const allTasks = data?.all_tasks || [];
+
+  const bukaDrawerTugas = (title, subtitle, tasksList, initialTab = "all") => {
+    setDrawerTasks({
+      title,
+      subtitle,
+      tasks: Array.isArray(tasksList) ? tasksList : [],
+      tab: initialTab,
+    });
+  };
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: "auto" }}>
@@ -157,14 +168,87 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                 <div style={{ fontSize: 11.5, fontWeight: 600, color: t.textMuted, display: "flex", alignItems: "center", gap: 6 }}>
                   <CheckSquare size={13} color={t.accent} /> Tugas {selectedPeriod?.name || "Bulan Ini"}
                 </div>
-                <div style={{ fontSize: 24, fontWeight: 800, color: t.text, marginTop: 6 }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    bukaDrawerTugas(
+                      `Tugas Divisi ${selectedDiv?.name || ""}`,
+                      selectedPeriod?.name || "Bulan Ini",
+                      allTasks,
+                      (summary?.task_done || 0) > 0 ? "done" : "all"
+                    )
+                  }
+                  title="Klik untuk melihat detail tugas divisi"
+                  style={{
+                    border: 0,
+                    background: "transparent",
+                    padding: 0,
+                    marginTop: 6,
+                    fontSize: 24,
+                    fontWeight: 800,
+                    color: t.text,
+                    cursor: "pointer",
+                    fontFamily: t.font,
+                    display: "inline-block",
+                    textDecoration: "underline",
+                    textDecorationStyle: "dotted",
+                    textUnderlineOffset: 4,
+                  }}
+                >
                   {summary?.task_done || 0}/{summary?.task_total || 0}
-                </div>
-                <div style={{ fontSize: 11, color: t.textMuted, marginTop: 4 }}>
-                  <span style={{ color: summary?.task_overdue > 0 ? "#DC2626" : t.textMuted, fontWeight: 700 }}>
+                </button>
+                <div style={{ fontSize: 11, color: t.textMuted, marginTop: 4, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      bukaDrawerTugas(
+                        `Tugas Terlambat · ${selectedDiv?.name || ""}`,
+                        selectedPeriod?.name || "Bulan Ini",
+                        allTasks,
+                        "overdue"
+                      )
+                    }
+                    title="Klik untuk melihat daftar tugas terlambat"
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      padding: 0,
+                      color: summary?.task_overdue > 0 ? "#DC2626" : t.textMuted,
+                      fontWeight: 700,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      fontFamily: t.font,
+                      textDecoration: summary?.task_overdue > 0 ? "underline" : "none",
+                      textUnderlineOffset: 2,
+                    }}
+                  >
                     {summary?.task_overdue || 0} terlambat
-                  </span>{" "}
-                  · {activeTasks.length} aktif
+                  </button>
+                  <span>·</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      bukaDrawerTugas(
+                        `Tugas Aktif · ${selectedDiv?.name || ""}`,
+                        selectedPeriod?.name || "Bulan Ini",
+                        allTasks,
+                        "active"
+                      )
+                    }
+                    title="Klik untuk melihat daftar tugas aktif"
+                    style={{
+                      border: 0,
+                      background: "transparent",
+                      padding: 0,
+                      color: t.textMuted,
+                      fontWeight: 600,
+                      fontSize: 11,
+                      cursor: "pointer",
+                      fontFamily: t.font,
+                    }}
+                  >
+                    {activeTasks.length} aktif
+                  </button>
                 </div>
               </TCard>
 
@@ -217,7 +301,14 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                           <td style={{ padding: "9px 14px" }}>
                             <button
                               type="button"
-                              onClick={() => onNavigate?.("karyawan")}
+                              onClick={() => {
+                                try {
+                                  if (m?.id) sessionStorage.setItem("nyala-open-karyawan-id", String(m.id));
+                                } catch {
+                                  /* ignore */
+                                }
+                                onNavigate?.("karyawan");
+                              }}
                               style={{
                                 display: "inline-flex", alignItems: "center", gap: 8,
                                 border: 0, background: "transparent", padding: 0, cursor: "pointer",
@@ -252,11 +343,59 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                           <td style={{ padding: "9px 10px", textAlign: "center", fontWeight: 700, color: t.textSecondary }}>
                             {m.rank ? `#${m.rank}` : "—"}
                           </td>
-                          <td style={{ padding: "9px 10px", textAlign: "right", color: t.textSecondary }}>
-                            {m.task_done}/{m.task_total}
+                          <td style={{ padding: "9px 10px", textAlign: "right" }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                bukaDrawerTugas(
+                                  `Tugas · ${m.name}`,
+                                  selectedPeriod?.name || "Bulan Ini",
+                                  m.tasks || [],
+                                  m.task_done > 0 ? "done" : "all"
+                                )
+                              }
+                              title="Klik untuk melihat detail tugas selesai & seluruh tugas"
+                              style={{
+                                border: `1px solid ${t.border}`,
+                                background: t.subtle,
+                                color: t.text,
+                                fontWeight: 700,
+                                fontSize: 12,
+                                padding: "2px 8px",
+                                borderRadius: 99,
+                                cursor: "pointer",
+                                fontFamily: t.font,
+                              }}
+                            >
+                              {m.task_done}/{m.task_total}
+                            </button>
                           </td>
-                          <td style={{ padding: "9px 10px", textAlign: "center", fontWeight: 700, color: m.task_overdue > 0 ? "#DC2626" : t.textMuted }}>
-                            {m.task_overdue}
+                          <td style={{ padding: "9px 10px", textAlign: "center" }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                bukaDrawerTugas(
+                                  `Tugas Terlambat · ${m.name}`,
+                                  selectedPeriod?.name || "Bulan Ini",
+                                  m.tasks || [],
+                                  "overdue"
+                                )
+                              }
+                              title="Klik untuk melihat detail tugas terlambat"
+                              style={{
+                                border: `1px solid ${m.task_overdue > 0 ? "rgba(220,38,38,0.35)" : t.border}`,
+                                background: m.task_overdue > 0 ? "rgba(220,38,38,0.1)" : t.subtle,
+                                color: m.task_overdue > 0 ? "#DC2626" : t.textMuted,
+                                fontWeight: 700,
+                                fontSize: 12,
+                                padding: "2px 9px",
+                                borderRadius: 99,
+                                cursor: "pointer",
+                                fontFamily: t.font,
+                              }}
+                            >
+                              {m.task_overdue}
+                            </button>
                           </td>
                           <td style={{ padding: "9px 14px", textAlign: "center", fontWeight: 700, color: m.achievement_count > 0 ? "#C99A0E" : t.textMuted }}>
                             {m.achievement_count > 0 ? m.achievement_count : "—"}
@@ -460,12 +599,152 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                 t={t}
                 divisionId={selectedDiv.id}
                 limit={15}
-                onSelectMember={() => onNavigate?.("karyawan")}
+                onSelectMember={(mid) => {
+                  try {
+                    if (mid) sessionStorage.setItem("nyala-open-karyawan-id", String(mid));
+                  } catch {
+                    /* ignore */
+                  }
+                  onNavigate?.("karyawan");
+                }}
               />
             )}
           </>
         )}
       </div>
+
+      {/* DRAWER DETAIL TUGAS (TERLAMBAT / SELESAI / AKTIF / SEMUA) */}
+      <TDrawer
+        t={t}
+        open={Boolean(drawerTasks)}
+        onClose={() => setDrawerTasks(null)}
+        title={drawerTasks?.title || "Detail Tugas"}
+        subtitle={drawerTasks?.subtitle}
+        width={520}
+      >
+        {drawerTasks && (() => {
+          const allList = drawerTasks.tasks || [];
+          const doneList = allList.filter((x) => x.status === "done");
+          const overdueList = allList.filter((x) => x.overdue);
+          const activeList = allList.filter((x) => x.status !== "done");
+          const tabs = [
+            { id: "all", label: `Semua (${allList.length})` },
+            { id: "done", label: `Selesai (${doneList.length})` },
+            { id: "overdue", label: `Terlambat (${overdueList.length})` },
+            { id: "active", label: `Aktif (${activeList.length})` },
+          ];
+          const shown =
+            drawerTasks.tab === "done"
+              ? doneList
+              : drawerTasks.tab === "overdue"
+              ? overdueList
+              : drawerTasks.tab === "active"
+              ? activeList
+              : allList;
+
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                {tabs.map((tb) => {
+                  const aktif = drawerTasks.tab === tb.id;
+                  return (
+                    <button
+                      key={tb.id}
+                      type="button"
+                      onClick={() => setDrawerTasks((p) => (p ? { ...p, tab: tb.id } : p))}
+                      style={{
+                        height: 30,
+                        padding: "0 11px",
+                        borderRadius: 99,
+                        border: `1px solid ${aktif ? t.accent : t.border}`,
+                        background: aktif ? t.accentSoft : t.subtle,
+                        color: aktif ? t.accent : t.textSecondary,
+                        fontSize: 12,
+                        fontWeight: aktif ? 700 : 600,
+                        cursor: "pointer",
+                        fontFamily: t.font,
+                      }}
+                    >
+                      {tb.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {shown.length === 0 ? (
+                <div style={{ padding: "24px 12px", textAlign: "center", fontSize: 12.5, color: t.textMuted }}>
+                  Tidak ada tugas pada kategori ini.
+                </div>
+              ) : (
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {shown.map((task) => {
+                    const isDone = task.status === "done";
+                    const matchedKr = task.kr_id ? keyResults.find((k) => String(k.id) === String(task.kr_id)) : null;
+                    const clickable = Boolean(matchedKr || task.workspace_id);
+                    return (
+                      <div
+                        key={task.id}
+                        onClick={() => {
+                          if (matchedKr) {
+                            setDrawerTasks(null);
+                            setDrawerKr(matchedKr);
+                          } else if (task.workspace_id) {
+                            setDrawerTasks(null);
+                            onOpenWorkspace?.(task.workspace_id);
+                          }
+                        }}
+                        style={{
+                          padding: "10px 12px",
+                          borderRadius: t.radius.md,
+                          background: t.subtle,
+                          border: `1px solid ${task.overdue ? "rgba(220,38,38,0.35)" : isDone ? "rgba(22,163,74,0.3)" : t.border}`,
+                          cursor: clickable ? "pointer" : "default",
+                        }}
+                      >
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                            <span style={{
+                              fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 99,
+                              background: task.is_subtask ? "rgba(100,116,139,0.14)" : "rgba(59,130,246,0.14)",
+                              color: task.is_subtask ? t.textSecondary : "#2563EB",
+                            }}>
+                              {task.is_subtask ? "↳ Subtugas" : "Initiative"}
+                            </span>
+                            <span style={{
+                              fontSize: 10, fontWeight: 700, padding: "1px 7px", borderRadius: 99,
+                              background: isDone ? "rgba(22,163,74,0.14)" : task.overdue ? "rgba(220,38,38,0.14)" : t.accentSoft,
+                              color: isDone ? "#15803D" : task.overdue ? "#DC2626" : t.accent,
+                            }}>
+                              {isDone ? "Selesai" : task.overdue ? "Terlambat" : "Aktif"}
+                            </span>
+                          </div>
+                          {task.due_date && (
+                            <span style={{
+                              fontSize: 11, fontWeight: 700,
+                              color: task.overdue ? "#DC2626" : t.textSecondary,
+                              whiteSpace: "nowrap",
+                            }}>
+                              Tenggat {fmtDateShort(task.due_date)}
+                            </span>
+                          )}
+                        </div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: t.text, textDecoration: isDone ? "line-through" : "none", opacity: isDone ? 0.8 : 1 }}>
+                          {task.name}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 3, lineHeight: 1.4 }}>
+                          {Array.isArray(task.assignees) && task.assignees.length > 0 ? task.assignees.join(", ") : ""}
+                          {task.is_subtask && task.parent_name ? ` · dari ${task.parent_name}` : ""}
+                          {task.kr_name ? ` · KR: ${task.kr_name}` : ""}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
+      </TDrawer>
 
       {/* DRAWER DETAIL KR + CHECK-IN MINGGUAN + INITIATIVES */}
       <TDrawer

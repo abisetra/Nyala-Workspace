@@ -15,6 +15,8 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
   Lock,
 } from "lucide-react";
 import { api } from "../api.js";
@@ -76,8 +78,13 @@ export function AgendaPage({ t, currentUser }) {
   const [declineOpenId, setDeclineOpenId] = useState(null);
   const [declineDraft, setDeclineDraft] = useState("");
   const [busyRsvpId, setBusyRsvpId] = useState(null);
+  const [showDeclined, setShowDeclined] = useState(false);
   const [showPast, setShowPast] = useState(false);
   const [showGcalModal, setShowGcalModal] = useState(false);
+  const [pageUpcoming, setPageUpcoming] = useState(1);
+  const [pageDeclined, setPageDeclined] = useState(1);
+  const [pagePast, setPagePast] = useState(1);
+  const PER_PAGE = 10;
   const canManageGcal = String(currentUser?.role || "").toLowerCase() === "helpdesk";
 
   const isDark = t.mode === "dark";
@@ -101,17 +108,23 @@ export function AgendaPage({ t, currentUser }) {
   const today = data?.today || new Date().toISOString().slice(0, 10);
   const agendas = data?.agendas || [];
 
-  const { akanDatang, sudahLewat } = useMemo(() => {
+  const { akanDatang, tidakHadir, sudahLewat } = useMemo(() => {
     const up = [];
+    const declined = [];
     const past = [];
     for (const ag of agendas) {
       const end = ag.end_date && ag.end_date >= ag.start_date ? ag.end_date : ag.start_date;
       const lewat = Boolean(ag.is_locked) || end < today;
-      if (lewat) past.push(ag);
-      else up.push(ag);
+      if (lewat) {
+        past.push(ag);
+      } else if (ag.my_rsvp?.status === "declined") {
+        declined.push(ag);
+      } else {
+        up.push(ag);
+      }
     }
     past.sort((a, b) => (b.start_date || "").localeCompare(a.start_date || ""));
-    return { akanDatang: up, sudahLewat: past };
+    return { akanDatang: up, tidakHadir: declined, sudahLewat: past };
   }, [agendas, today]);
 
   // Auto-buka detail agenda tertentu bila diklik dari halaman Tugas Saya
@@ -135,6 +148,8 @@ export function AgendaPage({ t, currentUser }) {
     const end = found.end_date && found.end_date >= found.start_date ? found.end_date : found.start_date;
     if (Boolean(found.is_locked) || (end && end < today)) {
       setShowPast(true);
+    } else if (found.my_rsvp?.status === "declined") {
+      setShowDeclined(true);
     }
     setTimeout(() => {
       document.getElementById(`agenda-card-${found.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -639,7 +654,12 @@ export function AgendaPage({ t, currentUser }) {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => setScope(tab.id)}
+                    onClick={() => {
+                      setScope(tab.id);
+                      setPageUpcoming(1);
+                      setPageDeclined(1);
+                      setPagePast(1);
+                    }}
                     style={{
                       height: 28,
                       padding: "0 12px",
@@ -707,11 +727,148 @@ export function AgendaPage({ t, currentUser }) {
               />
             </div>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {akanDatang.map(renderCard)}
-            </div>
+            (() => {
+              const totalPages = Math.max(1, Math.ceil(akanDatang.length / PER_PAGE));
+              const safePage = Math.min(pageUpcoming, totalPages);
+              const start = (safePage - 1) * PER_PAGE;
+              const slice = akanDatang.slice(start, start + PER_PAGE);
+              return (
+                <>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                    {slice.map(renderCard)}
+                  </div>
+                  {totalPages > 1 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        marginTop: 14,
+                        paddingTop: 12,
+                        borderTop: `1px solid ${t.border}`,
+                        fontSize: 12,
+                        color: t.textMuted,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>
+                        Menampilkan {start + 1}–{Math.min(start + PER_PAGE, akanDatang.length)} dari {akanDatang.length} agenda
+                      </span>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safePage <= 1}
+                          onClick={() => setPageUpcoming((p) => Math.max(1, p - 1))}
+                        >
+                          <ChevronLeft size={13} /> Sebelumnya
+                        </TButton>
+                        <span style={{ fontWeight: 600, color: t.textSecondary, padding: "0 4px" }}>
+                          {safePage} / {totalPages}
+                        </span>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safePage >= totalPages}
+                          onClick={() => setPageUpcoming((p) => Math.min(totalPages, p + 1))}
+                        >
+                          Berikutnya <ChevronRight size={13} />
+                        </TButton>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()
           )}
         </TCard>
+
+        {/* Section: Tidak hadir (ter-collapse default) */}
+        {tidakHadir.length > 0 && (
+          <TCard t={t} padding={16}>
+            <button
+              type="button"
+              onClick={() => setShowDeclined((v) => !v)}
+              style={{
+                width: "100%",
+                border: 0,
+                background: "transparent",
+                padding: 0,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                cursor: "pointer",
+                color: t.text,
+                fontFamily: t.font,
+              }}
+            >
+              <span style={{ fontSize: 14, fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 7 }}>
+                <XCircle size={15} color="#DC2626" />
+                Tidak hadir ({tidakHadir.length})
+              </span>
+              {showDeclined ? <ChevronUp size={16} color={t.textMuted} /> : <ChevronDown size={16} color={t.textMuted} />}
+            </button>
+            {showDeclined && (() => {
+              const totalDeclinedPages = Math.max(1, Math.ceil(tidakHadir.length / PER_PAGE));
+              const safeDeclinedPage = Math.min(pageDeclined, totalDeclinedPages);
+              const decStart = (safeDeclinedPage - 1) * PER_PAGE;
+              const decSlice = tidakHadir.slice(decStart, decStart + PER_PAGE);
+              return (
+                <>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+                    {decSlice.map(renderCard)}
+                  </div>
+                  {totalDeclinedPages > 1 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        marginTop: 14,
+                        paddingTop: 12,
+                        borderTop: `1px solid ${t.border}`,
+                        fontSize: 12,
+                        color: t.textMuted,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>
+                        Menampilkan {decStart + 1}–{Math.min(decStart + PER_PAGE, tidakHadir.length)} dari {tidakHadir.length} agenda
+                      </span>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safeDeclinedPage <= 1}
+                          onClick={() => setPageDeclined((p) => Math.max(1, p - 1))}
+                        >
+                          <ChevronLeft size={13} /> Sebelumnya
+                        </TButton>
+                        <span style={{ fontWeight: 600, color: t.textSecondary, padding: "0 4px" }}>
+                          {safeDeclinedPage} / {totalDeclinedPages}
+                        </span>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safeDeclinedPage >= totalDeclinedPages}
+                          onClick={() => setPageDeclined((p) => Math.min(totalDeclinedPages, p + 1))}
+                        >
+                          Berikutnya <ChevronRight size={13} />
+                        </TButton>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
+          </TCard>
+        )}
 
         {/* Section: Sudah lewat */}
         {sudahLewat.length > 0 && (
@@ -737,11 +894,62 @@ export function AgendaPage({ t, currentUser }) {
               </span>
               {showPast ? <ChevronUp size={16} color={t.textMuted} /> : <ChevronDown size={16} color={t.textMuted} />}
             </button>
-            {showPast && (
-              <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-                {sudahLewat.map(renderCard)}
-              </div>
-            )}
+            {showPast && (() => {
+              const totalPastPages = Math.max(1, Math.ceil(sudahLewat.length / PER_PAGE));
+              const safePastPage = Math.min(pagePast, totalPastPages);
+              const pastStart = (safePastPage - 1) * PER_PAGE;
+              const pastSlice = sudahLewat.slice(pastStart, pastStart + PER_PAGE);
+              return (
+                <>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+                    {pastSlice.map(renderCard)}
+                  </div>
+                  {totalPastPages > 1 && (
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 8,
+                        marginTop: 14,
+                        paddingTop: 12,
+                        borderTop: `1px solid ${t.border}`,
+                        fontSize: 12,
+                        color: t.textMuted,
+                        flexWrap: "wrap",
+                      }}
+                    >
+                      <span>
+                        Menampilkan {pastStart + 1}–{Math.min(pastStart + PER_PAGE, sudahLewat.length)} dari {sudahLewat.length} agenda
+                      </span>
+                      <div style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safePastPage <= 1}
+                          onClick={() => setPagePast((p) => Math.max(1, p - 1))}
+                        >
+                          <ChevronLeft size={13} /> Sebelumnya
+                        </TButton>
+                        <span style={{ fontWeight: 600, color: t.textSecondary, padding: "0 4px" }}>
+                          {safePastPage} / {totalPastPages}
+                        </span>
+                        <TButton
+                          t={t}
+                          size="sm"
+                          variant="default"
+                          disabled={safePastPage >= totalPastPages}
+                          onClick={() => setPagePast((p) => Math.min(totalPastPages, p + 1))}
+                        >
+                          Berikutnya <ChevronRight size={13} />
+                        </TButton>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </TCard>
         )}
       </div>

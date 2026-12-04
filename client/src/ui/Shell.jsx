@@ -755,7 +755,19 @@ export default function Shell({
                       key={it.id}
                       onClick={() => {
                         setMenuUser(false);
-                        onNavigate?.("settings");
+                        if (it.id === "profil" && user?.id) {
+                          try {
+                            sessionStorage.setItem("nyala-open-karyawan-id", String(user.id));
+                          } catch {
+                            /* ignore storage error */
+                          }
+                          onNavigate?.("karyawan");
+                          window.dispatchEvent(
+                            new CustomEvent("nyala:open-karyawan", { detail: { memberId: String(user.id) } })
+                          );
+                        } else {
+                          onNavigate?.("settings");
+                        }
                       }}
                       style={{
                         width: "100%", display: "flex", alignItems: "center", gap: 9, padding: "9px 14px",

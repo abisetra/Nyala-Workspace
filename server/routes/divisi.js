@@ -13,6 +13,7 @@ import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { persenKR } from "../services/okr-tipe.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
 import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
+import { getActiveOKRPeriod } from "../db/settings.js";
 import { memberService } from "../services/member-service.js";
 
 const router = Router();
@@ -38,7 +39,12 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     selectedPeriod = periods.find((p) => p.id === req.query.period_id) || null;
   }
   if (!selectedPeriod) {
-    selectedPeriod = periods.find((p) => p.status === "active") || periods[0] || null;
+    const aktif = getActiveOKRPeriod();
+    selectedPeriod =
+      (aktif && periods.find((p) => p.id === aktif.id)) ||
+      periods.find((p) => p.status === "active") ||
+      periods[0] ||
+      null;
   }
 
   if (!selectedDivision) {
@@ -64,12 +70,26 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
   const selIdx = selectedPeriod ? periods.findIndex((p) => p.id === selectedPeriod.id) : -1;
   const prevPeriod = selIdx >= 0 ? periods[selIdx + 1] || null : null;
 
-  const curPerf = selectedPeriod ? buildPerformanceRankings(selectedPeriod.id) : { rankings: [] };
-  const prevPerf = prevPeriod ? buildPerformanceRankings(prevPeriod.id) : { rankings: [] };
+  // Skor menyertakan Direksi agar nilai performa Direksi tetap tampil di Divisi Saya,
+  // sementara peringkat (#rank) tetap mengikuti klasemen non-Direksi agar konsisten
+  // dengan Leaderboard Karyawan & Profil Karyawan.
+  const curPerf = selectedPeriod
+    ? buildPerformanceRankings(selectedPeriod.id, { sertakanDireksi: true })
+    : { rankings: [] };
+  const curRankPerf = selectedPeriod
+    ? buildPerformanceRankings(selectedPeriod.id, { sertakanDireksi: false })
+    : { rankings: [] };
+  const prevPerf = prevPeriod
+    ? buildPerformanceRankings(prevPeriod.id, { sertakanDireksi: true })
+    : { rankings: [] };
 
+  const rankMap = {};
+  (curRankPerf.rankings || []).forEach((r, idx) => {
+    rankMap[String(r.user_id)] = idx + 1;
+  });
   const curMap = {};
-  (curPerf.rankings || []).forEach((r, idx) => {
-    curMap[String(r.user_id)] = { ...r, rank: idx + 1 };
+  (curPerf.rankings || []).forEach((r) => {
+    curMap[String(r.user_id)] = { ...r, rank: rankMap[String(r.user_id)] || null };
   });
   const prevMap = {};
   (prevPerf.rankings || []).forEach((r) => {
@@ -162,28 +182,33 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
       const matching = [...involved].filter((id) => memberSet.has(id));
       if (matching.length === 0) continue;
 
-      divAllTasksUnique.push(row);
+      const item = {
+        id: `init:${row.id}`,
+        initiative_id: row.id,
+        kr_id: row.kr_id,
+        kr_name: row.kr_name,
+        objective_name: row.objective_name,
+        is_subtask: Boolean(row.parent_id),
+        parent_name: row.parent_name || null,
+        name: row.name,
+        status: row.status,
+        due_date: row.due_date,
+        completed_at: row.completed_at,
+        created_at: row.created_at,
+        okr_period_id: selectedPeriod?.id || null,
+        workspace_id: row.workspace_id || null,
+        workspace_name: row.workspace_name || null,
+        list_name: row.list_name || null,
+        assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
+        overdue: Boolean(row.status !== "done" && row.due_date && row.due_date < today),
+      };
+
+      divAllTasksUnique.push(item);
       for (const mid of matching) {
-        (tasksByMember[mid] ||= []).push(row);
+        (tasksByMember[mid] ||= []).push(item);
       }
       if (row.status !== "done") {
-        divActiveTasks.push({
-          id: `init:${row.id}`,
-          initiative_id: row.id,
-          kr_id: row.kr_id,
-          kr_name: row.kr_name,
-          objective_name: row.objective_name,
-          is_subtask: Boolean(row.parent_id),
-          parent_name: row.parent_name || null,
-          name: row.name,
-          status: row.status,
-          due_date: row.due_date,
-          workspace_id: row.workspace_id || null,
-          workspace_name: row.workspace_name || null,
-          list_name: row.list_name || null,
-          assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
-          overdue: Boolean(row.due_date && row.due_date < today),
-        });
+        divActiveTasks.push(item);
       }
     }
 
@@ -221,27 +246,32 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
       const matching = [...involved].filter((id) => memberSet.has(id));
       if (matching.length === 0) continue;
 
-      divAllTasksUnique.push(t);
+      const item = {
+        id: t.id,
+        kr_id: t.kr_id,
+        kr_name: t.kr_name,
+        objective_name: t.objective_name,
+        is_subtask: Boolean(t.parent_id),
+        parent_name: t.parent_name || null,
+        name: t.name,
+        status: t.status,
+        due_date: t.due_date,
+        completed_at: t.completed_at,
+        created_at: t.created_at,
+        okr_period_id: selectedPeriod?.id || null,
+        workspace_id: t.workspace_id,
+        workspace_name: t.workspace_name,
+        list_name: t.list_name,
+        assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
+        overdue: Boolean(t.status !== "done" && t.due_date && t.due_date < today),
+      };
+
+      divAllTasksUnique.push(item);
       for (const mid of matching) {
-        (tasksByMember[mid] ||= []).push(t);
+        (tasksByMember[mid] ||= []).push(item);
       }
       if (t.status !== "done") {
-        divActiveTasks.push({
-          id: t.id,
-          kr_id: t.kr_id,
-          kr_name: t.kr_name,
-          objective_name: t.objective_name,
-          is_subtask: Boolean(t.parent_id),
-          parent_name: t.parent_name || null,
-          name: t.name,
-          status: t.status,
-          due_date: t.due_date,
-          workspace_id: t.workspace_id,
-          workspace_name: t.workspace_name,
-          list_name: t.list_name,
-          assignees: matching.map((id) => memberNameMap[id]).filter(Boolean),
-          overdue: Boolean(t.due_date && t.due_date < today),
-        });
+        divActiveTasks.push(item);
       }
     }
   }
@@ -262,7 +292,7 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     const mid = String(m.id);
     const cp = curMap[mid] || null;
     const pp = prevMap[mid] || null;
-    const mt = hitungMetrikTugasBulan(tasksByMember[mid] || [], ym, today);
+    const mt = hitungMetrikTugasBulan(tasksByMember[mid] || [], ym, today, selectedPeriod?.id || null);
     const overdueCount = (tasksByMember[mid] || []).filter(
       (t) => t.status !== "done" && t.due_date && t.due_date < today
     ).length;
@@ -297,6 +327,7 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
       task_completion_rate: mt.completion_rate,
       task_ontime_rate: mt.ontime_rate,
       task_overdue: overdueCount,
+      tasks: tasksByMember[mid] || [],
       achievement_count: achAllByMember[mid] || 0,
     };
   });
@@ -354,7 +385,7 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
       .sort((a, b) => a.percent_final - b.percent_final);
   }
 
-  const divTaskMetrics = hitungMetrikTugasBulan(divAllTasksUnique, ym, today);
+  const divTaskMetrics = hitungMetrikTugasBulan(divAllTasksUnique, ym, today, selectedPeriod?.id || null);
   const krProblem = keyResults.filter((k) => String(k.monitoring || "").toLowerCase() === "problem").length;
   const krGood = keyResults.filter((k) => k.percent_final >= 95).length;
 
@@ -382,6 +413,7 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
     members: memberRows,
     key_results: keyResults,
     active_tasks: divActiveTasks.slice(0, 50),
+    all_tasks: divAllTasksUnique,
   });
 });
 

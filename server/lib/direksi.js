@@ -9,9 +9,9 @@
 const DAFTAR_DIREKSI =
   "(SELECT value FROM json_each(COALESCE((SELECT value FROM system_config WHERE category = 'perdin' AND key = 'final_approver_ids'), '[]')))";
 
-export const SYARAT_DIREKSI = `m.id IN ${DAFTAR_DIREKSI}`;
+export const SYARAT_DIREKSI = `(m.id IN ${DAFTAR_DIREKSI} OR LOWER(COALESCE(m.role, '')) = 'bod' OR LOWER(COALESCE(m.level, '')) = 'direksi')`;
 
-export const SYARAT_BUKAN_DIREKSI = `m.id NOT IN ${DAFTAR_DIREKSI}`;
+export const SYARAT_BUKAN_DIREKSI = `NOT ${SYARAT_DIREKSI}`;
 
 export function adalahDireksi(db, memberId) {
   if (!memberId) return false;

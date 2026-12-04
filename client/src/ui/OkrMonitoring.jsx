@@ -1365,8 +1365,11 @@ export function OkrMonitoring({
                     Leader
                   </div>
                   <AssigneePicker
+                    t={t}
+                    single
                     members={members}
-                    value={form.leader_id || ""}
+                    value={form.leader_id ? [String(form.leader_id)] : []}
+                    currentUserId={currentUser?.id}
                     onChange={(v) => setForm((p) => ({ ...p, leader_id: v || "" }))}
                     placeholder="Pilih leader objective"
                   />
@@ -1376,9 +1379,10 @@ export function OkrMonitoring({
                     Assignee
                   </div>
                   <AssigneePicker
-                    multiple
+                    t={t}
                     members={members}
                     value={Array.isArray(form.assignee_ids) ? form.assignee_ids : []}
+                    currentUserId={currentUser?.id}
                     onChange={(v) => setForm((p) => ({ ...p, assignee_ids: v }))}
                     placeholder="Pilih assignee objective"
                   />
@@ -1515,8 +1519,11 @@ export function OkrMonitoring({
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Leader</div>
                   <AssigneePicker
+                    t={t}
+                    single
                     members={members}
-                    value={form.leader_id || ""}
+                    value={form.leader_id ? [String(form.leader_id)] : []}
+                    currentUserId={currentUser?.id}
                     onChange={(v) => setForm((p) => ({ ...p, leader_id: v || "" }))}
                     placeholder="Pilih leader KR"
                   />
@@ -1524,9 +1531,10 @@ export function OkrMonitoring({
                 <div>
                   <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Assignee</div>
                   <AssigneePicker
-                    multiple
+                    t={t}
                     members={members}
                     value={Array.isArray(form.assignee_ids) ? form.assignee_ids : []}
+                    currentUserId={currentUser?.id}
                     onChange={(v) => setForm((p) => ({ ...p, assignee_ids: v }))}
                     placeholder="Pilih assignee KR"
                   />
