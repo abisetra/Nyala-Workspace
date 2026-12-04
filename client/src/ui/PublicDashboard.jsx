@@ -62,15 +62,17 @@ export default function PublicDashboard() {
       }}>
         <img
           src="/favicon-48.png"
-          alt="Nyala Workspace"
+          alt="Nyalaspace"
           width={34}
           height={34}
           style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
         />
-        <span style={{ lineHeight: 1.1 }}>
-          <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em" }}>Nyala</span>
-          <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
-            Workspace
+        <span style={{ lineHeight: 1.15 }}>
+          <span style={{ display: "block", fontSize: 16, fontWeight: 400, letterSpacing: ".01em" }}>
+            <span style={{ color: "#DB2827", fontWeight: 800 }}>NYALA</span>SPACE
+          </span>
+          <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, whiteSpace: "nowrap" }}>
+            Kolaborasi dalam Satu Ruang dan Visi
           </span>
         </span>
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 10 }}>

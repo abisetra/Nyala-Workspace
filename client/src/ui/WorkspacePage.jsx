@@ -10,7 +10,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks, Target, Search } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
-import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
+import { ambilTujuan, hapusTujuan, KUNCI_TASK, EVENT_TUJUAN } from "../lib/notif.js";
 import { tugasTerlambat, lewatTenggat } from "../lib/tenggat.js";
 import { inspectUpload, isRejectionMessage } from "../utils/fileGuard.js";
 import { themeTokens } from "../ui/tokens.js";
@@ -158,6 +158,24 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [workspace?.id]);
+
+  // Auto-buka detail task ketika datang dari klik notifikasi (termasuk saat
+  // pengguna sudah berada di workspace yang sama).
+  useEffect(() => {
+    const cekTujuanTask = () => {
+      const targetId = ambilTujuan(KUNCI_TASK);
+      if (!targetId || !tasks.length) return;
+      const found = tasks.find((tk) => String(tk.id) === String(targetId));
+      if (!found) return;
+      hapusTujuan(KUNCI_TASK);
+      if (found.status === "done" && tab === "active") setTab("all");
+      openDetail(found);
+    };
+    cekTujuanTask();
+    window.addEventListener(EVENT_TUJUAN, cekTujuanTask);
+    return () => window.removeEventListener(EVENT_TUJUAN, cekTujuanTask);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks]);
 
   /* --------------------------------------------------------------- angka */
   const total = tasks.length;

@@ -6,7 +6,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth, aksesEksternal } from "../middleware/auth.js";
-import { createNotification } from "./notifications.js";
+import { createNotification, hapusNotifikasiAgenda } from "./notifications.js";
 import { ambilWorkspaceDanList } from "./saya.js";
 import { DateTimeWib } from "../lib/waktu-wib.js";
 import { agendaService, AGENDA_CATEGORIES } from "../services/agenda-service.js";
@@ -192,7 +192,7 @@ router.post("/api/kalender/agendas", requireAuth, (req, res) => {
         "agenda_invited",
         "Undangan Agenda",
         `${req.user.name} mengundang Anda ke agenda "${judul}" (${start_date}${start_time ? " " + start_time : ""})`,
-        "agenda"
+        `agenda:${id}`
       );
     } catch {
       // Abaikan jika member tidak valid
@@ -392,6 +392,7 @@ router.delete("/api/kalender/agendas/:id", requireAuth, (req, res) => {
   }
 
   db.prepare("DELETE FROM calendar_agendas WHERE id = ?").run(existing.id);
+  hapusNotifikasiAgenda(existing);
   if (existing.google_event_id) {
     setImmediate(() => googleCalendarService.pushAgendaDeleted(existing.google_event_id).catch(() => {}));
   }

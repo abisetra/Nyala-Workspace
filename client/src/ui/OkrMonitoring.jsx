@@ -6,8 +6,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight, ChevronDown, ListChecks, Circle, CheckCircle2, Pencil, Trash2, Target, Plus, LayoutGrid, Table2, Search, RotateCcw, GripVertical } from "lucide-react";
 import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput, TInput, TTextarea, TSelect } from "./kit.jsx";
 import { api } from "../api.js";
-import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
-import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
+import { ambilTujuan, hapusTujuan, KUNCI_KR, EVENT_TUJUAN } from "../lib/notif.js";
+import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai, krTidakBerlaku, krBerlaku, LABEL_NA } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { formatPersen } from "../lib/rupiah.js";
 import { isAssignedKr, canInteractKr, isDireksiUser, isVpUser } from "../lib/okrRules.js";
@@ -201,27 +201,37 @@ export function OkrMonitoring({
 
   const [drawer, setDrawer] = useState(null);
   const [sorotKr, setSorotKr] = useState(null);
-  // Dari notifikasi "Key Result ditugaskan": buka objective-nya, gulir ke KR,
-  // dan sorot sebentar supaya mata langsung menemukannya.
+  // Dari notifikasi "Key Result ditugaskan" / mention: buka objective-nya, gulir ke KR,
+  // dan sorot sebentar supaya mata langsung menemukannya (termasuk saat sudah di halaman OKR).
   useEffect(() => {
-    const id = ambilTujuan(KUNCI_KR);
-    if (!id) return;
-    const peta = krsByObjective || {};
-    const objId = Object.keys(peta).find((k) =>
-      (peta[k] || []).some((kr) => String(kr.id) === String(id))
-    );
-    if (!objId) return;
-    hapusTujuan(KUNCI_KR);
-    setBuka((prev) => ({ ...prev, [objId]: true }));
-    setSorotKr(id);
-    const gulir = setTimeout(() => {
-      const el = document.getElementById("kr-" + id);
-      el?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 350);
-    const hapus = setTimeout(() => setSorotKr(null), 5000);
+    let gulir = null;
+    let hapus = null;
+    const cekTujuanKr = () => {
+      const id = ambilTujuan(KUNCI_KR);
+      if (!id) return;
+      const peta = krsByObjective || {};
+      const objId = Object.keys(peta).find((k) =>
+        (peta[k] || []).some((kr) => String(kr.id) === String(id))
+      );
+      if (!objId) return;
+      hapusTujuan(KUNCI_KR);
+      setLingkup("semua");
+      setBuka((prev) => ({ ...prev, [objId]: true }));
+      setSorotKr(id);
+      if (gulir) clearTimeout(gulir);
+      if (hapus) clearTimeout(hapus);
+      gulir = setTimeout(() => {
+        const el = document.getElementById("kr-" + id);
+        el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 350);
+      hapus = setTimeout(() => setSorotKr(null), 5000);
+    };
+    cekTujuanKr();
+    window.addEventListener(EVENT_TUJUAN, cekTujuanKr);
     return () => {
-      clearTimeout(gulir);
-      clearTimeout(hapus);
+      window.removeEventListener(EVENT_TUJUAN, cekTujuanKr);
+      if (gulir) clearTimeout(gulir);
+      if (hapus) clearTimeout(hapus);
     };
   }, [krsByObjective]);
 
@@ -338,9 +348,9 @@ export function OkrMonitoring({
             const w2 = infoTargetW2(kr, tahunan);
             if (!w2?.diBawahW2) return false;
           } else if (filterStatus === "behind_pace") {
-            if (!(lajuWaktu > 0 && p < lajuWaktu)) return false;
+            if (krTidakBerlaku(kr) || !(lajuWaktu > 0 && p < lajuWaktu)) return false;
           } else if (filterStatus === "achieved") {
-            if (p < 100) return false;
+            if (krTidakBerlaku(kr) || p < 100) return false;
           } else if (mon !== filterStatus) {
             return false;
           }
@@ -363,10 +373,10 @@ export function OkrMonitoring({
     [objectivesTampil, krsTampil]
   );
 
-  /** Progres objective: seluruh KR, atau hanya KR milik pengguna. */
+  /** Progres objective: seluruh KR, atau hanya KR milik pengguna. KR N/A dilewati. */
   const persenObjective = (o) => {
     if (lingkup === "semua") return objectivePct(o.id);
-    const daftar = krsTampil[o.id] || [];
+    const daftar = krBerlaku(krsTampil[o.id] || []);
     if (!daftar.length) return 0;
     const total = daftar.reduce((n, kr) => n + krPct(kr), 0);
     return Math.round((total / daftar.length) * 100) / 100;
@@ -374,11 +384,17 @@ export function OkrMonitoring({
 
   /** Pembanding: rata-rata berbobot, ditampilkan di kanan angka utama. */
   const persenObjectiveBerbobot = (o) => {
-    const daftar = lingkup === "semua" ? (krsByObjective[o.id] || []) : (krsTampil[o.id] || []);
+    const daftar = krBerlaku(lingkup === "semua" ? (krsByObjective[o.id] || []) : (krsTampil[o.id] || []));
     if (!daftar.length) return 0;
     const bobot = daftar.reduce((n, kr) => n + (Number(kr.bobot) || 1), 0);
     const skor = daftar.reduce((n, kr) => n + krPct(kr) * (Number(kr.bobot) || 1), 0);
     return bobot ? Math.round((skor / bobot) * 100) / 100 : 0;
+  };
+
+  /** Objective N/A: semua KR yang tampil bertarget 0. */
+  const objectiveNa = (o) => {
+    const daftar = lingkup === "semua" ? (krsByObjective[o.id] || []) : (krsTampil[o.id] || []);
+    return daftar.length > 0 && krBerlaku(daftar).length === 0;
   };
 
   /**
@@ -661,12 +677,14 @@ export function OkrMonitoring({
 
       {/* SUMMARY BANNER (Ring Chart + 5 Metrik Utama ala NyalaKerja) */}
       {(() => {
-        const totalBobot = semuaKrTampil.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
-        const totalSkor = semuaKrTampil.reduce((s, kr) => s + krPct(kr) * (Number(kr.bobot) || 1), 0);
+        // KR N/A (target 0) tidak ikut skor maupun bobot.
+        const krAktifTampil = krBerlaku(semuaKrTampil);
+        const totalBobot = krAktifTampil.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
+        const totalSkor = krAktifTampil.reduce((s, kr) => s + krPct(kr) * (Number(kr.bobot) || 1), 0);
         const skorPerusahaan = totalBobot > 0 ? Math.round((totalSkor / totalBobot) * 100) / 100 : 0;
         const onTrackCount = semuaKrTampil.filter((kr) => String(kr.monitoring || "").toLowerCase() === "on track").length;
         const problemCount = semuaKrTampil.filter((kr) => String(kr.monitoring || "").toLowerCase() === "problem").length;
-        const behindPaceCount = lajuWaktu > 0 ? semuaKrTampil.filter((kr) => krPct(kr) < lajuWaktu).length : 0;
+        const behindPaceCount = lajuWaktu > 0 ? krAktifTampil.filter((kr) => krPct(kr) < lajuWaktu).length : 0;
         const initTotal = semuaKrTampil.reduce((s, kr) => s + Number(kr.initiatives_total || 0), 0);
         const initDone = semuaKrTampil.reduce((s, kr) => s + Number(kr.initiatives_done || 0), 0);
         const semuaTerbuka = objectivesTampil.length > 0 && objectivesTampil.every((o) => buka[o.id] !== false);
@@ -865,19 +883,20 @@ export function OkrMonitoring({
                               <span style={{ fontSize: 11, color: t.textMuted }}>{krs.length} KR</span>
                             </div>
                             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                              <span style={{ fontSize: 11, color: t.textMuted }}>Berbobot {formatPersen(pctBerbobot)}</span>
-                              <span style={{ fontSize: 12.5, fontWeight: 800, color: t.accent }}>{formatPersen(pct)}</span>
+                              <span style={{ fontSize: 11, color: t.textMuted }}>{objectiveNa(o) ? "N/A" : `Berbobot ${formatPersen(pctBerbobot)}`}</span>
+                              <span style={{ fontSize: 12.5, fontWeight: 800, color: objectiveNa(o) ? t.textMuted : t.accent }}>{objectiveNa(o) ? LABEL_NA : formatPersen(pct)}</span>
                             </div>
                           </div>
                         </td>
                       </tr>
                       {krs.map((kr) => {
-                        const p = krPct(kr);
+                        const krNa = krTidakBerlaku(kr);
+                        const p = krNa ? 0 : krPct(kr);
                         const monMeta = monitoringMeta(kr.monitoring);
                         const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                         const w2 = infoTargetW2(kr, tahunan);
                         const n = ringkasNilai(kr);
-                        const skor = Math.round(p * (Number(kr.bobot) || 1) * 100) / 100;
+                        const skor = krNa ? 0 : Math.round(p * (Number(kr.bobot) || 1) * 100) / 100;
                         return (
                           <React.Fragment key={kr.id}>
                           <tr
@@ -921,12 +940,14 @@ export function OkrMonitoring({
                             </td>
                             <td style={{ padding: "9px 10px" }}>
                               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                <ProgressDenganW2 t={t} value={p} w2Info={w2} width={84} height={6} />
-                                <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, minWidth: 52, textAlign: "right" }}>
-                                  {formatPersen(p)}
+                                <ProgressDenganW2 t={t} value={p} w2Info={krNa ? null : w2} width={84} height={6} />
+                                <span
+                                  title={krNa ? "Target 0: KR tidak berlaku periode ini (tidak dihitung)" : undefined}
+                                  style={{ fontSize: 11.5, fontWeight: 700, color: krNa ? t.textMuted : t.accent, minWidth: 52, textAlign: "right" }}>
+                                  {krNa ? LABEL_NA : formatPersen(p)}
                                 </span>
                               </div>
-                              {w2?.diBawahW2 && (
+                              {!krNa && w2?.diBawahW2 && (
                                 <span style={{
                                   display: "inline-block", marginTop: 3, fontSize: 10, fontWeight: 700,
                                   padding: "1px 6px", borderRadius: 999,
@@ -973,8 +994,8 @@ export function OkrMonitoring({
                                 </button>
                               </td>
                             )}
-                            <td style={{ padding: "9px 10px", textAlign: "right", fontWeight: 700, color: t.text }}>
-                              {formatPersen(skor)}
+                            <td style={{ padding: "9px 10px", textAlign: "right", fontWeight: 700, color: krNa ? t.textMuted : t.text }}>
+                              {krNa ? LABEL_NA : formatPersen(skor)}
                             </td>
                             <td style={{ padding: "9px 8px" }} onClick={(e) => e.stopPropagation()}>
                               <div style={{ display: "flex", gap: 4, justifyContent: "flex-end" }}>
@@ -1100,9 +1121,9 @@ export function OkrMonitoring({
                   </span>
                 </button>
                 <span style={{ width: 90 }}><TProgress t={t} value={pct} width={90} height={6} /></span>
-                <span style={{ fontSize: 12.5, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct)}</span>
+                <span style={{ fontSize: 12.5, fontWeight: 700, color: objectiveNa(o) ? t.textMuted : t.accent, width: 66, textAlign: "right" }}>{objectiveNa(o) ? LABEL_NA : formatPersen(pct)}</span>
                 <span className="hidden sm:block" style={{ fontSize: 10.5, color: t.textMuted, width: 104, textAlign: "right", whiteSpace: "nowrap" }}>
-                  Berbobot {formatPersen(pctBerbobot)}
+                  {objectiveNa(o) ? "N/A" : `Berbobot ${formatPersen(pctBerbobot)}`}
                 </span>
                 {bolehEditObjective(o) && (
                   <TIconButton t={t} title="Edit objective" onClick={() => bukaObjective(o)} style={{ width: 28, height: 28 }}>
@@ -1117,7 +1138,8 @@ export function OkrMonitoring({
                     <div style={{ padding: "14px", fontSize: 11.5, color: t.textMuted }}>Belum ada key result</div>
                   )}
                   {list.map((kr, krIdx) => {
-                    const p = krPct(kr);
+                    const krNa = krTidakBerlaku(kr);
+                    const p = krNa ? 0 : krPct(kr);
                     const monMeta = monitoringMeta(kr.monitoring);
                     const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                     const w2 = infoTargetW2(kr, tahunan);
@@ -1261,9 +1283,11 @@ export function OkrMonitoring({
                           </button>
                         )}
                         <span className="hidden sm:block" style={{ width: 92 }}>
-                          <ProgressDenganW2 t={t} value={p} w2Info={w2} width={92} height={6} />
+                          <ProgressDenganW2 t={t} value={p} w2Info={krNa ? null : w2} width={92} height={6} />
                         </span>
-                        <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent, width: 62, textAlign: "right" }}>{formatPersen(p)}</span>
+                        <span
+                          title={krNa ? "Target 0: KR tidak berlaku periode ini (tidak dihitung)" : undefined}
+                          style={{ fontSize: 11.5, fontWeight: 700, color: krNa ? t.textMuted : t.accent, width: 62, textAlign: "right" }}>{krNa ? LABEL_NA : formatPersen(p)}</span>
                         {bolehAksesKr(kr) && (
                           <TIconButton t={t} title={bolehEditKr(kr) ? "Detail & Edit key result" : "Detail, Check-in & Initiative"} onClick={() => bukaKR(kr)} style={{ width: 28, height: 28 }}>
                             <Pencil size={13} />

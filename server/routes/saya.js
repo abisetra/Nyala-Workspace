@@ -6,7 +6,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
-import { persenKR, persenKRmentah } from "../services/okr-tipe.js";
+import { persenKR, persenKRmentah, krTidakBerlaku } from "../services/okr-tipe.js";
 import { ambilPengumumanUntukUser, bolehKelolaPengumuman } from "./announcements.js";
 import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
 import { getActiveOKRPeriod } from "../db/settings.js";
@@ -404,6 +404,7 @@ router.get("/api/saya", requireAuth, (req, res) => {
         is_leader: kr.leader_id === userId,
         percent_result: Math.round(persenKRmentah(kr) * 100) / 100,
         percent_final: Math.round(persenKR(kr) * 100) / 100,
+        tidak_berlaku: krTidakBerlaku(kr),
         initiatives_total: ini.total,
         initiatives_done: ini.done,
         checkins_count: weeks.length,

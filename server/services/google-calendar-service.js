@@ -10,6 +10,7 @@ import crypto from "node:crypto";
 import { db as defaultDb } from "../db/connection.js";
 import { DateTimeWib } from "../lib/waktu-wib.js";
 import { uid } from "../utils.js";
+import { hapusNotifikasiAgenda } from "../routes/notifications.js";
 
 const GCAL_SCOPE = "https://www.googleapis.com/auth/calendar";
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -403,6 +404,7 @@ export class GoogleCalendarService {
         if (ev.status === "cancelled") {
           if (existing) {
             this.db.prepare("DELETE FROM calendar_agendas WHERE id = ?").run(existing.id);
+            hapusNotifikasiAgenda(existing, this.db);
             stats.deleted += 1;
           }
           continue;

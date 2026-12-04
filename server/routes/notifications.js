@@ -176,4 +176,129 @@ export function createNotification(userId, type, title, message, link = null) {
   return id;
 }
 
+/**
+ * Hapus seluruh notifikasi undangan agenda yang terkait dengan agenda yang dihapus.
+ * Mendukung tautan baru (`agenda:<id>`) maupun tautan lama (`agenda` / `kalender`)
+ * yang diidentifikasi dari judul agenda di dalam pesan notifikasi.
+ */
+export function hapusNotifikasiAgenda(agenda, conn = db) {
+  if (!agenda) return 0;
+  let total = 0;
+  if (agenda.id) {
+    total += conn
+      .prepare("DELETE FROM notifications WHERE type = 'agenda_invited' AND link = ?")
+      .run(`agenda:${agenda.id}`).changes;
+  }
+  const judul = String(agenda.title || "").trim();
+  if (judul) {
+    // Hanya hapus notifikasi lama tanpa ID bila judulnya sama persis dan tidak ada
+    // agenda lain yang masih memakai judul identik.
+    const masihAda = conn
+      .prepare("SELECT 1 FROM calendar_agendas WHERE title = ? LIMIT 1")
+      .get(judul);
+    if (!masihAda) {
+      total += conn
+        .prepare(
+          `DELETE FROM notifications
+           WHERE type = 'agenda_invited'
+             AND (link IS NULL OR link IN ('agenda', 'kalender'))
+             AND message LIKE ?`
+        )
+        .run(`%agenda "${judul}"%`).changes;
+    }
+  }
+  return total;
+}
+
+/**
+ * Hapus seluruh notifikasi pengumuman yang terkait dengan pengumuman yang dihapus.
+ * Mendukung tautan baru (`pengumuman:<id>`) maupun tautan lama (`tugas-saya` / `pengumuman`).
+ */
+export function hapusNotifikasiPengumuman(ann, conn = db) {
+  if (!ann) return 0;
+  let total = 0;
+  if (ann.id) {
+    total += conn
+      .prepare("DELETE FROM notifications WHERE type = 'announcement' AND link = ?")
+      .run(`pengumuman:${ann.id}`).changes;
+  }
+  const judul = String(ann.title || "").trim();
+  if (judul) {
+    const masihAda = conn
+      .prepare("SELECT 1 FROM announcements WHERE is_active = 1 AND title = ? LIMIT 1")
+      .get(judul);
+    if (!masihAda) {
+      total += conn
+        .prepare(
+          `DELETE FROM notifications
+           WHERE type = 'announcement'
+             AND (link IS NULL OR link IN ('tugas-saya', 'pengumuman'))
+             AND title = ?`
+        )
+        .run(`Pengumuman: ${judul}`).changes;
+    }
+  }
+  return total;
+}
+
+/**
+ * Bersihkan notifikasi yatim (agenda / pengumuman yang sudah dihapus sebelum
+ * fitur hapus berantai aktif atau saat hapus massal). Aman dijalankan berulang.
+ */
+export function bersihkanNotifikasiYatim(conn = db) {
+  let terhapus = 0;
+
+  // 1. Notifikasi agenda yang agendanya sudah tidak ada
+  try {
+    const agendas = conn.prepare("SELECT id, title FROM calendar_agendas").all();
+    const idAgenda = new Set(agendas.map((a) => String(a.id)));
+    const judulAgenda = new Set(agendas.map((a) => String(a.title || "").trim().toLowerCase()));
+    const notifAgenda = conn
+      .prepare("SELECT id, link, message FROM notifications WHERE type = 'agenda_invited'")
+      .all();
+    const hapusStmt = conn.prepare("DELETE FROM notifications WHERE id = ?");
+    for (const n of notifAgenda) {
+      const link = String(n.link || "").trim();
+      let yatim = false;
+      if (link.startsWith("agenda:")) {
+        const agId = link.slice("agenda:".length).trim();
+        if (agId && !idAgenda.has(agId)) yatim = true;
+      } else {
+        const cocok = String(n.message || "").match(/agenda\s+"([^"]+)"/i);
+        if (cocok?.[1] && !judulAgenda.has(cocok[1].trim().toLowerCase())) yatim = true;
+      }
+      if (yatim) terhapus += hapusStmt.run(n.id).changes;
+    }
+  } catch (err) {
+    console.warn("[notifications] lewati bersihkan agenda yatim:", err.message);
+  }
+
+  // 2. Notifikasi pengumuman yang pengumumannya sudah tidak ada
+  try {
+    const anns = conn.prepare("SELECT id, title FROM announcements WHERE is_active = 1").all();
+    const idAnn = new Set(anns.map((a) => String(a.id)));
+    const judulAnn = new Set(anns.map((a) => String(a.title || "").trim().toLowerCase()));
+    const notifAnn = conn
+      .prepare("SELECT id, link, title FROM notifications WHERE type = 'announcement'")
+      .all();
+    const hapusStmt = conn.prepare("DELETE FROM notifications WHERE id = ?");
+    for (const n of notifAnn) {
+      const link = String(n.link || "").trim();
+      let yatim = false;
+      if (link.startsWith("pengumuman:")) {
+        const annId = link.slice("pengumuman:".length).trim();
+        if (annId && !idAnn.has(annId)) yatim = true;
+      } else {
+        const judul = String(n.title || "").replace(/^Pengumuman:\s*/i, "").trim().toLowerCase();
+        if (judul && !judulAnn.has(judul)) yatim = true;
+      }
+      if (yatim) terhapus += hapusStmt.run(n.id).changes;
+    }
+  } catch (err) {
+    console.warn("[notifications] lewati bersihkan pengumuman yatim:", err.message);
+  }
+
+  return terhapus;
+}
+
 export default router;

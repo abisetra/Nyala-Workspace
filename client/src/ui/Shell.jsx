@@ -287,7 +287,27 @@ export default function Shell({
     }
     setNotifBuka(false);
 
-    const tujuan = uraiTautan(n.link);
+    const tujuan = uraiTautan(n.link, n.type);
+
+    if (tujuan.jenis === "pengumuman") {
+      const judulBersih = String(n.title || "").replace(/^Pengumuman:\s*/i, "").trim();
+      simpanTujuan({
+        announcementId: tujuan.announcementId,
+        announcementTitle: tujuan.announcementId ? null : judulBersih || null,
+      });
+      onNavigate?.("pengumuman");
+      return;
+    }
+
+    if (tujuan.jenis === "agenda") {
+      const cocokJudul = String(n.message || "").match(/agenda\s+"([^"]+)"/i);
+      simpanTujuan({
+        agendaId: tujuan.agendaId,
+        agendaTitle: tujuan.agendaId ? null : cocokJudul?.[1] || null,
+      });
+      onNavigate?.("agenda");
+      return;
+    }
 
     if (tujuan.jenis === "task") {
       simpanTujuan({ taskId: tujuan.taskId });
@@ -295,6 +315,12 @@ export default function Shell({
         workspaces.find((x) => String(x.id) === String(tujuan.wsId)) ||
         { id: tujuan.wsId, name: n.title };
       onSelect?.(w);
+      return;
+    }
+
+    if (tujuan.jenis === "task-only") {
+      simpanTujuan({ taskId: tujuan.taskId });
+      onNavigate?.("workspaces");
       return;
     }
 
@@ -317,7 +343,15 @@ export default function Shell({
       return;
     }
 
+    if (tujuan.jenis === "halaman") {
+      onNavigate?.(tujuan.page);
+      return;
+    }
+
     if (tujuan.jenis === "hash") {
+      const [indukMentah] = String(tujuan.hash || "").split(":");
+      const induk = indukMentah.startsWith("perdin-") ? "perdin" : indukMentah;
+      if (induk) onNavigate?.(induk);
       window.location.hash = tujuan.hash;
       return;
     }
@@ -463,16 +497,18 @@ export default function Shell({
             }}>
             <img
               src="/favicon-48.png"
-              alt="Nyala Workspace"
+              alt="Nyalaspace"
               width={34}
               height={34}
               style={{ width: 34, height: 34, borderRadius: 9, objectFit: "contain", display: "block" }}
             />
             {!kecil && (
-              <span style={{ lineHeight: 1.1 }}>
-                <span style={{ display: "block", fontSize: 16, fontWeight: 700, letterSpacing: "-.01em", color: t.text }}>Nyala</span>
-                <span style={{ display: "block", fontSize: 10.5, fontWeight: 500, color: t.textMuted, letterSpacing: ".02em", textTransform: "uppercase" }}>
-                  Workspace
+              <span style={{ lineHeight: 1.15 }}>
+                <span style={{ display: "block", fontSize: 16, fontWeight: 400, letterSpacing: ".01em", color: t.text }}>
+                  <span style={{ color: "#DB2827", fontWeight: 800 }}>NYALA</span>SPACE
+                </span>
+                <span style={{ display: "block", fontSize: 9.5, fontWeight: 500, lineHeight: 1.25, color: t.textMuted, marginTop: 1 }}>
+                  Kolaborasi dalam Satu Ruang dan Visi
                 </span>
               </span>
             )}

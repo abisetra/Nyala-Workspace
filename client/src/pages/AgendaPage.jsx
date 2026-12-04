@@ -25,6 +25,7 @@ import { AgendaModal } from "../components/AgendaModal.jsx";
 import { GoogleCalendarModal } from "../components/GoogleCalendarModal.jsx";
 import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
+import { ambilTujuan, hapusTujuan, KUNCI_AGENDA, EVENT_TUJUAN } from "../lib/notif.js";
 
 const HARI_SINGKAT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
 const BULAN_SINGKAT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
@@ -127,34 +128,52 @@ export function AgendaPage({ t, currentUser }) {
     return { akanDatang: up, tidakHadir: declined, sudahLewat: past };
   }, [agendas, today]);
 
-  // Auto-buka detail agenda tertentu bila diklik dari halaman Tugas Saya
+  // Auto-buka detail agenda tertentu bila diklik dari halaman Tugas Saya atau Notifikasi
   useEffect(() => {
-    if (!agendas.length) return;
-    let targetId = null;
-    try {
-      targetId = sessionStorage.getItem("nyala-open-agenda-id");
-    } catch {
-      /* ignore */
-    }
-    if (!targetId) return;
-    const found = agendas.find((a) => String(a.id) === String(targetId));
-    if (!found) return;
-    try {
-      sessionStorage.removeItem("nyala-open-agenda-id");
-    } catch {
-      /* ignore */
-    }
-    setExpandedId(found.id);
-    const end = found.end_date && found.end_date >= found.start_date ? found.end_date : found.start_date;
-    if (Boolean(found.is_locked) || (end && end < today)) {
-      setShowPast(true);
-    } else if (found.my_rsvp?.status === "declined") {
-      setShowDeclined(true);
-    }
-    setTimeout(() => {
-      document.getElementById(`agenda-card-${found.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 120);
-  }, [agendas, today]);
+    let timer = null;
+    const cekTujuanAgenda = () => {
+      if (!agendas.length) return;
+      const raw = ambilTujuan(KUNCI_AGENDA);
+      if (!raw) return;
+      let found = null;
+      if (String(raw).startsWith("title:")) {
+        const needle = String(raw).slice(6).trim().toLowerCase();
+        found = agendas.find((a) => String(a.title || "").trim().toLowerCase() === needle)
+          || agendas.find((a) => String(a.title || "").toLowerCase().includes(needle));
+      } else {
+        found = agendas.find((a) => String(a.id) === String(raw));
+      }
+      if (!found) {
+        // Coba alihkan ke scope "all" bila agenda tidak ada di "mine"
+        if (scope !== "all") setScope("all");
+        return;
+      }
+      hapusTujuan(KUNCI_AGENDA);
+      setExpandedId(found.id);
+      const idxUp = akanDatang.findIndex((a) => String(a.id) === String(found.id));
+      const idxDec = tidakHadir.findIndex((a) => String(a.id) === String(found.id));
+      const idxPast = sudahLewat.findIndex((a) => String(a.id) === String(found.id));
+      if (idxPast >= 0) {
+        setShowPast(true);
+        setPagePast(Math.floor(idxPast / PER_PAGE) + 1);
+      } else if (idxDec >= 0) {
+        setShowDeclined(true);
+        setPageDeclined(Math.floor(idxDec / PER_PAGE) + 1);
+      } else if (idxUp >= 0) {
+        setPageUpcoming(Math.floor(idxUp / PER_PAGE) + 1);
+      }
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        document.getElementById(`agenda-card-${found.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 150);
+    };
+    cekTujuanAgenda();
+    window.addEventListener(EVENT_TUJUAN, cekTujuanAgenda);
+    return () => {
+      window.removeEventListener(EVENT_TUJUAN, cekTujuanAgenda);
+      if (timer) clearTimeout(timer);
+    };
+  }, [agendas, akanDatang, tidakHadir, sudahLewat, scope]);
 
   async function kirimRsvp(ag, status, reason = "") {
     try {

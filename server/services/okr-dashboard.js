@@ -7,7 +7,7 @@
  */
 import { db } from "../db/connection.js";
 import { getActiveOKRPeriod } from "../db/settings.js";
-import { persenKR, tipeNormal, normalisasiKR, daftarChecklist, hariBerjalan } from "./okr-tipe.js";
+import { persenKR, tipeNormal, normalisasiKR, daftarChecklist, hariBerjalan, krTidakBerlaku, krBerlaku } from "./okr-tipe.js";
 
 const NAMA_BULAN = [
   "Januari", "Februari", "Maret", "April", "Mei", "Juni",
@@ -53,7 +53,12 @@ export function rataRataPeriode(periodId) {
   const objectives = ambilObjective(periodId);
   if (!objectives.length) return 0;
   const semua = ambilKR(periodId);
-  const nilai = objectives.map((o) => rataRataSederhana(semua.filter((kr) => kr.objective_id === o.id)));
+  // Objective yang seluruh KR-nya N/A (target 0) tidak ikut dirata-rata.
+  const nilai = objectives
+    .map((o) => krBerlaku(semua.filter((kr) => kr.objective_id === o.id)))
+    .filter((daftar) => daftar.length)
+    .map((daftar) => rataRataSederhana(daftar));
+  if (!nilai.length) return 0;
   return Math.round((nilai.reduce((a, b) => a + b, 0) / nilai.length) * 100) / 100;
 }
 
@@ -67,8 +72,9 @@ export function normalMonitoring(nilai) {
 }
 
 
-/** Rata-rata berbobot sekumpulan key result. */
-export function rataRataBerbobot(daftar) {
+/** Rata-rata berbobot sekumpulan key result (KR N/A / target 0 dilewati). */
+export function rataRataBerbobot(daftarSemua) {
+  const daftar = krBerlaku(daftarSemua);
   const bobot = daftar.reduce((jumlah, kr) => jumlah + (Number(kr.bobot) || 1), 0);
   if (!bobot) return 0;
   const skor = daftar.reduce(
@@ -83,7 +89,8 @@ export function rataRataBerbobot(daftar) {
  * Ini angka utama yang ditampilkan; nilai berbobot tetap tersedia sebagai
  * pembanding (lihat `rataRataBerbobot`).
  */
-export function rataRataSederhana(daftar) {
+export function rataRataSederhana(daftarSemua) {
+  const daftar = krBerlaku(daftarSemua);
   if (!daftar.length) return 0;
   const total = daftar.reduce((jumlah, kr) => jumlah + persenKR(kr), 0);
   return Math.round((total / daftar.length) * 100) / 100;
@@ -187,9 +194,11 @@ export function buildDashboard(periodId) {
       description: o.description || "",
       percent: rataRataSederhana(daftar),
       percent_berbobot: rataRataBerbobot(daftar),
+      tidak_berlaku: daftar.length > 0 && krBerlaku(daftar).length === 0,
       keyResults: daftar.map((kr) => ({
         name: kr.name,
-        percent: persenKR(kr),
+        percent: krTidakBerlaku(kr) ? 0 : persenKR(kr),
+        tidak_berlaku: krTidakBerlaku(kr),
         hasil: Number(kr.qty_result) || 0,
         target: Number(kr.qty_target) || 0,
         tipe: kr.tipe_okr || "",
@@ -200,9 +209,10 @@ export function buildDashboard(periodId) {
   });
 
   // Rata-rata keseluruhan = rata-rata persentase tiap objective, sama persis
-  // dengan perhitungan di dashboard internal.
-  const average = rincian.length
-    ? Math.round((rincian.reduce((jumlah, o) => jumlah + o.percent, 0) / rincian.length) * 100) / 100
+  // dengan perhitungan di dashboard internal. Objective N/A tidak dihitung.
+  const rincianBerlaku = rincian.filter((o) => !o.tidak_berlaku);
+  const average = rincianBerlaku.length
+    ? Math.round((rincianBerlaku.reduce((jumlah, o) => jumlah + o.percent, 0) / rincianBerlaku.length) * 100) / 100
     : 0;
 
   // Revenue periode (bulanan): target, realisasi, dan persentase pencapaian.
@@ -222,8 +232,8 @@ export function buildDashboard(periodId) {
     objectives: objectives.length,
     keyResults: semuaKR.length,
     average,
-    average_berbobot: rincian.length
-      ? Math.round((rincian.reduce((jumlah, o) => jumlah + o.percent_berbobot, 0) / rincian.length) * 100) / 100
+    average_berbobot: rincianBerlaku.length
+      ? Math.round((rincianBerlaku.reduce((jumlah, o) => jumlah + o.percent_berbobot, 0) / rincianBerlaku.length) * 100) / 100
       : 0,
     monitoring,
     trend: buildTrend(),

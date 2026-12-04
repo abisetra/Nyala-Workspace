@@ -400,12 +400,14 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
     ...(myCurr?.objectives || []).map((o) => ({
       id: `obj-${o.id}`,
       name: `${o.name} (Objective)`,
-      bobot: Number(o.bobot || 1),
+      // Objective N/A ber-bobot 0 dari server; jangan diganti 1 oleh `|| 1`.
+      bobot: o.tidak_berlaku ? 0 : Number(o.bobot || 1),
       percent_final: Math.round(Number(o.percent || 0) * 100) / 100,
       skor: Math.round(Number(o.skor || 0) * 10000) / 100,
       monitoring: null,
       is_leader: o.peran === "leader",
       is_objective: true,
+      tidak_berlaku: !!o.tidak_berlaku,
     })),
     ...(myCurr?.key_results || []).map((kr) => ({
       id: kr.id,
@@ -416,6 +418,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
       monitoring: kr.monitoring,
       is_leader: kr.leader_id === memberId,
       is_objective: false,
+      tidak_berlaku: !!kr.tidak_berlaku,
     })),
   ];
   const totalBobot = myCurr ? Number(myCurr.total_bobot || 0) : 0;

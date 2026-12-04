@@ -10,7 +10,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { requireAuth } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
-import { persenKR } from "../services/okr-tipe.js";
+import { persenKR, krTidakBerlaku } from "../services/okr-tipe.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
 import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
 import { getActiveOKRPeriod } from "../db/settings.js";
@@ -377,12 +377,15 @@ router.get("/api/divisi-saya", requireAuth, (req, res) => {
           qty_result: kr.qty_result,
           monitoring: kr.monitoring || "on track",
           percent_final: pct,
+          tidak_berlaku: krTidakBerlaku(kr),
           initiatives_total: Number(kr.initiatives_total || 0),
           initiatives_done: Number(kr.initiatives_done || 0),
           checkins_count: Number(kr.checkins_count || 0),
         };
       })
-      .sort((a, b) => a.percent_final - b.percent_final);
+      // Urut dari capaian terendah; KR N/A (target 0) di paling bawah, bukan
+      // dianggap "terendah".
+      .sort((a, b) => Number(a.tidak_berlaku) - Number(b.tidak_berlaku) || a.percent_final - b.percent_final);
   }
 
   const divTaskMetrics = hitungMetrikTugasBulan(divAllTasksUnique, ym, today, selectedPeriod?.id || null);

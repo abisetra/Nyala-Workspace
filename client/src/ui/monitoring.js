@@ -40,13 +40,21 @@ export const TIPE_OKR = [
   { id: "waktu", label: "Waktu (deadline hari)", capping: false, ket: "Progres berjalan sesuai hari" },
 ];
 
-/** Tipe lama "Cap 100%" diperlakukan seperti Kuantitas. */
+/**
+ * Nilai tipe lama atau penulisan lain -> id kanonik.
+ * HARUS identik dengan tipeNormal() di server/services/okr-tipe.js, supaya
+ * persen di layar sama dengan persen di raport/ranking.
+ */
 export function tipeNormal(tipe) {
   const t = String(tipe || "Kuantitas").trim();
-  // tipe lama / penulisan lain -> id kanonik
-  if (t === "Cap 100%" || t === "Kualitas" || t === "Biner") return "Kuantitas";
-  if (t.toLowerCase() === "check") return "%check";
-  if (t.toLowerCase() === "waktu") return "waktu";
+  const kecil = t.toLowerCase();
+  if (kecil === "cap 100%" || kecil === "kualitas" || kecil === "biner") {
+    // "Biner" sesungguhnya 1/0; "Cap 100%" sesungguhnya Kuantitas dengan cap.
+    return kecil === "biner" ? "1 Atau 0" : "Kuantitas";
+  }
+  if (kecil === "check" || t === "%check") return "%check";
+  if (kecil === "waktu") return "waktu";
+  if (t === "1 atou 0") return "1 Atau 0";
   return TIPE_OKR.some((x) => x.id === t) ? t : "Kuantitas";
 }
 
@@ -101,6 +109,28 @@ export function tanggalSelesai(kr) {
 }
 
 /* -------------------------------- progres --------------------------------- */
+
+/**
+ * KR "tidak berlaku" (N/A): target 0 berarti KR tidak berlaku pada periode itu.
+ * KR seperti ini tidak ikut rata-rata objective, bobot, maupun skor, dan
+ * ditampilkan "—". Tipe "1 Atau 0" selalu bertarget 1 sehingga tidak pernah N/A.
+ * Aturan yang sama ada di server/services/okr-tipe.js.
+ */
+export function krTidakBerlaku(kr) {
+  if (!kr) return false;
+  const tipe = tipeNormal(kr.tipe_okr);
+  if (tipe === "1 Atau 0") return false;
+  const target = tipe === "waktu" ? Number(kr.durasi_hari) || Number(kr.qty_target) || 0 : Number(kr.qty_target) || 0;
+  return target === 0;
+}
+
+/** Hanya KR yang berlaku (target ≠ 0). */
+export function krBerlaku(daftar = []) {
+  return (daftar || []).filter((kr) => !krTidakBerlaku(kr));
+}
+
+/** Label tampilan untuk KR N/A. */
+export const LABEL_NA = "—";
 
 /**
  * Persen capaian KR sesuai tipe & aturan capping.
@@ -210,10 +240,14 @@ export function normalisasiKr(masukan = {}) {
       keluaran.qty_result = Number(masukan.qty_result) || 0;
     }
   } else if (tipe === "waktu") {
-    const durasi = Number(masukan.durasi_hari) || 0;
+    // Sama dengan server (PRD tipe waktu): target = durasi hari, realisasi
+    // diisi manual; sistem tidak menebak dari tanggal berjalan, dan
+    // realisasi nol/negatif tidak dihitung.
+    const durasi = Number(masukan.durasi_hari) || Number(masukan.qty_target) || 0;
     keluaran.qty_target = durasi;
-    // Capaian manual dipertahankan; bila kosong, progres dihitung dari tanggal.
-    keluaran.qty_result = adaHasil ? Number(hasilMentah) : Math.min(hariBerjalan(masukan), durasi);
+    keluaran.durasi_hari = durasi;
+    const realisasi = adaHasil ? Number(hasilMentah) : 0;
+    keluaran.qty_result = realisasi > 0 ? realisasi : 0;
   } else {
     keluaran.qty_target = Number(masukan.qty_target) || 0;
     keluaran.qty_result = Number(masukan.qty_result) || 0;

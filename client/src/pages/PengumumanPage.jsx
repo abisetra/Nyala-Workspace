@@ -19,6 +19,8 @@ import { TButton, TCard, TIconButton, TTag, TEmpty, TAvatar } from "../ui/kit.js
 import { showConfirm, showError, showSuccess } from "../utils/alert.js";
 import { PengumumanModal } from "../components/PengumumanModal.jsx";
 import { RichText } from "../components/RichText.jsx";
+import { bolehKelolaPengumuman } from "../lib/izin.js";
+import { ambilTujuan, hapusTujuan, KUNCI_PENGUMUMAN, EVENT_TUJUAN } from "../lib/notif.js";
 
 function formatTanggal(iso) {
   if (!iso) return "";
@@ -40,8 +42,9 @@ function formatWaktu(ms) {
   });
 }
 
-export default function PengumumanPage({ t }) {
+export default function PengumumanPage({ t, currentUser }) {
   const [list, setList] = useState([]);
+  const [canManage, setCanManage] = useState(() => bolehKelolaPengumuman(currentUser));
   const [loading, setLoading] = useState(true);
   const [cari, setCari] = useState("");
   const [filterStatus, setFilterStatus] = useState("aktif"); // aktif | semua | kedaluwarsa
@@ -49,10 +52,13 @@ export default function PengumumanPage({ t }) {
   const [modalOpen, setModalOpen] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [readersModal, setReadersModal] = useState(null); // { loading, data, tab: 'readers' | 'unread' }
+  const [sorotId, setSorotId] = useState(null);
+  const [markingId, setMarkingId] = useState(null);
 
   const isDark = t.mode === "dark";
 
   async function bukaDetailPembaca(ann) {
+    if (!canManage) return;
     setReadersModal({ loading: true, title: ann.title, data: null, tab: "readers" });
     try {
       const res = await api.getAnnouncementReaders(ann.id);
@@ -63,9 +69,34 @@ export default function PengumumanPage({ t }) {
     }
   }
 
+  async function tandaiDibaca(ann) {
+    if (!ann?.id || markingId === ann.id) return;
+    setMarkingId(ann.id);
+    try {
+      const res = await api.markAnnouncementRead(ann.id);
+      setList((prev) =>
+        prev.map((item) =>
+          item.id === ann.id
+            ? {
+                ...item,
+                is_read: true,
+                read_at: res?.read_at || Date.now(),
+                read_count: item.is_read ? item.read_count : (Number(item.read_count) || 0) + 1,
+              }
+            : item
+        )
+      );
+    } catch (e) {
+      showError("Gagal menandai pengumuman: " + e.message);
+    } finally {
+      setMarkingId(null);
+    }
+  }
+
   const muat = useCallback(async () => {
     try {
       const res = await api.getAnnouncements();
+      if (typeof res?.can_manage === "boolean") setCanManage(res.can_manage);
       setList(Array.isArray(res?.announcements) ? res.announcements : []);
     } catch (e) {
       showError("Gagal memuat pengumuman: " + e.message);
@@ -77,6 +108,52 @@ export default function PengumumanPage({ t }) {
   useEffect(() => {
     muat();
   }, [muat]);
+
+  // Auto-gulir & sorot pengumuman tertentu bila datang dari klik notifikasi
+  useEffect(() => {
+    let gulir = null;
+    let hapus = null;
+    const cekTujuanPengumuman = () => {
+      if (!list.length) return;
+      const raw = ambilTujuan(KUNCI_PENGUMUMAN);
+      if (!raw) return;
+      let target = null;
+      try {
+        target = JSON.parse(raw);
+      } catch {
+        target = { id: raw };
+      }
+      let found = null;
+      if (target?.id) {
+        found = list.find((a) => String(a.id) === String(target.id));
+      }
+      if (!found && target?.title) {
+        const needle = String(target.title).trim().toLowerCase();
+        found =
+          list.find((a) => String(a.title || "").trim().toLowerCase() === needle) ||
+          list.find((a) => String(a.title || "").toLowerCase().includes(needle));
+      }
+      hapusTujuan(KUNCI_PENGUMUMAN);
+      if (!found) return;
+      if (found.is_expired) setFilterStatus("semua");
+      setCari("");
+      setFilterTarget("all_filter");
+      setSorotId(found.id);
+      if (gulir) clearTimeout(gulir);
+      if (hapus) clearTimeout(hapus);
+      gulir = setTimeout(() => {
+        document.getElementById(`ann-${found.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 150);
+      hapus = setTimeout(() => setSorotId(null), 5000);
+    };
+    cekTujuanPengumuman();
+    window.addEventListener(EVENT_TUJUAN, cekTujuanPengumuman);
+    return () => {
+      window.removeEventListener(EVENT_TUJUAN, cekTujuanPengumuman);
+      if (gulir) clearTimeout(gulir);
+      if (hapus) clearTimeout(hapus);
+    };
+  }, [list]);
 
   const stats = useMemo(() => {
     const aktif = list.filter((a) => !a.is_expired).length;
@@ -140,7 +217,8 @@ export default function PengumumanPage({ t }) {
               Pengumuman
             </h1>
             <p style={{ margin: "6px 0 0", fontSize: 13, color: t.textSecondary }}>
-              {stats.aktif} pengumuman aktif · {stats.total} total · Tampil otomatis di Tugas Saya penerima
+              {stats.aktif} pengumuman aktif · {stats.total} total
+              {canManage ? " · Tampil otomatis di Tugas Saya penerima" : " · Pengumuman untuk Anda"}
             </p>
           </div>
 
@@ -186,19 +264,21 @@ export default function PengumumanPage({ t }) {
               })}
             </div>
 
-            <TButton
-              t={t}
-              size="sm"
-              variant="primary"
-              icon={<Plus size={14} />}
-              onClick={() => {
-                setEditItem(null);
-                setModalOpen(true);
-              }}
-              style={{ boxShadow: "none" }}
-            >
-              Buat Pengumuman
-            </TButton>
+            {canManage && (
+              <TButton
+                t={t}
+                size="sm"
+                variant="primary"
+                icon={<Plus size={14} />}
+                onClick={() => {
+                  setEditItem(null);
+                  setModalOpen(true);
+                }}
+                style={{ boxShadow: "none" }}
+              >
+                Buat Pengumuman
+              </TButton>
+            )}
           </div>
         </div>
 
@@ -236,27 +316,29 @@ export default function PengumumanPage({ t }) {
               />
             </div>
 
-            <select
-              value={filterTarget}
-              onChange={(e) => setFilterTarget(e.target.value)}
-              style={{
-                height: 34,
-                padding: "0 10px",
-                borderRadius: t.radius.sm,
-                border: `1px solid ${t.border}`,
-                background: t.card,
-                color: t.text,
-                fontSize: 12.5,
-                fontFamily: t.font,
-                outline: "none",
-                cursor: "pointer",
-              }}
-            >
-              <option value="all_filter">Semua target</option>
-              <option value="all">Semua Karyawan</option>
-              <option value="division">Per Divisi</option>
-              <option value="members">Per Orang</option>
-            </select>
+            {canManage && (
+              <select
+                value={filterTarget}
+                onChange={(e) => setFilterTarget(e.target.value)}
+                style={{
+                  height: 34,
+                  padding: "0 10px",
+                  borderRadius: t.radius.sm,
+                  border: `1px solid ${t.border}`,
+                  background: t.card,
+                  color: t.text,
+                  fontSize: 12.5,
+                  fontFamily: t.font,
+                  outline: "none",
+                  cursor: "pointer",
+                }}
+              >
+                <option value="all_filter">Semua target</option>
+                <option value="all">Semua Karyawan</option>
+                <option value="division">Per Divisi</option>
+                <option value="members">Per Orang</option>
+              </select>
+            )}
 
             {(cari || filterTarget !== "all_filter") && (
               <TButton
@@ -288,7 +370,9 @@ export default function PengumumanPage({ t }) {
                 title={list.length === 0 ? "Belum ada pengumuman" : "Tidak ada pengumuman yang cocok"}
                 description={
                   list.length === 0
-                    ? 'Klik "Buat Pengumuman" untuk mengirim pengumuman ke seluruh karyawan, divisi, atau orang tertentu.'
+                    ? canManage
+                      ? 'Klik "Buat Pengumuman" untuk mengirim pengumuman ke seluruh karyawan, divisi, atau orang tertentu.'
+                      : "Belum ada pengumuman yang ditujukan kepada Anda saat ini."
                     : "Coba ubah filter status, target, atau kata kunci pencarian."
                 }
               />
@@ -306,8 +390,10 @@ export default function PengumumanPage({ t }) {
                       ? `Divisi: ${(ann.target_labels || []).join(", ")}`
                       : `Khusus: ${(ann.target_labels || []).join(", ")}`;
 
+                const disorot = String(sorotId) === String(ann.id);
                 return (
                   <div
+                    id={`ann-${ann.id}`}
                     key={ann.id}
                     style={{
                       padding: "16px 18px",
@@ -316,6 +402,8 @@ export default function PengumumanPage({ t }) {
                       alignItems: "flex-start",
                       gap: 14,
                       opacity: expired ? 0.68 : 1,
+                      background: disorot ? t.accentSoft : "transparent",
+                      transition: "background .25s ease",
                     }}
                   >
                     <div
@@ -402,50 +490,90 @@ export default function PengumumanPage({ t }) {
                             Tampil s/d {formatTanggal(ann.expires_at)}
                           </span>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => bukaDetailPembaca(ann)}
-                          style={{
-                            border: `1px solid ${t.border}`,
-                            background: t.subtle,
-                            color: t.accent,
-                            borderRadius: 99,
-                            padding: "2px 9px",
-                            fontSize: 11.5,
-                            fontWeight: 600,
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: 4,
-                            cursor: "pointer",
-                          }}
-                        >
-                          <Eye size={12} />
-                          {ann.read_count || 0} / {ann.total_targets || 0} dibaca
-                        </button>
+                        {canManage ? (
+                          <button
+                            type="button"
+                            onClick={() => bukaDetailPembaca(ann)}
+                            style={{
+                              border: `1px solid ${t.border}`,
+                              background: t.subtle,
+                              color: t.accent,
+                              borderRadius: 99,
+                              padding: "2px 9px",
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <Eye size={12} />
+                            {ann.read_count || 0} / {ann.total_targets || 0} dibaca
+                          </button>
+                        ) : ann.is_read ? (
+                          <span
+                            style={{
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              color: "#15803D",
+                            }}
+                          >
+                            <CheckCircle2 size={12} />
+                            Sudah dibaca
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={markingId === ann.id}
+                            onClick={() => tandaiDibaca(ann)}
+                            style={{
+                              border: `1px solid ${t.border}`,
+                              background: t.subtle,
+                              color: t.accent,
+                              borderRadius: 99,
+                              padding: "2px 10px",
+                              fontSize: 11.5,
+                              fontWeight: 600,
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              cursor: markingId === ann.id ? "wait" : "pointer",
+                            }}
+                          >
+                            <CheckCircle2 size={12} />
+                            {markingId === ann.id ? "Menyimpan..." : "Tandai dibaca"}
+                          </button>
+                        )}
                       </div>
                     </div>
 
-                    <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-                      <TIconButton
-                        t={t}
-                        title="Edit pengumuman"
-                        onClick={() => {
-                          setEditItem(ann);
-                          setModalOpen(true);
-                        }}
-                        style={{ width: 32, height: 32 }}
-                      >
-                        <Pencil size={14} />
-                      </TIconButton>
-                      <TIconButton
-                        t={t}
-                        title="Hapus pengumuman"
-                        onClick={() => hapus(ann)}
-                        style={{ width: 32, height: 32, color: t.danger }}
-                      >
-                        <Trash2 size={14} />
-                      </TIconButton>
-                    </div>
+                    {canManage && (
+                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+                        <TIconButton
+                          t={t}
+                          title="Edit pengumuman"
+                          onClick={() => {
+                            setEditItem(ann);
+                            setModalOpen(true);
+                          }}
+                          style={{ width: 32, height: 32 }}
+                        >
+                          <Pencil size={14} />
+                        </TIconButton>
+                        <TIconButton
+                          t={t}
+                          title="Hapus pengumuman"
+                          onClick={() => hapus(ann)}
+                          style={{ width: 32, height: 32, color: t.danger }}
+                        >
+                          <Trash2 size={14} />
+                        </TIconButton>
+                      </div>
+                    )}
                   </div>
                 );
               })}

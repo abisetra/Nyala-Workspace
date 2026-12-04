@@ -5,7 +5,7 @@
  * dan endpoint publik landing page (/api/public/okr-performance) supaya
  * angka keduanya tidak pernah berbeda.
  */
-import { persenKR, persenKRmentah } from "./okr-tipe.js";
+import { persenKR, persenKRmentah, krTidakBerlaku, krBerlaku } from "./okr-tipe.js";
 import { db } from "../db/connection.js";
 import { adalahDireksi, SYARAT_BUKAN_DIREKSI } from "../lib/direksi.js";
 
@@ -60,12 +60,15 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
 
   keyResults.forEach((kr) => {
     const assigneeIds = kr.assignee_ids ? String(kr.assignee_ids).split(",") : [];
+    // KR bertarget 0 = tidak berlaku (N/A): tetap ditampilkan di raport
+    // dengan tanda "—", tetapi bobot & skornya tidak dihitung.
+    const tidakBerlaku = krTidakBerlaku(kr);
     // Satu sumber aturan dengan monitoring & raport (termasuk tipe waktu:
     // target hari / realisasi hari).
-    const percentResult = persenKRmentah(kr) / 100;
-    const percentFinal = persenKR(kr) / 100;
+    const percentResult = tidakBerlaku ? 0 : persenKRmentah(kr) / 100;
+    const percentFinal = tidakBerlaku ? 0 : persenKR(kr) / 100;
 
-    const bobot = Number(kr.bobot) || 1;
+    const bobot = tidakBerlaku ? 0 : Number(kr.bobot) || 1;
     const totalSkor = percentFinal * bobot;
 
     assigneeIds.forEach((assigneeId) => {
@@ -95,6 +98,7 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
         percent_result: percentResult * 100,
         percent_final: percentFinal * 100,
         total_skor: totalSkor,
+        tidak_berlaku: tidakBerlaku,
       });
     });
   });
@@ -134,13 +138,17 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
         ? Math.round(daftarKr.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
         : Number(o.qty_result) || 0;
       const qtyTarget = Number(o.qty_target) || 0;
-      // %result = rata-rata %result KR turunan (Target manual tidak dipakai)
-      const objPercentResult = daftarKr.length
-        ? Math.round((daftarKr.reduce((n, kr) => n + persenKRmentah(kr), 0) / daftarKr.length) * 100) / 100
-        : qtyTarget > 0
-          ? Math.round(persenKRmentah(o) * 100) / 100
-          : 0;
-      const bobot = Number(o.bobot) || 1;
+      // %result = rata-rata % final KR turunan yang BERLAKU (pakai tipe OKR +
+      // capping, sama dengan dashboard & Master OKR). KR bertarget 0 (N/A)
+      // dilewati; bila seluruh KR-nya N/A, objective ikut N/A.
+      const krAktif = krBerlaku(daftarKr);
+      const tidakBerlaku = daftarKr.length ? krAktif.length === 0 : krTidakBerlaku(o);
+      const objPercentResult = tidakBerlaku
+        ? 0
+        : krAktif.length
+          ? Math.round((krAktif.reduce((n, kr) => n + persenKR(kr), 0) / krAktif.length) * 100) / 100
+          : persenKR(o);
+      const bobot = tidakBerlaku ? 0 : Number(o.bobot) || 1;
       const monitoring = daftarKr.some((kr) => String(kr.monitoring || "").toLowerCase() === "problem")
         ? "problem"
         : "on track";
@@ -156,6 +164,7 @@ export function buildPerformanceRankings(periodId, { userId = null, sertakanDire
         skor: Math.round((objPercentResult / 100) * bobot * 10000) / 10000,
         monitoring,
         jumlah_kr: daftarKr.length,
+        tidak_berlaku: tidakBerlaku,
       });
     });
     return hasil;

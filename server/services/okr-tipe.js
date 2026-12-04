@@ -61,6 +61,25 @@ export function hariBerjalan(kr, hariIni = new Date()) {
   return Math.max(0, Math.floor((hariIni.getTime() - mulai.getTime()) / 86400000) + 1);
 }
 
+/**
+ * KR "tidak berlaku" (N/A): target 0 berarti KR tidak berlaku pada periode itu
+ * (mis. pelunasan dividen yang tidak ada kewajiban bulan ini). KR seperti ini
+ * TIDAK ikut rata-rata objective, bobot, maupun skor raport, dan tampil "—".
+ * Tipe "1 Atau 0" selalu bertarget 1 sehingga tidak pernah N/A.
+ */
+export function krTidakBerlaku(kr) {
+  if (!kr) return false;
+  const tipe = tipeNormal(kr.tipe_okr);
+  if (tipe === "1 Atau 0") return false;
+  const target = tipe === "waktu" ? Number(kr.durasi_hari) || Number(kr.qty_target) || 0 : Number(kr.qty_target) || 0;
+  return target === 0;
+}
+
+/** Hanya KR yang berlaku (target ≠ 0). */
+export function krBerlaku(daftar = []) {
+  return daftar.filter((kr) => !krTidakBerlaku(kr));
+}
+
 /** Persen capaian sebelum dibatasi capping point. */
 export function persenKRmentah(kr) {
   const tipe = tipeNormal(kr?.tipe_okr);

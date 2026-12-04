@@ -5,7 +5,7 @@ import { C, FONT_B } from "../constants.js";
 import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack } from "../components/UI.jsx";
 import { ChecklistEditor } from "../components/ChecklistEditor.jsx";
 import { api } from "../api.js";
-import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
+import { TIPE_OKR, tipeNormal, labelTipe, normalisasiKr, persenKr, daftarChecklist, krTidakBerlaku, krBerlaku, LABEL_NA } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 import { bolehModul } from "../lib/izin.js";
 import { formatPersen } from "../lib/rupiah.js";
@@ -442,11 +442,14 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             ? Math.round(krs.reduce((n, kr) => n + (Number(kr.qty_result) || 0), 0) * 100) / 100
             : Number(obj.qty_result || 0);
           const objTarget = Number(obj.qty_target) || 0;
-          const avgKrPctResult = krs.length
-            ? Math.round((krs.reduce((n, kr) => n + (Number(kr.percent_result) || (Number(kr.qty_target) > 0 ? (Number(kr.qty_result) / Number(kr.qty_target)) * 100 : 0)), 0) / krs.length) * 100) / 100
-            : objTarget > 0
-              ? Math.round(((Number(obj.qty_result) || 0) / objTarget) * 10000) / 100
-              : 0;
+          // KR bertarget 0 = N/A: tidak ikut rata-rata. Bila semua N/A, objective ikut N/A.
+          const krsAktif = krBerlaku(krs);
+          const objNa = krs.length ? krsAktif.length === 0 : krTidakBerlaku(obj);
+          const avgKrPctResult = objNa
+            ? 0
+            : krsAktif.length
+              ? Math.round((krsAktif.reduce((n, kr) => n + persenKr(kr, 2), 0) / krsAktif.length) * 100) / 100
+              : persenKr(obj, 2);
           const leaderName = members.find((m) => String(m.id) === String(obj.leader_id))?.name || obj.leader_name || null;
           const objAssigneeIds = Array.isArray(obj.assignee_ids)
             ? obj.assignee_ids
@@ -473,7 +476,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                     <span>Bobot: <strong style={{ color: C.text }}>{obj.bobot ?? 1}</strong></span>
                     <span>Target: <strong style={{ color: C.text }}>{obj.qty_target ?? 0}</strong></span>
                     <span>Result (Σ KR): <strong style={{ color: C.text }}>{sumKrResult}</strong></span>
-                    <span>% Result (rata-rata KR): <strong style={{ color: C.flame }}>{avgKrPctResult.toFixed(2).replace(".", ",")}%</strong></span>
+                    <span>% Result (rata-rata KR): <strong style={{ color: C.flame }}>{objNa ? LABEL_NA : `${avgKrPctResult.toFixed(2).replace(".", ",")}%`}</strong>{krsAktif.length < krs.length && !objNa ? <span> · {krs.length - krsAktif.length} KR N/A tidak dihitung</span> : null}</span>
                   </div>
                 </div>
                 {!readOnly && (
@@ -500,6 +503,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                           qty_result: obj.qty_result ?? 0,
                           sumKrResult,
                           avgKrPctResult,
+                          objNa,
                           krCount: krs.length,
                         });
                         setShowEditObjectiveModal(true);
@@ -577,6 +581,9 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
                           <td className="px-2 py-2 text-right font-semibold">
                             {(() => {
                               // Aturan sama dengan tampilan modern (ui/monitoring.js).
+                              if (krTidakBerlaku(kr)) {
+                                return <span style={{ color: C.mute }} title="Target 0: KR tidak berlaku periode ini (tidak dihitung)">{LABEL_NA}</span>;
+                              }
                               const percentFinal = persenKr(kr);
 
                               let color = C.mute;
@@ -788,7 +795,7 @@ export function MasterOKRPage({ currentUser, readOnly = false }) {
             </div>
             {editingObjective.krCount > 0 && (
               <div className="rounded-lg px-3 py-2 text-xs" style={{ background: C.paper, border: `1px solid ${C.line}`, color: C.mute }}>
-                Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result (Rata-rata) = {Number(editingObjective.avgKrPctResult || 0).toFixed(2).replace(".", ",")}%</strong>
+                Otomatis dari {editingObjective.krCount} KR turunan: <strong>Result = {editingObjective.sumKrResult}</strong> · <strong>% Result (Rata-rata) = {editingObjective.objNa ? LABEL_NA : `${Number(editingObjective.avgKrPctResult || 0).toFixed(2).replace(".", ",")}%`}</strong>
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">

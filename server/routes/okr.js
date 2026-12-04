@@ -28,7 +28,7 @@ function simpanAssigneeObjective(objectiveId, assigneeIds) {
   );
   idAnggota.forEach((memberId) => tambah.run(objectiveId, memberId));
 }
-import { normalisasiKR, persenKR, persenKRmentah } from "../services/okr-tipe.js";
+import { normalisasiKR, persenKR, persenKRmentah, krTidakBerlaku } from "../services/okr-tipe.js";
 import { createNotification } from "./notifications.js";
 import { notifyMentions } from "../lib/mentions.js";
 import { recordLog } from "../db/activity.js";
@@ -1132,6 +1132,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         ...kr,
         percent_result: Math.round(persenKRmentah(kr) * 100) / 100,
         percent_final: Math.round(persenKR(kr) * 100) / 100,
+        tidak_berlaku: krTidakBerlaku(kr),
       },
       today: todayIso,
       week_locks: weekLocks,
@@ -1484,6 +1485,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         ...updatedKr,
         percent_result: Math.round(persenKRmentah(updatedKr) * 100) / 100,
         percent_final: Math.round(persenKR(updatedKr) * 100) / 100,
+        tidak_berlaku: krTidakBerlaku(updatedKr),
       },
       checkins,
     });
@@ -1551,6 +1553,8 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       `).all(period.id);
 
       krsGrouped.forEach(kr => {
+        // KR bertarget 0 = tidak berlaku (N/A): tidak ikut skor maupun bobot.
+        if (krTidakBerlaku(kr)) return;
         const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
         const assigneeNames = kr.assignee_names ? kr.assignee_names.split(',') : [];
 

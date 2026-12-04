@@ -44,7 +44,7 @@ export function bolehKelolaPengumuman(user) {
  */
 export const IZIN_HALAMAN = {
   "tugas-saya": null,
-  pengumuman: { pengumuman: true },
+  pengumuman: null,
   dashboard: { izin: "dashboard.view" },
   "divisi-saya": null,
   okr: { izin: "monitoring.view" },

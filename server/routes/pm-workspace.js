@@ -261,7 +261,7 @@ router.post("/api/pm/workspaces/:id/members", requireAuth, requireWorkspaceOwner
       "workspace_added",
       "Ditambahkan ke Workspace",
       `Anda ditambahkan ke workspace "${workspace.name}"`,
-      `/pm/workspace/${req.params.id}`
+      `workspaces:${req.params.id}`
     );
   }
 
@@ -828,12 +828,12 @@ router.post("/api/pm/tasks/:id/comments", requireAuth, requireTaskAccess, (req, 
     VALUES (?, ?, ?, ?, ?)
   `).run(id, req.params.id, req.user.id, content, now);
 
-  const taskRow = db.prepare("SELECT name FROM pm_tasks WHERE id = ?").get(req.params.id);
+  const taskRow = db.prepare("SELECT name, workspace_id FROM pm_tasks WHERE id = ?").get(req.params.id);
   notifyMentions(db, {
     text: content,
     author: req.user,
     contextTitle: taskRow?.name || "Tugas Workspace",
-    link: `task:${req.params.id}`,
+    link: taskRow?.workspace_id ? `workspaces:${taskRow.workspace_id}:task:${req.params.id}` : `task:${req.params.id}`,
     createNotification,
   });
 

@@ -544,12 +544,12 @@ function ProfilKaryawanView({ t, memberId, initialPeriodId, onBack }) {
                           </span>
                         )}
                       </td>
-                      <td style={{ padding: "9px 16px", textAlign: "center", color: t.textSecondary }}>{kr.bobot}</td>
-                      <td style={{ padding: "9px 16px", textAlign: "right", fontWeight: 600, color: t.text }}>
-                        {formatPersen(kr.percent_final)}
+                      <td style={{ padding: "9px 16px", textAlign: "center", color: t.textSecondary }}>{kr.tidak_berlaku ? "—" : kr.bobot}</td>
+                      <td style={{ padding: "9px 16px", textAlign: "right", fontWeight: 600, color: kr.tidak_berlaku ? t.textMuted : t.text }} title={kr.tidak_berlaku ? "Target 0: tidak berlaku periode ini, tidak dihitung" : undefined}>
+                        {kr.tidak_berlaku ? "—" : formatPersen(kr.percent_final)}
                       </td>
-                      <td style={{ padding: "9px 16px", textAlign: "right", fontWeight: 700, color: t.text }}>
-                        {formatPersen(kr.skor)}
+                      <td style={{ padding: "9px 16px", textAlign: "right", fontWeight: 700, color: kr.tidak_berlaku ? t.textMuted : t.text }}>
+                        {kr.tidak_berlaku ? "—" : formatPersen(kr.skor)}
                       </td>
                     </tr>
                   ))}

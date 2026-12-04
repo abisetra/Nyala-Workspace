@@ -38,7 +38,7 @@ const PengumumanPage = malas(() => import("../pages/PengumumanPage.jsx"), "defau
 import { TugasSayaPage } from "../pages/TugasSayaPage.jsx";
 import { AchievementSection } from "../components/AchievementSection.jsx";
 import { RankingPerforma } from "./RankingPerforma.jsx";
-import { monitoringMeta, persenKr } from "./monitoring.js";
+import { monitoringMeta, persenKr, krBerlaku, krTidakBerlaku, LABEL_NA } from "./monitoring.js";
 import { bolehHalaman, akunEksternal } from "../lib/izin.js";
 
 const labelPeriode = (p) => {
@@ -284,7 +284,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   useEffect(() => {
     const onHash = () => {
       const raw = String(window.location.hash || "").replace("#", "");
-      const h = raw.split(":")[0];
+      const mentah = raw.split(":")[0];
+      const h = mentah.startsWith("perdin-") ? "perdin" : mentah;
       if (HALAMAN.includes(h) || h === "page") {
         const target = h === "page" ? "halaman" : h;
         setPage(target);
@@ -501,26 +502,34 @@ export default function AppShell({ currentUser, workspaces = [] }) {
   // Angka utama = rata-rata SEDERHANA (tiap KR setara). Nilai berbobot tetap
   // dihitung dan ditampilkan di sebelah kanan sebagai pembanding.
   const objectivePct = (id, digit = 2) => {
-    const list = krsByObjective[id] || [];
+    // KR bertarget 0 = N/A: tidak ikut rata-rata.
+    const list = krBerlaku(krsByObjective[id] || []);
     if (!list.length) return 0;
     const total = list.reduce((s, kr) => s + persenKr(kr, digit), 0);
     return Math.round((total / list.length) * 10 ** digit) / 10 ** digit;
   };
 
   const objectivePctBerbobot = (id, digit = 2) => {
-    const list = krsByObjective[id] || [];
+    const list = krBerlaku(krsByObjective[id] || []);
     if (!list.length) return 0;
     const bobot = list.reduce((s, kr) => s + (Number(kr.bobot) || 1), 0);
     const total = list.reduce((s, kr) => s + persenKr(kr, digit) * (Number(kr.bobot) || 1), 0);
     return bobot ? Math.round((total / bobot) * 10 ** digit) / 10 ** digit : 0;
   };
 
-  const rataRata = objectives.length
-    ? Math.round((objectives.reduce((s, o) => s + objectivePct(o.id, 2), 0) / objectives.length) * 100) / 100
+  /** Objective yang seluruh KR-nya N/A tidak ikut rata-rata dashboard. */
+  const objectiveNa = (id) => {
+    const semua = krsByObjective[id] || [];
+    return semua.length > 0 && krBerlaku(semua).length === 0;
+  };
+  const objectivesBerlaku = objectives.filter((o) => !objectiveNa(o.id));
+
+  const rataRata = objectivesBerlaku.length
+    ? Math.round((objectivesBerlaku.reduce((s, o) => s + objectivePct(o.id, 2), 0) / objectivesBerlaku.length) * 100) / 100
     : 0;
 
-  const rataRataBerbobot = objectives.length
-    ? Math.round((objectives.reduce((s, o) => s + objectivePctBerbobot(o.id, 2), 0) / objectives.length) * 100) / 100
+  const rataRataBerbobot = objectivesBerlaku.length
+    ? Math.round((objectivesBerlaku.reduce((s, o) => s + objectivePctBerbobot(o.id, 2), 0) / objectivesBerlaku.length) * 100) / 100
     : 0;
 
   /* ------------------------------------------------------------- halaman */
@@ -661,21 +670,24 @@ export default function AppShell({ currentUser, workspaces = [] }) {
       .slice(0, 5);
 
     // --- statistik capaian (definisi sama dengan dashboard klasik) ---
-    const totalKR = krs.length;
-    const filledKR = krs.filter((kr) => Number(kr.qty_result) > 0).length;
-    const achievedKR = krs.filter(
-      (kr) => Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)
-    ).length;
+    // KR N/A (target 0) tidak dihitung sebagai KR yang harus dicapai.
+    // "Tercapai" = % final ≥ 100 (memakai persenKr), supaya tipe waktu
+    // (makin cepat makin baik) dan "1 Atau 0" dinilai sama dengan OKR Monitoring.
+    const krsAktif = krBerlaku(krs);
+    const krTercapai = (kr) => persenKr(kr, 2) >= 100;
+    const totalKR = krsAktif.length;
+    const filledKR = krsAktif.filter((kr) => Number(kr.qty_result) > 0).length;
+    const achievedKR = krsAktif.filter(krTercapai).length;
     const krStats = { total: totalKR, filled: filledKR, achieved: achievedKR, empty: totalKR - filledKR };
 
     const capaianObjective = new Map();
-    krs.forEach((kr) => {
+    krsAktif.forEach((kr) => {
       const key = kr.objective_id;
       if (!key) return;
       if (!capaianObjective.has(key)) capaianObjective.set(key, { total: 0, done: 0 });
       const o = capaianObjective.get(key);
       o.total += 1;
-      if (Number(kr.qty_target) > 0 && Number(kr.qty_result) >= Number(kr.qty_target)) o.done += 1;
+      if (krTercapai(kr)) o.done += 1;
     });
     const objectiveStats = {
       total: capaianObjective.size,
@@ -855,6 +867,7 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                   objectives.map((o) => {
                     const pct = objectivePct(o.id, 2);
                     const pctBerbobot = objectivePctBerbobot(o.id, 2);
+                    const objNa = objectiveNa(o.id);
                     const daftar = krsByObjective[o.id] || [];
                     const terbuka = !!bukaObjective[o.id];
                     return (
@@ -866,9 +879,9 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                           <span style={{ fontSize: 13, fontWeight: 600, color: t.text, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                             {o.name}
                           </span>
-                          <span style={{ fontSize: 12, fontWeight: 700, color: t.accent, width: 66, textAlign: "right" }}>{formatPersen(pct, 2)}</span>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: objNa ? t.textMuted : t.accent, width: 66, textAlign: "right" }}>{objNa ? LABEL_NA : formatPersen(pct, 2)}</span>
                           <span style={{ fontSize: 10.5, color: t.textMuted, width: 104, textAlign: "right", whiteSpace: "nowrap" }}>
-                            Berbobot {formatPersen(pctBerbobot, 2)}
+                            {objNa ? "N/A" : `Berbobot ${formatPersen(pctBerbobot, 2)}`}
                           </span>
                           <ChevronDown size={15} style={{ color: t.textMuted, flexShrink: 0, transform: terbuka ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
                         </button>
@@ -881,7 +894,8 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                         {terbuka && daftar.length > 0 && (
                           <div style={{ marginTop: 10, display: "grid", gap: 8 }}>
                             {daftar.map((kr) => {
-                              const pKr = persenKr(kr, 2);
+                              const krNa = krTidakBerlaku(kr);
+                              const pKr = krNa ? 0 : persenKr(kr, 2);
                               const monMeta = monitoringMeta(kr.monitoring);
                               const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                               const warnaBar = monMeta.warna;
@@ -913,11 +927,13 @@ export default function AppShell({ currentUser, workspaces = [] }) {
                                     }}>
                                       {monMeta.label}
                                     </span>
-                                    <span style={{
-                                      fontSize: 12, fontWeight: 700, color: t.accent,
+                                    <span
+                                      title={krNa ? "Target 0: KR tidak berlaku periode ini (tidak dihitung)" : undefined}
+                                      style={{
+                                      fontSize: 12, fontWeight: 700, color: krNa ? t.textMuted : t.accent,
                                       width: 62, textAlign: "right",
                                     }}>
-                                      {formatPersen(pKr, 2)}
+                                      {krNa ? LABEL_NA : formatPersen(pKr, 2)}
                                     </span>
                                   </div>
 

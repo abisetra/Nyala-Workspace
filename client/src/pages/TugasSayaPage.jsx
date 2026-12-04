@@ -1323,7 +1323,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       >
                         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{kr.name}</span>
                         <span style={{ fontSize: 11, color: "#DC2626", flexShrink: 0 }}>
-                          {formatPersen(kr.percent_final)}
+                          {kr.tidak_berlaku ? "—" : formatPersen(kr.percent_final)}
                         </span>
                       </button>
                     ))}
@@ -1743,7 +1743,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                             {kr.name}
                           </div>
                           <span style={{ fontSize: 13, fontWeight: 800, color: t.text, flexShrink: 0 }}>
-                            {formatPersen(kr.percent_final)}
+                            {kr.tidak_berlaku ? "—" : formatPersen(kr.percent_final)}
                           </span>
                         </div>
 
@@ -2462,7 +2462,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                   <span>Bobot: <strong>{drawerKr.bobot}</strong></span>
                   <span>Target: <strong>{drawerKr.qty_target}</strong></span>
                   <span>Result: <strong>{drawerKr.qty_result}</strong></span>
-                  <span>Capaian: <strong style={{ color: t.accent }}>{formatPersen(drawerKr.percent_final)}</strong></span>
+                  <span>Capaian: <strong style={{ color: t.accent }}>{drawerKr.tidak_berlaku ? "— (target 0, tidak dihitung)" : formatPersen(drawerKr.percent_final)}</strong></span>
                 </div>
               </div>
 

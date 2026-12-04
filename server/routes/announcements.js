@@ -8,7 +8,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth } from "../middleware/auth.js";
-import { createNotification } from "./notifications.js";
+import { createNotification, hapusNotifikasiPengumuman } from "./notifications.js";
 import { hariIniWIB } from "./saya.js";
 import { memberService } from "../services/member-service.js";
 import { whatsappService } from "../services/whatsapp-service.js";
@@ -131,27 +131,52 @@ export function ambilPengumumanUntukUser(user, todayIso = hariIniWIB()) {
   );
 }
 
-export function ambilSemuaPengumuman(todayIso = hariIniWIB()) {
+export function ambilSemuaPengumuman(todayIso = hariIniWIB(), userId = null) {
+  const myId = String(userId || "");
   const rows = db
     .prepare(
       `SELECT a.*,
-         m.name AS creator_name, m.short AS creator_short, m.role AS creator_role, m.level AS creator_level
+         m.name AS creator_name, m.short AS creator_short, m.role AS creator_role, m.level AS creator_level,
+         ar.read_at AS my_read_at
        FROM announcements a
        LEFT JOIN members m ON a.created_by = m.id
+       LEFT JOIN announcement_reads ar ON ar.announcement_id = a.id AND ar.member_id = ?
        WHERE a.is_active = 1
        ORDER BY a.created_at DESC`
     )
-    .all();
-  return formatBarisPengumuman(rows, todayIso);
+    .all(myId);
+  return formatBarisPengumuman(rows, todayIso).map((r) => ({
+    ...r,
+    is_read: Boolean(r.my_read_at),
+    read_at: r.my_read_at || null,
+  }));
+}
+
+/**
+ * Seluruh pengumuman yang ditujukan ke user (baik belum/sudah dibaca maupun
+ * aktif/kedaluwarsa) untuk halaman menu Pengumuman.
+ */
+export function ambilPengumumanHalamanUser(user, todayIso = hariIniWIB()) {
+  const myId = String(user?.id || "");
+  const myDiv = String(user?.division_id || "");
+  return ambilSemuaPengumuman(todayIso, myId).filter(
+    (r) =>
+      r.target_type === "all" ||
+      (r.target_type === "division" && myDiv && r.target_ids.includes(myDiv)) ||
+      (r.target_type === "members" && myId && r.target_ids.includes(myId))
+  );
 }
 
 // GET /api/announcements
 router.get("/api/announcements", requireAuth, (req, res) => {
   const canManage = bolehKelolaPengumuman(req.user);
+  const today = hariIniWIB();
   res.json({
     can_manage: canManage,
-    today: hariIniWIB(),
-    announcements: canManage ? ambilSemuaPengumuman() : ambilPengumumanUntukUser(req.user),
+    today,
+    announcements: canManage
+      ? ambilSemuaPengumuman(today, req.user.id)
+      : ambilPengumumanHalamanUser(req.user, today),
   });
 });
 
@@ -195,7 +220,7 @@ router.post("/api/announcements", requireAuth, (req, res) => {
   for (const mid of recipients) {
     if (String(mid) === String(req.user.id)) continue;
     try {
-      createNotification(mid, "announcement", `Pengumuman: ${title}`, content.slice(0, 140), "tugas-saya");
+      createNotification(mid, "announcement", `Pengumuman: ${title}`, content.slice(0, 140), `pengumuman:${id}`);
     } catch {
       // Abaikan jika member tidak ditemukan
     }
@@ -337,6 +362,7 @@ router.delete("/api/announcements/:id", requireAuth, (req, res) => {
   if (!existing) return res.status(404).json({ error: "Pengumuman tidak ditemukan" });
 
   db.prepare("DELETE FROM announcements WHERE id = ?").run(existing.id);
+  hapusNotifikasiPengumuman(existing);
   recordLog({
     actorId: req.user.id,
     action: "delete",

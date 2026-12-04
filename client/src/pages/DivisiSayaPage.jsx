@@ -456,7 +456,7 @@ export function DivisiSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) 
                               </div>
                             </div>
                             <span style={{ fontSize: 12, fontWeight: 800, color: t.accent, flexShrink: 0 }}>
-                              {formatPersen(kr.percent_final)}
+                              {kr.tidak_berlaku ? "—" : formatPersen(kr.percent_final)}
                             </span>
                           </div>
                           <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>

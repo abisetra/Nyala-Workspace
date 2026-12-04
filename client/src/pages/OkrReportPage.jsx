@@ -120,6 +120,7 @@ export function OkrReportPage({ currentUser }) {
         total_skor: o.skor ?? 0,
         monitoring: o.monitoring || "on track",
         is_objective: true,
+        tidak_berlaku: !!o.tidak_berlaku,
       });
     });
     (ranking?.key_results || []).forEach((kr) => {
@@ -484,15 +485,18 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
             )}
 
             {!memuat && kelompok.map(([namaObj, daftar]) => {
-              const bobotObj = daftar.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
-              const skorObj = daftar.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
+              // KR/objective N/A (target 0) tidak ikut bobot & persen objective.
+              const daftarBerlaku = daftar.filter((k) => !k.tidak_berlaku);
+              const bobotObj = daftarBerlaku.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
+              const skorObj = daftarBerlaku.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
               const persenObj = bobotObj ? (skorObj / bobotObj) * 100 : 0;
+              const objNa = daftar.length > 0 && daftarBerlaku.length === 0;
               return (
                 <div key={namaObj} className="mb-5">
                   <div className="mb-1.5 flex items-baseline justify-between gap-3">
                     <div className="text-[12.5px] font-extrabold" style={{ color: C.text }}>{namaObj}</div>
                     <div className="text-[11px] font-semibold" style={{ color: C.mute }}>
-                      bobot {angka(bobotObj, 1)} · {angka(persenObj, 2)}%
+                      {objNa ? "N/A · tidak dihitung" : `bobot ${angka(bobotObj, 1)} · ${angka(persenObj, 2)}%`}
                     </div>
                   </div>
                   <table className="w-full" style={{ borderCollapse: "collapse", fontSize: 12 }}>
@@ -514,14 +518,14 @@ Berkas yang sudah pernah dibuat akan dipakai ulang.`
                     </thead>
                     <tbody>
                       {daftar.map((kr) => (
-                        <tr key={kr.id} style={{ borderBottom: `1px solid ${C.line}` }}>
+                        <tr key={kr.id} style={{ borderBottom: `1px solid ${C.line}` }} title={kr.tidak_berlaku ? "Target 0: tidak berlaku periode ini, tidak dihitung" : undefined}>
                           <td className="px-2 py-1.5" style={{ color: C.text }}>{kr.name}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.qty_target, 2)}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.qty_result, 2)}</td>
-                          <td className="px-2 py-1.5 text-right font-semibold" style={{ color: C.text }}>{angka(kr.percent_final, 2)}%</td>
+                          <td className="px-2 py-1.5 text-right font-semibold" style={{ color: kr.tidak_berlaku ? C.mute : C.text }}>{kr.tidak_berlaku ? "—" : `${angka(kr.percent_final, 2)}%`}</td>
                           <td className="px-2 py-1.5 text-right" style={{ color: C.mute }}>{angka(kr.bobot, 1)}</td>
-                          <td className="px-2 py-1.5 text-right" style={{ color: C.text }}>{angka(kr.total_skor, 2)}</td>
-                          <td className="px-2 py-1.5 text-right capitalize" style={{ color: C.mute }}>{kr.monitoring || "—"}</td>
+                          <td className="px-2 py-1.5 text-right" style={{ color: kr.tidak_berlaku ? C.mute : C.text }}>{kr.tidak_berlaku ? "—" : angka(kr.total_skor, 2)}</td>
+                          <td className="px-2 py-1.5 text-right capitalize" style={{ color: C.mute }}>{kr.tidak_berlaku ? "N/A" : kr.monitoring || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

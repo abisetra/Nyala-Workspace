@@ -5,6 +5,7 @@ import { checkDeadlines } from "./jobs/deadline-notifier.js";
 import { checkPerdinSla } from "./jobs/perdin-sla.js";
 import { jalankanRetensi, jalankanPemeriksaan } from "./jobs/pemeliharaan.js";
 import { pruneSessions, cabutSesiLama } from "./db/sessions.js";
+import { bersihkanNotifikasiYatim } from "./routes/notifications.js";
 import { db } from "./db/connection.js";
 import { tutupPeramban } from "./lib/cetak-html.js";
 import fs from "fs";
@@ -40,6 +41,8 @@ console.log("[nyalaos] sesi kedaluwarsa dibersihkan:", pruneSessions());
 // Rilis 2.2.1: ID sesi kini 256 bit; sesi format lama dicabut (login ulang).
 const sesiLama = cabutSesiLama();
 if (sesiLama) console.log("[nyalaos] sesi format lama dicabut:", sesiLama);
+const notifYatim = bersihkanNotifikasiYatim();
+if (notifYatim) console.log("[nyalaos] notifikasi agenda/pengumuman terhapus dibersihkan:", notifYatim);
 setInterval(() => pruneSessions(), 6 * 60 * 60 * 1000).unref?.();
 
 const server = app.listen(PORT, () => console.log(`[nyalaos] API running on http://localhost:${PORT}`));

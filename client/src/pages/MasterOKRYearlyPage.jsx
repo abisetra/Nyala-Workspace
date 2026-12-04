@@ -6,7 +6,7 @@ import { Card, Button, Drawer, Input, NumberInput, Select, Avatar, AssigneeStack
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { ChecklistEditor } from "../components/ChecklistEditor.jsx";
 import { api } from "../api.js";
-import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr, daftarChecklist } from "../ui/monitoring.js";
+import { TIPE_OKR, tipeNormal, normalisasiKr, persenKr, daftarChecklist, krTidakBerlaku, LABEL_NA } from "../ui/monitoring.js";
 import { useConfig } from "../contexts/ConfigContext.jsx";
 import { bolehModul } from "../lib/izin.js";
 import { formatPersen } from "../lib/rupiah.js";
@@ -474,6 +474,9 @@ export function MasterOKRYearlyPage({ currentUser, readOnly = false }) {
                           <td className="px-2 py-2 text-right font-semibold">
                             {(() => {
                               // Aturan sama dengan tampilan modern (ui/monitoring.js).
+                              if (krTidakBerlaku(kr)) {
+                                return <span style={{ color: C.mute }} title="Target 0: KR tidak berlaku periode ini (tidak dihitung)">{LABEL_NA}</span>;
+                              }
                               const percentFinal = persenKr(kr);
 
                               let color = C.mute;

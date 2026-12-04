@@ -97,7 +97,7 @@ function angka(v, digit = 2) {
 }
 
 // Naikkan versi bila tata letak berubah agar berkas lama dibuat ulang.
-const RAPORT_VERSI = "Nyala-Raport-v5";
+const RAPORT_VERSI = "Nyala-Raport-v6";
 
 const LOGO_PATH = path.resolve(process.cwd(), "..", "client", "public", "apple-touch-icon.png");
 
@@ -196,8 +196,10 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
       pdf.simpanHalaman();
       y = 48;
     }
-    const bobotObj = daftar.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
-    const skorObj = daftar.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
+    // KR N/A (target 0) tidak ikut bobot maupun persen objective.
+    const daftarBerlaku = daftar.filter((k) => !k.tidak_berlaku);
+    const bobotObj = daftarBerlaku.reduce((n, k) => n + (Number(k.bobot) || 1), 0);
+    const skorObj = daftarBerlaku.reduce((n, k) => n + (Number(k.total_skor) || 0), 0);
     const persenObj = bobotObj ? (skorObj / bobotObj) * 100 : 0;
 
     pdf.teks(String(namaObj).slice(0, 68), kiri, y, { ukuran: 10, tebal: true, warna: WARNA.teks });
@@ -225,10 +227,11 @@ export function susunRaportPdf({ periode, anggota, ranking, daftarKr = [], pengi
       pdf.teks(namaPendek, kolom.kr, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.qty_target, 2), kolom.target, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
       pdf.teksKanan(angka(kr.qty_result, 2), kolom.hasil, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
-      pdf.teksKanan(`${angka(kr.percent_final, 2)}%`, kolom.persen, y + 11.5, { ukuran: 8.4, tebal: true, warna: WARNA.teks });
-      pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
-      pdf.teksKanan(angka(kr.total_skor, 2), kolom.nilai, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
-      pdf.teksKanan(labelMonitoring(kr.monitoring), kolom.status, y + 11.5, { ukuran: 7.4, warna: WARNA.redup });
+      const na = !!kr.tidak_berlaku;
+      pdf.teksKanan(na ? "—" : `${angka(kr.percent_final, 2)}%`, kolom.persen, y + 11.5, { ukuran: 8.4, tebal: true, warna: WARNA.teks });
+      pdf.teksKanan(angka(kr.bobot, 1), kolom.bobot, y + 11.5, { ukuran: 8.4, warna: na ? WARNA.redup : WARNA.teks });
+      pdf.teksKanan(na ? "—" : angka(kr.total_skor, 2), kolom.nilai, y + 11.5, { ukuran: 8.4, warna: WARNA.teks });
+      pdf.teksKanan(na ? "N/A" : labelMonitoring(kr.monitoring), kolom.status, y + 11.5, { ukuran: 7.4, warna: WARNA.redup });
       y += 16;
       pdf.garis(kiri, y, kanan, y, { warna: WARNA.garis, tebal: 0.4 });
     });

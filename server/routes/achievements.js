@@ -15,7 +15,7 @@ import { Router } from "express";
 import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth } from "../middleware/auth.js";
-import { createNotification } from "./notifications.js";
+import { createNotification, hapusNotifikasiPengumuman } from "./notifications.js";
 import { hariIniWIB } from "./saya.js";
 import { uid } from "../utils.js";
 
@@ -289,12 +289,19 @@ router.delete("/api/achievements/:id", requireAuth, (req, res) => {
     return res.status(403).json({ error: "Hanya pembuat atau admin yang dapat menghapus achievement ini" });
   }
 
+  const linkedAnn = existing.announcement_id
+    ? db.prepare("SELECT id, title FROM announcements WHERE id = ?").get(existing.announcement_id)
+    : null;
+
   db.transaction(() => {
     db.prepare("DELETE FROM achievements WHERE id = ?").run(existing.id);
     if (existing.announcement_id) {
       db.prepare("DELETE FROM announcements WHERE id = ?").run(existing.announcement_id);
     }
   })();
+
+  if (linkedAnn) hapusNotifikasiPengumuman(linkedAnn);
+  db.prepare("DELETE FROM notifications WHERE type = 'achievement' AND title = ?").run(`Achievement: ${existing.title}`);
 
   recordLog({
     actorId: req.user.id,

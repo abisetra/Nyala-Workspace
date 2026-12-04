@@ -10,6 +10,7 @@ import { db } from "../db/connection.js";
 import { recordLog } from "../db/activity.js";
 import { requireAuth } from "../middleware/auth.js";
 import { googleCalendarService } from "../services/google-calendar-service.js";
+import { bersihkanNotifikasiYatim } from "./notifications.js";
 
 const router = Router();
 
@@ -81,6 +82,7 @@ router.post("/api/google-calendar/sync", requireAuth, requireGcalHelpdesk, async
 router.delete("/api/google-calendar/synced-agendas", requireAuth, requireGcalHelpdesk, (req, res) => {
   try {
     const info = db.prepare("DELETE FROM calendar_agendas WHERE google_event_id IS NOT NULL").run();
+    bersihkanNotifikasiYatim();
     recordLog({
       actorId: req.user.id,
       action: "delete",
