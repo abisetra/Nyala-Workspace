@@ -437,7 +437,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       params.push(period_id);
     }
 
-    query += " ORDER BY o.created_at DESC";
+    query += " ORDER BY o.position ASC, o.created_at ASC";
 
     const objectives = db.prepare(query).all(...params).map((o) => ({
       ...o,
@@ -597,7 +597,7 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       query += " WHERE " + conditions.join(" AND ");
     }
 
-    query += " GROUP BY kr.id ORDER BY kr.created_at";
+    query += " GROUP BY kr.id ORDER BY kr.position ASC, kr.created_at ASC";
 
     const keyResults = db.prepare(query).all(...params).map(kr => {
       const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];
@@ -1115,12 +1115,12 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
         m.name AS actor_name, m.short AS actor_short, m.color AS actor_color
       FROM activity_log l
       LEFT JOIN members m ON l.actor_id = m.id
-      WHERE (l.entity_type = 'key_result' AND l.entity_id = ?)
+      WHERE (l.entity_type IN ('key_result', 'okr_monthly', 'okr_yearly') AND l.entity_id = ?)
          OR (l.entity_type IN ('initiative', 'subtugas') AND l.entity_id IN (
               SELECT id FROM okr_kr_initiatives WHERE kr_id = ?
             ))
       ORDER BY l.created_at DESC
-      LIMIT 30
+      LIMIT 100
     `).all(kr.id, kr.id);
 
     const { today: todayIso, locks: weekLocks } = hitungKunciMinggu(kr.period_month, kr.period_year, Boolean(kr.period_unlocked));
@@ -1330,6 +1330,28 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
       LEFT JOIN pm_categories pc ON pl.category_id = pc.id
       WHERE i.id = ?
     `).get(existing.id);
+
+    try {
+      const perubahan = [];
+      if (title !== existing.title) perubahan.push(`judul -> "${title}"`);
+      if (status !== existing.status) perubahan.push(`status -> ${status}`);
+      if (qtyResult !== existing.qty_result || qtyTarget !== existing.qty_target) {
+        perubahan.push(`realisasi ${qtyResult ?? 0}/${qtyTarget ?? 0}${unit ? " " + unit : ""}`);
+      }
+      if ((description || "") !== (existing.description || "")) perubahan.push("catatan");
+      if (dueDate !== existing.due_date) perubahan.push(`deadline -> ${dueDate || "kosong"}`);
+      const detailRingkas = perubahan.length ? ` (${perubahan.join(", ")})` : "";
+      recordLog({
+        actorId: req.user.id,
+        action: "update",
+        entityType: existing.parent_id ? "subtugas" : "initiative",
+        entityId: existing.id,
+        entityName: title,
+        summary: `Mengubah ${existing.parent_id ? "subtugas" : "initiative"} "${title}"${detailRingkas}`,
+      });
+    } catch {
+      /* non-blocking */
+    }
 
     res.json(updated);
   });
@@ -1563,6 +1585,97 @@ router.get("/api/okr/periods", requireAuth, requirePermission("okr_monthly", "vi
     }
 
     res.json(history);
+  });
+
+  // ============================================================
+  // RIWAYAT PERUBAHAN DATA OKR (SEMUA ENTITAS OKR)
+  // ============================================================
+  router.get("/api/okr/activity-history", requireAuth, requirePermission("monitoring", "view"), (req, res) => {
+    const limit = Math.min(200, Math.max(1, parseInt(req.query.limit, 10) || 40));
+    const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
+    const q = String(req.query.q || "").trim().toLowerCase();
+
+    const entityTypes = [
+      "okr_monthly",
+      "okr_yearly",
+      "key_result",
+      "objective",
+      "okr_period",
+      "initiative",
+      "subtugas",
+      "okr_raport",
+    ];
+    const ph = entityTypes.map(() => "?").join(",");
+    const whereParts = [`l.entity_type IN (${ph})`];
+    const args = [...entityTypes];
+
+    if (q) {
+      whereParts.push(
+        "(LOWER(COALESCE(l.summary, '')) LIKE ? OR LOWER(COALESCE(l.entity_name, '')) LIKE ? OR LOWER(COALESCE(m.name, '')) LIKE ?)"
+      );
+      const like = `%${q}%`;
+      args.push(like, like, like);
+    }
+
+    const whereSql = whereParts.join(" AND ");
+    const totalRow = db
+      .prepare(
+        `SELECT COUNT(*) AS c
+         FROM activity_log l
+         LEFT JOIN members m ON l.actor_id = m.id
+         WHERE ${whereSql}`
+      )
+      .get(...args);
+
+    const items = db
+      .prepare(
+        `SELECT l.id, l.action, l.entity_type, l.entity_id, l.entity_name, l.summary, l.created_at,
+                m.name AS actor_name, m.short AS actor_short, m.color AS actor_color
+         FROM activity_log l
+         LEFT JOIN members m ON l.actor_id = m.id
+         WHERE ${whereSql}
+         ORDER BY l.created_at DESC
+         LIMIT ? OFFSET ?`
+      )
+      .all(...args, limit, offset);
+
+    res.json({
+      items,
+      total: Number(totalRow?.c || 0),
+      limit,
+      offset,
+    });
+  });
+
+  // ============================================================
+  // REORDER (URUTAN) OBJECTIVE, KEY RESULT, & INITIATIVE/SUBTUGAS
+  // ============================================================
+  router.post("/api/okr/reorder", requireAuth, (req, res) => {
+    const entity = String(req.body?.entity || "").trim();
+    const ids = Array.isArray(req.body?.ids)
+      ? [...new Set(req.body.ids.map((x) => String(x || "").trim()).filter(Boolean))]
+      : [];
+
+    const TABLE_MAP = {
+      objective: "okr_objectives",
+      key_result: "okr_key_results",
+      initiative: "okr_kr_initiatives",
+      yearly_objective: "okr_yearly_objectives",
+      yearly_key_result: "okr_yearly_key_results",
+    };
+
+    const table = TABLE_MAP[entity];
+    if (!table) return res.status(400).json({ error: "Jenis entitas reorder tidak valid" });
+    if (ids.length === 0) return res.json({ ok: true, updated: 0 });
+
+    const upd = db.prepare(`UPDATE ${table} SET position = ? WHERE id = ?`);
+    db.transaction(() => {
+      ids.forEach((id, idx) => {
+        upd.run(idx, id);
+      });
+    })();
+
+    res.json({ ok: true, entity, updated: ids.length });
   });
 
 export default router;

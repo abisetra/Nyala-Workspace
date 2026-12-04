@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { db } from "./connection.js";
 import { SESSION_TTL } from "../config.js";
 import { getMember, massageMember } from "./members.js";
+import { adalahDireksi } from "../lib/direksi.js";
 
 const PANJANG_ID_SESI = 43; // 32 byte base64url
 
@@ -43,6 +44,7 @@ export function getSession(sid) {
   // Field pribadi: hanya untuk sesi sendiri, tidak ikut list members
   user.email = row.email ?? null;
   user.notif_deadline_days = row.notif_deadline_days ?? null;
+  user.is_direksi = adalahDireksi(db, user.id) || String(user.role || "").toLowerCase() === "bod" ? 1 : 0;
   if (row.impersonated_by) {
     user.impersonated_by = row.impersonated_by;
   }

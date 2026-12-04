@@ -127,7 +127,7 @@ router.get("/api/okr-yearly/objectives", requireAuth, requirePermission("okr_yea
     params.push(period_id);
   }
 
-  query += " ORDER BY o.created_at";
+  query += " ORDER BY o.position ASC, o.created_at ASC";
 
   const objectives = db.prepare(query).all(...params);
   res.json(objectives);
@@ -212,7 +212,7 @@ router.get("/api/okr-yearly/key-results", requireAuth, requirePermission("okr_ye
     query += " WHERE " + conditions.join(" AND ");
   }
 
-  query += " GROUP BY kr.id ORDER BY kr.created_at";
+  query += " GROUP BY kr.id ORDER BY kr.position ASC, kr.created_at ASC";
 
   const keyResults = db.prepare(query).all(...params).map(kr => {
     const assigneeIds = kr.assignee_ids ? kr.assignee_ids.split(',') : [];

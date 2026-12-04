@@ -3,15 +3,17 @@
  * (drawer), seragam dengan halaman workspace.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronRight, ChevronDown, ListChecks, Circle, CheckCircle2, Pencil, Trash2, Target, Plus, LayoutGrid, Table2, Search, RotateCcw } from "lucide-react";
+import { ChevronRight, ChevronDown, ListChecks, Circle, CheckCircle2, Pencil, Trash2, Target, Plus, LayoutGrid, Table2, Search, RotateCcw, GripVertical } from "lucide-react";
 import { TCard, TProgress, TEmpty, TAvatar, TAvatarList, TButton, TIconButton, TDrawer, TNumberInput, TInput, TTextarea, TSelect } from "./kit.jsx";
 import { api } from "../api.js";
 import { ambilTujuan, hapusTujuan, KUNCI_KR } from "../lib/notif.js";
 import { monitoringMeta, persenKr, URUTAN_MONITORING, TIPE_OKR, tipeNormal, tipeAdaCapping, daftarChecklist, ringkasChecklist, hariBerjalan, tanggalSelesai, ringkasNilai } from "./monitoring.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { formatPersen } from "../lib/rupiah.js";
-import { isAssignedKr, canInteractKr, isVpTeamKr, isVpTeamObjective } from "../lib/okrRules.js";
+import { isAssignedKr, canInteractKr, isDireksiUser, isVpUser } from "../lib/okrRules.js";
 import { FormDropdown } from "../components/FormDropdown.jsx";
+import { AssigneePicker } from "../components/AssigneePicker.jsx";
+import { DatePicker } from "../components/DatePicker.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 
 const labelPeriode = (p) => {
@@ -166,12 +168,37 @@ export function OkrMonitoring({
   const [bukaIniKr, setBukaIniKr] = useState({});
   const [members, setMembers] = useState([]);
 
-  const [lingkup, setLingkup] = useState("semua"); // "semua" | "saya"
+  const [lingkup, setLingkup] = useState("saya"); // "semua" | "saya"
   const [tampilan, setTampilan] = useState("kartu"); // "kartu" | "tabel"
   const [cari, setCari] = useState("");
-  const [filterLeader, setFilterLeader] = useState("all");
-  const [filterAssignee, setFilterAssignee] = useState("all");
+  const [filterLeader, setFilterLeader] = useState("");
+  const [filterAssignees, setFilterAssignees] = useState([]);
   const [filterStatus, setFilterStatus] = useState("all");
+  const [reordering, setReordering] = useState(false);
+  const [dragState, setDragState] = useState(null); // { type: 'objective'|'kr', groupKey, id }
+  const [dragOverId, setDragOverId] = useState(null);
+
+  const lepasSeretUrutan = async (entity, daftar, fromId, toId) => {
+    setDragState(null);
+    setDragOverId(null);
+    if (reordering || !fromId || !toId || String(fromId) === String(toId)) return;
+    const fromIdx = daftar.findIndex((x) => String(x.id) === String(fromId));
+    const toIdx = daftar.findIndex((x) => String(x.id) === String(toId));
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    const next = [...daftar];
+    const [dipindah] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, dipindah);
+    try {
+      setReordering(true);
+      await api.reorderOkr(entity, next.map((x) => x.id));
+      await onReload?.();
+    } catch (err) {
+      showError("Gagal mengubah urutan: " + err.message);
+    } finally {
+      setReordering(false);
+    }
+  };
+
   const [drawer, setDrawer] = useState(null);
   const [sorotKr, setSorotKr] = useState(null);
   // Dari notifikasi "Key Result ditugaskan": buka objective-nya, gulir ke KR,
@@ -225,24 +252,23 @@ export function OkrMonitoring({
 
   const lajuWaktu = useMemo(() => hitungLajuWaktu(period), [period]);
 
-  /** Daftar leader & assignee unik dari seluruh KR (untuk dropdown filter). */
-  const leaderOptions = useMemo(() => {
+  /** Daftar leader & assignee unik dari seluruh KR (untuk AssigneePicker filter). */
+  const leaderMembers = useMemo(() => {
     const map = new Map();
     semuaKr.forEach((kr) => {
       if (kr.leader_id) {
-        const nama = kr.leader_name || namaMember[kr.leader_id]?.name || kr.leader_id;
-        map.set(String(kr.leader_id), nama);
+        const sid = String(kr.leader_id);
+        const m = namaMember[sid];
+        map.set(
+          sid,
+          m || { id: sid, name: kr.leader_name || sid, short: kr.leader_short || kr.leader_name || sid }
+        );
       }
     });
-    return [
-      { value: "all", label: "Semua leader" },
-      ...[...map.entries()]
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([value, label]) => ({ value, label })),
-    ];
+    return [...map.values()].sort((a, b) => (a.name || "").localeCompare(b.name || "", "id"));
   }, [semuaKr, namaMember]);
 
-  const assigneeOptions = useMemo(() => {
+  const assigneeMembers = useMemo(() => {
     const map = new Map();
     semuaKr.forEach((kr) => {
       const ids = String(kr.assignee_ids || kr.assignee_id || "")
@@ -253,16 +279,12 @@ export function OkrMonitoring({
         .split(",")
         .map((x) => x.trim());
       ids.forEach((id, idx) => {
-        const nama = namaMember[id]?.name || names[idx] || id;
-        map.set(String(id), nama);
+        const sid = String(id);
+        const m = namaMember[sid];
+        map.set(sid, m || { id: sid, name: names[idx] || sid, short: names[idx] || sid });
       });
     });
-    return [
-      { value: "all", label: "Semua assignee" },
-      ...[...map.entries()]
-        .sort((a, b) => a[1].localeCompare(b[1]))
-        .map(([value, label]) => ({ value, label })),
-    ];
+    return [...map.values()].sort((a, b) => (a.name || "").localeCompare(b.name || "", "id"));
   }, [semuaKr, namaMember]);
 
   const statusOptions = useMemo(() => {
@@ -283,8 +305,8 @@ export function OkrMonitoring({
 
   const adaFilterAktif =
     Boolean(cari.trim()) ||
-    filterLeader !== "all" ||
-    filterAssignee !== "all" ||
+    Boolean(filterLeader) ||
+    filterAssignees.length > 0 ||
     filterStatus !== "all";
 
   const krsTampil = useMemo(() => {
@@ -301,13 +323,13 @@ export function OkrMonitoring({
           const krName = String(kr.name || "").toLowerCase();
           if (!krName.includes(q) && !objName.includes(q)) return false;
         }
-        if (filterLeader !== "all" && String(kr.leader_id || "") !== String(filterLeader)) return false;
-        if (filterAssignee !== "all") {
+        if (filterLeader && String(kr.leader_id || "") !== String(filterLeader)) return false;
+        if (filterAssignees.length > 0) {
           const ids = String(kr.assignee_ids || kr.assignee_id || "")
             .split(",")
             .map((x) => x.trim())
             .filter(Boolean);
-          if (!ids.includes(String(filterAssignee))) return false;
+          if (!filterAssignees.some((aid) => ids.includes(String(aid)))) return false;
         }
         if (filterStatus !== "all") {
           const mon = String(kr.monitoring || "kick off").toLowerCase();
@@ -329,7 +351,7 @@ export function OkrMonitoring({
     });
     return hasil;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [krsByObjective, objectives, lingkup, cari, filterLeader, filterAssignee, filterStatus, tahunan, lajuWaktu, currentUser?.id]);
+  }, [krsByObjective, objectives, lingkup, cari, filterLeader, filterAssignees, filterStatus, tahunan, lajuWaktu, currentUser?.id]);
 
   const objectivesTampil = useMemo(
     () => objectives.filter((o) => (krsTampil[o.id] || []).length > 0),
@@ -370,20 +392,19 @@ export function OkrMonitoring({
     return map;
   }, [objectives]);
 
-  // Admin/helpdesk/HR boleh mengedit seluruh OKR;
-  // VP boleh mengedit semua KR/Objective yang berkaitan dengan dirinya dan tim divisinya;
-  // pengguna lain hanya KR yang dia pimpin sebagai leader.
+  // Admin/helpdesk/HR, Direksi, dan VP boleh mengedit seluruh OKR di OKR Monitoring.
+  // Direksi & Admin/helpdesk/HR juga boleh mengubah detail struktural (seperti Master OKR)
+  // langsung dari OKR Monitoring. Pengguna lain hanya KR yang dia pimpin sebagai leader.
   const isHr = !!(currentUser?.is_admin || currentUser?.role === "helpdesk" || Number(currentUser?.is_hr) === 1);
-  const bolehEditObjective = (o) => {
-    if (isHr) return true;
-    return isVpTeamObjective(o, currentUser, krsByObjective[o.id] || [], namaMember);
-  };
+  const isDireksi = isDireksiUser(currentUser);
+  const isVp = isVpUser(currentUser);
+  const bolehEditMaster = isDireksi || isHr;
+  const bolehEditObjective = () => isHr || isDireksi || isVp;
   const bolehEditKr = (kr) => {
-    if (isHr) return true; // admin/helpdesk/HR
-    if (String(kr.leader_id || "") === String(currentUser?.id || "")) return true;
-    return isVpTeamKr(kr, currentUser, objById[kr.objective_id], namaMember);
+    if (isHr || isDireksi || isVp) return true;
+    return String(kr.leader_id || "") === String(currentUser?.id || "");
   };
-  // User biasa yang di-assign ke KR (atau leader / VP tim / HR) boleh membuka drawer KR
+  // User biasa yang di-assign ke KR (atau leader / VP / Direksi / HR) boleh membuka drawer KR
   // untuk melihat detail, check-in mingguan, menambah initiative/subtugas, dan riwayat.
   const bolehAksesKr = (kr) => canInteractKr(kr, currentUser, objById[kr.objective_id], namaMember);
 
@@ -457,13 +478,27 @@ export function OkrMonitoring({
           qty_result = Math.min(hariBerjalan(form), durasi);
         }
 
-        // OKR Monitoring hanya mengirim nilai hasil/item dan catatan.
-        // Pengaturan lain (tipe, bobot, target, tanggal, leader, assignee,
-        // monitoring, capping) milik Master OKR dan tidak ikut terkirim.
+        // Direksi & Admin/HR/Helpdesk dapat mengubah seluruh detail struktural
+        // (seperti di Master OKR) langsung dari OKR Monitoring.
+        // VP & Leader mengirim nilai hasil/item dan catatan.
         const kirim = { catatan: form.catatan || null };
+        if (bolehEditMaster) {
+          kirim.name = form.name;
+          kirim.tipe_okr = tipe;
+          kirim.capping_point = form.capping_point || "unlimited";
+          kirim.durasi_hari = durasi;
+          kirim.bobot = Number(form.bobot) || 1;
+          kirim.qty_target = qty_target;
+          if (!tahunan) kirim.qty_target_w2 = Number(form.qty_target_w2) || 0;
+          kirim.start_date = form.start_date || null;
+          kirim.due_date = form.due_date || null;
+          kirim.leader_id = form.leader_id || null;
+          kirim.assignee_ids = Array.isArray(form.assignee_ids) ? form.assignee_ids : [];
+          kirim.monitoring = form.monitoring || "on track";
+        }
         if (tipe === "waktu") {
           const realisasi = Number(form.qty_result) || 0;
-          if (realisasi <= 0) {
+          if (!bolehEditMaster && realisasi <= 0) {
             showError("Realisasi penyelesaian (hari) harus lebih dari 0");
             setBusy(false);
             return;
@@ -475,11 +510,18 @@ export function OkrMonitoring({
         if (tipe === "%check") kirim.checklist = itemChecklist;
         await apiKr.update(drawer.data.id, kirim);
       } else {
-        // Leader, assignee, bobot, dan target objective hanya diatur di Master OKR.
-        await apiKr.updateObjective(drawer.data.id, {
+        const objPayload = {
           name: form.name,
           description: form.description,
-        });
+        };
+        if (bolehEditMaster) {
+          objPayload.leader_id = form.leader_id || null;
+          objPayload.assignee_ids = Array.isArray(form.assignee_ids) ? form.assignee_ids : [];
+          objPayload.bobot = Number(form.bobot) || 1;
+          objPayload.qty_target = Number(form.qty_target) || 0;
+          objPayload.qty_result = Number(form.qty_result) || 0;
+        }
+        await apiKr.updateObjective(drawer.data.id, objPayload);
       }
       showSuccess("Perubahan disimpan");
       setDrawer(null);
@@ -700,25 +742,30 @@ export function OkrMonitoring({
                 />
               </div>
 
-              <div style={{ minWidth: 165 }}>
-                <FormDropdown
-                  value={filterLeader}
-                  onChange={setFilterLeader}
-                  searchable
-                  placeholder="Semua leader"
-                  options={leaderOptions}
-                />
-              </div>
+              <AssigneePicker
+                t={t}
+                members={leaderMembers}
+                value={filterLeader ? [filterLeader] : []}
+                currentUserId={currentUser?.id}
+                single
+                compact
+                highlight
+                prefix="Leader"
+                placeholder="Semua leader"
+                onChange={(id) => setFilterLeader(id || "")}
+              />
 
-              <div style={{ minWidth: 170 }}>
-                <FormDropdown
-                  value={filterAssignee}
-                  onChange={setFilterAssignee}
-                  searchable
-                  placeholder="Semua assignee"
-                  options={assigneeOptions}
-                />
-              </div>
+              <AssigneePicker
+                t={t}
+                members={assigneeMembers}
+                value={filterAssignees}
+                currentUserId={currentUser?.id}
+                compact
+                highlight
+                prefix="Assignee"
+                placeholder="Semua assignee"
+                onChange={(ids) => setFilterAssignees(Array.isArray(ids) ? ids : [])}
+              />
 
               <div style={{ minWidth: 165 }}>
                 <FormDropdown
@@ -751,8 +798,8 @@ export function OkrMonitoring({
                   variant="default"
                   onClick={() => {
                     setCari("");
-                    setFilterLeader("all");
-                    setFilterAssignee("all");
+                    setFilterLeader("");
+                    setFilterAssignees([]);
                     setFilterStatus("all");
                   }}
                 >
@@ -936,7 +983,7 @@ export function OkrMonitoring({
                                     <Pencil size={12} />
                                   </TIconButton>
                                 )}
-                                {isHr && (
+                                {bolehEditMaster && (
                                   <TIconButton t={t} title="Hapus key result" onClick={() => hapusKR(kr)} style={{ width: 26, height: 26, color: t.danger }}>
                                     <Trash2 size={12} />
                                   </TIconButton>
@@ -953,6 +1000,7 @@ export function OkrMonitoring({
                                   currentUser={currentUser}
                                   canInteract={bolehAksesKr(kr)}
                                   initiativesOnly
+                                  showHistory
                                   onUpdated={() => onReload?.()}
                                 />
                               </td>
@@ -970,18 +1018,63 @@ export function OkrMonitoring({
         </TCard>
       ) : (
       <div style={{ display: "grid", gap: 12 }}>
-        {objectivesTampil.map((o) => {
+        {objectivesTampil.map((o, objIdx) => {
           const pct = persenObjective(o);
           const pctBerbobot = persenObjectiveBerbobot(o);
           const list = krsTampil[o.id] || [];
           const terbuka = buka[o.id] !== false; // default terbuka agar mudah dipindai
 
+          const bisaSeretObj = bolehEditObjective(o) && objectivesTampil.length > 1;
+          const sedangOverObj = dragState?.type === "objective" && dragOverId === o.id && dragState.id !== o.id;
+
           return (
-            <TCard key={o.id} t={t}>
+            <div
+              key={o.id}
+              draggable={bisaSeretObj}
+              onDragStart={(e) => {
+                if (!bisaSeretObj) return;
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", String(o.id));
+                setDragState({ type: "objective", groupKey: "root", id: o.id });
+              }}
+              onDragOver={(e) => {
+                if (dragState?.type !== "objective") return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                if (dragOverId !== o.id) setDragOverId(o.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverId === o.id) setDragOverId(null);
+              }}
+              onDrop={(e) => {
+                if (dragState?.type !== "objective") return;
+                e.preventDefault();
+                lepasSeretUrutan(tahunan ? "yearly_objective" : "objective", objectivesTampil, dragState.id, o.id);
+              }}
+              onDragEnd={() => {
+                setDragState(null);
+                setDragOverId(null);
+              }}
+              style={{
+                opacity: dragState?.type === "objective" && dragState.id === o.id ? 0.5 : 1,
+                borderRadius: t.radius.md,
+                boxShadow: sedangOverObj ? `0 -3px 0 0 ${t.accent}` : "none",
+                transition: "box-shadow .12s, opacity .12s",
+              }}
+            >
+            <TCard t={t}>
               <div style={{
                 display: "flex", alignItems: "center", gap: 10, padding: "11px 14px",
-                background: t.subtle, borderBottom: `1px solid ${t.border}`,
+                background: sedangOverObj ? t.accentSoft : t.subtle, borderBottom: `1px solid ${t.border}`,
               }}>
+                {bisaSeretObj && (
+                  <span
+                    title="Seret untuk ubah urutan objective"
+                    style={{ display: "inline-flex", cursor: "grab", color: t.textMuted, flexShrink: 0 }}
+                  >
+                    <GripVertical size={14} />
+                  </span>
+                )}
                 <button
                   onClick={() => setBuka((p) => ({ ...p, [o.id]: !terbuka }))}
                   title={terbuka ? "Tutup" : "Buka"}
@@ -1023,22 +1116,62 @@ export function OkrMonitoring({
                   {list.length === 0 && (
                     <div style={{ padding: "14px", fontSize: 11.5, color: t.textMuted }}>Belum ada key result</div>
                   )}
-                  {list.map((kr) => {
+                  {list.map((kr, krIdx) => {
                     const p = krPct(kr);
                     const monMeta = monitoringMeta(kr.monitoring);
                     const assignee = (kr.assignee_names || "").split(",").filter(Boolean);
                     const w2 = infoTargetW2(kr, tahunan);
+                    const bisaSeretKr = bolehEditKr(kr) && list.length > 1;
+                    const sedangOverKr = dragState?.type === "kr" && dragState.groupKey === o.id && dragOverId === kr.id && dragState.id !== kr.id;
                     return (
                       <React.Fragment key={kr.id}>
                       <div
                         id={"kr-" + kr.id}
+                        draggable={bisaSeretKr}
+                        onDragStart={(e) => {
+                          if (!bisaSeretKr) return;
+                          e.stopPropagation();
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(kr.id));
+                          setDragState({ type: "kr", groupKey: o.id, id: kr.id });
+                        }}
+                        onDragOver={(e) => {
+                          if (dragState?.type !== "kr" || dragState.groupKey !== o.id) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverId !== kr.id) setDragOverId(kr.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverId === kr.id) setDragOverId(null);
+                        }}
+                        onDrop={(e) => {
+                          if (dragState?.type !== "kr" || dragState.groupKey !== o.id) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          lepasSeretUrutan(tahunan ? "yearly_key_result" : "key_result", list, dragState.id, kr.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragState(null);
+                          setDragOverId(null);
+                        }}
                         style={{
                           display: "flex", alignItems: "center", gap: 10, padding: "10px 14px",
-                          borderTop: `1px solid ${t.border}`, flexWrap: "wrap", rowGap: 6,
-                          background: String(sorotKr) === String(kr.id) ? t.subtle : "transparent",
+                          borderTop: sedangOverKr ? `2px solid ${t.accent}` : `1px solid ${t.border}`,
+                          flexWrap: "wrap", rowGap: 6,
+                          opacity: dragState?.type === "kr" && dragState.id === kr.id ? 0.45 : 1,
+                          background: sedangOverKr ? t.accentSoft : String(sorotKr) === String(kr.id) ? t.subtle : "transparent",
                           boxShadow: String(sorotKr) === String(kr.id) ? `inset 3px 0 0 ${t.accent}` : "none",
-                          transition: "background .3s ease",
+                          transition: "background .2s ease, opacity .12s",
                         }}>
+                        {bisaSeretKr && (
+                          <span
+                            title="Seret untuk ubah urutan key result"
+                            style={{ display: "inline-flex", cursor: "grab", color: t.textMuted, flexShrink: 0 }}
+                          >
+                            <GripVertical size={13} />
+                          </span>
+                        )}
                         {p >= 100
                           ? <CheckCircle2 size={15} color={t.success} />
                           : <Circle size={15} color={t.gray400} />}
@@ -1136,7 +1269,7 @@ export function OkrMonitoring({
                             <Pencil size={13} />
                           </TIconButton>
                         )}
-                        {isHr && (
+                        {bolehEditMaster && (
                           <TIconButton t={t} title="Hapus key result" onClick={() => hapusKR(kr)} style={{ width: 28, height: 28, color: t.danger }}>
                             <Trash2 size={13} />
                           </TIconButton>
@@ -1150,6 +1283,7 @@ export function OkrMonitoring({
                             currentUser={currentUser}
                             canInteract={bolehAksesKr(kr)}
                             initiativesOnly
+                            showHistory
                             onUpdated={() => onReload?.()}
                           />
                         </div>
@@ -1160,6 +1294,7 @@ export function OkrMonitoring({
                 </div>
               )}
             </TCard>
+            </div>
           );
         })}
       </div>
@@ -1186,26 +1321,28 @@ export function OkrMonitoring({
         )}>
         {drawer?.jenis === "objective" ? (
           <div style={{ display: "grid", gap: 14 }}>
-            <div style={{
-              padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
-              border: `1px solid ${t.border}`, display: "grid", gap: 6,
-            }}>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 11.5, color: t.textSecondary }}>
-                <span>Bobot <b style={{ color: t.text }}>{form.bobot ?? 1}</b></span>
-                <span>Target <b style={{ color: t.text }}>{form.qty_target ?? 0}</b></span>
+            {!bolehEditMaster && (
+              <div style={{
+                padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
+                border: `1px solid ${t.border}`, display: "grid", gap: 6,
+              }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 11.5, color: t.textSecondary }}>
+                  <span>Bobot <b style={{ color: t.text }}>{form.bobot ?? 1}</b></span>
+                  <span>Target <b style={{ color: t.text }}>{form.qty_target ?? 0}</b></span>
+                </div>
+                <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                  Leader <b style={{ color: t.text }}>{namaMember[form.leader_id]?.name || "—"}</b>
+                </div>
+                <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                  Assignee <b style={{ color: t.text }}>
+                    {(form.assignee_ids || []).map((id) => namaMember[id]?.name).filter(Boolean).join(", ") || "—"}
+                  </b>
+                </div>
+                <div style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.45 }}>
+                  Leader, assignee, bobot, dan target objective hanya dapat diatur di Master OKR.
+                </div>
               </div>
-              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
-                Leader <b style={{ color: t.text }}>{namaMember[form.leader_id]?.name || "—"}</b>
-              </div>
-              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
-                Assignee <b style={{ color: t.text }}>
-                  {(form.assignee_ids || []).map((id) => namaMember[id]?.name).filter(Boolean).join(", ") || "—"}
-                </b>
-              </div>
-              <div style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.45 }}>
-                Leader, assignee, bobot, dan target objective hanya dapat diatur di Master OKR.
-              </div>
-            </div>
+            )}
             <TInput
               t={t}
               label="Nama objective"
@@ -1221,40 +1358,223 @@ export function OkrMonitoring({
               onChange={(e) => setForm((p) => ({ ...p, description: e.target.value }))}
               placeholder="Penjelasan singkat objective"
             />
+            {bolehEditMaster && (
+              <>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>
+                    Leader
+                  </div>
+                  <AssigneePicker
+                    members={members}
+                    value={form.leader_id || ""}
+                    onChange={(v) => setForm((p) => ({ ...p, leader_id: v || "" }))}
+                    placeholder="Pilih leader objective"
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 6 }}>
+                    Assignee
+                  </div>
+                  <AssigneePicker
+                    multiple
+                    members={members}
+                    value={Array.isArray(form.assignee_ids) ? form.assignee_ids : []}
+                    onChange={(v) => setForm((p) => ({ ...p, assignee_ids: v }))}
+                    placeholder="Pilih assignee objective"
+                  />
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 10 }}>
+                  <TNumberInput
+                    t={t}
+                    label="Bobot"
+                    value={form.bobot ?? 1}
+                    min={0}
+                    step={1}
+                    onChange={(v) => setForm((p) => ({ ...p, bobot: v }))}
+                  />
+                  <TNumberInput
+                    t={t}
+                    label="Target"
+                    value={form.qty_target ?? 0}
+                    min={0}
+                    step={1}
+                    onChange={(v) => setForm((p) => ({ ...p, qty_target: v }))}
+                  />
+                  <TNumberInput
+                    t={t}
+                    label="Realisasi"
+                    value={form.qty_result ?? 0}
+                    min={0}
+                    step={1}
+                    onChange={(v) => setForm((p) => ({ ...p, qty_result: v }))}
+                  />
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div style={{ display: "grid", gap: 14 }}>
-            {/* Pengaturan struktural hanya-baca: diatur dari Master OKR. */}
-            <div style={{
-              padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
-              border: `1px solid ${t.border}`, display: "grid", gap: 8,
-            }}>
-              <div style={{ fontSize: 13, fontWeight: 700, color: t.text, lineHeight: 1.35 }}>
-                {drawer?.data?.name}
+            {bolehEditMaster ? (
+              <div style={{
+                padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
+                border: `1px solid ${t.border}`, display: "grid", gap: 12,
+              }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 0.4, color: t.accent }}>
+                    Detail Master OKR
+                  </span>
+                  <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                    Akses penuh Direksi / Admin
+                  </span>
+                </div>
+                <TInput
+                  t={t}
+                  label="Nama Key Result"
+                  value={form.name || ""}
+                  onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
+                />
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <TSelect
+                    t={t}
+                    label="Tipe OKR"
+                    value={tipeNormal(form.tipe_okr)}
+                    onChange={(e) => setForm((p) => ({ ...p, tipe_okr: e.target.value }))}
+                  >
+                    {TIPE_OKR.map((x) => (
+                      <option key={x.id} value={x.id}>{x.label}</option>
+                    ))}
+                  </TSelect>
+                  <TSelect
+                    t={t}
+                    label="Capping Point"
+                    value={form.capping_point || "unlimited"}
+                    onChange={(e) => setForm((p) => ({ ...p, capping_point: e.target.value }))}
+                  >
+                    {CAPPING.map((c) => (
+                      <option key={c} value={c}>{c === "unlimited" ? "Unlimited" : c}</option>
+                    ))}
+                  </TSelect>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: !tahunan && tipeNormal(form.tipe_okr) !== "1 Atau 0" && tipeNormal(form.tipe_okr) !== "%check" ? "1fr 1fr 1fr" : "1fr 1fr", gap: 10 }}>
+                  <TNumberInput
+                    t={t}
+                    label="Bobot"
+                    value={form.bobot ?? 1}
+                    min={0}
+                    step={1}
+                    onChange={(v) => setForm((p) => ({ ...p, bobot: v }))}
+                  />
+                  {tipeNormal(form.tipe_okr) === "waktu" ? (
+                    <TNumberInput
+                      t={t}
+                      label="Target Durasi (Hari)"
+                      value={form.durasi_hari ?? 0}
+                      min={0}
+                      step={1}
+                      onChange={(v) => setForm((p) => ({ ...p, durasi_hari: v, qty_target: v }))}
+                    />
+                  ) : tipeNormal(form.tipe_okr) !== "1 Atau 0" && tipeNormal(form.tipe_okr) !== "%check" ? (
+                    <TNumberInput
+                      t={t}
+                      label="Target"
+                      value={form.qty_target ?? 0}
+                      min={0}
+                      step={1}
+                      onChange={(v) => setForm((p) => ({ ...p, qty_target: v }))}
+                    />
+                  ) : null}
+                  {!tahunan && tipeNormal(form.tipe_okr) !== "1 Atau 0" && tipeNormal(form.tipe_okr) !== "%check" && (
+                    <TNumberInput
+                      t={t}
+                      label="Target W2"
+                      value={form.qty_target_w2 ?? 0}
+                      min={0}
+                      step={1}
+                      onChange={(v) => setForm((p) => ({ ...p, qty_target_w2: v }))}
+                    />
+                  )}
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Tanggal Mulai</div>
+                    <DatePicker
+                      value={form.start_date || ""}
+                      onChange={(v) => setForm((p) => ({ ...p, start_date: v }))}
+                      placeholder="Pilih tanggal mulai"
+                    />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Deadline</div>
+                    <DatePicker
+                      value={form.due_date || ""}
+                      onChange={(v) => setForm((p) => ({ ...p, due_date: v }))}
+                      placeholder="Pilih deadline"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Leader</div>
+                  <AssigneePicker
+                    members={members}
+                    value={form.leader_id || ""}
+                    onChange={(v) => setForm((p) => ({ ...p, leader_id: v || "" }))}
+                    placeholder="Pilih leader KR"
+                  />
+                </div>
+                <div>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 5 }}>Assignee</div>
+                  <AssigneePicker
+                    multiple
+                    members={members}
+                    value={Array.isArray(form.assignee_ids) ? form.assignee_ids : []}
+                    onChange={(v) => setForm((p) => ({ ...p, assignee_ids: v }))}
+                    placeholder="Pilih assignee KR"
+                  />
+                </div>
+                <TSelect
+                  t={t}
+                  label="Status Monitoring"
+                  value={form.monitoring || "on track"}
+                  onChange={(e) => setForm((p) => ({ ...p, monitoring: e.target.value }))}
+                >
+                  {URUTAN_MONITORING.map((m) => (
+                    <option key={m} value={m}>{monitoringMeta(m).label}</option>
+                  ))}
+                </TSelect>
               </div>
-              <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 11.5, color: t.textSecondary }}>
-                <span>Tipe <b style={{ color: t.text }}>{tipeNormal(form.tipe_okr)}</b></span>
-                <span>Bobot <b style={{ color: t.text }}>{form.bobot ?? 1}</b></span>
-                <span>Target <b style={{ color: t.text }}>{form.qty_target ?? 0}</b></span>
-                {!tahunan && Number(form.qty_target_w2 || 0) > 0 && (
-                  <span>Target W2 <b style={{ color: "#D97706" }}>{form.qty_target_w2}</b></span>
-                )}
-                <span>Mulai <b style={{ color: t.text }}>{form.start_date || "—"}</b></span>
-                <span>Deadline <b style={{ color: t.text }}>{form.due_date || "—"}</b></span>
+            ) : (
+              /* Pengaturan struktural hanya-baca: diatur dari Master OKR. */
+              <div style={{
+                padding: "12px 14px", borderRadius: t.radius.md, background: t.subtle,
+                border: `1px solid ${t.border}`, display: "grid", gap: 8,
+              }}>
+                <div style={{ fontSize: 13, fontWeight: 700, color: t.text, lineHeight: 1.35 }}>
+                  {drawer?.data?.name}
+                </div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", fontSize: 11.5, color: t.textSecondary }}>
+                  <span>Tipe <b style={{ color: t.text }}>{tipeNormal(form.tipe_okr)}</b></span>
+                  <span>Bobot <b style={{ color: t.text }}>{form.bobot ?? 1}</b></span>
+                  <span>Target <b style={{ color: t.text }}>{form.qty_target ?? 0}</b></span>
+                  {!tahunan && Number(form.qty_target_w2 || 0) > 0 && (
+                    <span>Target W2 <b style={{ color: "#D97706" }}>{form.qty_target_w2}</b></span>
+                  )}
+                  <span>Mulai <b style={{ color: t.text }}>{form.start_date || "—"}</b></span>
+                  <span>Deadline <b style={{ color: t.text }}>{form.due_date || "—"}</b></span>
+                </div>
+                <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                  Leader <b style={{ color: t.text }}>{drawer?.data?.leader_name || namaMember[form.leader_id]?.name || "—"}</b>
+                </div>
+                <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                  Assignee <b style={{ color: t.text }}>{assigneeTeks || "—"}</b>
+                </div>
+                <div style={{ fontSize: 11.5, color: t.textSecondary }}>
+                  Monitoring <b style={{ color: t.text }}>{form.monitoring || "—"}</b>
+                </div>
+                <div style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.45 }}>
+                  Tipe, bobot, target, tanggal, leader, assignee, dan status monitoring diatur di Master OKR.
+                </div>
               </div>
-              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
-                Leader <b style={{ color: t.text }}>{drawer?.data?.leader_name || namaMember[form.leader_id]?.name || "—"}</b>
-              </div>
-              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
-                Assignee <b style={{ color: t.text }}>{assigneeTeks || "—"}</b>
-              </div>
-              <div style={{ fontSize: 11.5, color: t.textSecondary }}>
-                Monitoring <b style={{ color: t.text }}>{form.monitoring || "—"}</b>
-              </div>
-              <div style={{ fontSize: 11, color: t.textMuted, lineHeight: 1.45 }}>
-                Tipe, bobot, target, tanggal, leader, assignee, dan status monitoring diatur di Master OKR.
-              </div>
-            </div>
+            )}
 
             {/* Yang boleh diubah langsung di sini (Leader / HR / Helpdesk): nilai hasil / item + catatan. */}
             {drawer?.data && bolehEditKr(drawer.data) && (
@@ -1308,18 +1628,36 @@ export function OkrMonitoring({
 
             {tipeNormal(form.tipe_okr) === "%check" && (
               <div>
-                <div style={{ marginBottom: 6, fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
-                  Item ({ringkasChecklist({ checklist: form.checklist }).selesai}/
-                  {ringkasChecklist({ checklist: form.checklist }).total} selesai)
+                <div style={{ marginBottom: 6, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <span style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary }}>
+                    Item ({ringkasChecklist({ checklist: form.checklist }).selesai}/
+                    {ringkasChecklist({ checklist: form.checklist }).total} selesai)
+                  </span>
+                  {bolehEditMaster && (
+                    <TButton
+                      t={t}
+                      size="sm"
+                      variant="default"
+                      icon={<Plus size={12} />}
+                      onClick={() =>
+                        setForm((p) => ({
+                          ...p,
+                          checklist: [...(p.checklist || []), { id: "chk_" + Date.now(), label: "", done: false }],
+                        }))
+                      }
+                    >
+                      Tambah item
+                    </TButton>
+                  )}
                 </div>
                 <div style={{ display: "grid", gap: 6 }}>
                   {(form.checklist || []).map((item, idx) => (
-                    <label
+                    <div
                       key={item.id || idx}
                       style={{
                         display: "flex", alignItems: "center", gap: 8, padding: "7px 10px",
                         borderRadius: t.radius.sm, border: `1px solid ${t.border}`, background: t.card,
-                        fontSize: 12.5, color: t.text, cursor: "pointer",
+                        fontSize: 12.5, color: t.text,
                       }}>
                       <input
                         type="checkbox"
@@ -1332,16 +1670,52 @@ export function OkrMonitoring({
                             ),
                           }))
                         }
-                        style={{ width: 16, height: 16, accentColor: t.accent, cursor: "pointer" }}
+                        style={{ width: 16, height: 16, accentColor: t.accent, cursor: "pointer", flexShrink: 0 }}
                       />
-                      <span style={{ textDecoration: item.done ? "line-through" : "none", opacity: item.done ? 0.65 : 1 }}>
-                        {item.label || `Item ${idx + 1}`}
-                      </span>
-                    </label>
+                      {bolehEditMaster ? (
+                        <>
+                          <input
+                            value={item.label || ""}
+                            placeholder={`Item ${idx + 1}`}
+                            onChange={(e) =>
+                              setForm((p) => ({
+                                ...p,
+                                checklist: (p.checklist || []).map((x, i) =>
+                                  i === idx ? { ...x, label: e.target.value } : x
+                                ),
+                              }))
+                            }
+                            style={{
+                              flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent",
+                              color: t.text, fontSize: 12.5, fontFamily: t.font,
+                              textDecoration: item.done ? "line-through" : "none",
+                              opacity: item.done ? 0.65 : 1,
+                            }}
+                          />
+                          <TIconButton
+                            t={t}
+                            title="Hapus item"
+                            onClick={() =>
+                              setForm((p) => ({
+                                ...p,
+                                checklist: (p.checklist || []).filter((_, i) => i !== idx),
+                              }))
+                            }
+                            style={{ width: 24, height: 24, color: t.danger }}
+                          >
+                            <Trash2 size={12} />
+                          </TIconButton>
+                        </>
+                      ) : (
+                        <span style={{ textDecoration: item.done ? "line-through" : "none", opacity: item.done ? 0.65 : 1 }}>
+                          {item.label || `Item ${idx + 1}`}
+                        </span>
+                      )}
+                    </div>
                   ))}
                   {(form.checklist || []).length === 0 && (
                     <span style={{ fontSize: 11.5, color: t.textMuted }}>
-                      Belum ada item. Tambahkan item lewat Master OKR.
+                      {bolehEditMaster ? "Belum ada item. Klik Tambah item untuk menambahkan." : "Belum ada item. Tambahkan item lewat Master OKR."}
                     </span>
                   )}
                 </div>
@@ -1375,7 +1749,7 @@ export function OkrMonitoring({
                 kr={drawer.data}
                 currentUser={currentUser}
                 canInteract={bolehAksesKr(drawer.data)}
-                canCheckin={krMilikSaya(drawer.data) || isVpTeamKr(drawer.data, currentUser, objById[drawer.data.objective_id], namaMember)}
+                canCheckin={krMilikSaya(drawer.data) || isDireksi || isVp || isHr}
                 onUpdated={() => onReload?.()}
               />
             )}

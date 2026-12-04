@@ -5,7 +5,7 @@
  */
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { TInput, TSelect } from "../ui/kit.jsx";
+import { TInput, TSelect, TTextarea } from "../ui/kit.jsx";
 import { DatePicker } from "./DatePicker.jsx";
 import { AssigneePicker } from "./AssigneePicker.jsx";
 import { showError, showSuccess } from "../utils/alert.js";
@@ -42,6 +42,7 @@ function kumpulkanAssigneeIds(ini) {
 export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = null, currentUserId = null, canInteract = true, onBerubah }) {
   const [form, setForm] = useState({
     title: inisiatif.title || "",
+    description: inisiatif.description || "",
     status: inisiatif.status || "todo",
     priority: inisiatif.priority || "medium",
     leader_id: inisiatif.leader_id || "",
@@ -58,8 +59,12 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
   const [statusSimpan, setStatusSimpan] = useState(""); // "" | "saving" | "saved"
 
   useEffect(() => {
-    setForm((prev) => ({ ...prev, title: inisiatif.title || "" }));
-  }, [inisiatif.id, inisiatif.title]);
+    setForm((prev) => ({
+      ...prev,
+      title: inisiatif.title || "",
+      description: inisiatif.description || "",
+    }));
+  }, [inisiatif.id, inisiatif.title, inisiatif.description]);
 
   async function simpanOtomatis(nextForm) {
     if (!canInteract) return;
@@ -73,6 +78,7 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
       await api.updateInitiative(inisiatif.id, {
         ...nextForm,
         title: judulBersih,
+        description: String(nextForm.description || "").trim() || null,
         assignee_id: nextForm.assignee_ids[0] || null,
         assignee_ids: nextForm.assignee_ids,
         qty_target: nextForm.qty_target === "" ? null : Number(nextForm.qty_target),
@@ -156,6 +162,32 @@ export function InisiatifDetail({ t, inisiatif, members = [], okrWorkspace = nul
           placeholder={inisiatif.parent_id ? "Nama subtugas…" : "Nama initiative…"}
           style={{ height: 32, fontSize: 12.5, fontWeight: 600 }}
         />
+      </div>
+      <div>
+        <span style={label}>Catatan / Deskripsi</span>
+        {canInteract ? (
+          <TTextarea
+            t={t}
+            rows={2}
+            value={form.description}
+            onChange={(e) => ubah("description", e.target.value)}
+            onBlur={() => {
+              if ((form.description || "").trim() !== (inisiatif.description || "").trim()) {
+                simpanOtomatis(form);
+              }
+            }}
+            placeholder="Tambahkan catatan atau langkah kerja…"
+            style={{ fontSize: 12 }}
+          />
+        ) : (
+          <div style={{
+            fontSize: 12, color: form.description ? t.text : t.textMuted,
+            padding: "6px 8px", borderRadius: 8, background: t.card, border: `1px solid ${t.border}`,
+            whiteSpace: "pre-wrap", lineHeight: 1.5,
+          }}>
+            {form.description || "Belum ada catatan."}
+          </div>
+        )}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(130px, 1fr))", gap: 8 }}>
         <div>

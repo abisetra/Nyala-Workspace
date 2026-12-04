@@ -105,6 +105,44 @@ export class WhatsAppWebhookService {
     const senderPhone = WhatsAppWebhookService.phoneFromJid(p.from || p.sender || p.chat_id || body.from);
     if (!senderPhone) return { type: "ignore" };
 
+    const senderName = String(p.from_name || p.pushname || p.sender_name || p._data?.notifyName || body.pushname || "").trim();
+
+    const externalMessageId =
+      p.id?._serialized ||
+      (typeof p.id === "string" ? p.id : null) ||
+      p.message?.id ||
+      null;
+
+    // 2A. Interaksi Vote Polling GOWA (event: "message" dengan payload.poll.type === "vote")
+    if (p.poll && String(p.poll.type || "").toLowerCase() === "vote") {
+      const selectedOptions = Array.isArray(p.poll.selected_options)
+        ? p.poll.selected_options.map((o) => String(o || "").trim()).filter(Boolean)
+        : [];
+      if (selectedOptions.length === 0) return { type: "ignore" };
+
+      const choice = selectedOptions[0];
+      let normalizedChoice = choice;
+      if (/tidak|berhalangan|absen|batal/i.test(choice)) {
+        normalizedChoice = "tidak";
+      } else if (/hadir|ikut|ya|setuju/i.test(choice)) {
+        normalizedChoice = "hadir";
+      } else if (/dibaca|baca/i.test(choice)) {
+        normalizedChoice = "dibaca";
+      }
+      const pollId = p.poll.poll_id || p.poll.id || null;
+      return {
+        type: "message",
+        isPollVote: true,
+        externalMessageId: externalMessageId ? String(externalMessageId) : null,
+        senderPhone,
+        senderName,
+        messageText: normalizedChoice,
+        rawChoice: choice,
+        displayText: `Poll vote: ${selectedOptions.join(", ")}`,
+        quotedMessageId: pollId ? String(pollId) : null,
+      };
+    }
+
     const messageText = String(
       p.body ??
         p.text ??
@@ -113,12 +151,6 @@ export class WhatsAppWebhookService {
     ).trim();
 
     if (!messageText) return { type: "ignore" };
-
-    const externalMessageId =
-      p.id?._serialized ||
-      (typeof p.id === "string" ? p.id : null) ||
-      p.message?.id ||
-      null;
 
     const quotedMessageId =
       p.replied_to_id ||
@@ -130,14 +162,14 @@ export class WhatsAppWebhookService {
       p.replyTo?.id ||
       null;
 
-    const senderName = String(p.from_name || p.pushname || p.sender_name || p._data?.notifyName || body.pushname || "").trim();
-
     return {
       type: "message",
+      isPollVote: false,
       externalMessageId: externalMessageId ? String(externalMessageId) : null,
       senderPhone,
       senderName,
       messageText,
+      displayText: messageText,
       quotedMessageId: quotedMessageId ? String(quotedMessageId) : null,
     };
   }
@@ -206,6 +238,9 @@ export class WhatsAppWebhookService {
     let actionTaken = "recorded";
     let actionDetail = "Tercatat di kotak masuk";
     let replyText = null;
+    let replyContextType = "bot";
+    let replyContextId = null;
+    let replyCategory = "bot";
 
     if (!member) {
       actionTaken = "ignored_unregistered";
@@ -221,8 +256,8 @@ export class WhatsAppWebhookService {
         actionDetail = res.actionDetail;
         replyText = res.replyText;
       } else {
-        // B. Cocokkan konteks pesan yang di-reply (atau fallback pesan terakhir 24 jam)
-        const ctx = this._resolveContext(member, parsed.quotedMessageId, lower);
+        // B. Cocokkan konteks pesan yang di-reply / poll vote (atau fallback pesan terakhir)
+        const ctx = this._resolveContext(member, parsed.quotedMessageId, lower, Boolean(parsed.isPollVote));
         if (ctx?.context_type === "agenda" && cfg.webhook_reply_rsvp) {
           const rsvpRes = this._handleAgendaRsvp(member, ctx.context_id, text);
           if (rsvpRes) {
@@ -230,12 +265,26 @@ export class WhatsAppWebhookService {
             actionDetail = rsvpRes.actionDetail;
             replyText = rsvpRes.replyText;
           }
-        } else if (ctx?.context_type === "dm" && cfg.webhook_reply_dm && parsed.quotedMessageId) {
-          const dmRes = this._handleDmReply(member, ctx.context_id, text);
-          if (dmRes) {
-            actionTaken = dmRes.actionTaken;
-            actionDetail = dmRes.actionDetail;
-            replyText = dmRes.replyText;
+        } else if (ctx?.context_type === "announcement") {
+          const readRes = this._handleAnnouncementRead(member, ctx.context_id, parsed.rawChoice || text, cfg);
+          if (readRes) {
+            actionTaken = readRes.actionTaken;
+            actionDetail = readRes.actionDetail;
+            replyText = readRes.replyText;
+            if (readRes.replyContextType) replyContextType = readRes.replyContextType;
+            if (readRes.replyContextId) replyContextId = readRes.replyContextId;
+            if (readRes.replyCategory) replyCategory = readRes.replyCategory;
+          }
+        } else if (
+          ctx?.context_type === "announcement_question" &&
+          (cfg.webhook_reply_announcement_question ?? 1) &&
+          !parsed.isPollVote
+        ) {
+          const qRes = this._handleAnnouncementQuestion(member, ctx.context_id, text, { isSimulation });
+          if (qRes) {
+            actionTaken = qRes.actionTaken;
+            actionDetail = qRes.actionDetail;
+            replyText = qRes.replyText;
           }
         }
       }
@@ -257,7 +306,7 @@ export class WhatsAppWebhookService {
         parsed.senderName || null,
         member?.id || null,
         member?.name || null,
-        parsed.messageText,
+        parsed.displayText || parsed.messageText,
         parsed.quotedMessageId,
         actionTaken,
         actionDetail,
@@ -272,9 +321,9 @@ export class WhatsAppWebhookService {
         memberId: member.id,
         memberName: member.name,
         phone: parsed.senderPhone,
-        category: "bot",
-        contextType: "bot",
-        contextId: id,
+        category: replyCategory,
+        contextType: replyContextType,
+        contextId: replyContextId || id,
         message: replyText,
       });
     }
@@ -290,8 +339,8 @@ export class WhatsAppWebhookService {
     };
   }
 
-  /** Cari pesan outbox asal berdasarkan quotedMessageId atau fallback RSVP terakhir (24 jam). */
-  _resolveContext(member, quotedMessageId, lowerText) {
+  /** Cari pesan outbox asal berdasarkan quotedMessageId/pollId atau fallback terakhir. */
+  _resolveContext(member, quotedMessageId, lowerText, isPollVote = false) {
     if (quotedMessageId) {
       const byQuote = this.db
         .prepare(
@@ -306,18 +355,37 @@ export class WhatsAppWebhookService {
       }
     }
 
-    // Fallback tanpa quote: jika pesan jelas berupa jawaban RSVP, cari undangan agenda terakhir 24 jam
-    if (/^(hadir|ikut|ya|iya|ok|siap|tidak|absen|batal|izin|berhalangan)\b/i.test(lowerText)) {
+    // Fallback tanpa quote: jika pesan berupa vote poll atau jawaban RSVP/Baca, cari undangan/pengumuman terakhir 24 jam
+    if (isPollVote || /^(hadir|ikut|ya|iya|ok|siap|tidak|absen|batal|izin|berhalangan|dibaca|sudah\s+dibaca)\b/i.test(lowerText)) {
       const since = Date.now() - 24 * 60 * 60 * 1000;
-      const recentAgenda = this.db
+      const cats = /^dibaca|sudah\s+dibaca/i.test(lowerText)
+        ? "('announcement_poll', 'announcement')"
+        : isPollVote
+        ? "('agenda_poll', 'announcement_poll', 'agenda', 'announcement')"
+        : "('agenda_poll', 'agenda')";
+      const recentCtx = this.db
         .prepare(
           `SELECT context_type, context_id, category, dedupe_key
            FROM wa_outbox
-           WHERE member_id = ? AND category = 'agenda' AND status = 'sent' AND created_at >= ?
+           WHERE member_id = ? AND category IN ${cats} AND status = 'sent' AND created_at >= ?
            ORDER BY created_at DESC LIMIT 1`
         )
         .get(member.id, since);
-      if (recentAgenda) return this._normalizeContextRow(recentAgenda);
+      if (recentCtx) return this._normalizeContextRow(recentCtx);
+    }
+
+    // Fallback Pertanyaan Pengumuman tanpa quote: jika dalam 30 menit terakhir user baru saja memilih "Ada Pertanyaan" pada Polling Pengumuman
+    if (!isPollVote) {
+      const sincePrompt = Date.now() - 30 * 60 * 1000;
+      const recentPrompt = this.db
+        .prepare(
+          `SELECT context_type, context_id, category, dedupe_key
+           FROM wa_outbox
+           WHERE member_id = ? AND category = 'announcement_question_prompt' AND status = 'sent' AND created_at >= ?
+           ORDER BY created_at DESC LIMIT 1`
+        )
+        .get(member.id, sincePrompt);
+      if (recentPrompt) return this._normalizeContextRow(recentPrompt);
     }
 
     return null;
@@ -336,6 +404,10 @@ export class WhatsAppWebhookService {
     if (dk.startsWith("dm:")) {
       const parts = dk.split(":");
       if (parts[1]) return { context_type: "dm", context_id: parts[1] };
+    }
+    if (dk.startsWith("ann:") || dk.startsWith("ann_poll:")) {
+      const parts = dk.split(":");
+      if (parts[1]) return { context_type: "announcement", context_id: parts[1] };
     }
     return null;
   }
@@ -490,53 +562,100 @@ export class WhatsAppWebhookService {
     };
   }
 
-  /** Teruskan balasan WA ke Direct Message Nyala Workspace. */
-  _handleDmReply(member, targetMemberId, text) {
-    if (!targetMemberId || String(targetMemberId) === String(member.id)) return null;
-
-    const target = this.db
-      .prepare(`SELECT id, name, short FROM members WHERE id = ? AND ${MemberService.activeInternalClause("")}`)
-      .get(targetMemberId);
-    if (!target) return null;
-
-    let conv = this.db
+  /** Catat konfirmasi baca pengumuman via Polling/balasan WA. */
+  _handleAnnouncementRead(member, announcementId, choiceText = "", cfg = {}) {
+    const ann = this.db
       .prepare(
-        `SELECT id FROM dm_conversations
-         WHERE (user1_id = ? AND user2_id = ?) OR (user1_id = ? AND user2_id = ?)`
+        `SELECT a.id, a.title, a.created_by, m.name AS creator_name
+         FROM announcements a
+         LEFT JOIN members m ON m.id = a.created_by
+         WHERE a.id = ?`
       )
-      .get(member.id, target.id, target.id, member.id);
+      .get(announcementId);
+    if (!ann) return null;
 
     const now = Date.now();
-    if (!conv) {
-      const convId = "dmconv_" + now + Math.random().toString(36).slice(2, 6);
-      this.db
-        .prepare("INSERT INTO dm_conversations (id, user1_id, user2_id, created_at) VALUES (?, ?, ?, ?)")
-        .run(convId, member.id, target.id, now);
-      conv = { id: convId };
-    }
-
-    const msgId = "dmmsg_" + now + Math.random().toString(36).slice(2, 6);
     this.db
-      .prepare("INSERT INTO dm_messages (id, conversation_id, sender_id, message, created_at) VALUES (?, ?, ?, ?, ?)")
-      .run(msgId, conv.id, member.id, text, now);
+      .prepare(
+        `INSERT INTO announcement_reads (announcement_id, member_id, read_at)
+         VALUES (?, ?, ?)
+         ON CONFLICT(announcement_id, member_id) DO NOTHING`
+      )
+      .run(ann.id, member.id, now);
 
-    // Notifikasi in-app untuk penerima DM
+    const hasQuestion = /pertanyaan|diskusi|tanya/i.test(String(choiceText || ""));
+    const nama = member.short || member.name;
+    if (hasQuestion) {
+      const allowQuestionReply = Boolean(cfg.webhook_reply_announcement_question ?? 1);
+      if (allowQuestionReply) {
+        return {
+          actionTaken: "announcement_read",
+          actionDetail: `Pengumuman "${ann.title}" ditandai sudah dibaca (menunggu pertanyaan)`,
+          replyCategory: "announcement_question_prompt",
+          replyContextType: "announcement_question",
+          replyContextId: String(ann.id),
+          replyText: `✅ Terima kasih ${nama}, pengumuman *"${ann.title}"* sudah ditandai *Dibaca*.\n\nSilakan balas pesan ini dengan pertanyaan Anda — pertanyaan akan langsung diteruskan ke *${ann.creator_name || "pembuat pengumuman"}* melalui notifikasi Nyala Workspace & WhatsApp.`,
+        };
+      }
+      return {
+        actionTaken: "announcement_read",
+        actionDetail: `Pengumuman "${ann.title}" ditandai sudah dibaca (ada pertanyaan)`,
+        replyText: `✅ Terima kasih ${nama}, pengumuman *"${ann.title}"* sudah ditandai *Dibaca*.\n\nSilakan hubungi *${ann.creator_name || "pembuat pengumuman"}* melalui Nyala Workspace untuk berdiskusi lebih lanjut.`,
+      };
+    }
+    return {
+      actionTaken: "announcement_read",
+      actionDetail: `Pengumuman "${ann.title}" ditandai sudah dibaca`,
+      replyText: `✅ Terima kasih ${nama}, pengumuman *"${ann.title}"* sudah ditandai *Dibaca* di Nyala Workspace.`,
+    };
+  }
+
+  /** Teruskan pertanyaan pengumuman ke pembuat pengumuman (notifikasi in-app + WA kategori announcement_question). */
+  _handleAnnouncementQuestion(member, announcementId, text, { isSimulation = false } = {}) {
+    const ann = this.db
+      .prepare(
+        `SELECT a.id, a.title, a.created_by, m.name AS creator_name
+         FROM announcements a
+         LEFT JOIN members m ON m.id = a.created_by
+         WHERE a.id = ?`
+      )
+      .get(announcementId);
+    if (!ann || !ann.created_by) return null;
+
+    const now = Date.now();
+    // 1. Notifikasi in-app untuk pembuat pengumuman
     try {
       const notifId = `notif_${now}_${Math.random().toString(36).slice(2, 6)}`;
       this.db
         .prepare(
           `INSERT INTO notifications (id, user_id, title, body, link, is_read, created_at)
-           VALUES (?, ?, ?, ?, '#dm', 0, ?)`
+           VALUES (?, ?, ?, ?, '#pengumuman', 0, ?)`
         )
-        .run(notifId, target.id, `Pesan baru dari ${member.name} (via WA)`, text.slice(0, 140), now);
+        .run(
+          notifId,
+          ann.created_by,
+          `Pertanyaan Pengumuman dari ${member.name}`,
+          `[${ann.title}] ${text.slice(0, 140)}`,
+          now
+        );
     } catch {
       /* non-blocking */
     }
 
+    // 2. Notifikasi WA kategori khusus "announcement_question" (terpisah dari DM)
+    const sentWa = !isSimulation
+      ? this.wa.notifyAnnouncementQuestion(member, ann.created_by, ann, text)
+      : false;
+
+    const creatorLabel = ann.creator_name || "pembuat pengumuman";
     return {
-      actionTaken: "dm_reply",
-      actionDetail: `Diteruskan ke DM ${target.name}`,
-      replyText: `✅ Balasan Anda diteruskan ke DM *${target.name}* di Nyala Workspace.`,
+      actionTaken: "announcement_question",
+      actionDetail: sentWa
+        ? `Pertanyaan pengumuman "${ann.title}" diteruskan ke ${creatorLabel} (Workspace & WA)`
+        : `Pertanyaan pengumuman "${ann.title}" diteruskan ke ${creatorLabel} (Workspace)`,
+      replyText: sentWa
+        ? `✅ Pertanyaan Anda mengenai *"${ann.title}"* sudah diteruskan ke *${creatorLabel}* melalui Nyala Workspace & WhatsApp.`
+        : `✅ Pertanyaan Anda mengenai *"${ann.title}"* sudah diteruskan ke *${creatorLabel}* di Nyala Workspace.`,
     };
   }
 

@@ -22,5 +22,7 @@ export const URUT_PERIODE =
   " ELSE COALESCE(CAST(month AS INTEGER), 0) END DESC";
 
 export function nomorBulan(nama) {
+  const n = Number(nama);
+  if (Number.isInteger(n) && n >= 1 && n <= 12) return n;
   return NOMOR_BULAN[String(nama || "").trim().toLowerCase()] || 0;
 }

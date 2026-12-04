@@ -8,7 +8,8 @@ import { requireAuth, aksesEksternal } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { persenKR, persenKRmentah } from "../services/okr-tipe.js";
 import { ambilPengumumanUntukUser, bolehKelolaPengumuman } from "./announcements.js";
-import { URUT_PERIODE } from "../lib/periode-urut.js";
+import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
+import { getActiveOKRPeriod } from "../db/settings.js";
 import { DateTimeWib } from "../lib/waktu-wib.js";
 import { agendaService } from "../services/agenda-service.js";
 
@@ -65,8 +66,8 @@ export function ambilWorkspaceDanList(user) {
   }));
 }
 
-/** Hitung metrik kinerja tugas per user untuk bulan tertentu (YYYY-MM). */
-export function hitungMetrikTugasBulan(tasks, ym, todayIso) {
+/** Hitung metrik kinerja tugas per user untuk bulan periode tertentu (YYYY-MM). */
+export function hitungMetrikTugasBulan(tasks, ym, todayIso, periodId = null) {
   const tujuhHariLaluMs = Date.now() - 7 * 86400 * 1000;
   let monthTotal = 0;
   let monthDone = 0;
@@ -85,14 +86,25 @@ export function hitungMetrikTugasBulan(tasks, ym, todayIso) {
 
     const dueYm = t.due_date ? String(t.due_date).slice(0, 7) : null;
     const createdYm = epochKeTanggalWIB(t.created_at)?.slice(0, 7) || null;
-    const inMonth = dueYm ? dueYm === ym : createdYm === ym;
+    // Tugas/initiative yang terikat ke periode OKR hanya dihitung pada periode OKR-nya sendiri
+    // agar initiative periode lama yang dibuat di bulan berikutnya tidak bocor ke periode baru.
+    const inMonth =
+      periodId && t.okr_period_id
+        ? String(t.okr_period_id) === String(periodId)
+        : dueYm
+        ? dueYm === ym
+        : createdYm === ym;
 
     if (inMonth) {
       monthTotal += 1;
       if (isDone) monthDone += 1;
     }
 
-    if (dueYm === ym && t.due_date) {
+    const inOntimeScope =
+      periodId && t.okr_period_id
+        ? String(t.okr_period_id) === String(periodId)
+        : dueYm === ym;
+    if (inOntimeScope && t.due_date) {
       const sudahLewat = t.due_date < todayIso;
       if (isDone || sudahLewat) {
         ontimeEligible += 1;
@@ -124,13 +136,14 @@ router.get("/api/saya", requireAuth, (req, res) => {
   const today = hariIniWIB();
   const batasAgenda = tambahHari(today, 14);
 
-  // 1. Periode OKR bulanan aktif (atau terbaru)
+  // 1. Periode OKR bulanan aktif (mengikuti pengaturan periode aktif di system_settings)
   let period = null;
   if (req.query.period_id) {
     period = db.prepare("SELECT * FROM okr_periods WHERE id = ?").get(req.query.period_id);
   }
   if (!period) {
     period =
+      getActiveOKRPeriod() ||
       db.prepare(`SELECT * FROM okr_periods WHERE status = 'active' ${URUT_PERIODE} LIMIT 1`).get() ||
       db.prepare(`SELECT * FROM okr_periods ${URUT_PERIODE} LIMIT 1`).get() ||
       null;
@@ -147,6 +160,15 @@ router.get("/api/saya", requireAuth, (req, res) => {
          w.color AS workspace_color,
          w.icon AS workspace_icon,
          kr.name AS kr_name,
+         ini.id AS okr_initiative_id,
+         ini.kr_id AS ini_kr_id,
+         kr2.name AS ini_kr_name,
+         ini.description AS ini_description,
+         ini.leader_id AS ini_leader_id,
+         ini.qty_target AS ini_qty_target,
+         ini.qty_result AS ini_qty_result,
+         ini.unit AS ini_unit,
+         COALESCE(w.okr_period_id, obj2.period_id) AS okr_period_id,
          pt.name AS parent_name,
          (SELECT COUNT(*) FROM pm_tasks st WHERE st.parent_id = t.id) AS subtask_total,
          (SELECT COUNT(*) FROM pm_tasks st WHERE st.parent_id = t.id AND st.status = 'done') AS subtask_done,
@@ -157,6 +179,9 @@ router.get("/api/saya", requireAuth, (req, res) => {
        LEFT JOIN pm_lists l ON t.list_id = l.id
        LEFT JOIN pm_categories c ON l.category_id = c.id
        LEFT JOIN okr_key_results kr ON t.kr_id = kr.id
+       LEFT JOIN okr_kr_initiatives ini ON ini.pm_task_id = t.id
+       LEFT JOIN okr_key_results kr2 ON ini.kr_id = kr2.id
+       LEFT JOIN okr_objectives obj2 ON COALESCE(kr.objective_id, kr2.objective_id) = obj2.id
        LEFT JOIN pm_tasks pt ON t.parent_id = pt.id
        LEFT JOIN members m1 ON t.leader_id = m1.id
        LEFT JOIN members m2 ON t.assignee_id = m2.id
@@ -194,7 +219,18 @@ router.get("/api/saya", requireAuth, (req, res) => {
       });
     }
   }
-  const pmTasks = rawTasks.map((t) => ({ ...t, source: "pm", assignees: assigneesMap[t.id] || [] }));
+  const pmTasks = rawTasks.map((t) => ({
+    ...t,
+    description: t.description || t.ini_description || "",
+    leader_id: t.leader_id || t.ini_leader_id || null,
+    qty_target: t.ini_qty_target ?? null,
+    qty_result: t.ini_qty_result ?? null,
+    unit: t.ini_unit || "",
+    kr_id: t.kr_id || t.ini_kr_id || null,
+    kr_name: t.kr_name || t.ini_kr_name || null,
+    source: "pm",
+    assignees: assigneesMap[t.id] || [],
+  }));
 
   // 2b. Initiatives & Subtugas yang menempel langsung pada Key Result milik user
   const syncedPmIds = new Set(pmTasks.map((t) => t.id));
@@ -209,15 +245,20 @@ router.get("/api/saya", requireAuth, (req, res) => {
          i.description,
          i.status,
          i.priority,
+         i.leader_id,
          i.assignee_id,
          i.start_date,
          i.due_date,
+         i.qty_target,
+         i.qty_result,
+         i.unit,
          i.completed_at,
          i.created_by,
          i.created_at,
          i.updated_at,
          kr.name AS kr_name,
          obj.name AS objective_name,
+         obj.period_id AS okr_period_id,
          pi.title AS parent_name,
          (SELECT COUNT(*) FROM okr_kr_initiatives st WHERE st.parent_id = i.id) AS subtask_total,
          (SELECT COUNT(*) FROM okr_kr_initiatives st WHERE st.parent_id = i.id AND st.status = 'done') AS subtask_done,
@@ -228,6 +269,7 @@ router.get("/api/saya", requireAuth, (req, res) => {
        LEFT JOIN okr_kr_initiatives pi ON i.parent_id = pi.id
        LEFT JOIN members m ON i.assignee_id = m.id
        WHERE i.assignee_id = ?
+          OR i.leader_id = ?
           OR (i.assignee_id IS NULL AND i.created_by = ?)
           OR EXISTS (SELECT 1 FROM okr_initiative_collaborators ic WHERE ic.initiative_id = i.id AND ic.member_id = ?)
        ORDER BY
@@ -236,7 +278,7 @@ router.get("/api/saya", requireAuth, (req, res) => {
          i.due_date ASC,
          i.updated_at DESC`
     )
-    .all(userId, userId, userId)
+    .all(userId, userId, userId, userId)
     .filter((r) => !r.pm_task_id || !syncedPmIds.has(r.pm_task_id))
     .map((r) => ({
       ...r,
@@ -258,11 +300,12 @@ router.get("/api/saya", requireAuth, (req, res) => {
     return Number(b.updated_at || 0) - Number(a.updated_at || 0);
   });
 
-  // 3. Metrik kinerja tugas bulan ini (mengikuti bulan periode aktif jika ada, atau bulan ini WIB)
-  const ym = period
-    ? `${period.year}-${String(period.month).padStart(2, "0")}`
+  // 3. Metrik kinerja tugas sesuai periode aktif OKR (atau bulan berjalan WIB bila belum ada periode)
+  const bulanPeriode = period ? nomorBulan(period.month) : 0;
+  const ym = period && bulanPeriode
+    ? `${period.year}-${String(bulanPeriode).padStart(2, "0")}`
     : today.slice(0, 7);
-  const taskMetrics = hitungMetrikTugasBulan(tasks, ym, today);
+  const taskMetrics = hitungMetrikTugasBulan(tasks, ym, today, period?.id || null);
 
   // 4. Agenda kalender mendatang (3 hari ke depan) — lewat AgendaService (Single Source of Truth)
   const agendas = agendaService.getUpcomingForUser(req.user, 3);

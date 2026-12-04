@@ -29,6 +29,14 @@ export function isAssignedKr(kr, user) {
   return extractKrAssigneeIds(kr).includes(uid);
 }
 
+/** Cek apakah user berstatus Direksi / BOD. */
+export function isDireksiUser(user) {
+  if (!user) return false;
+  const role = String(user.role || "").toLowerCase();
+  const level = String(user.level || "").toLowerCase();
+  return Number(user.is_direksi) === 1 || role === "bod" || level === "direksi";
+}
+
 /** Cek apakah user berstatus Vice President (VP). */
 export function isVpUser(user) {
   if (!user) return false;
@@ -70,10 +78,11 @@ export function isVpTeamObjective(objective, user, krs = [], memberMap = null) {
   return (krs || []).some((kr) => isVpTeamKr(kr, user, objective, memberMap));
 }
 
-/** Cek apakah user boleh mengelola initiative/subtugas di dalam KR (assignee/leader, VP tim, atau admin/HR/helpdesk). */
+/** Cek apakah user boleh mengelola initiative/subtugas di dalam KR (assignee/leader, Direksi, VP, atau admin/HR/helpdesk). */
 export function canInteractKr(kr, user, objective = null, memberMap = null) {
   if (!kr || !user?.id) return false;
   if (isAssignedKr(kr, user)) return true;
+  if (isDireksiUser(user) || isVpUser(user)) return true;
   if (isVpTeamKr(kr, user, objective, memberMap)) return true;
   const role = String(user.role || "").toLowerCase();
   return Boolean(user.is_admin || role === "helpdesk" || Number(user.is_hr) === 1);

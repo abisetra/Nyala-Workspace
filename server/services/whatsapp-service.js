@@ -57,10 +57,12 @@ export class WhatsAppService {
         enabled_dm: 1,
         enabled_agenda: 1,
         enabled_announcement: 1,
+        enabled_announcement_question: 1,
         enabled_deadline: 1,
         webhook_enabled: 1,
         webhook_secret: "nyala-webhook-secret-dev",
-        webhook_reply_dm: 1,
+        webhook_reply_dm: 0,
+        webhook_reply_announcement_question: 1,
         webhook_reply_rsvp: 1,
         webhook_bot_commands: 1,
       };
@@ -98,9 +100,20 @@ export class WhatsAppService {
     const enabledDm = input.enabled_dm !== undefined ? (input.enabled_dm ? 1 : 0) : cur.enabled_dm;
     const enabledAgenda = input.enabled_agenda !== undefined ? (input.enabled_agenda ? 1 : 0) : cur.enabled_agenda;
     const enabledAnnouncement = input.enabled_announcement !== undefined ? (input.enabled_announcement ? 1 : 0) : cur.enabled_announcement;
+    const enabledAnnouncementQuestion =
+      input.enabled_announcement_question !== undefined
+        ? input.enabled_announcement_question
+          ? 1
+          : 0
+        : (cur.enabled_announcement_question ?? 1);
     const enabledDeadline = input.enabled_deadline !== undefined ? (input.enabled_deadline ? 1 : 0) : cur.enabled_deadline;
     const webhookEnabled = input.webhook_enabled !== undefined ? (input.webhook_enabled ? 1 : 0) : (cur.webhook_enabled ?? 1);
-    const webhookReplyDm = input.webhook_reply_dm !== undefined ? (input.webhook_reply_dm ? 1 : 0) : (cur.webhook_reply_dm ?? 1);
+    const webhookReplyAnnouncementQuestion =
+      input.webhook_reply_announcement_question !== undefined
+        ? input.webhook_reply_announcement_question
+          ? 1
+          : 0
+        : (cur.webhook_reply_announcement_question ?? 1);
     const webhookReplyRsvp = input.webhook_reply_rsvp !== undefined ? (input.webhook_reply_rsvp ? 1 : 0) : (cur.webhook_reply_rsvp ?? 1);
     const webhookBotCommands = input.webhook_bot_commands !== undefined ? (input.webhook_bot_commands ? 1 : 0) : (cur.webhook_bot_commands ?? 1);
 
@@ -109,16 +122,19 @@ export class WhatsAppService {
         `UPDATE wa_config
          SET enabled = ?, provider = ?, base_url = ?, api_key = ?, username = ?, password = ?,
              session_name = ?, app_url = ?, dm_cooldown_minutes = ?, delay_min_ms = ?, delay_max_ms = ?,
-             deadline_hour_wib = ?, enabled_dm = ?, enabled_agenda = ?, enabled_announcement = ?, enabled_deadline = ?,
-             webhook_enabled = ?, webhook_secret = ?, webhook_reply_dm = ?, webhook_reply_rsvp = ?, webhook_bot_commands = ?,
+             deadline_hour_wib = ?, enabled_dm = ?, enabled_agenda = ?, enabled_announcement = ?,
+             enabled_announcement_question = ?, enabled_deadline = ?,
+             webhook_enabled = ?, webhook_secret = ?, webhook_reply_dm = 0,
+             webhook_reply_announcement_question = ?, webhook_reply_rsvp = ?, webhook_bot_commands = ?,
              updated_at = ?
          WHERE id = 'default'`
       )
       .run(
         enabled, provider, baseUrl, apiKey, username, password,
         sessionName, appUrl, dmCooldown, delayMin, delayMax,
-        deadlineHour, enabledDm, enabledAgenda, enabledAnnouncement, enabledDeadline,
-        webhookEnabled, webhookSecret, webhookReplyDm, webhookReplyRsvp, webhookBotCommands,
+        deadlineHour, enabledDm, enabledAgenda, enabledAnnouncement,
+        enabledAnnouncementQuestion, enabledDeadline,
+        webhookEnabled, webhookSecret, webhookReplyAnnouncementQuestion, webhookReplyRsvp, webhookBotCommands,
         Date.now()
       );
 
@@ -240,6 +256,62 @@ export class WhatsAppService {
     }
   }
 
+  /** Kirim Polling native WhatsApp lewat GOWA (`POST /send/poll`). */
+  async sendPollRaw({ phone, question, options, maxAnswer = 1, config = null }) {
+    const cfg = config || this.getConfig();
+    if (cfg.provider === "waha") {
+      throw new Error("Polling native hanya didukung pada provider GOWA");
+    }
+    const baseUrl = String(cfg.base_url || "").trim().replace(/\/+$/, "");
+    if (!baseUrl) throw new Error("Base URL GOWA belum diatur");
+    const norm = WhatsAppService.normalizePhone(phone);
+    if (!norm || norm.length < 9) throw new Error("Nomor WhatsApp tidak valid");
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const headers = { "Content-Type": "application/json" };
+      if (cfg.username || cfg.password) {
+        const basic = Buffer.from(`${cfg.username || ""}:${cfg.password || ""}`).toString("base64");
+        headers["Authorization"] = `Basic ${basic}`;
+      }
+      if (cfg.api_key) headers["X-Api-Key"] = cfg.api_key;
+
+      const resp = await fetch(`${baseUrl}/send/poll`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          phone: `${norm}@s.whatsapp.net`,
+          question: String(question || "Konfirmasi Kehadiran").slice(0, 240),
+          options: Array.isArray(options) && options.length >= 2 ? options : ["✅ Hadir", "❌ Tidak Hadir"],
+          max_answer: Math.max(1, Number(maxAnswer) || 1),
+        }),
+        signal: controller.signal,
+      });
+
+      const txt = await resp.text().catch(() => "");
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status}: ${txt.slice(0, 220) || resp.statusText}`);
+      }
+      let externalMessageId = null;
+      try {
+        const parsed = JSON.parse(txt);
+        externalMessageId =
+          parsed?.results?.message_id ||
+          parsed?.results?.id ||
+          parsed?.data?.message_id ||
+          parsed?.id?._serialized ||
+          (typeof parsed?.id === "string" ? parsed.id : null) ||
+          null;
+      } catch {
+        /* non-JSON response */
+      }
+      return { ok: true, status: resp.status, response: txt.slice(0, 220), externalMessageId };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   /** Masukkan pesan ke antrean wa_outbox (non-blocking) & picu worker. */
   enqueue({ memberId = null, memberName = null, phone, category, message, dedupeKey = null, contextType = null, contextId = null }) {
     if (!isWhatsAppFeatureEnabled()) return null;
@@ -283,7 +355,24 @@ export class WhatsAppService {
         if (!job) break;
 
         try {
-          const sent = await this.sendRaw({ phone: job.phone, message: job.message, config: currentCfg });
+          let sent;
+          if (job.category === "agenda_poll" || job.category === "announcement_poll") {
+            let pollPayload = {};
+            try {
+              pollPayload = JSON.parse(job.message || "{}");
+            } catch {
+              pollPayload = {};
+            }
+            sent = await this.sendPollRaw({
+              phone: job.phone,
+              question: pollPayload.question || "Konfirmasi",
+              options: pollPayload.options || ["✅ Hadir", "❌ Tidak Hadir"],
+              maxAnswer: pollPayload.max_answer || 1,
+              config: currentCfg,
+            });
+          } else {
+            sent = await this.sendRaw({ phone: job.phone, message: job.message, config: currentCfg });
+          }
           this.db
             .prepare(
               `UPDATE wa_outbox
@@ -330,6 +419,8 @@ export class WhatsAppService {
         jam: "09.00–10.00 WIB",
         lokasi: "Ruang Rapat Lt. 1",
         penyelenggara: "Tim Manajemen",
+        penanya: "Rina Wulandari",
+        pertanyaan: "Apakah kegiatan ini juga wajib diikuti oleh tim cabang?",
         isi: "Ini adalah contoh pengumuman resmi dari Nyala Workspace PT Nyala Masadepan Indonesia.",
         jumlah_terlambat: "1",
         jumlah_hari_ini: "2",
@@ -361,8 +452,8 @@ export class WhatsAppService {
     }
   }
 
-  /** Hook 1: Notifikasi Direct Message (dengan cooldown per pengirim -> penerima). */
-  notifyDm(sender, recipientId, text) {
+  /** Hook 1: Notifikasi Direct Message (dengan cooldown per pengirim -> penerima; bisa di-bypass untuk relay WA 2 arah). */
+  notifyDm(sender, recipientId, text, { bypassCooldown = false } = {}) {
     try {
       if (!isWhatsAppFeatureEnabled()) return;
       const cfg = this.getConfig();
@@ -373,8 +464,8 @@ export class WhatsAppService {
         .get(recipientId);
       if (!rec || !rec.whatsapp_phone || !rec.wa_notif_enabled) return;
 
-      // Cek cooldown DM agar chat beruntun tidak spam WA
-      const cooldownMin = Math.max(0, Number(cfg.dm_cooldown_minutes) || 0);
+      // Cek cooldown DM agar chat beruntun tidak spam WA (kecuali relay aktif 2 arah)
+      const cooldownMin = bypassCooldown ? 0 : Math.max(0, Number(cfg.dm_cooldown_minutes) || 0);
       if (cooldownMin > 0) {
         const since = Date.now() - cooldownMin * 60 * 1000;
         const recent = this.db
@@ -467,6 +558,24 @@ export class WhatsAppService {
           contextId: String(agenda.id),
           message: msg,
         });
+
+        // Kirim juga Polling native WhatsApp (Hadir / Tidak Hadir) bila menggunakan GOWA
+        if (cfg.provider !== "waha") {
+          this.enqueue({
+            memberId: rec.id,
+            memberName: rec.name,
+            phone: rec.whatsapp_phone,
+            category: "agenda_poll",
+            dedupeKey: `agenda_poll:${agenda.id}:${rec.id}`,
+            contextType: "agenda",
+            contextId: String(agenda.id),
+            message: JSON.stringify({
+              question: `Konfirmasi Kehadiran: ${agenda.title} (${agenda.start_date})`,
+              options: ["✅ Hadir", "❌ Tidak Hadir"],
+              max_answer: 1,
+            }),
+          });
+        }
       }
     } catch {
       /* non-blocking */
@@ -509,11 +618,76 @@ export class WhatsAppService {
           phone: rec.whatsapp_phone,
           category: "announcement",
           dedupeKey: `ann:${announcement.id}:${rec.id}`,
+          contextType: "announcement",
+          contextId: String(announcement.id),
           message: msg,
         });
+
+        // Kirim juga Polling native WhatsApp untuk konfirmasi baca bila menggunakan GOWA
+        if (cfg.provider !== "waha") {
+          this.enqueue({
+            memberId: rec.id,
+            memberName: rec.name,
+            phone: rec.whatsapp_phone,
+            category: "announcement_poll",
+            dedupeKey: `ann_poll:${announcement.id}:${rec.id}`,
+            contextType: "announcement",
+            contextId: String(announcement.id),
+            message: JSON.stringify({
+              question: `Konfirmasi Baca Pengumuman: ${announcement.title}`,
+              options: ["✅ Sudah Dibaca", "💬 Sudah Dibaca (Ada Pertanyaan)"],
+              max_answer: 1,
+            }),
+          });
+        }
       }
     } catch {
       /* non-blocking */
+    }
+  }
+
+  /** Hook 3B: Notifikasi Pertanyaan Pengumuman (terpisah dari DM demi privasi). */
+  notifyAnnouncementQuestion(asker, creatorId, announcement, questionText) {
+    try {
+      if (!isWhatsAppFeatureEnabled()) return false;
+      const cfg = this.getConfig();
+      if (!cfg.enabled || !cfg.enabled_announcement_question || !cfg.base_url) return false;
+      if (!creatorId || String(creatorId) === String(asker?.id || "")) return false;
+
+      const creator = this.db
+        .prepare(
+          `SELECT id, name, short, whatsapp_phone, COALESCE(wa_notif_enabled, 1) AS wa_notif_enabled
+           FROM members
+           WHERE id = ? AND COALESCE(is_active, 1) = 1`
+        )
+        .get(creatorId);
+      if (!creator || !creator.whatsapp_phone || !creator.wa_notif_enabled) return false;
+
+      const tautan = `${cfg.app_url || "https://workspace.nyalanesia.id"}/#pengumuman`;
+      const pertanyaanRingkas = String(questionText || "").trim().slice(0, 500);
+      const rendered = this.renderTemplate("announcement_question", {
+        nama: creator.short || creator.name,
+        penanya: asker?.name || "Rekan tim",
+        judul: announcement?.title || "Pengumuman",
+        pertanyaan: pertanyaanRingkas,
+        tautan,
+      });
+      const msg =
+        rendered ||
+        `❓ *Pertanyaan Pengumuman — Nyala Workspace*\n\nHalo ${creator.short || creator.name},\n*${asker?.name || "Rekan tim"}* mengajukan pertanyaan terkait pengumuman *"${announcement?.title || "Pengumuman"}"*:\n\n"${pertanyaanRingkas}"\n\nLihat di Nyala Workspace:\n${tautan}`;
+
+      this.enqueue({
+        memberId: creator.id,
+        memberName: creator.name,
+        phone: creator.whatsapp_phone,
+        category: "announcement_question",
+        contextType: "announcement",
+        contextId: String(announcement?.id || ""),
+        message: msg,
+      });
+      return true;
+    } catch {
+      return false;
     }
   }
 

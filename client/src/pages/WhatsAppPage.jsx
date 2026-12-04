@@ -652,9 +652,10 @@ export function WhatsAppPage({ t }) {
                     <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12, display: "flex", flexDirection: "column", gap: 9 }}>
                       <div style={{ fontSize: 12.5, fontWeight: 700, color: t.text }}>Jenis Notifikasi Aktif</div>
                       {[
-                        { key: "enabled_dm", label: "Direct Messages (DM)", sub: "Kirim WA saat ada pesan langsung baru" },
-                        { key: "enabled_agenda", label: "Undangan Agenda", sub: "Kirim WA otomatis saat peserta diundang ke agenda" },
-                        { key: "enabled_announcement", label: "Pengumuman Penting", sub: "Kirim WA ke target penerima pengumuman baru" },
+                        { key: "enabled_dm", label: "Direct Messages (DM)", sub: "Notifikasi WA 1 arah saat ada pesan langsung baru (tanpa balas 2 arah demi privasi)" },
+                        { key: "enabled_agenda", label: "Undangan Agenda", sub: "Kirim WA + Polling RSVP otomatis saat peserta diundang ke agenda" },
+                        { key: "enabled_announcement", label: "Pengumuman Penting", sub: "Kirim WA + Polling konfirmasi baca ke target penerima pengumuman baru" },
+                        { key: "enabled_announcement_question", label: "Pertanyaan Pengumuman", sub: "Kirim WA ke pembuat pengumuman saat penerima bertanya lewat Polling Pengumuman" },
                         { key: "enabled_deadline", label: "Pengingat Tenggat Harian", sub: "Rangkuman tugas lewat / hari ini / H-1 setiap pagi WIB" },
                       ].map((item) => (
                         <div key={item.key} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
@@ -1131,14 +1132,14 @@ export function WhatsAppPage({ t }) {
                       <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 4 }}>
                         {[
                           {
-                            key: "webhook_reply_dm",
-                            title: "Balas DM 2 Arah",
-                            desc: "Reply notifikasi DM di WA otomatis masuk ke thread DM Nyala Workspace",
+                            key: "webhook_reply_announcement_question",
+                            title: "Pertanyaan Pengumuman via WA",
+                            desc: "Penerima yang memilih \"Ada Pertanyaan\" di Polling Pengumuman bisa membalas untuk meneruskan pertanyaan ke pembuat pengumuman",
                           },
                           {
                             key: "webhook_reply_rsvp",
                             title: "Konfirmasi RSVP Agenda via WA",
-                            desc: "Balas undangan agenda dengan \"HADIR\" atau \"TIDAK [alasan]\"",
+                            desc: "Tap Polling Hadir/Tidak atau balas undangan agenda dengan \"HADIR\" / \"TIDAK [alasan]\"",
                           },
                           {
                             key: "webhook_bot_commands",
@@ -1349,7 +1350,9 @@ export function WhatsAppPage({ t }) {
                                     tone={
                                       row.action_taken === "ignored_unregistered"
                                         ? "neutral"
-                                        : row.action_taken?.startsWith("rsvp_") || row.action_taken === "dm_reply"
+                                        : row.action_taken?.startsWith("rsvp_") ||
+                                            row.action_taken === "announcement_read" ||
+                                            row.action_taken === "announcement_question"
                                           ? "success"
                                           : "info"
                                     }

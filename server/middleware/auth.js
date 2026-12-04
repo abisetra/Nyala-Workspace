@@ -209,7 +209,7 @@ export async function requireOKRYearlyEdit(req, res, next) {
 /** Kelola struktur OKR (edit objective, tambah/hapus KR) — tanpa batas tanggal. */
 export function requireOKRManage(req, res, next) {
   if (!req.user) return res.status(401).json({ error: "unauthorized" });
-  if (isManager(req) || isHr(req.user)) return next();
+  if (isManager(req) || isHr(req.user) || okrAccessService.isDireksi(req.user) || okrAccessService.isVp(req.user)) return next();
   // Plotting Level & Hak Akses menentukan, bukan hanya nama role.
   if (punyaIzin(req.user, "master_okr", "edit") || punyaIzin(req.user, "okr_monthly", "edit")) return next();
   return res.status(403).json({ error: "insufficient permissions to manage OKR structure" });
@@ -233,14 +233,8 @@ export function requireOKRResultEdit(req, res, next) {
 
   const admin = req.user.is_admin || req.user.role === "helpdesk";
   const leader = isKRLeader(req.user.id, req.params.id);
-  if (admin || isHr(req.user) || leader) return next();
-
-  // VP boleh mengedit semua KR yang berkaitan dengan dirinya dan tim divisinya
-  if (okrAccessService.isVp(req.user)) {
-    const krRow =
-      db.prepare("SELECT * FROM okr_key_results WHERE id = ?").get(req.params.id) ||
-      db.prepare("SELECT * FROM okr_yearly_key_results WHERE id = ?").get(req.params.id);
-    if (krRow && okrAccessService.isVpTeamKr(krRow, req.user)) return next();
+  if (admin || isHr(req.user) || leader || okrAccessService.isDireksi(req.user) || okrAccessService.isVp(req.user)) {
+    return next();
   }
 
   const field = Object.keys(req.body || {});

@@ -106,7 +106,7 @@ function ambilObjective(periodId) {
   return db
     .prepare(
       `SELECT id, name, description FROM okr_objectives
-        WHERE period_id = ? ORDER BY created_at`
+        WHERE period_id = ? ORDER BY position ASC, created_at ASC`
     )
     .all(periodId);
 }

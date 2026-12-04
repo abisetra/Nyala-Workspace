@@ -8,7 +8,8 @@ import { db } from "../db/connection.js";
 import { requireAuth } from "../middleware/auth.js";
 import { buildPerformanceRankings } from "../services/okr-performance.js";
 import { hariIniWIB, hitungMetrikTugasBulan } from "./saya.js";
-import { URUT_PERIODE } from "../lib/periode-urut.js";
+import { URUT_PERIODE, nomorBulan } from "../lib/periode-urut.js";
+import { getActiveOKRPeriod } from "../db/settings.js";
 import { adalahDireksi, SYARAT_BUKAN_DIREKSI } from "../lib/direksi.js";
 
 const router = Router();
@@ -30,7 +31,12 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
     selectedPeriod = periods.find((p) => p.id === req.query.period_id) || null;
   }
   if (!selectedPeriod) {
-    selectedPeriod = periods.find((p) => p.status === "active") || periods[0] || null;
+    const aktif = getActiveOKRPeriod();
+    selectedPeriod =
+      (aktif && periods.find((p) => p.id === aktif.id)) ||
+      periods.find((p) => p.status === "active") ||
+      periods[0] ||
+      null;
   }
 
   const divisions = db
@@ -95,7 +101,7 @@ router.get("/api/karyawan", requireAuth, (req, res) => {
   };
 
   // Metrik tugas PM per anggota untuk bulan selectedPeriod
-  const ym = `${selectedPeriod.year}-${String(selectedPeriod.month).padStart(2, "0")}`;
+  const ym = `${selectedPeriod.year}-${String(nomorBulan(selectedPeriod.month) || Number(today.slice(5, 7))).padStart(2, "0")}`;
   const allTasks = db
     .prepare(
       `SELECT t.id, t.status, t.due_date, t.completed_at, t.created_at,
@@ -297,7 +303,12 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
     selectedPeriod = periods.find((p) => p.id === req.query.period_id) || null;
   }
   if (!selectedPeriod) {
-    selectedPeriod = periods.find((p) => p.status === "active") || periods[0] || null;
+    const aktif = getActiveOKRPeriod();
+    selectedPeriod =
+      (aktif && periods.find((p) => p.id === aktif.id)) ||
+      periods.find((p) => p.status === "active") ||
+      periods[0] ||
+      null;
   }
 
   const thresholds = db
@@ -411,7 +422,7 @@ router.get("/api/karyawan/:id", requireAuth, (req, res) => {
   const totalSkor = myCurr ? Math.round(Number(myCurr.total_skor || 0) * 10000) / 100 : 0;
 
   // Tugas PM + Initiatives KR milik karyawan
-  const ym = `${selectedPeriod.year}-${String(selectedPeriod.month).padStart(2, "0")}`;
+  const ym = `${selectedPeriod.year}-${String(nomorBulan(selectedPeriod.month) || Number(today.slice(5, 7))).padStart(2, "0")}`;
   const pmRows = db
     .prepare(
       `SELECT DISTINCT t.*,

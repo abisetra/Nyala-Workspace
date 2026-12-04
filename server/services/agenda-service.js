@@ -197,7 +197,9 @@ export class AgendaService {
       )
       .all(today, limitDate, userId, userId);
 
-    return this.formatWithParticipants(rows, currentUser).filter((ag) => !ag.is_locked);
+    return this.formatWithParticipants(rows, currentUser).filter(
+      (ag) => !ag.is_locked && ag.my_rsvp?.status !== "declined"
+    );
   }
 }
 

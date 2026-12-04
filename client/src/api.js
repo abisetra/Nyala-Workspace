@@ -275,6 +275,14 @@ export const api = {
   // Tren progres dari service yang sama dengan landing publik.
   getOKRTrend: (batas = 6) => fetchJson(`/api/okr/trend?batas=${batas}`),
 
+  getOkrActivityHistory: (limit = 40, offset = 0, q = "") => {
+    const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+    if (q) qs.set("q", q);
+    return fetchJson(`/api/okr/activity-history?${qs.toString()}`);
+  },
+  reorderOkr: (entity, ids) =>
+    fetchJson("/api/okr/reorder", { method: "POST", body: JSON.stringify({ entity, ids }) }),
+
   updateInitiative: (id, data) =>
     fetchJson(`/api/okr/initiatives/${id}`, { method: "PATCH", body: JSON.stringify(data) }),
   addInitiativeComment: (id, body) =>

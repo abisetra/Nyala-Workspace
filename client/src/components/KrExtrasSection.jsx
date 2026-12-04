@@ -6,7 +6,7 @@
  * 3. Riwayat Perubahan (activity_log untuk KR & initiative-nya)
  */
 import React, { useCallback, useEffect, useState } from "react";
-import { Check, Trash2, Pencil, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban, Plus } from "lucide-react";
+import { Check, Trash2, Pencil, X, History, ListChecks, CalendarCheck, Lock, ChevronRight, FolderKanban, Plus, GripVertical } from "lucide-react";
 import { api } from "../api.js";
 import { InisiatifDetail } from "./InisiatifDetail.jsx";
 import { AssigneePicker } from "./AssigneePicker.jsx";
@@ -36,7 +36,7 @@ function formatWaktuWIB(ms) {
   return `${tgl} ${bln}, ${hh}:${mm}`;
 }
 
-export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canCheckin = null, initiativesOnly = false, onUpdated }) {
+export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canCheckin = null, initiativesOnly = false, showHistory = false, onUpdated }) {
   const [detail, setDetail] = useState(null);
   const [bukaIni, setBukaIni] = useState(null);
   const [bukaSub, setBukaSub] = useState(null);
@@ -317,6 +317,28 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
     }
   }
 
+  const [dragInit, setDragInit] = useState(null); // { groupKey, id }
+  const [dragOverInitId, setDragOverInitId] = useState(null);
+
+  async function lepasSeretInit(daftar, fromId, toId) {
+    setDragInit(null);
+    setDragOverInitId(null);
+    if (!fromId || !toId || String(fromId) === String(toId)) return;
+    const fromIdx = daftar.findIndex((x) => String(x.id) === String(fromId));
+    const toIdx = daftar.findIndex((x) => String(x.id) === String(toId));
+    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return;
+    const next = [...daftar];
+    const [dipindah] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, dipindah);
+    try {
+      await api.reorderOkr("initiative", next.map((x) => x.id));
+      await muat();
+      onUpdated?.();
+    } catch (err) {
+      showError("Gagal mengubah urutan: " + err.message);
+    }
+  }
+
   const checkins = detail?.checkins || [];
   const weekLocks = detail?.week_locks || {};
   const initiatives = detail?.initiatives || [];
@@ -559,13 +581,61 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
         </div>
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginBottom: 10 }}>
-          {initiatives.map((ini) => {
+          {initiatives.map((ini, iniIdx) => {
             const done = ini.status === "done";
             const subs = ini.subtasks || [];
             const bisaIni = bolehKelolaItem(ini);
+            const bisaSeretIni = bisaIni && initiatives.length > 1;
+            const sedangOverIni = dragInit?.groupKey === "initiatives" && dragOverInitId === ini.id && dragInit.id !== ini.id;
             return (
-              <div key={ini.id} style={{ padding: "8px 10px", borderRadius: t.radius.md, background: t.subtle, border: `1px solid ${t.border}` }}>
+              <div
+                key={ini.id}
+                draggable={bisaSeretIni}
+                onDragStart={(e) => {
+                  if (!bisaSeretIni) return;
+                  e.stopPropagation();
+                  e.dataTransfer.effectAllowed = "move";
+                  e.dataTransfer.setData("text/plain", String(ini.id));
+                  setDragInit({ groupKey: "initiatives", id: ini.id });
+                }}
+                onDragOver={(e) => {
+                  if (dragInit?.groupKey !== "initiatives") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.dataTransfer.dropEffect = "move";
+                  if (dragOverInitId !== ini.id) setDragOverInitId(ini.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverInitId === ini.id) setDragOverInitId(null);
+                }}
+                onDrop={(e) => {
+                  if (dragInit?.groupKey !== "initiatives") return;
+                  e.preventDefault();
+                  e.stopPropagation();
+                  lepasSeretInit(initiatives, dragInit.id, ini.id);
+                }}
+                onDragEnd={() => {
+                  setDragInit(null);
+                  setDragOverInitId(null);
+                }}
+                style={{
+                  padding: "8px 10px",
+                  borderRadius: t.radius.md,
+                  background: sedangOverIni ? t.accentSoft : t.subtle,
+                  border: sedangOverIni ? `1.5px solid ${t.accent}` : `1px solid ${t.border}`,
+                  opacity: dragInit?.groupKey === "initiatives" && dragInit.id === ini.id ? 0.45 : 1,
+                  transition: "border-color .12s, background .12s, opacity .12s",
+                }}
+              >
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  {bisaSeretIni && (
+                    <span
+                      title="Seret untuk ubah urutan initiative"
+                      style={{ display: "inline-flex", cursor: "grab", color: t.textMuted, flexShrink: 0 }}
+                    >
+                      <GripVertical size={13} />
+                    </span>
+                  )}
                   <button
                     type="button"
                     onClick={() => bisaIni && toggleInitDone(ini)}
@@ -723,14 +793,61 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                 {/* Subtugas 1 level — hanya ditampilkan di drawer detail KR, tidak di card KR */}
                 {!initiativesOnly && (
                 <div style={{ marginTop: 7, paddingLeft: 24, display: "flex", flexDirection: "column", gap: 5 }}>
-                  {subs.map((sub) => {
+                  {subs.map((sub, subIdx) => {
                     const sDone = sub.status === "done";
                     const bisaSub = bisaIni || bolehKelolaItem(sub);
                     const subAssigneeTeks = Array.isArray(sub.assignees) && sub.assignees.length
                       ? sub.assignees.map((a) => a.short || a.name).join(", ")
                       : (sub.assignee_short || sub.assignee_name || "");
+                    const bisaSeretSub = bisaSub && subs.length > 1;
+                    const sedangOverSub = dragInit?.groupKey === ini.id && dragOverInitId === sub.id && dragInit.id !== sub.id;
                     return (
-                      <div key={sub.id} style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                      <div
+                        key={sub.id}
+                        draggable={bisaSeretSub}
+                        onDragStart={(e) => {
+                          if (!bisaSeretSub) return;
+                          e.stopPropagation();
+                          e.dataTransfer.effectAllowed = "move";
+                          e.dataTransfer.setData("text/plain", String(sub.id));
+                          setDragInit({ groupKey: ini.id, id: sub.id });
+                        }}
+                        onDragOver={(e) => {
+                          if (dragInit?.groupKey !== ini.id) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          e.dataTransfer.dropEffect = "move";
+                          if (dragOverInitId !== sub.id) setDragOverInitId(sub.id);
+                        }}
+                        onDragLeave={() => {
+                          if (dragOverInitId === sub.id) setDragOverInitId(null);
+                        }}
+                        onDrop={(e) => {
+                          if (dragInit?.groupKey !== ini.id) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          lepasSeretInit(subs, dragInit.id, sub.id);
+                        }}
+                        onDragEnd={() => {
+                          setDragInit(null);
+                          setDragOverInitId(null);
+                        }}
+                        style={{
+                          display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap",
+                          padding: "2px 4px", borderRadius: 6,
+                          background: sedangOverSub ? t.accentSoft : "transparent",
+                          borderTop: sedangOverSub ? `2px solid ${t.accent}` : "2px solid transparent",
+                          opacity: dragInit?.groupKey === ini.id && dragInit.id === sub.id ? 0.45 : 1,
+                        }}
+                      >
+                        {bisaSeretSub && (
+                          <span
+                            title="Seret untuk ubah urutan subtugas"
+                            style={{ display: "inline-flex", cursor: "grab", color: t.textMuted, flexShrink: 0 }}
+                          >
+                            <GripVertical size={12} />
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={() => bisaSub && toggleInitDone(sub)}
@@ -1176,6 +1293,8 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                             {sDone && <Check size={10} strokeWidth={3} />}
                           </button>
                           <span
+                            onClick={() => bukaSlideEdit(sub, liveParent)}
+                            title="Klik untuk edit judul & detail subtugas"
                             style={{
                               flex: 1,
                               minWidth: 0,
@@ -1185,6 +1304,7 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               whiteSpace: "nowrap",
+                              cursor: "pointer",
                             }}
                           >
                             {sub.title}
@@ -1243,10 +1363,26 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
       </TDrawer>
 
       {/* 3. RIWAYAT PERUBAHAN */}
-      {!initiativesOnly && (
-      <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 700, color: t.text, marginBottom: 8 }}>
-          <History size={14} color={t.accent} /> Riwayat Perubahan
+      {(!initiativesOnly || showHistory) && (
+      <div style={{ borderTop: `1px solid ${t.border}`, paddingTop: 12 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, fontWeight: 700, color: t.text, marginBottom: 8 }}>
+          <History size={14} color={t.accent} />
+          <span>Riwayat Perubahan</span>
+          {!loading && (
+            <span
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                padding: "1px 7px",
+                borderRadius: 99,
+                background: t.subtle,
+                border: `1px solid ${t.border}`,
+                color: t.textSecondary,
+              }}
+            >
+              {history.length}
+            </span>
+          )}
         </div>
         {loading ? (
           <div style={{ fontSize: 12, color: t.textMuted }}>Memuat riwayat…</div>
@@ -1254,14 +1390,27 @@ export function KrExtrasSection({ t, kr, currentUser, canInteract = true, canChe
           <div style={{ fontSize: 12, color: t.textMuted }}>Belum ada riwayat perubahan pada KR ini.</div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 6, maxHeight: 220, overflowY: "auto" }}>
-            {history.map((h) => (
-              <div key={h.id} style={{ padding: "7px 10px", borderRadius: t.radius.sm, background: t.subtle, border: `1px solid ${t.border}`, fontSize: 11.5 }}>
-                <div style={{ color: t.text, lineHeight: 1.4 }}>{h.summary}</div>
-                <div style={{ fontSize: 10.5, color: t.textMuted, marginTop: 2 }}>
-                  {h.actor_short || h.actor_name || "Sistem"} · {formatWaktuWIB(h.created_at)}
+            {history.map((h) => {
+              const labelJenis =
+                h.entity_type === "initiative"
+                  ? "Initiative"
+                  : h.entity_type === "subtugas"
+                  ? "Subtugas"
+                  : "Key Result";
+              return (
+                <div key={h.id} style={{ padding: "7px 10px", borderRadius: t.radius.sm, background: t.card, border: `1px solid ${t.border}`, fontSize: 11.5 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginBottom: 2 }}>
+                    <span style={{ fontSize: 10, fontWeight: 700, padding: "1px 6px", borderRadius: 99, background: t.accentSoft, color: t.accent }}>
+                      {labelJenis}
+                    </span>
+                    <span style={{ fontSize: 10.5, color: t.textMuted }}>
+                      {h.actor_short || h.actor_name || "Sistem"} · {formatWaktuWIB(h.created_at)}
+                    </span>
+                  </div>
+                  <div style={{ color: t.text, lineHeight: 1.4 }}>{h.summary}</div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

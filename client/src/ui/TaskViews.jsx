@@ -106,6 +106,25 @@ function KartuTask({ t, task, STATUS, fmtDate, isLate, onOpen, onToggle, kategor
         </div>
       )}
 
+      {task.description && (
+        <div
+          style={{
+            marginTop: 5,
+            marginLeft: 22,
+            fontSize: 11,
+            color: t.textMuted,
+            lineHeight: 1.4,
+            whiteSpace: "pre-wrap",
+            display: "-webkit-box",
+            WebkitLineClamp: 2,
+            WebkitBoxOrient: "vertical",
+            overflow: "hidden",
+          }}
+        >
+          {task.description}
+        </div>
+      )}
+
       {/* flexWrap: di kolom sempit tanggal & avatar turun ke baris baru alih-alih
           menimpa tag status. */}
       <div style={{ marginTop: 8, display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6, rowGap: 6 }}>

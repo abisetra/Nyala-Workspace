@@ -43,14 +43,22 @@ export function RecipientPicker({
 
   const anggotaTersaring = useMemo(() => {
     const q = cari.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter(
-      (m) =>
-        (m.name || "").toLowerCase().includes(q) ||
-        (m.short || "").toLowerCase().includes(q) ||
-        (m.division_name || "").toLowerCase().includes(q)
-    );
-  }, [members, cari]);
+    const list = !q
+      ? members
+      : members.filter(
+          (m) =>
+            (m.name || "").toLowerCase().includes(q) ||
+            (m.short || "").toLowerCase().includes(q) ||
+            (m.division_name || "").toLowerCase().includes(q)
+        );
+    if (selectedMemberIds.length === 0) return list;
+    const selectedSet = new Set(selectedMemberIds);
+    return [...list].sort((a, b) => {
+      const aSel = selectedSet.has(String(a.id)) ? 0 : 1;
+      const bSel = selectedSet.has(String(b.id)) ? 0 : 1;
+      return aSel - bSel;
+    });
+  }, [members, cari, selectedMemberIds]);
 
   const handleModeChange = (nextMode) => {
     if (disabled) return;

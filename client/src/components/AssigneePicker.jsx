@@ -3,7 +3,8 @@
  * menu lain di Nyala Workspace. Tidak lagi memisahkan Assignee vs Kolaborator:
  * seluruh anggota yang ditugaskan dipilih dalam satu daftar Assignee yang rapi.
  */
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search, Users, X } from "lucide-react";
 import { TAvatar } from "../ui/kit.jsx";
 
@@ -15,6 +16,7 @@ export function AssigneePicker({
   disabled = false,
   placeholder = "Pilih Assignee…",
   compact = false,
+  highlight = false,
   currentUserId = null,
   single = false,
   prefix = "",
@@ -22,7 +24,9 @@ export function AssigneePicker({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const wrapRef = useRef(null);
+  const popupRef = useRef(null);
   const inputRef = useRef(null);
+  const [pos, setPos] = useState({ top: 0, left: 0, width: 240 });
 
   const selectedIds = useMemo(
     () => [...new Set((Array.isArray(value) ? value : value ? [value] : []).map(String).filter(Boolean))],
@@ -37,17 +41,51 @@ export function AssigneePicker({
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return members;
-    return members.filter((m) => {
-      const hay = `${m.name || ""} ${m.short || ""} ${m.division_name || ""}`.toLowerCase();
-      return hay.includes(q);
+    const list = !q
+      ? members
+      : members.filter((m) => {
+          const hay = `${m.name || ""} ${m.short || ""} ${m.division_name || ""}`.toLowerCase();
+          return hay.includes(q);
+        });
+    if (selectedIds.length === 0) return list;
+    const selectedSet = new Set(selectedIds);
+    return [...list].sort((a, b) => {
+      const aSel = selectedSet.has(String(a.id)) ? 0 : 1;
+      const bSel = selectedSet.has(String(b.id)) ? 0 : 1;
+      return aSel - bSel;
     });
-  }, [members, query]);
+  }, [members, query, selectedIds]);
+
+  const updatePos = () => {
+    const el = wrapRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const width = Math.max(rect.width, compact ? 240 : 220);
+    const estH = 300;
+    let top = rect.bottom + 4;
+    if (top + estH > window.innerHeight - 12 && rect.top - estH - 4 > 12) {
+      top = rect.top - estH - 4;
+    }
+    let left = rect.left;
+    if (left + width > window.innerWidth - 12) {
+      left = Math.max(12, window.innerWidth - width - 12);
+    }
+    setPos({ top, left, width });
+  };
+
+  useLayoutEffect(() => {
+    if (open) updatePos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, compact]);
 
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target)) {
+      if (
+        wrapRef.current &&
+        !wrapRef.current.contains(e.target) &&
+        (!popupRef.current || !popupRef.current.contains(e.target))
+      ) {
         setOpen(false);
         setQuery("");
       }
@@ -58,13 +96,19 @@ export function AssigneePicker({
         setQuery("");
       }
     };
+    const onScrollOrResize = () => updatePos();
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", onScrollOrResize);
+    window.addEventListener("scroll", onScrollOrResize, true);
     setTimeout(() => inputRef.current?.focus(), 0);
     return () => {
       document.removeEventListener("mousedown", onDown);
       document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", onScrollOrResize);
+      window.removeEventListener("scroll", onScrollOrResize, true);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   function toggle(id) {
@@ -93,21 +137,25 @@ export function AssigneePicker({
 
   const selectedMembers = selectedIds.map((id) => memberMap[id]).filter(Boolean);
 
+  const isFilterActive = highlight && selectedMembers.length > 0;
+
   return (
-    <div ref={wrapRef} style={{ position: "relative", width: compact ? "auto" : "100%", minWidth: compact ? 135 : 0 }}>
+    <div ref={wrapRef} style={{ position: "relative", width: compact ? "auto" : "100%", minWidth: highlight ? 158 : compact ? 135 : 0 }}>
       <button
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
         style={{
           width: "100%",
-          minHeight: compact ? 28 : 32,
-          padding: compact ? "2px 8px" : "4px 8px",
-          borderRadius: t.radius.sm,
-          border: `1px solid ${open ? t.accent : t.border}`,
-          background: t.card,
-          color: selectedMembers.length ? t.text : t.textMuted,
-          fontSize: compact ? 11 : 12,
+          minHeight: highlight ? 36 : compact ? 28 : 32,
+          padding: highlight ? "6px 11px" : compact ? "2px 8px" : "4px 8px",
+          borderRadius: highlight ? t.radius.md : t.radius.sm,
+          border: `1.5px solid ${open || isFilterActive ? t.accent : highlight ? (t.borderStrong || t.border) : t.border}`,
+          background: isFilterActive ? t.accentSoft : t.card,
+          color: isFilterActive ? t.accent : highlight ? t.text : selectedMembers.length ? t.text : t.textMuted,
+          fontSize: highlight ? 12.5 : compact ? 11 : 12,
+          fontWeight: highlight ? 600 : undefined,
+          boxShadow: highlight ? (t.shadow?.card || "0 1px 2px rgba(15,23,42,.06)") : "none",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -118,18 +166,21 @@ export function AssigneePicker({
           opacity: disabled ? 0.65 : 1,
         }}
       >
-        <span style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap", minWidth: 0, flex: 1 }}>
+        <span style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap", minWidth: 0, flex: 1 }}>
           {selectedMembers.length === 0 ? (
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 4, color: t.textMuted }}>
-              <Users size={compact ? 11 : 12} />
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, color: highlight ? t.text : t.textMuted }}>
+              <Users size={highlight ? 13 : compact ? 11 : 12} color={highlight ? t.accent : undefined} />
               <span>{placeholder}</span>
             </span>
           ) : compact ? (
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>
-              {prefix ? `${prefix}: ` : ""}
-              {selectedMembers.length === 1
-                ? selectedMembers[0].short || selectedMembers[0].name
-                : `${selectedMembers[0].short || selectedMembers[0].name} +${selectedMembers.length - 1}`}
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 600 }}>
+              {highlight && <Users size={13} color={t.accent} style={{ flexShrink: 0 }} />}
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {prefix ? `${prefix}: ` : ""}
+                {selectedMembers.length === 1
+                  ? selectedMembers[0].short || selectedMembers[0].name
+                  : `${selectedMembers[0].short || selectedMembers[0].name} +${selectedMembers.length - 1}`}
+              </span>
             </span>
           ) : (
             selectedMembers.map((m) => (
@@ -175,22 +226,23 @@ export function AssigneePicker({
         />
       </button>
 
-      {open && (
-        <div
-          style={{
-            position: "absolute",
-            top: "calc(100% + 4px)",
-            left: 0,
-            right: compact ? "auto" : 0,
-            minWidth: compact ? 230 : "100%",
-            zIndex: 80,
-            background: t.card,
-            border: `1px solid ${t.border}`,
-            borderRadius: t.radius.md,
-            boxShadow: t.shadow?.pop || "0 10px 28px rgba(15,23,42,.14)",
-            overflow: "hidden",
-          }}
-        >
+      {open &&
+        createPortal(
+          <div
+            ref={popupRef}
+            style={{
+              position: "fixed",
+              top: pos.top,
+              left: pos.left,
+              width: pos.width,
+              zIndex: 9999,
+              background: t.card,
+              border: `1px solid ${t.border}`,
+              borderRadius: t.radius.md,
+              boxShadow: t.shadow?.pop || "0 10px 28px rgba(15,23,42,.18)",
+              overflow: "hidden",
+            }}
+          >
           <div style={{ padding: 6, borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 6 }}>
             <Search size={12} color={t.textMuted} style={{ flexShrink: 0 }} />
             <input
@@ -342,7 +394,8 @@ export function AssigneePicker({
               Selesai
             </button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

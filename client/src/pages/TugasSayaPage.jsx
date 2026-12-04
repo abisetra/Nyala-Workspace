@@ -39,6 +39,7 @@ import { DatePicker } from "../components/DatePicker.jsx";
 import { FormDropdown } from "../components/FormDropdown.jsx";
 import { AssigneePicker } from "../components/AssigneePicker.jsx";
 import { AgendaModal } from "../components/AgendaModal.jsx";
+import { AchievementModal } from "../components/AchievementModal.jsx";
 import { AgendaRsvpControl, AgendaDeclineInline } from "../components/AgendaRsvpControl.jsx";
 import { KrExtrasSection } from "../components/KrExtrasSection.jsx";
 import { formatPersen } from "../lib/rupiah.js";
@@ -98,6 +99,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
   // Modal & Drawer states
   const [modalAgenda, setModalAgenda] = useState(null);
+  const [modalAchievement, setModalAchievement] = useState(false);
   const [modalTugasBaru, setModalTugasBaru] = useState(false);
   const [drawerTask, setDrawerTask] = useState(null);
   const [drawerKr, setDrawerKr] = useState(null);
@@ -292,7 +294,13 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
       const updated = await api.rsvpAgenda(ag.id, { status, reason });
       setData((prev) =>
         prev
-          ? { ...prev, agendas: (prev.agendas || []).map((x) => (x.id === ag.id ? { ...x, ...updated } : x)) }
+          ? {
+              ...prev,
+              agendas:
+                status === "declined"
+                  ? (prev.agendas || []).filter((x) => x.id !== ag.id)
+                  : (prev.agendas || []).map((x) => (x.id === ag.id ? { ...x, ...updated } : x)),
+            }
           : prev
       );
       setDeclineAgendaId(null);
@@ -416,6 +424,13 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
 
   function bukaDrawerTask(task) {
     setDrawerTask(task);
+    const initAssigneeIds = Array.isArray(task.assignees) && task.assignees.length
+      ? [...new Set(task.assignees.map((a) => String(a.id)).filter(Boolean))]
+      : task.assignee_ids
+      ? [...new Set(String(task.assignee_ids).split(",").map((s) => s.trim()).filter(Boolean))]
+      : task.assignee_id
+      ? [String(task.assignee_id)]
+      : [];
     setEditTask({
       name: task.name || task.title || "",
       status: task.status || "todo",
@@ -423,7 +438,12 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
       start_date: task.start_date || "",
       due_date: task.due_date || "",
       kr_id: task.kr_id || "",
-      assignee_id: task.assignee_id || "",
+      leader_id: task.leader_id ? String(task.leader_id) : "",
+      assignee_id: initAssigneeIds[0] || "",
+      assignee_ids: initAssigneeIds,
+      qty_target: task.qty_target ?? "",
+      qty_result: task.qty_result ?? "",
+      unit: task.unit || "",
       description: task.description || "",
     });
     setNewSubtaskName("");
@@ -436,14 +456,29 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
     if (!drawerTask || !editTask?.name?.trim()) return;
     try {
       setSavingTask(true);
-      if (drawerTask.source === "kr_initiative") {
-        await api.updateKrInitiative(drawerTask.id, {
+      const chosenIds = Array.isArray(editTask.assignee_ids)
+        ? [...new Set(editTask.assignee_ids.map(String).filter(Boolean))]
+        : editTask.assignee_id
+        ? [String(editTask.assignee_id)]
+        : [];
+      const iniTargetId =
+        drawerTask.source === "kr_initiative"
+          ? drawerTask.id
+          : drawerTask.okr_initiative_id || null;
+
+      if (iniTargetId) {
+        await api.updateKrInitiative(iniTargetId, {
           title: editTask.name.trim(),
           status: editTask.status,
           priority: editTask.priority,
+          leader_id: editTask.leader_id || null,
+          assignee_id: chosenIds[0] || null,
+          assignee_ids: chosenIds,
           start_date: editTask.start_date || null,
           due_date: editTask.due_date || null,
-          assignee_id: editTask.assignee_id || null,
+          qty_target: editTask.qty_target === "" || editTask.qty_target === null ? null : Number(editTask.qty_target),
+          qty_result: editTask.qty_result === "" || editTask.qty_result === null ? null : Number(editTask.qty_result),
+          unit: String(editTask.unit || "").trim() || null,
           description: editTask.description || "",
         });
       } else {
@@ -451,11 +486,12 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
           name: editTask.name.trim(),
           status: editTask.status,
           priority: editTask.priority,
+          leader_id: editTask.leader_id || null,
           start_date: editTask.start_date || null,
           due_date: editTask.due_date || null,
           kr_id: editTask.kr_id || null,
-          assignee_id: editTask.assignee_id || null,
-          assignee_ids: editTask.assignee_id ? [editTask.assignee_id] : [],
+          assignee_id: chosenIds[0] || null,
+          assignee_ids: chosenIds,
           description: editTask.description || "",
         });
       }
@@ -797,6 +833,24 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
               </span>
             </div>
           )}
+
+          {item.description && (
+            <div
+              style={{
+                marginTop: 4,
+                fontSize: 11.5,
+                color: t.textMuted,
+                lineHeight: 1.4,
+                whiteSpace: "pre-wrap",
+                display: "-webkit-box",
+                WebkitLineClamp: 2,
+                WebkitBoxOrient: "vertical",
+                overflow: "hidden",
+              }}
+            >
+              {item.description}
+            </div>
+          )}
         </div>
 
         {item.due_date && (
@@ -871,6 +925,18 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                     {sDone && <Check size={10} strokeWidth={3} />}
                   </button>
                   <span
+                    onClick={() =>
+                      bukaDrawerTask({
+                        ...sub,
+                        name: sub.name || sub.title || "",
+                        source: item.source || "pm",
+                        kr_id: sub.kr_id || item.kr_id || "",
+                        kr_name: sub.kr_name || item.kr_name || "",
+                        parent_id: item.id,
+                        parent_name: item.name || item.title || "",
+                      })
+                    }
+                    title="Klik untuk edit judul & detail subtugas"
                     style={{
                       flex: 1,
                       fontSize: 12,
@@ -879,6 +945,7 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       overflow: "hidden",
                       textOverflow: "ellipsis",
                       whiteSpace: "nowrap",
+                      cursor: "pointer",
                     }}
                   >
                     {sub.title || sub.name}
@@ -888,6 +955,24 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                       {sub.assignee_short || sub.assignee_name}
                     </span>
                   )}
+                  <button
+                    type="button"
+                    title="Edit subtugas"
+                    onClick={() =>
+                      bukaDrawerTask({
+                        ...sub,
+                        name: sub.name || sub.title || "",
+                        source: item.source || "pm",
+                        kr_id: sub.kr_id || item.kr_id || "",
+                        kr_name: sub.kr_name || item.kr_name || "",
+                        parent_id: item.id,
+                        parent_name: item.name || item.title || "",
+                      })
+                    }
+                    style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 2, display: "inline-flex" }}
+                  >
+                    <Pencil size={11} />
+                  </button>
                 </div>
               );
             })
@@ -920,6 +1005,14 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
             </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <TButton
+              t={t}
+              size="sm"
+              variant="default"
+              onClick={() => setModalAchievement(true)}
+            >
+              <Trophy size={14} /> + Achievement
+            </TButton>
             <TButton
               t={t}
               size="sm"
@@ -2005,29 +2098,107 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                   </div>
                 </div>
 
-                <div>
-                  <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
-                    Assignee
-                  </label>
-                  <AssigneePicker
-                    t={t}
-                    members={members}
-                    value={editTask.assignee_id ? [editTask.assignee_id] : []}
-                    currentUserId={currentUser?.id}
-                    onChange={(ids) => setEditTask((p) => ({ ...p, assignee_id: ids[ids.length - 1] || "" }))}
-                    placeholder="Pilih Assignee…"
-                  />
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                      Leader
+                    </label>
+                    <AssigneePicker
+                      t={t}
+                      members={members}
+                      value={editTask.leader_id ? [editTask.leader_id] : []}
+                      currentUserId={currentUser?.id}
+                      single
+                      onChange={(id) => setEditTask((p) => ({ ...p, leader_id: id || "" }))}
+                      placeholder="Pilih Leader…"
+                    />
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
+                      Assignee
+                    </label>
+                    <AssigneePicker
+                      t={t}
+                      members={members}
+                      value={editTask.assignee_ids || []}
+                      currentUserId={currentUser?.id}
+                      onChange={(ids) =>
+                        setEditTask((p) => ({
+                          ...p,
+                          assignee_ids: Array.isArray(ids) ? ids : [],
+                          assignee_id: Array.isArray(ids) && ids.length ? ids[0] : "",
+                        }))
+                      }
+                      placeholder="Pilih Assignee…"
+                    />
+                  </div>
                 </div>
+
+                {(drawerTask.source === "kr_initiative" || drawerTask.okr_initiative_id) && (
+                  <div style={{
+                    padding: 10, borderRadius: t.radius.sm, background: t.subtle, border: `1px solid ${t.border}`,
+                    display: "flex", flexDirection: "column", gap: 8,
+                  }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                      <span style={{ fontSize: 11.5, fontWeight: 700, color: t.textSecondary }}>
+                        Target & Realisasi (Result)
+                      </span>
+                      {Number(editTask.qty_target) > 0 && (
+                        <span style={{ fontSize: 11.5, fontWeight: 700, color: t.accent }}>
+                          {Math.min(100, Math.round(((Number(editTask.qty_result) || 0) / Number(editTask.qty_target)) * 100))}%
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8 }}>
+                      <div>
+                        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: t.textMuted, marginBottom: 3 }}>
+                          Target
+                        </label>
+                        <TInput
+                          t={t}
+                          type="number"
+                          value={editTask.qty_target}
+                          onChange={(e) => setEditTask((p) => ({ ...p, qty_target: e.target.value }))}
+                          placeholder="0"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: t.textMuted, marginBottom: 3 }}>
+                          Realisasi / Result
+                        </label>
+                        <TInput
+                          t={t}
+                          type="number"
+                          value={editTask.qty_result}
+                          onChange={(e) => setEditTask((p) => ({ ...p, qty_result: e.target.value }))}
+                          placeholder="0"
+                        />
+                      </div>
+                      <div>
+                        <label style={{ display: "block", fontSize: 11, fontWeight: 600, color: t.textMuted, marginBottom: 3 }}>
+                          Satuan
+                        </label>
+                        <TInput
+                          t={t}
+                          value={editTask.unit}
+                          onChange={(e) => setEditTask((p) => ({ ...p, unit: e.target.value }))}
+                          placeholder="unit / %"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 4 }}>
-                    Deskripsi
+                    Catatan / Deskripsi
                   </label>
                   <TTextarea
                     t={t}
                     rows={3}
                     value={editTask.description}
                     onChange={(e) => setEditTask((p) => ({ ...p, description: e.target.value }))}
+                    placeholder="Tambahkan catatan atau langkah kerja…"
                   />
                 </div>
 
@@ -2106,12 +2277,25 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                               {done && <Check size={11} strokeWidth={3} />}
                             </button>
                             <span
+                              onClick={() =>
+                                bukaDrawerTask({
+                                  ...sub,
+                                  name: sub.name || sub.title || "",
+                                  source: drawerTask.source || "pm",
+                                  kr_id: sub.kr_id || drawerTask.kr_id || "",
+                                  kr_name: sub.kr_name || drawerTask.kr_name || "",
+                                  parent_id: drawerTask.id,
+                                  parent_name: drawerTask.name || drawerTask.title || "",
+                                })
+                              }
+                              title="Klik untuk edit judul & detail subtugas"
                               style={{
                                 flex: 1,
                                 fontSize: 12.5,
                                 fontWeight: 500,
                                 color: done ? t.textMuted : t.text,
                                 textDecoration: done ? "line-through" : "none",
+                                cursor: "pointer",
                               }}
                             >
                               {sub.title || sub.name}
@@ -2121,6 +2305,24 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
                                 {sub.assignee_short || sub.assignee_name}
                               </span>
                             )}
+                            <button
+                              type="button"
+                              title="Edit subtugas"
+                              onClick={() =>
+                                bukaDrawerTask({
+                                  ...sub,
+                                  name: sub.name || sub.title || "",
+                                  source: drawerTask.source || "pm",
+                                  kr_id: sub.kr_id || drawerTask.kr_id || "",
+                                  kr_name: sub.kr_name || drawerTask.kr_name || "",
+                                  parent_id: drawerTask.id,
+                                  parent_name: drawerTask.name || drawerTask.title || "",
+                                })
+                              }
+                              style={{ border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 2, display: "inline-flex" }}
+                            >
+                              <Pencil size={12} />
+                            </button>
                           </div>
                         );
                       })}
@@ -2208,6 +2410,19 @@ export function TugasSayaPage({ t, currentUser, onNavigate, onOpenWorkspace }) {
               </div>
             </div>
           </TDrawer>
+        )}
+
+        {/* MODAL ACHIEVEMENT BARU */}
+        {modalAchievement && (
+          <AchievementModal
+            t={t}
+            defaultRecipientIds={currentUser?.id ? [String(currentUser.id)] : []}
+            onClose={() => setModalAchievement(false)}
+            onSaved={() => {
+              setModalAchievement(false);
+              muat();
+            }}
+          />
         )}
       </div>
     </div>

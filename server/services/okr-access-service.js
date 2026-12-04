@@ -5,6 +5,7 @@
  * - canManageInitiative(initiative, kr, user): izin mengelola/centang initiative & subtugas
  */
 import { db as defaultDb } from "../db/connection.js";
+import { adalahDireksi } from "../lib/direksi.js";
 
 export class OkrAccessService {
   constructor(database = defaultDb) {
@@ -16,6 +17,15 @@ export class OkrAccessService {
     if (!user) return false;
     const role = String(user.role || "").toLowerCase();
     return Boolean(user.is_admin || role === "helpdesk" || Number(user.is_hr) === 1);
+  }
+
+  /** Cek apakah user adalah Direksi (final approver / role BoD). */
+  isDireksi(user) {
+    if (!user) return false;
+    const role = String(user.role || "").toLowerCase();
+    const level = String(user.level || "").toLowerCase();
+    if (Number(user.is_direksi) === 1 || role === "bod" || level === "direksi") return true;
+    return Boolean(this.db && user.id && adalahDireksi(this.db, user.id));
   }
 
   /** Cek apakah user berstatus Vice President (VP). */
@@ -80,16 +90,16 @@ export class OkrAccessService {
     return Boolean(extra);
   }
 
-  /** Aturan Check-in: boleh untuk OKR yang di-assignee/dipimpin user, atau VP untuk timnya. */
+  /** Aturan Check-in: boleh untuk OKR yang di-assignee/dipimpin user, atau Direksi & VP. */
   canCheckinKr(kr, user) {
-    return this.isAssignedToKr(kr, user) || this.isVpTeamKr(kr, user);
+    return this.isAssignedToKr(kr, user) || this.isDireksi(user) || this.isVp(user);
   }
 
-  /** Izin mengelola/centang initiative atau subtugas (admin/HR/VP tim/akses KR/pemilik item). */
+  /** Izin mengelola/centang initiative atau subtugas (admin/HR/Direksi/VP/akses KR/pemilik item). */
   canManageInitiative(initiative, kr, user) {
     if (!user?.id) return false;
-    if (this.isPrivileged(user)) return true;
-    if (kr && (this.isAssignedToKr(kr, user) || this.isVpTeamKr(kr, user))) return true;
+    if (this.isPrivileged(user) || this.isDireksi(user) || this.isVp(user)) return true;
+    if (kr && this.isAssignedToKr(kr, user)) return true;
     if (!initiative) return false;
     const uid = String(user.id);
     if (String(initiative.leader_id || "") === uid) return true;

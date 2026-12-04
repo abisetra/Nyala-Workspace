@@ -572,6 +572,11 @@ router.get("/api/pm/tasks/:id/subtasks", requireAuth, requireTaskAccess, (req, r
       GROUP_CONCAT(DISTINCT ta.member_id) as assignee_ids,
       GROUP_CONCAT(DISTINCT assignee.name) as assignee_names,
       ini.id as okr_initiative_id,
+      COALESCE(t.leader_id, ini.leader_id) as leader_id,
+      ini.qty_target as qty_target,
+      ini.qty_result as qty_result,
+      ini.unit as unit,
+      COALESCE(NULLIF(t.description, ''), ini.description) as description,
       COALESCE(t.kr_id, ini.kr_id, pt.kr_id, pini.kr_id) as resolved_kr_id,
       kr.name as kr_name
     FROM pm_tasks t

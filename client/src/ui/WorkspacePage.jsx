@@ -7,7 +7,7 @@
  * Dipakai saat URL memuat `?design=fresh`.
  */
 import React, { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks, Target } from "lucide-react";
+import { ArrowLeft, Plus, ChevronDown, ChevronRight, CheckCircle2, Circle, Calendar, Users, Clock, Activity, AlertTriangle, Bell, Trash2, Send, Paperclip, Download, FileText, Settings, UserPlus, Check, Palette, X, CornerDownRight, ListChecks, Target, Search } from "lucide-react";
 import { api } from "../api.js";
 import { showError, showSuccess, showConfirm } from "../utils/alert.js";
 import { ambilTujuan, hapusTujuan, KUNCI_TASK } from "../lib/notif.js";
@@ -58,6 +58,11 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
   const [loading, setLoading] = useState(true);
 
   const [tab, setTab] = useState("active");
+  const [filterQuery, setFilterQuery] = useState("");
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [filterDeadline, setFilterDeadline] = useState("all");
+  const [filterLeader, setFilterLeader] = useState("");
+  const [filterAssignees, setFilterAssignees] = useState([]);
   // Workspace publik yang bukan milik/diikuti: hanya bisa dilihat.
   const hanyaLihat =
     !!workspace && !workspace.my_role && Number(workspace.is_private) !== 1;
@@ -171,11 +176,108 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
     task.assignee_ids &&
     task.assignee_ids.split(",").includes(String(currentUser?.id));
 
+  const todayIso = useMemo(() => {
+    const d = new Date();
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const next7Iso = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }, []);
+
+  const memberFilterOptions = useMemo(() => {
+    const map = new Map();
+    const byAll = new Map(allMembers.map((m) => [String(m.id), m]));
+    for (const m of members) {
+      if (m?.id) {
+        const full = byAll.get(String(m.id));
+        map.set(String(m.id), { ...(full || {}), ...m });
+      }
+    }
+    for (const tk of tasks) {
+      if (tk.leader_id && !map.has(String(tk.leader_id))) {
+        const full = byAll.get(String(tk.leader_id));
+        map.set(
+          String(tk.leader_id),
+          full || { id: String(tk.leader_id), name: tk.leader_name || tk.leader_short || String(tk.leader_id), short: tk.leader_short }
+        );
+      }
+    }
+    return [...map.values()].sort((a, b) => (a.name || "").localeCompare(b.name || "", "id"));
+  }, [members, allMembers, tasks]);
+
+  const hasActiveFilter = Boolean(
+    filterQuery.trim() ||
+    filterStatus !== "all" ||
+    filterDeadline !== "all" ||
+    filterLeader ||
+    filterAssignees.length > 0
+  );
+
   const visible = (task) => {
-    if (tab === "completed") return task.status === "done";
-    if (tab === "my") return mine(task);
-    if (tab === "all") return true;
-    return task.status !== "done";
+    if (filterStatus !== "all") {
+      if (task.status !== filterStatus) return false;
+    } else {
+      if (tab === "completed" && task.status !== "done") return false;
+      if (tab === "my" && !mine(task)) return false;
+      if (tab === "active" && task.status === "done") return false;
+    }
+
+    if (tab === "my" && filterStatus !== "all") {
+      const assignedToMe =
+        task.assignee_ids && task.assignee_ids.split(",").includes(String(currentUser?.id));
+      if (!assignedToMe) return false;
+    }
+
+    const q = filterQuery.trim().toLowerCase();
+    if (q) {
+      const hay = [task.name, task.kr_name, task.description, task.assignee_names, task.leader_name]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+
+    if (filterLeader) {
+      const lid = task.leader_id ? String(task.leader_id) : "";
+      if (lid !== String(filterLeader)) return false;
+    }
+
+    if (filterAssignees.length > 0) {
+      const aids = task.assignee_ids
+        ? task.assignee_ids.split(",").map((s) => s.trim()).filter(Boolean)
+        : task.assignee_id
+        ? [String(task.assignee_id)]
+        : [];
+      if (!filterAssignees.some((id) => aids.includes(String(id)))) {
+        return false;
+      }
+    }
+
+    if (filterDeadline !== "all") {
+      const due = task.due_date ? String(task.due_date).slice(0, 10) : "";
+      if (filterDeadline === "overdue") {
+        if (!isLate(task)) return false;
+      } else if (filterDeadline === "today") {
+        if (due !== todayIso) return false;
+      } else if (filterDeadline === "week") {
+        if (!due || due < todayIso || due > next7Iso) return false;
+      } else if (filterDeadline === "month") {
+        if (!due || !due.startsWith(todayIso.slice(0, 7))) return false;
+      } else if (filterDeadline === "none") {
+        if (due) return false;
+      }
+    }
+
+    return true;
   };
 
   const upcoming = tasks
@@ -761,6 +863,110 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
             </span>
           </div>
 
+          {/* Filter bar: Nama/KR, Status, Deadline */}
+          <div style={{
+            display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, padding: "8px 10px",
+            background: t.card, border: `1px solid ${t.border}`, borderRadius: t.radius.md, minWidth: 0,
+          }}>
+            <div style={{ position: "relative", flex: "1 1 200px", minWidth: 160 }}>
+              <Search size={13} color={t.textMuted} style={{ position: "absolute", left: 10, top: "50%", transform: "translateY(-50%)", pointerEvents: "none" }} />
+              <input
+                value={filterQuery}
+                onChange={(e) => setFilterQuery(e.target.value)}
+                placeholder={workspace?.okr_period_id ? "Cari nama initiative, KR, atau assignee…" : "Cari nama task atau assignee…"}
+                style={{
+                  width: "100%", height: 32, padding: "0 28px 0 30px",
+                  borderRadius: t.radius.sm, border: `1px solid ${t.border}`,
+                  background: t.subtle, color: t.text, fontSize: 12, fontFamily: t.font, outline: "none",
+                }}
+              />
+              {filterQuery && (
+                <button
+                  type="button"
+                  onClick={() => setFilterQuery("")}
+                  title="Hapus pencarian"
+                  style={{
+                    position: "absolute", right: 6, top: "50%", transform: "translateY(-50%)",
+                    border: 0, background: "transparent", color: t.textMuted, cursor: "pointer", padding: 2, display: "flex",
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <div style={{ minWidth: 138 }}>
+              <FormDropdown
+                value={filterStatus}
+                onChange={(v) => setFilterStatus(v || "all")}
+                placeholder="Semua status"
+                options={[
+                  { value: "all", label: "Semua status" },
+                  ...Object.entries(STATUS).map(([id, s]) => ({ value: id, label: s.label })),
+                ]}
+              />
+            </div>
+
+            <div style={{ minWidth: 146 }}>
+              <FormDropdown
+                value={filterDeadline}
+                onChange={(v) => setFilterDeadline(v || "all")}
+                placeholder="Semua deadline"
+                options={[
+                  { value: "all", label: "Semua deadline" },
+                  { value: "overdue", label: "Terlambat" },
+                  { value: "today", label: "Hari ini" },
+                  { value: "week", label: "7 hari ke depan" },
+                  { value: "month", label: "Bulan ini" },
+                  { value: "none", label: "Tanpa deadline" },
+                ]}
+              />
+            </div>
+
+            <AssigneePicker
+              t={t}
+              members={memberFilterOptions}
+              value={filterLeader ? [filterLeader] : []}
+              currentUserId={currentUser?.id}
+              single
+              compact
+              highlight
+              prefix="Leader"
+              placeholder="Semua leader"
+              onChange={(id) => setFilterLeader(id || "")}
+            />
+
+            <AssigneePicker
+              t={t}
+              members={memberFilterOptions}
+              value={filterAssignees}
+              currentUserId={currentUser?.id}
+              compact
+              highlight
+              prefix="Assignee"
+              placeholder="Semua assignee"
+              onChange={(ids) => setFilterAssignees(Array.isArray(ids) ? ids : [])}
+            />
+
+            {hasActiveFilter && (
+              <TButton
+                t={t}
+                size="sm"
+                variant="ghost"
+                icon={<X size={12} />}
+                onClick={() => {
+                  setFilterQuery("");
+                  setFilterStatus("all");
+                  setFilterDeadline("all");
+                  setFilterLeader("");
+                  setFilterAssignees([]);
+                }}
+              >
+                Reset
+              </TButton>
+            )}
+          </div>
+
           {view !== "list" ? (
             <div style={{ minWidth: 0 }}>
               {view === "board" && (
@@ -1196,12 +1402,18 @@ export function WorkspacePage({ currentUser, workspaces = [], workspace, onSelec
             <div style={{ display: "grid", gap: 10 }}>
               <TInput
                 t={t}
-                label="Judul task"
+                label={openTask.parent_id ? "Judul subtugas" : "Judul initiative / task"}
                 value={editTask.name}
                 onChange={(e) => setEditTask((p) => ({ ...p, name: e.target.value }))}
                 onBlur={() => {
                   if (editTask.name.trim() && editTask.name !== openTask.name) {
                     simpanField({ name: editTask.name.trim() });
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    e.currentTarget.blur();
                   }
                 }}
               />
